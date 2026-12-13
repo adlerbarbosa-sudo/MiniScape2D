@@ -69,6 +69,14 @@
         ctx.fillStyle = 'rgba(0,0,0,0.24)'; ctx.beginPath(); ctx.ellipse(o.x + ow / 2 + 6, o.y + oh - 2, ow * 0.5, Math.max(6, oh * 0.06), 0, 0, TAU); ctx.fill();
         blit(ctx, cv, o.x - ML * sx, o.y - MT * sy);
         if (cv._smoke) smoke(ctx, o.x - ML * sx + cv._smoke.x * U, o.y - MT * sy + cv._smoke.y * U, t, o.id || 1);
+        if (style === 'smithy') forgeFire(ctx, o.x + 35 * sx, o.y + 105 * sy, t, sx);
+    }
+    function forgeFire(ctx, cx, by, t, k) {   // fogo da forja da ferraria, ao vivo e em pixel (é a fornalha do kit)
+        const W = root.PX && PX.World; if (!W || !W.flames) return;
+        const g = ctx.createRadialGradient(cx, by - 8 * k, 0, cx, by - 8 * k, 34 * k); g.addColorStop(0, 'rgba(255,130,50,' + (0.42 + Math.sin(t * 9) * 0.06).toFixed(2) + ')'); g.addColorStop(1, 'rgba(255,130,50,0)');
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(cx - 34 * k, by - 42 * k, 68 * k, 68 * k); ctx.restore();
+        W.flames(ctx, Math.round(cx / U) * U, Math.round(by / U) * U, t, U, Math.max(2, Math.round(3 * k)), Math.round(6 * k));
+        for (let i = 0; i < 3; i++) { const p = (t * 0.9 + i / 3) % 1; ctx.fillStyle = 'rgba(255,210,90,' + (1 - p).toFixed(2) + ')'; ctx.fillRect(Math.round((cx + Math.sin(t * 3 + i * 4) * 6 * k) / U) * U, Math.round((by - 10 * k - p * 26 * k) / U) * U, U, U); }
     }
     function smoke(ctx, x, y, t, seed) {   // fumaça em pixel: quadradinhos que sobem, crescem e somem
         for (let i = 0; i < 5; i++) {
@@ -102,6 +110,11 @@
     /* ---------- pets e montarias (petart.js): mesmo desenho e animação, convertidos em pixel a cada pose ---------- */
     const pcache = new Map();
     function pget(key, make) { let v = pcache.get(key); if (v) { pcache.delete(key); pcache.set(key, v); return v; } v = make(); pcache.set(key, v); if (pcache.size > 700) pcache.delete(pcache.keys().next().value); return v; }
+    function frontOf(back, full) {   // pixels que mudaram depois do cavaleiro
+        const w = full.width, h = full.height, a = back.getContext('2d').getImageData(0, 0, w, h).data, fg = full.getContext('2d'), im = fg.getImageData(0, 0, w, h), b = im.data; let any = false;
+        for (let i = 0; i < b.length; i += 4) { if (b[i + 3] && (b[i] !== a[i] || b[i + 1] !== a[i + 1] || b[i + 2] !== a[i + 2] || b[i + 3] !== a[i + 3])) any = true; else b[i + 3] = 0; }
+        if (!any) return null; const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').putImageData(im, 0, 0); return c;
+    }
     function wrapPets() {
         const PA = root.PetArt; if (!PA || PA._px) return; PA._px = true;
         const o0 = { pet: PA.pet, mount: PA.mount, petMount: PA.petMount, portrait: PA.portrait };
@@ -117,12 +130,20 @@
             if (!PX.on()) return fn.apply(this, arguments);
             o = o || {}; const sc = o.scale || 1, W = 260 * sc, H = 240 * sc, fx = W / 2, fy = H - 30 * sc; let seat = null, ret;
             const key = (fn === o0.mount ? 'm|' : 'pm|') + id + '|' + qk(o);
+            // duas camadas: o que a montaria desenha ANTES do cavaleiro (atrás dele) e o que desenha DEPOIS (na frente: cabeça e pescoço quando ela vem para a tela)
             let cv = pcache.get(key);
-            if (!cv) { cv = pixelize(W, H, (g) => { ret = fn(g, id, fx, fy, q(o), (s) => { seat = { x: s.x - fx, y: s.y - fy }; }); }); cv._seat = seat; pget(key, () => cv); }
+            if (!cv) {
+                let snap = null;   // foto da tela no instante em que a montaria chama o cavaleiro
+                const full = pixelize(W, H, (g) => { ret = fn(g, id, fx, fy, q(o), (s) => { seat = { x: s.x - fx, y: s.y - fy }; if (!snap) { snap = document.createElement('canvas'); snap.width = g.canvas.width; snap.height = g.canvas.height; snap.getContext('2d').drawImage(g.canvas, 0, 0); } }); });
+                const back = snap ? pixelize(W, H, (g) => { g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(snap, 0, 0); }) : full;
+                cv = back; cv._front = seat ? frontOf(back, full) : null; cv._seat = seat; if (!seat) { cv = full; cv._seat = null; }
+                pget(key, () => cv);
+            }
             blit(ctx, cv, x - fx, y - fy);
             const st = cv._seat ? { x: x + cv._seat.x, y: y + cv._seat.y } : { x, y: y - 24 };
             if (rider) rider(st);
-            return ret === undefined ? st : ret;
+            if (cv._front) blit(ctx, cv._front, x - fx, y - fy);
+            return st;
         };
         PA.mount = mountLike(o0.mount); PA.petMount = mountLike(o0.petMount);
         PA.portrait = function (id, kind, size, stage) {

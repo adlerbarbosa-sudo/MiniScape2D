@@ -210,7 +210,25 @@ function layoutMigrate() {
     const a = at(830, 560), b = at(920, 560); if (!a || !b) return 0;
     a.x = 965; a.y = 530; b.x = 1045; b.y = 530; return 2;
 }
-try { const n = layoutMigrate(); if (n) { db.mapVersion = Math.max(Date.now(), (db.mapVersion || 0) + 1); worldStr = JSON.stringify(db.worldData); markDirty(); console.log('[layout] ' + n + ' banco(s) de Pedralta movidos para o canto da praça.'); } } catch (e) { console.error('[layout] falha:', e.message); }
+/* kit da ferraria: fornalha e bigorna soltas perto de uma ferraria vão para a frente da forja dela (a forja vira a fornalha, a bigorna do desenho vira a bigorna).
+   Só as que ainda estão na posição original do mapa; o que o admin mexeu à mão fica como está. */
+const SMITH_KIT = { lumbridge: [[1400, 320], [['furnace', 1700, 380], ['anvil', 1700, 490]]], mina: [[260, 220], [['furnace', 600, 260], ['anvil', 690, 300]]], vila_real: [[1160, 821], [['anvil', 1426, 940]]], pedralta: [[240, 311], [['furnace', 420, 560]]] };
+function smithKitMigrate() {
+    let n = 0; if (!db.worldData) return 0;
+    for (const mk of Object.keys(SMITH_KIT)) {
+        const m = hasOwn(db.worldData, mk) ? db.worldData[mk] : null; if (!m || !Array.isArray(m.entities)) continue;
+        const [sp, list] = SMITH_KIT[mk], sm = m.entities.find((o) => o && o.type === 'house' && o.style === 'smithy' && o.x === sp[0] && o.y === sp[1]); if (!sm) continue;
+        const k = (sm.w || 138) / 138, bot = sm.y + (sm.h || 108);
+        for (const [t, x, y] of list) {
+            const e = m.entities.find((o) => o && o.type === t && o.x === x && o.y === y); if (!e) continue;
+            if (t === 'furnace') { e.h = 40; e.x = Math.round(sm.x + 35 * k - (e.w || 48) / 2); e.y = Math.round(bot + 16 - e.h); }   // mais baixa: o centro fica onde o jogador alcança pela frente
+            else { e.x = Math.round(sm.x + 62 * k - (e.w || 46) / 2); e.y = Math.round(bot + 10 - (e.h || 39)); }
+            n++;
+        }
+    }
+    return n;
+}
+try { const n = layoutMigrate() + smithKitMigrate(); if (n) { db.mapVersion = Math.max(Date.now(), (db.mapVersion || 0) + 1); worldStr = JSON.stringify(db.worldData); markDirty(); console.log('[layout] ' + n + ' objeto(s) movidos (bancos de Pedralta / kit da ferraria).'); } } catch (e) { console.error('[layout] falha:', e.message); }
 
 /* grava de forma atômica (arquivo temporário + fsync + rename + fsync da pasta) e mantém cópias: .bak (a cada gravação se o banco é pequeno; no máx. 1 por minuto se é grande) e snapshots de hora em hora (últimos 12) */
 function flushDB(fast) {

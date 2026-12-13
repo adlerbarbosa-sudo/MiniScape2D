@@ -531,6 +531,7 @@
                 // coxas e botas ao lado da sela
                 const look = extra.look || (Art.defaultLook ? Art.defaultLook() : null), pc = (look && look.pants) || '#4a3a2a';
                 const v = info && info.view || st.view, fl = info && info.flip || st.face, hipY = seat.y + 0.5, d = fly ? 0 : 0;
+                if (window.PX && PX.on && PX.on() && PX.riderLegs) { PX.riderLegs(ctx, seat.x, hipY, v, fl, pc); return; }   // pernas em pixel (pixelhook.js)
                 ctx.save(); ctx.lineCap = 'round';
                 if (v === 'side') { const lx = seat.x + fl * 1.5; ctx.strokeStyle = '#1b1109'; ctx.lineWidth = 6.4; ctx.beginPath(); ctx.moveTo(lx, hipY); ctx.lineTo(lx + fl * 2.2, hipY + 8); ctx.stroke(); ctx.strokeStyle = pc; ctx.lineWidth = 4.6; ctx.stroke(); ctx.strokeStyle = '#2a1c12'; ctx.lineWidth = 4.2; ctx.beginPath(); ctx.moveTo(lx + fl * 2.2, hipY + 8); ctx.lineTo(lx + fl * 2.6, hipY + 11.4); ctx.stroke(); }
                 else { for (const s of [-1, 1]) { const lx = seat.x + s * 4.4; ctx.strokeStyle = '#1b1109'; ctx.lineWidth = 5.6; ctx.beginPath(); ctx.moveTo(lx - s * 1.6, hipY - 1); ctx.lineTo(lx + s * 3.4, hipY + 6.4); ctx.stroke(); ctx.strokeStyle = pc; ctx.lineWidth = 3.8; ctx.stroke(); ctx.strokeStyle = '#2a1c12'; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(lx + s * 3.4, hipY + 6.4); ctx.lineTo(lx + s * 3.8, hipY + 9.4); ctx.stroke(); } }
