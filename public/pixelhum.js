@@ -45,7 +45,7 @@
 |sSSSSSSs|
 |sSSSSSSs|
 |sSSSSeSs|
-|sSSSSiSSs|
+|sSSSSiSs|
 |.sSSSSkk|
 |..ksssk.|`);
     /* ================= TRONCO / MEMBROS ================= */
@@ -290,9 +290,9 @@
 |..nMMmmn..|
 |.nMMmmmmn.|
 |.nmmmmmmmn|
-|.Nnnnnnnn.|
-|.nmmn.....|
-|.nmn......|`), b: M(`
+|.Nnnnnnnnn|
+|.nn.....n.|
+|.n........|`), b: M(`
 |...nmmn...|
 |..nMMmmn..|
 |.nMMmmmmn.|
@@ -316,9 +316,9 @@
 |.nMMmmmmn.|
 |.nmmmmmmmn|
 |.NnnnnnnnN|
-|.nmmmmmmmn|
+|.nmmmmmMMn|
 |.nmmmmzzzn|
-|.nmmmmmmmn|
+|.nmmmmmnMn|
 |..nmmmmnn.|`), b: M(`
 |...nmmn...|
 |..nMMmmn..|
@@ -584,7 +584,12 @@
             if (o.prop) prop(B, o.prop, hxp, hyp - 1, 'side');
             if (o.armor) { B.map(PAULD_L, x + 3, y + 8, P); }
             if (o.brute) B.map(FUR_PAD, x + 2, y + 7, PF);
-            B.line(x + 4, y + 9, hxp, hyp - 1, P.C); B.line(x + 5, y + 9, hxp + 1, hyp - 1, P.c); B.set(hxp, hyp, P.s); B.set(hxp + 1, hyp, P.k);
+            if (wk || o.prop) { B.line(x + 3, y + 9, hxp - 1, hyp - 1, P.A); B.line(x + 4, y + 9, hxp, hyp - 1, P.C); B.line(x + 5, y + 9, hxp + 1, hyp - 1, P.a); B.set(hxp, hyp, P.s); B.set(hxp + 1, hyp, P.k); }
+            else {   // braço solto ao lado do corpo: manga com borda escura (não some no tronco) e a mão na altura do quadril, balançando com o passo
+                const hx2 = x + 3 + swing;
+                for (let j = 0; j < 5; j++) { const ax = Math.round(x + 3 + (hx2 - x - 3) * j / 5); B.set(ax - 1, y + 9 + j, P.A); B.set(ax, y + 9 + j, j < 2 ? P.C : P.c); B.set(ax + 1, y + 9 + j, P.a); }
+                B.set(hx2, y + 14, P.s); B.set(hx2 + 1, y + 14, P.k); B.set(hx2, y + 15, P.k);
+            }
         } else {
             const back = view === 'back';
             const lUp = f === 1 ? 1 : 0, rUp = f === 3 ? 1 : 0;
