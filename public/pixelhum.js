@@ -45,7 +45,7 @@
 |sSSSSSSs|
 |sSSSSSSs|
 |sSSSSeSs|
-|sSSSSiSSs|
+|sSSSSiSs|
 |.sSSSSkk|
 |..ksssk.|`);
     /* ================= TRONCO / MEMBROS ================= */
