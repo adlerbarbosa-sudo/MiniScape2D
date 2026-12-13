@@ -179,9 +179,13 @@
             info.noForms = !!drew;
         }
         if (kind === 'under') { if (!Mi.forms) { ctx.save(); ctx.translate(x, y); ctx.scale(fl * sc, sc); try { Mi.under(ctx, view, equip, info, now); } catch (e) { } ctx.restore(); } return; }
-        // brilho, runas e partículas continuam suaves (luz)
-        ctx.save(); ctx.translate(x, y); ctx.scale(fl * sc, sc);
-        try { Mi.overlay(ctx, view, equip, info, now); } catch (e) { }
+        // brilho, halo, runas e partículas: também em meia resolução, com a transparência em degraus (aura em "camadas" de pixel), somados por cima como luz
+        const g = _mfx.g; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, _MFX.w / 2, _MFX.h / 2);
+        g.setTransform(fl * 0.5, 0, 0, 0.5, _MFX.ox / 2, _MFX.oy / 2);
+        try { Mi.overlay(g, view, equip, info, now); } catch (e) { }
+        _mfxLight(g);
+        ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc); ctx.imageSmoothingEnabled = false; ctx.globalCompositeOperation = 'lighter';
+        ctx.drawImage(_mfx.cv, -_MFX.ox, -_MFX.oy, _MFX.w, _MFX.h);
         ctx.restore();
     }
     // limpeza: o que é sólido (alfa alto) vira pixel cheio com cor em degraus e contorno escuro; brilhos suaves (alfa baixo) ficam como estão
@@ -195,6 +199,11 @@
             const j = y * W + x; if (solid[j]) continue;
             if ((x > 0 && solid[j - 1]) || (x < W - 1 && solid[j + 1]) || (y > 0 && solid[j - W]) || (y < H - 1 && solid[j + W])) { const i = j * 4; d[i] = 27; d[i + 1] = 17; d[i + 2] = 9; d[i + 3] = Math.max(d[i + 3], 200); }
         }
+        g.putImageData(im, 0, 0);
+    }
+    function _mfxLight(g) {
+        const W = _MFX.w / 2, H = _MFX.h / 2, im = g.getImageData(0, 0, W, H), d = im.data;
+        for (let i = 3; i < d.length; i += 4) { const a = d[i]; d[i] = a < 20 ? 0 : a < 70 ? 56 : a < 130 ? 110 : a < 190 ? 170 : 235; }
         g.putImageData(im, 0, 0);
     }
     const _MFX = { w: 176, h: 136, ox: 88, oy: 112 };   // unidades do mundo; pés em (ox, oy)

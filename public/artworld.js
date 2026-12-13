@@ -146,7 +146,7 @@
         shadowBase(g, 8, 177, 138, 6);
         bricks(g, 20, 96, 110, 78, '#cfc6b0', 14, 8); [[20, 96], [124, 96]].forEach(([x, y]) => { bricks(g, x - 2, y, 12, 78, '#b9b09a', 8, 8); });
         tilesRoof(g, (g) => { g.moveTo(10, 100); g.lineTo(38, 74); g.lineTo(112, 74); g.lineTo(140, 100); g.closePath(); }, [10, 74, 130, 28], '#4a5f8a', 6, 10);
-        [[30, 110], [92, 110]].forEach(([x, y]) => win(g, x, y, 14, 30, { arch: true, color: 'rgba(90,60,180,0.55)' }));
+        [[33, 110], [103, 110]].forEach(([x, y]) => win(g, x, y, 14, 30, { arch: true, color: 'rgba(90,60,180,0.55)' }));   // simétricas em relação à porta (centro 75)
         // torre
         bricks(g, 52, 24, 46, 74, '#d8cfb8', 12, 7); g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(52, 24, 8, 74);
         g.fillStyle = '#12100e'; g.beginPath(); g.moveTo(64, 62); g.lineTo(64, 46); g.arc(75, 46, 11, PI, 0); g.lineTo(86, 62); g.closePath(); g.fill(); g.strokeStyle = OUT; g.lineWidth = 2; g.stroke();
