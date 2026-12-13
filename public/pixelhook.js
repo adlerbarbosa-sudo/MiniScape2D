@@ -8,20 +8,57 @@
     const Art = root.Art, PX = root.PX; if (!Art || !PX || !PX.Hum || !PX.Mob) return;
     const U = 2, PI = Math.PI, TAU = PI * 2, sin = Math.sin, abs = Math.abs;
     const orig = { drawCreature: Art.drawCreature, drawPlayer: Art.drawPlayer, drawLook: Art.drawLook };
-    let enabled = true; try { const v = localStorage.getItem('ms_pixel'); if (v === '0') enabled = false; } catch (e) { }
-    PX.on = () => enabled;
-    PX.set = (v) => { enabled = !!v; try { localStorage.setItem('ms_pixel', v ? '1' : '0'); } catch (e) { } };
+    // liga/desliga GERAL, só o admin muda (Dev > Eventos > Pixel art); vale para todos os jogadores na hora
+    let force = null;   // só para testes locais (PX.set)
+    PX.on = () => force !== null ? force : !(root.EventToggles && root.EventToggles.pixel === false);
+    PX.set = (v) => { force = v == null ? null : !!v; };
+    let enabled = true;
     const shadowsOn = () => !(root.Quality && root.Quality.level === 0);
     const walkFrame = (mv, ph) => mv > 0.35 ? (Math.floor(ph * 2 / PI) & 3) : 0;
 
+    let DIE = null;   // morte: { p: 0..1 } enquanto o Fx desenha o "fantasma" do monstro abatido
     function blit(ctx, r, x, y, scale, flip, hurt) {
+        if (DIE) return blitDie(ctx, r, x, y, scale, flip);
         const s = U * scale, w = r.cv.width * s, h = r.cv.height * s;
         const pre = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
-        ctx.save(); ctx.translate(Math.round(x), Math.round(y)); if (flip) ctx.scale(-1, 1); if (PX.tiltK) ctx.scale(1, PX.tiltK);
+        ctx.save(); ctx.translate(Math.round(x), Math.round(y)); if (flip) ctx.scale(-1, 1);
         if (r.alpha < 1) ctx.globalAlpha *= r.alpha;
         ctx.drawImage(r.cv, -r.fx * s, -r.fy * s, w, h);
         if (hurt > 0.25) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(0.7, hurt * 0.7); ctx.drawImage(r.cv, -r.fx * s, -r.fy * s, w, h); }
         ctx.restore(); ctx.imageSmoothingEnabled = pre;
+    }
+
+    /* morte: clarão, tomba de lado (90°, continua nítido), pisca e vira poeira de pixels */
+    function blitDie(ctx, r, x, y, scale, flip) {
+        const p = DIE.p, s = U * scale, w = r.cv.width * s, h = r.cv.height * s;
+        const pre = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+        ctx.save(); ctx.translate(Math.round(x), Math.round(y)); if (flip) ctx.scale(-1, 1);
+        if (p > 0.12) { if (r.cv.width > r.cv.height) { ctx.translate(0, -r.fy * s * 0.62); ctx.scale(1, -1); } else { ctx.rotate(-PI / 2); ctx.translate(-r.fy * s * 0.15, 0); } }   // bicho de 4 patas: patas para cima; bípede: tomba para trás
+        const blink = p > 0.45 && (Math.floor(p * 40) & 1);
+        ctx.globalAlpha *= p < 0.45 ? 1 : Math.max(0, 1 - (p - 0.45) / 0.55);
+        if (!blink) ctx.drawImage(r.cv, -r.fx * s, -r.fy * s, w, h);
+        if (p < 0.18) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.8; ctx.drawImage(r.cv, -r.fx * s, -r.fy * s, w, h); }
+        ctx.restore();
+        if (p > 0.4) {   // poeira
+            const n = 10, rise = (p - 0.4) * 30; ctx.save(); ctx.globalAlpha = Math.max(0, 1 - (p - 0.4) / 0.6);
+            for (let i = 0; i < n; i++) { const a = i * 2.39, rr = (w * 0.25) * ((i % 3) + 1) / 3; ctx.fillStyle = i & 1 ? '#e8e0d0' : '#a89c8c'; ctx.fillRect(Math.round(x + Math.cos(a) * rr), Math.round(y - h * 0.15 - rise * (0.5 + (i % 4) * 0.25) + Math.sin(a) * 3), U * scale, U * scale); }
+            ctx.restore();
+        }
+        ctx.imageSmoothingEnabled = pre;
+    }
+    if (root.Fx && root.Fx.drawGhosts) {
+        const og = root.Fx.drawGhosts;
+        root.Fx.drawGhosts = function (ctx, drawFn) {
+            if (!PX.on()) return og.apply(this, arguments);
+            // mesmo ciclo de vida do original (26 quadros), mas com a animação de morte em pixel
+            return og.call(this, ctx, (c, o) => {
+                const now = performance.now(); if (!o._pxDie) o._pxDie = now; const p = Math.min(1, (now - o._pxDie) / 433);
+                const cx = o.x + (o.w || 30) / 2, fy = o.y + (o.h || 30), ga = c.globalAlpha, gc = c.globalCompositeOperation;
+                c.save(); c.translate(cx, fy); c.scale(1 / (1 + p * 0.25), 1 / Math.max(0.3, 1 - p * 0.55)); c.translate(-cx, -fy); if (root.Tilt && root.Tilt.on()) root.Tilt.at(c, fy);   // desfaz o achatamento do efeito antigo
+                c.globalAlpha = gc === 'lighter' ? 0 : 1; DIE = { p };
+                try { drawFn(c, o); } finally { DIE = null; c.restore(); c.globalAlpha = ga; }
+            });
+        };
     }
 
     /* ---------------- criaturas e NPCs ---------------- */
@@ -34,7 +71,7 @@
         };
     }
     Art.drawCreature = function (ctx, o, def, tx, ty) {
-        if (!enabled) return orig.drawCreature.apply(this, arguments);
+        if (!PX.on()) return orig.drawCreature.apply(this, arguments);
         const sp = Art.speciesOf(o.dbKey || '', def), look = Art.NPCLOOK[sp];
         if (!look && !PX.Mob.has(sp)) return orig.drawCreature.apply(this, arguments);
         const a = Art.stepState(o, tx, ty), now = performance.now() / 1000;
@@ -54,7 +91,8 @@
         const r = PX.Mob.frame(sp, { view, frame: walkFrame(a.mv, a.ph), atk: Math.max(a.atk, a.wind * 0.3), c1: (def && def.c1) || '#8e44ad', c2: (def && def.c2) || '#f1c27d', t: now + a.seed });
         const s = ow / D.w, fly = (D.fly || 0) * s * (1 + sin(now * 2 + a.seed) * 0.12);
         if (shadowsOn()) { const sw = Math.max(8, r.cv.width * U * s * (r.scale || 1) * 0.3); ctx.fillStyle = 'rgba(0,0,0,0.26)'; ctx.beginPath(); ctx.ellipse(fx, fy - 1, D.hum ? 10 * s * (r.scale || 1) : sw, (D.hum ? 3 : 3.4) * s, 0, 0, TAU); ctx.fill(); }
-        blit(ctx, r, fx, fy - fly, s * (r.scale || 1), view === 'side' ? a.face < 0 : false, a.hurt);
+        const side = r.view === 'side', nudge = side && !D.hum ? Math.round(a.atk * 2) * U * s * (a.face < 0 ? -1 : 1) : 0;
+        blit(ctx, r, fx + nudge, fy - fly, s * (r.scale || 1), side ? a.face < 0 : false, a.hurt);
     };
 
     /* ---------------- jogador ---------------- */
@@ -91,7 +129,7 @@
         };
     }
     Art.drawPlayer = function (ctx, px, py, facing, anim, equip, name, isMain, extra) {
-        if (!enabled) return orig.drawPlayer.apply(this, arguments);
+        if (!PX.on()) return orig.drawPlayer.apply(this, arguments);
         extra = extra || {}; const key = name || '_'; const now = performance.now() / 1000;
         const st = Art.pstate(key);   // estado do desenho antigo (para outros módulos que leem pstate)
         const p = _pst[key] || (_pst[key] = { x: px, y: py, mv: 0, ph: 0, view: null, vc: 0, face: 1, fc: 0 });

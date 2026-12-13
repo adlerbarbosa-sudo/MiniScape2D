@@ -1,0 +1,73 @@
+/* ============================================================
+   MiniScape 2D - CÂMERA INCLINADA (2.5D, estilo Ragnarok/LoL)
+   O chão é desenhado plano num canvas à parte e projetado em perspectiva
+   (faixas horizontais, como o "modo 7"); casas, árvores, personagens e
+   monstros ficam EM PÉ (billboards) no ponto projetado dos pés, com a
+   escala da distância. Cliques são desprojetados de volta para o chão.
+   Configuração do jogador: Menu > Gráficos > Câmera (Plana / Inclinada).
+   ============================================================ */
+(function (root) {
+    'use strict';
+    const DEG = Math.PI / 180;
+    let mode = 'flat'; try { const v = localStorage.getItem('ms_cam'); if (v === 'tilt' || v === 'flat') mode = v; } catch (e) { }
+    const S = { th: 30 * DEG, d: 1, cx: 0, cy: 0, LW: 0, LH: 0, off: { x: 0, y: 0 }, sx: 1, sy: 1, Ytop: 0, Ybot: 0, Xh: 0, G: null, g: null };
+    const T = {
+        on: () => mode === 'tilt' && !(root.Fendas && root.Fendas.active && root.Fendas.active() && false),
+        mode: () => mode,
+        set(m) { mode = m === 'tilt' ? 'tilt' : 'flat'; try { localStorage.setItem('ms_cam', mode); } catch (e) { } },
+        /* prepara o quadro: guarda câmera e devolve a área do mundo visível (para o corte por visão) */
+        frame(ctx, canvas, off, LW, LH, VW) {
+            S.LW = LW; S.LH = LH; S.off = off; S.cx = LW / 2; S.cy = LH * 0.56; S.d = LH * 1.35; S.sx = canvas.width / LW; S.sy = canvas.height / LH;
+            const c = Math.cos(S.th), s = Math.sin(S.th);
+            S.Ytop = this.rowY(0); S.Ybot = this.rowY(LH);
+            const ftop = S.d / (S.d - S.Ytop * s); S.Xh = (LW / 2) / ftop + 8;
+            VW.x = S.cx - S.Xh - off.x; VW.w = S.Xh * 2; VW.y = S.cy + S.Ytop - off.y; VW.h = S.Ybot - S.Ytop;
+            return VW;
+        },
+        rowY(sy) { const v = sy - S.cy, c = Math.cos(S.th), s = Math.sin(S.th); return v * S.d / (S.d * c + v * s); },
+        /* mundo -> tela (CSS px) */
+        proj(wx, wy) {
+            const X = wx + S.off.x - S.cx, Y = wy + S.off.y - S.cy, s = Math.sin(S.th), c = Math.cos(S.th);
+            const f = S.d / (S.d - Y * s); return { x: S.cx + X * f, y: S.cy + Y * c * f, f };
+        },
+        /* tela (CSS px, já sem o deslocamento da câmera) -> mundo */
+        unproj(sx, sy) {
+            const Y = this.rowY(sy), f = S.d / (S.d - Y * Math.sin(S.th)), X = (sx - S.cx) / f;
+            return { x: X + S.cx - S.off.x, y: Y + S.cy - S.off.y };
+        },
+        /* chão: draw(g) desenha o chão em coordenadas do mundo; aqui vira perspectiva */
+        ground(ctx, draw) {
+            const w = Math.ceil(S.Xh * 2), h = Math.ceil(S.Ybot - S.Ytop) + 2;
+            if (!S.G || S.G.width !== w || S.G.height !== h) { S.G = document.createElement('canvas'); S.G.width = w; S.G.height = h; S.g = S.G.getContext('2d'); }
+            const g = S.g; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
+            g.setTransform(1, 0, 0, 1, S.Xh - S.cx + S.off.x, -S.Ytop - S.cy + S.off.y);
+            try { draw(g); } catch (e) { console.error('[tilt] chão', e); }
+            const c = Math.cos(S.th), s = Math.sin(S.th), step = 2;
+            ctx.save(); ctx.setTransform(S.sx, 0, 0, S.sy, 0, 0); ctx.imageSmoothingEnabled = true;
+            for (let sy = 0; sy < S.LH; sy += step) {
+                const Y = this.rowY(sy + step / 2), f = S.d / (S.d - Y * s);
+                const srow = Y - S.Ytop, sw = S.LW / f, sx = S.Xh - S.cx / f, sh = Math.max(1, step / (c * f));
+                if (srow < 0 || srow >= h) continue;
+                ctx.drawImage(S.G, sx, srow - sh / 2, sw, sh, 0, sy, S.LW, step + 0.6);
+            }
+            ctx.restore();
+        },
+        /* põe o ctx para desenhar algo EM PÉ cujos pés estão na linha y do mundo */
+        at(ctx, footY) {
+            const p = this.proj(S.cx - S.off.x, footY), f = p.f;
+            ctx.setTransform(S.sx * f, 0, 0, S.sy * f, S.sx * (S.cx + (S.off.x - S.cx) * f), S.sy * (p.y - footY * f));
+        },
+        S
+    };
+    root.Tilt = T;
+
+    /* opção no painel de Gráficos (Menu > Gráficos) */
+    function addOption() {
+        const p = document.getElementById('qual-panel'); if (!p) return setTimeout(addOption, 1500); if (document.getElementById('cam-sel')) return;
+        const row = document.createElement('label'); row.className = 'aud-row';
+        row.innerHTML = '<span>Câmera</span><select id="cam-sel" style="flex:1"><option value="flat">Plana (2D)</option><option value="tilt">Inclinada 30°</option></select>';
+        const hint = p.querySelector('div'); p.insertBefore(row, hint || null);
+        const sel = row.querySelector('select'); sel.value = mode; sel.addEventListener('change', (e) => T.set(e.target.value));
+    }
+    if (typeof document !== 'undefined') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(addOption, 1500)); else setTimeout(addOption, 1500); }
+})(typeof window !== 'undefined' ? window : globalThis);

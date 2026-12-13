@@ -86,7 +86,7 @@ function emptyDB() {
         users: Object.create(null), worldData: null, itemDB: null, npcDB: null,
         chat: [{ sender: 'Sistema', msg: 'O reino está aberto. Boa aventura!', color: '#2ecc71' }], chatVer: 1,
         mapVersion: Date.now(), sessions: Object.create(null),
-        mobDeaths: Object.create(null), specialQuests: Object.create(null), specialClaims: Object.create(null), specialProg: Object.create(null), engage: createEngageSrv.cleanDB(null), toggles: { fenda: false, especiais: true }
+        mobDeaths: Object.create(null), specialQuests: Object.create(null), specialClaims: Object.create(null), specialProg: Object.create(null), engage: createEngageSrv.cleanDB(null), toggles: { fenda: false, especiais: true, pixel: true }
     };
 }
 function normalizeDB(d) {
@@ -120,7 +120,7 @@ function normalizeDB(d) {
     if (d.specialQuests && typeof d.specialQuests === 'object') for (const id of Object.keys(d.specialQuests)) { const q = cleanSQ(d.specialQuests[id], id); if (q) out.specialQuests[id] = q; }
     if (d.specialClaims && typeof d.specialClaims === 'object') for (const id of Object.keys(d.specialClaims)) { const c = d.specialClaims[id]; if (out.specialQuests[id] && c && typeof c === 'object' && !Array.isArray(c)) { const o = Object.create(null); for (const u of Object.keys(c)) if (Number.isFinite(c[u])) o[u] = c[u]; out.specialClaims[id] = o; } }
     if (d.specialProg && typeof d.specialProg === 'object') for (const id of Object.keys(d.specialProg)) { const c = d.specialProg[id]; if (out.specialQuests[id] && c && typeof c === 'object' && !Array.isArray(c)) { const o = Object.create(null); for (const u of Object.keys(c)) if (Number.isFinite(c[u]) && c[u] >= 0) o[u] = Math.min(1e6, Math.floor(c[u])); out.specialProg[id] = o; } }
-    out.toggles = { fenda: !!(d.toggles && d.toggles.fenda === true), especiais: !(d.toggles && d.toggles.especiais === false) };   // eventos ligados/desligados pelo admin (painel Dev > Eventos)
+    out.toggles = { fenda: !!(d.toggles && d.toggles.fenda === true), especiais: !(d.toggles && d.toggles.especiais === false), pixel: !(d.toggles && d.toggles.pixel === false) };   // eventos ligados/desligados pelo admin (painel Dev > Eventos)
     out.guilds = Object.create(null);   // guildas (social.js): só nome, líder, membros e XP
     if (d.guilds && typeof d.guilds === 'object') for (const id of Object.keys(d.guilds).slice(0, 2000)) { const g = d.guilds[id]; if (!g || typeof g !== 'object' || typeof g.name !== 'string' || !Array.isArray(g.members)) continue; const ms = g.members.filter((m) => typeof m === 'string' && hasOwn(out.users, m)).slice(0, 20); if (!ms.length) continue; out.guilds[String(id).slice(0, 40)] = { name: g.name.slice(0, 16), leader: ms.includes(g.leader) ? g.leader : ms[0], members: ms, xp: Math.max(0, Math.min(2e9, Math.floor(Number(g.xp) || 0))), t: Number(g.t) || 0 }; }
     out.engage = createEngageSrv.cleanDB(d.engage);   // estado de engajamento por conta (diária, missões, Códice, placar)
@@ -974,8 +974,8 @@ app.get('/api/specialquest/list', auth, userLimit('sqlist', 60, 60000), (req, re
 app.post('/api/specialquest/claim', auth, userLimit('sqclaim', 20, 60000), (req, res) => { if (db.toggles && db.toggles.especiais === false) return res.json({ ok: false, error: 'Evento desativado.' }); const r = sq.claim(req.user, req.body, SEC_IP(req)); if (r && r.ok) persistNow(); res.json(r); });
 app.get('/api/admin/events', auth, adminOnly, userLimit('evadm', 60, 60000), (req, res) => res.json({ ok: true, toggles: db.toggles }));
 app.post('/api/admin/events', auth, adminOnly, userLimit('evadm', 60, 60000), (req, res) => {
-    const b = req.body || {}; if (b.k !== 'fenda' && b.k !== 'especiais') return res.json({ ok: false, error: 'Evento desconhecido.' });
-    db.toggles = db.toggles || { fenda: false, especiais: true }; db.toggles[b.k] = b.on === true; sec.slog('EVENT', req.user, SEC_IP(req), b.k + ' = ' + db.toggles[b.k]); persistNow(); res.json({ ok: true, toggles: db.toggles });
+    const b = req.body || {}; if (b.k !== 'fenda' && b.k !== 'especiais' && b.k !== 'pixel') return res.json({ ok: false, error: 'Evento desconhecido.' });
+    db.toggles = db.toggles || { fenda: false, especiais: true, pixel: true }; db.toggles[b.k] = b.on === true; sec.slog('EVENT', req.user, SEC_IP(req), b.k + ' = ' + db.toggles[b.k]); persistNow(); res.json({ ok: true, toggles: db.toggles });
 });
 app.get('/api/admin/specialquest', auth, adminOnly, userLimit('sqadm', 60, 60000), (req, res) => res.json({ ok: true, quests: sq.adminList(req.user) }));
 app.post('/api/admin/specialquest', auth, adminOnly, userLimit('sqadm', 60, 60000), (req, res) => res.json(sq.adminAct(req.user, req.body, SEC_IP(req))));

@@ -406,13 +406,13 @@
     const VIEWS = { side: 1, front: 1, back: 1 };
     function frame(sp, st) {
         const D = SP[sp]; if (!D) return null;
-        const view = VIEWS[st.view] ? st.view : 'side';
+        const view = D.sideOnly ? 'side' : VIEWS[st.view] ? st.view : 'side';
         const q = { view, frame: st.frame | 0, atk: Math.round((st.atk || 0) * 5) / 5, c1: st.c1, c2: st.c2, t: st.t };
-        if (D.hum) { const cv = D.draw(q); return { cv, fx: PX.Hum.FX, fy: PX.Hum.FY, scale: (D.big || 1), alpha: 1 }; }
+        if (D.hum) { const cv = D.draw(q); return { cv, fx: PX.Hum.FX, fy: PX.Hum.FY, scale: (D.big || 1), alpha: 1, view }; }
         const fl = sp === 'bat' ? Math.floor((st.t || 0) * 10) % 3 : (sp === 'whelp' || sp === 'dragon') ? Math.floor((st.t || 0) * 5) % 4 : 0;
         const key = 'm|' + sp + '|' + view + '|' + q.frame + '|' + q.atk + '|' + q.c1 + '|' + q.c2 + '|' + fl;
         const cv = PX.cached(key, () => { const B = new PX.Buf(D.cw, D.ch); D.draw(B, PX.pal({}), q); B.outline(); return B.canvas(); });
-        return { cv, fx: D.fx, fy: D.fy, scale: 1, alpha: D.alpha || 1 };
+        return { cv, fx: D.fx, fy: D.fy, scale: 1, alpha: D.alpha || 1, view };
     }
     PX.Mob = { SP, frame, has: sp => !!SP[sp] };
 })(typeof window !== 'undefined' ? window : globalThis);

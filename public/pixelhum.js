@@ -1,58 +1,91 @@
 /* ============================================================
    MiniScape 2D - PIXEL ART: humanoides (jogador e NPCs)
    Quadro 44x52 px; pés em (FX,FY). Vistas: front / back / side (olhando p/ direita).
+   Proporção ~1:3 (cabeça 8x8, tronco 8x7, pernas 7, botas 2).
    Quadros de andar: 0 parado, 1 passo, 2 parado, 3 outro passo. atk 0..1 = golpe.
    ============================================================ */
 (function (root) {
     'use strict';
     const PX = root.PX, M = PX.M;
     const W = 44, H = 52, FX = 22, FY = 47;
-    const X0 = 17, Y0 = 24;   // canto da cabeça (vista de frente)
+    const X0 = 18, Y0 = 23;   // canto da cabeça
     const sin = Math.sin, cos = Math.cos, PI = Math.PI;
 
-    /* ================= FRENTE ================= */
+    /* ================= CABEÇA ================= */
     const HEAD_F = M(`
-|..ssssss..|
-|.sSSSSSSs.|
-|sSSSSSSSsk|
-|sSSSSSSSsk|
-|sSeeSSeesk|
-|sSiwSSiwsk|
-|sSSSSSSSsk|
-|.sSSkkSsk.|
-|..kssssk..|`);
+|..ssss..|
+|.sSSSSs.|
+|sSSSSSsk|
+|sSSSSSsk|
+|sSeSSesk|
+|sSiSSisk|
+|.sSSkSk.|
+|..kssk..|`);
     const HEAD_FF = M(`
-|..ssssss..|
-|.sSSSSSSs.|
-|sSSSSSSSsk|
-|sSSSSSSSsk|
-|seeeSSeeek|
-|sSiwSSiwsk|
-|s1SSSSSS1k|
-|.sSSrrSsk.|
-|..kssssk..|`);
+|..ssss..|
+|.sSSSSs.|
+|sSSSSSsk|
+|sSSSSSsk|
+|seeSSeek|
+|sSiSSisk|
+|.1SrrS1.|
+|..kssk..|`);
+    const HEAD_B = M(`
+|..ssss..|
+|.sSSSSs.|
+|sSSSSSsk|
+|sSSSSSsk|
+|sSSSSSsk|
+|sSSSSSsk|
+|.sSSSsk.|
+|..kssk..|`);
+    const HEAD_S = M(`
+|..ssss..|
+|.sSSSSs.|
+|sSSSSSSs|
+|sSSSSSSs|
+|sSSSSeSs|
+|sSSSSiSSs|
+|.sSSSSkk|
+|..ksssk.|`);
+    /* ================= TRONCO / MEMBROS ================= */
     const TORSO_F = M(`
-|.aCCkkCca.|
-|aCCCccccca|
-|aCCcccccaa|
-|aCccccccaa|
-|acccccccaa|
-|vvvvyYvvvv|
-|qppppppppq|`);
+|.aCkkCa.|
+|aCCccccA|
+|aCcccccA|
+|aCcccaaA|
+|.aCccaa.|
+|.vvyYvv.|
+|.qppppq.|`);
     const TORSO_FF = M(`
-|.aCCkkCca.|
-|aCCCccccca|
-|aCCcccccaa|
-|.aCccccaa.|
-|.accccaaa.|
-|.vvvyYvvv.|
-|qppppppppq|`);
+|.aCkkCa.|
+|aCCccccA|
+|aCcccccA|
+|.aCccaA.|
+|.aCccaa.|
+|.vvyYvv.|
+|.qppppq.|`);
+    const TORSO_B = M(`
+|.aCCcca.|
+|aCCccacA|
+|aCcccacA|
+|aCcccacA|
+|.aCcaca.|
+|.vvvvvv.|
+|.qppppq.|`);
+    const TORSO_S = M(`
+|.Ckkc.|
+|aCCcca|
+|aCccca|
+|aCccca|
+|.Ccca.|
+|.vvYv.|
+|.ppqq.|`);
     const ARM_L = M(`
 |.C|
 |Cc|
 |Cc|
 |ac|
-|Ss|
 |Ss|
 |sk|`);
     const ARM_R = M(`
@@ -61,14 +94,17 @@
 |ca|
 |aA|
 |sk|
-|sk|
 |kK|`);
     const LEG_L = M(`
 |Ppq|
 |Ppq|
+|Ppq|
+|ppq|
 |ppq|
 |ppq|
 |pq.|`), LEG_R = M(`
+|ppq|
+|ppq|
 |ppq|
 |ppq|
 |ppq|
@@ -77,180 +113,128 @@
     const BOOT_F = M(`
 |lLlv|
 |vvvV|`);
-    const SKIRT_F = M(`
-|qppppppppq|
-|qPppppppqq|
-|qPpppppppq|
-|QqqqqqqqqQ|`);
-
-    /* ================= COSTAS ================= */
-    const HEAD_B = M(`
-|..ssssss..|
-|.sSSSSSSs.|
-|sSSSSSSSsk|
-|sSSSSSSSsk|
-|sSSSSSSSsk|
-|sSSSSSSSsk|
-|sSSSSSSSsk|
-|.sSSSSSsk.|
-|..kssssk..|`);
-    const TORSO_B = M(`
-|.aCCCCcca.|
-|aCCCccccca|
-|aCCcccacaa|
-|aCccccacaa|
-|acccccacaa|
-|vvvvvvvvvv|
-|qppppppppq|`);
-
-    /* ================= PERFIL (olhando para a direita) ================= */
-    const HEAD_S = M(`
-|..ssssss..|
-|.sSSSSSSs.|
-|sSSSSSSSSs|
-|sSSSSSSSSs|
-|sSSSSSSeSs|
-|sSSSSSSiSSs|
-|sSSSSSSSSs|
-|.kSSSSSkk.|
-|..kssssk..|`);
-    const TORSO_S = M(`
-|.aCkkC.|
-|aCCccca|
-|aCCccca|
-|aCcccca|
-|accccaa|
-|vvvvYvv|
-|qppppqq|`);
     const BOOT_S = M(`
 |vlLl.|
 |vvvvV|`);
 
-    /* ================= CABELO ================= */
-    // frente: 12 de largura, 1 px à esquerda da cabeça; DY = linhas acima da cabeça
+    /* ================= CABELO (frente: 10 de largura, começa 1 px à esquerda; DY linhas acima) ================= */
     const HAIR_F = [
         M(`
-|...gghhgg...|
-|..ghHHHHhg..|
-|.ghHHHhhhhg.|
-|.ghHhhhhhhg.|
-|.gh.hh.hh.g.|
-|.g........g.|`),
+|...ghhg...|
+|..gHHhhg..|
+|.gHHhhhhg.|
+|.ghhhhhhg.|
+|.gh.hh.hg.|
+|.g......g.|`),
         M(`
-|...ghhhhg...|
-|..gHHhhHHg..|
-|.gHHHghHHhg.|
-|.ghHhghhhhg.|
-|.ghhg..hhhg.|
-|.gh......hg.|
-|.g........g.|`),
+|...ghhg...|
+|..gHhgHg..|
+|.gHHhgHhg.|
+|.ghhg.hhg.|
+|.gh....hg.|
+|.g......g.|`),
         M(`
-|..H..H..h...|
-|..hg.HhghH..|
-|.ghhgHHhhhg.|
-|.ghHHHhhhhg.|
-|.ghHhhhhhhg.|
-|.gh.hh.hh.g.|
-|.g........g.|`),
+|..H..H.h..|
+|..hgHhghH.|
+|.gHHHhhhg.|
+|.gHhhhhhg.|
+|.ghhhhhhg.|
+|.gh.hh.hg.|
+|.g......g.|`),
         M(`
-|...ghhhhg...|
-|..ghHHHHhg..|
-|.ghHHHhhhhgg|
-|ghhHhhhhhhhg|
-|gh.hh.hh.hhg|
-|gh........hg|
-|.h........h.|
-|.g........g.|`),
+|...ghhg...|
+|..gHHhhg..|
+|.gHHhhhhg.|
+|ghhhhhhhhg|
+|gh.hh.hhhg|
+|gh......hg|
+|.h......h.|
+|.g......g.|`),
         M(`
-|...ghhhhg...|
-|..ghHHHHhg..|
-|.ghHHhhhhhg.|
-|ghhHhhhhhhhg|
-|gh.h....h.hg|
-|gh........hg|
-|gh........hg|
-|gh........hg|
-|gh........hg|
-|gh........hg|
-|gh........hg|
-|gh........hg|
-|.g........g.|`),
+|...ghhg...|
+|..gHHhhg..|
+|.gHHhhhhg.|
+|ghhhhhhhhg|
+|gh.h..h.hg|
+|gh......hg|
+|gh......hg|
+|gh......hg|
+|gh......hg|
+|gh......hg|
+|gh......hg|
+|gh......hg|
+|.g......g.|`),
         M(`
-|...ghhhhg...|
-|..ghHHHHhg..|
-|.ghHHhhhhhg.|
-|ghhHhhhhhhhg|
-|ghhhhhhhhhhg|
-|gh........hg|
-|gh........hg|
-|gh........hg|
-|gh........hg|
-|gh........hg|
-|gh........hg|
-|.g........g.|`),
+|...ghhg...|
+|..gHHhhg..|
+|.gHHhhhhg.|
+|ghhhhhhhhg|
+|ghhhhhhhhg|
+|gh......hg|
+|gh......hg|
+|gh......hg|
+|gh......hg|
+|gh......hg|
+|gh......hg|
+|.g......g.|`),
         M(`
-|...ghhhhg...|
-|..ghHHHHhg..|
-|.ghHHHhhhhg.|
-|.ghHhhhhhhg.|
-|.ghh.h..hhg.|
-|.g........g.|`),
+|...ghhg...|
+|..gHHhhg..|
+|.gHHhhhhg.|
+|.ghhhhhhg.|
+|.ghh.hhhg.|
+|.g......g.|`),
         M(`
-|....ghhg....|
-|...gHHhhg...|
-|...ghhhhg...|
-|..ghHHHHhg..|
-|.ghHHHhhhhg.|
-|.ghHhhhhhhg.|
-|.gh.hh.hh.g.|
-|.g........g.|`)
+|...ghhg...|
+|...gHhg...|
+|...ghhg...|
+|..gHHhhg..|
+|.gHHhhhhg.|
+|.ghhhhhhg.|
+|.gh.hh.hg.|
+|.g......g.|`)
     ];
-    const HAIR_F_DY = [1, 1, 2, 1, 1, 1, 1, 3];
-    // costas: base cobrindo a cabeça + extras por estilo
+    const HAIR_F_DY = [2, 2, 3, 2, 2, 2, 2, 4];
     const HAIR_B = M(`
-|...gghhgg...|
-|..ghHHHHhg..|
-|.ghHHHhhhhg.|
-|.ghHhhhhhhg.|
-|.ghhhhhhhhg.|
-|.ghhhhhhhhg.|
-|.ghhhhhhhhg.|
-|.gghhhhhhgg.|
-|..gghhhhgg..|`);
+|...ghhg...|
+|..gHHhhg..|
+|.gHHhhhhg.|
+|.ghhhhhhg.|
+|.ghhhhhhg.|
+|.ghhhhhhg.|
+|.ghhhhhhg.|
+|..gghhgg..|`);
     const HAIR_B_LONG = M(`
-|.ghhhhhhhhg.|
-|.ghhhhhhhhg.|
-|.ghhhhhhhhg.|
-|.ghhhhhhhhg.|
-|.ghhghhghhg.|
-|..gg.gg.gg..|`);
+|.ghhhhhhg.|
+|.ghhhhhhg.|
+|.ghhhhhhg.|
+|.ghhhhhhg.|
+|.ghhghhhg.|
+|..gg.gg.g.|`);
     const TAIL_B = M(`
-|.gHg.|
-|.ghg.|
-|.ghg.|
-|.ghg.|
-|..g..|`);
+|gHg|
+|ghg|
+|ghg|
+|ghg|
+|.g.|`);
     const BUN = M(`
-|.ghhg.|
-|gHHhhg|
-|ghhhhg|
-|.gggg.|`);
-    const SPIKES = M(`
-|..H..H..h...|
-|..hg.HhghH..|`);
-    // perfil: 11 de largura, 1 px à esquerda da cabeça
+|.ghg.|
+|gHhhg|
+|ghhhg|
+|.ggg.|`);
+    const SPIKES_B = M(`
+|..H..H.h..|
+|..hgHhghH.|`);
     const HAIR_S = M(`
-|...gghhhg...|
-|..ghHHHHhg..|
-|.ghHHHhhhhg.|
-|.ghhhhhhhhhg|
-|.ghhhhhhhhg.|
-|.ghhhhh.....|
-|.ghhh.......|
-|.ghh........|
-|..g.........|`);
+|...gghhg..|
+|..ghHHHhg.|
+|.ghHHhhhhg|
+|.ghhhhhhhg|
+|.ghhhhh...|
+|.ghhh.....|
+|.ghh......|
+|..g.......|`);
     const HAIR_S_LONG = M(`
-|.ghhh|
 |.ghhh|
 |.ghhh|
 |.ghhg|
@@ -265,158 +249,172 @@
 |gh.|
 |.g.|`);
     const BEARD_F = M(`
-|.g......g.|
-|.gh.kk.hg.|
-|.ghhhhhhg.|
-|..ghhhhg..|
-|...ghhg...|`);
+|g......g|
+|gh.kk.hg|
+|ghhhhhhg|
+|.ghhhhg.|
+|..ghhg..|`);
     const BEARD_S = M(`
-|....g..|
-|...ghhg|
-|...ghhh|
-|....ghg|`);
+|...g..|
+|..ghhg|
+|..ghhh|
+|...ghg|`);
 
-    /* ================= ARMADURA / CHAPÉUS ================= */
+    /* ================= ARMADURA / CHAPÉUS (feitos na medida da cabeça 8x8) ================= */
     const PLATE_F = M(`
-|MM......nn|
-|Mm.M..m.mn|
-|.m.mMmm.n.|
-|..mmmmmn..|`);
+|MM....nn|
+|Mm.MM.mn|
+|.m.mm.n.|
+|..mmmn..|`);
     const PLATE_B = M(`
-|MM......nn|
-|Mm......mn|
-|..mmmmmn..|
-|..mmmmmn..|`);
+|MM....nn|
+|Mm....mn|
+|..mmmn..|
+|..mmmn..|`);
     const PLATE_S = M(`
-|.MMm.|
-|.Mmmn|
-|..mn.|`);
+|.MMm|
+|.Mmn|
+|..mn|`);
+    const PAULD_L = M(`|MM|\n|mn|`), PAULD_R = M(`|mn|\n|nN|`);
+    // elmos: 10 de largura, começam 1 px à esquerda e 2 acima da cabeça
     const HELM = {
         open: { f: M(`
-|...nmmmn...|
-|..nMMmmmn..|
-|.nMMmmmmmn.|
-|.nmmmmmmmn.|
-|.NnnnnnnnN.|
-|.n.......n.|
-|.n.......n.|`), s: M(`
-|...nmmmn...|
-|..nMMmmmn..|
-|.nMMmmmmmn.|
-|.nmmmmmmmmn|
-|.NnnnnnnnnN|
-|.nmmn......|
-|.nmn.......|`), b: M(`
-|...nmmmn...|
-|..nMMmmmn..|
-|.nMMmmmmmn.|
-|.nmmmmmmmn.|
-|.NnnnnnnnN.|
-|.nmmmmmmmn.|
-|.nmmmmmmmn.|
-|..nnnnnnn..|`) },
+|...nmmn...|
+|..nMMmmn..|
+|.nMMmmmmn.|
+|.nmmmmmmn.|
+|.NnnnnnnN.|
+|.n......n.|
+|.n......n.|`), s: M(`
+|...nmmn...|
+|..nMMmmn..|
+|.nMMmmmmn.|
+|.nmmmmmmmn|
+|.Nnnnnnnn.|
+|.nmmn.....|
+|.nmn......|`), b: M(`
+|...nmmn...|
+|..nMMmmn..|
+|.nMMmmmmn.|
+|.nmmmmmmn.|
+|.NnnnnnnN.|
+|.nmmmmmmn.|
+|.nmmmmmmn.|
+|..nnnnnn..|`) },
         visor: { f: M(`
-|....rR.....|
-|...nmrmn...|
-|..nMMmmmn..|
-|.nMMmmmmmn.|
-|.nmmmmmmmn.|
-|.NnnnnnnnN.|
-|.nmmmmmmmn.|
-|.nzzzzzzzn.|
-|.nmmmnmmmn.|
-|..nmmnmmn..|`), s: M(`
-|..rR.......|
-|..rnmmmn...|
-|..nMMmmmn..|
-|.nMMmmmmmn.|
-|.nmmmmmmmmn|
-|.NnnnnnnnnN|
-|.nmmmmmmmmn|
-|.nmmmmzzzzn|
-|.nmmmmmmmmn|
-|..nmmmmmnn.|`), b: M(`
-|....rR.....|
-|...nmrmn...|
-|..nMMmmmn..|
-|.nMMmmmmmn.|
-|.nmmmmmmmn.|
-|.NnnnnnnnN.|
-|.nmmmmmmmn.|
-|.nmmmmmmmn.|
-|.nmmmmmmmn.|
-|..nnnnnnn..|`) }
+|...nmmn...|
+|..nMMmmn..|
+|.nMMmmmmn.|
+|.nmmmmmmn.|
+|.NnnnnnnN.|
+|.nmmmmmmn.|
+|.nzzzzzzn.|
+|.nmmnmmmn.|
+|..nmmmmn..|`), s: M(`
+|...nmmn...|
+|..nMMmmn..|
+|.nMMmmmmn.|
+|.nmmmmmmmn|
+|.NnnnnnnnN|
+|.nmmmmmmmn|
+|.nmmmmzzzn|
+|.nmmmmmmmn|
+|..nmmmmnn.|`), b: M(`
+|...nmmn...|
+|..nMMmmn..|
+|.nMMmmmmn.|
+|.nmmmmmmn.|
+|.NnnnnnnN.|
+|.nmmmmmmn.|
+|.nmmmmmmn.|
+|.nmmmmmmn.|
+|..nnnnnn..|`) }
     };
+    const PLUME_F = M(`|.rR.|\n|..r.|`), PLUME_S = M(`|rR..|\n|.rr.|`);
     const HORNS_F = M(`
-|w.........w|
-|ww.......ww|
-|.ww.....ww.|`);
+|w........w|
+|ww......ww|
+|.ww....ww.|`);
     const WINGS_F = M(`
-|WW.......WW|
-|wWW.....WWw|
-|.wW.....Ww.|`);
+|WW......WW|
+|wWW....WWw|
+|.wW....Ww.|`);
     const CROWN = M(`
-|.y..y..y..|
-|.yy.yY.yy.|
-|yYyyrYyyYy|
-|uyyyyyyyyu|`);
+|y..y..y.|
+|yy.yY.yy|
+|YyyrYyyy|
+|uyyyyyyu|`);
     const WIZ = M(`
-|.......Cc..|
-|......Cca..|
-|.....Cca...|
-|....CCca...|
-|....Ccca...|
-|...CCccaa..|
-|...Cccca...|
-|..CCcccaa..|
-|..yYyyyyy..|
-|aCCcccccaaA|
-|AAaaaaaaaaA|`);
+|......Cc..|
+|.....Cca..|
+|....Cca...|
+|...CCca...|
+|...Ccca...|
+|..CCccaa..|
+|..Cccca...|
+|..yYyyyy..|
+|aCCccccaaA|
+|AAaaaaaaaA|`);
     const HOOD = M(`
-|...accca...|
-|..aCCCcca..|
-|.aCCcccccA.|
-|.aCc.....aA|
-|aCc.......A|
-|ac........A|
-|a.........A|
-|a.........A|`);
+|..accca...|
+|.aCCCcca..|
+|aCCcccccA.|
+|aCc.....aA|
+|ac......aA|
+|a........A|
+|a........A|`);
     const HOOD_B = M(`
-|...accca...|
-|..aCCCcca..|
-|.aCCcccccA.|
-|.aCcccccca.|
-|aCcccccccaA|
-|aCcccccccaA|
-|aCcccccccaA|
-|.accccccaA.|
-|..aaaaaaa..|`);
+|..accca...|
+|.aCCCcca..|
+|aCCcccccA.|
+|aCcccccccA|
+|aCcccccccA|
+|aCcccccccA|
+|.accccccA.|
+|..aaaaaa..|`);
     const CAP = M(`
-|...accca...|
-|..aCCcccA..|
-|.aCCcccccA.|
-|.AaaaaaaaA.|
-|AAAAAAAAAAA|`);
+|..accca...|
+|.aCCcccA..|
+|aCCcccccA.|
+|AaaaaaaaA.|
+|AAAAAAAAAA|`);
     const STRAW = M(`
-|....lLll....|
-|...lLLlllv..|
-|...lrrrrrv..|
-|LLLLLlllllvv|
-|.vvvvvvvvvv.|`);
+|...lLll...|
+|..lLLlllv.|
+|..lrrrrrv.|
+|LLLLLlllvv|
+|.vvvvvvvv.|`);
     const MITRE = M(`
-|...wy.yw...|
-|..wwy.ywW..|
-|..wWyyywW..|
-|..wWwywwW..|
-|..wWwywwW..|
-|..yyyyyyy..|`);
+|..wy.yw..|
+|.wwy.ywW.|
+|.wWyyywW.|
+|.wWwywwW.|
+|.yyyyyyy.|`);
     const CHEF = M(`
-|..wWWWWw..|
-|.wWWWWWWw.|
-|.wWWWWWWw.|
-|..wwwwww..|
-|..wwwwww..|`);
-
+|.wWWWWw.|
+|wWWWWWWw|
+|.wwwwww.|
+|.wwwwww.|`);
+    const SHIELD_ROUND = M(`
+|.nmmmn.|
+|nMMmmmn|
+|nMmyYmn|
+|nmmyymN|
+|nmmmmmN|
+|.nNNNN.|`);
+    const SHIELD_HEATER = M(`
+|nmmmmmn|
+|nMMrrmn|
+|nMrrrmn|
+|nrrrrrN|
+|.nmrrN.|
+|..nmN..|`);
+    const SHIELD_SIDE = M(`
+|nm|
+|Mm|
+|Mm|
+|mN|
+|nN|`);
     /* ================= ARMAS (raster por linhas: nítido em qualquer ângulo) ================= */
     function seg(B, x0, y0, dx, dy, a0, a1, col) { B.line(x0 + dx * a0, y0 + dy * a0, x0 + dx * a1, y0 + dy * a1, col); }
     const WCOL = { wood: ['#4a2c16', '#7a4e2a', '#a8743a'], leather: ['#3a2216', '#5c3a22', '#8a5a34'] };
@@ -446,30 +444,6 @@
         if (kind === 'curved') { const tp = at(2.5 + len, 1); B.set(Math.round(tp[0]), Math.round(tp[1]), mr[2]); }
         const tp = at(3 + len); B.set(Math.round(tp[0]), Math.round(tp[1]), mr[2]);
     }
-    const SHIELD_ROUND = M(`
-|..nmmmn..|
-|.nMMmmmn.|
-|nMMmyymmn|
-|nMmyYymmn|
-|nmmmyymmN|
-|.nmmmmmN.|
-|..nNNNN..|`);
-    const SHIELD_HEATER = M(`
-|nmmmmmmn|
-|nMMrrmmn|
-|nMMrrmmn|
-|nrrrrrrN|
-|nmmrrmmN|
-|.nmrrmN.|
-|..nmmN..|
-|...NN...|`);
-    const SHIELD_SIDE = M(`
-|nm|
-|Mm|
-|Mm|
-|mm|
-|mN|
-|nN|`);
 
     function wkind(wp) {
         if (!wp) return null; const n = String(wp.name || '').toLowerCase();
@@ -480,171 +454,172 @@
     }
     PX.wkind = wkind;
 
+    const RIBS_F = M(`
+|...KK...|
+|.K.ss.K.|
+|.KK..KK.|
+|..K..K..|`), RIBS_B = M(`
+|........|
+|...KK...|
+|.KK.KKK.|
+|...KK...|`);
+    function faceFront(B, o, x, y, P) {
+        if (o.face === 'skull') { const g = o.glow || '#ff3a3a'; [[1, 4], [2, 4], [5, 4], [6, 4], [1, 5], [6, 5]].forEach(q => B.set(x + q[0], y + q[1], P.e)); B.set(x + 2, y + 5, g); B.set(x + 5, y + 5, g); B.set(x + 3, y + 6, P.K); B.set(x + 4, y + 6, P.K); [2, 3, 4, 5].forEach(i => B.set(x + i, y + 7, i & 1 ? P.e : P.S)); }
+        else if (o.face === 'glow') { for (let j = 2; j < 8; j++) for (let i = 0; i < 8; i++) if (B.get(x + i, y + j)) B.set(x + i, y + j, j < 4 ? '#0e0a14' : '#17121f'); const g = o.glow || '#a24af0'; B.set(x + 2, y + 5, g); B.set(x + 5, y + 5, g); B.set(x + 2, y + 4, PX.mix(g, '#ffffff', 0.5)); B.set(x + 5, y + 4, PX.mix(g, '#ffffff', 0.5)); }
+        else if (o.face === 'goblin') { B.set(x + 2, y + 4, '#ffe75a'); B.set(x + 2, y + 5, '#b3131b'); B.set(x + 5, y + 4, '#ffe75a'); B.set(x + 5, y + 5, '#b3131b'); B.set(x + 3, y + 6, P.w); B.set(x + 4, y + 6, P.e); B.set(x + 5, y + 6, P.w); }
+    }
+    function faceSide(B, o, x, y, P) {
+        if (o.face === 'skull') { B.set(x + 5, y + 4, P.e); B.set(x + 6, y + 4, P.e); B.set(x + 5, y + 5, P.e); B.set(x + 6, y + 5, o.glow || '#ff3a3a'); B.set(x + 8, y + 5, null); B.set(x + 6, y + 6, P.e); B.set(x + 7, y + 6, P.S); }
+        else if (o.face === 'glow') { for (let j = 2; j < 8; j++) for (let i = 3; i < 9; i++) if (B.get(x + i, y + j)) B.set(x + i, y + j, '#17121f'); B.set(x + 6, y + 5, o.glow || '#a24af0'); B.set(x + 6, y + 4, PX.mix(o.glow || '#a24af0', '#ffffff', 0.5)); }
+        else if (o.face === 'goblin') { B.set(x + 5, y + 4, '#ffe75a'); B.set(x + 6, y + 4, '#b3131b'); B.set(x + 8, y + 5, P.s); B.set(x + 9, y + 5, P.k); B.set(x + 7, y + 6, P.w); }
+    }
+
     /* ================= MONTAGEM DO QUADRO ================= */
     // o: { view, frame, atk(0..1), sex, race, hairStyle, skin, hair, shirt, pants, beard(cor|null), iris,
-    //      armor(cor|null), robe(bool), helm(null|'open'|'visor'|'horned'|'winged'|'crown'|'wizard'|'hood'|'cap'|'straw'|'mitre'|'chef'|'fisher'), helmCol,
-    //      wpn(kind|null), wpnCol, shield(null|'round'|'heater'), shieldCol, apron(cor), cape(cor), pack(bool), sit(bool) }
+    //      armor(cor|null), robe(bool), helm, helmCol, wpn(kind|null), wpnCol, shield(null|'round'|'heater'), shieldCol,
+    //      apron(cor), cape(cor), pack(bool), prop, mini(bool), ears, face, glow, ribs }
     function build(o) {
         const B = new PX.Buf(W, H);
         const view = o.view || 'front', f = o.frame | 0, F = o.sex === 'f', race = o.race || 'human';
         const shirt = o.armor || o.shirt || '#3b7dd8';
         const P = PX.pal({ skin: o.skin || '#f1c27d', hair: o.hair || '#6b4a2a', c1: shirt, c2: o.pants || '#4a3a2a', metal: o.armor || o.helmCol || '#aab3bd', leather: '#5a3a24', iris: o.iris || '#3a2a1a', extra: { '1': PX.mix(o.skin || '#f1c27d', '#e05050', 0.35) } });
-        const PH = o.helmCol ? PX.pal({ metal: o.helmCol, c1: o.helmCol }) : P;
+        const PH = PX.pal({ metal: o.helmCol || '#b9c2cc', c1: o.helmCol || '#b9c2cc' });
+        const PS = PX.pal({ metal: o.shieldCol || '#9aa3ad' });
         const atk = o.atk || 0;
-        const dwarf = race === 'dwarf', legN = o.mini ? 2 : dwarf ? 3 : 5;
+        const dwarf = race === 'dwarf', big = race === 'orc';
+        const legN = o.mini ? 3 : dwarf ? 4 : 7;
         const bob = (f === 1 || f === 3) ? -1 : 0;
-        const x = X0, y = Y0 + bob + (o.mini ? 3 : dwarf ? 2 : 0);
-        const hs = (o.hairStyle | 0) & 7, long = hs === 4 || hs === 5, hatCovers = o.helm && o.helm !== 'crown' && o.helm !== 'straw' && o.helm !== 'chef' && o.helm !== 'mitre';
+        const feetY = FY - 1;
+        const legTop = feetY - 1 - legN;
+        const x = X0, y = legTop - 7 - 8 + bob;   // cabeça acima do tronco (tronco tem 7 linhas)
+        const hs = (o.hairStyle | 0) & 7, long = hs === 4 || hs === 5;
+        const hatCovers = o.helm && o.helm !== 'crown' && o.helm !== 'straw' && o.helm !== 'chef' && o.helm !== 'mitre';
         const beard = o.beard ? PX.pal({ hair: o.beard }) : null;
         const wk = o.wpn || null;
-        const feetY = FY - 1;   // linha de baixo da bota
-        const legTop = feetY - 1 - legN;
+        // golpe: 0..0.35 prepara (arma para trás), depois desce rápido
+        const wind = atk > 0 && atk < 0.35 ? atk / 0.35 : 0, hit = atk >= 0.35 ? (atk - 0.35) / 0.65 : 0;
+        const raise = atk > 0.05 ? -Math.round(2 * (wind || (1 - hit))) : 0;
         if (view === 'side') {
-            // ---- perfil ----
             const step = f === 1 ? 1 : f === 3 ? -1 : 0;
-            const hipX = x + 5, hipY = legTop;
-            // capa atrás
-            if (o.cape) { const pc = PX.pal({ c1: o.cape }); for (let j = 0; j < 12; j++) { B.line(x + 1 - (j > 6 ? 1 : 0), y + 9 + j, x + 3, y + 9 + j, j > 9 ? pc.a : pc.c); } }
-            // perna de trás, braço de trás
-            const leg = (fx, far) => { const c1 = far ? P.q : P.p, c2 = far ? P.Q : P.q; B.line(hipX - 1, hipY, fx - 1, feetY - 2, c1); B.line(hipX, hipY, fx, feetY - 2, c1); B.line(hipX + 1, hipY, fx + 1, feetY - 2, c2); B.map(BOOT_S, fx - 2, feetY - 1 - (far && step ? 1 : 0), far ? PX.pal({ leather: '#3a2618' }) : P); };
+            const hipX = x + 4, hipY = legTop;
+            if (o.cape) { const pc = PX.pal({ c1: o.cape }); for (let j = 0; j < 13; j++) B.line(x + 1 - (j > 7 ? 1 : 0), y + 9 + j, x + 3, y + 9 + j, j > 10 ? pc.a : pc.c); }
+            const leg = (fx, far) => { const c1 = far ? P.q : P.p, c2 = far ? P.Q : P.q; B.line(hipX - 1, hipY, fx - 1, feetY - 2, c1); B.line(hipX, hipY, fx, feetY - 2, c2); B.map(BOOT_S, fx - 2, feetY - 1 - (far && step ? 1 : 0), far ? PX.pal({ leather: '#3a2618' }) : P); };
             leg(hipX - step * 3, true);
             const swing = step * 2;
-            if (!o.robe) { B.line(x + 4, y + 10, x + 4 + swing, y + 15, P.a); B.set(x + 4 + swing, y + 16, P.k); }
-            if (o.pack) { B.map(M(`
-|.vlv.|
-|vlLlv|
-|vlllv|
-|vlllv|
-|.vvv.|`), x - 1, y + 10, P); }
-            if (o.shield && !wk) B.map(SHIELD_SIDE, x + 1, y + 11, PH === P ? PX.pal({ metal: o.shieldCol || '#9aa3ad' }) : PX.pal({ metal: o.shieldCol || '#9aa3ad' }));
+            if (!o.robe) { B.line(x + 3, y + 10, x + 3 + swing, y + 14, P.a); B.set(x + 3 + swing, y + 15, P.k); }
+            if (o.pack) B.map(M(`
+|.vlv|
+|vlLl|
+|vlll|
+|vlll|
+|.vv.|`), x - 1, y + 9, P);
+            if (o.shield && wk === 'bow') B.map(SHIELD_SIDE, x, y + 10, PS);
             leg(hipX + step * 3, false);
-            // tronco
-            B.map(TORSO_S, x + 2, y + 9, P);
-            if (o.armor) B.map(PLATE_S, x + 3, y + 9, P);
-            if (o.apron) { const pa = PX.pal({ c2: o.apron }); for (let j = 0; j < 7; j++) B.line(x + 7, y + 11 + j, x + 8, y + 11 + j, j % 3 ? pa.p : pa.q); }
-            if (o.robe) { for (let j = 0; j < legN + 1; j++) { B.line(x + 2 - (j >> 2), legTop + j, x + 8 + (j >> 2), legTop + j, j === legN ? P.A : (j & 1 ? P.c : P.a)); B.set(x + 3, legTop + j, P.C); } }
-            // cabeça
+            B.map(TORSO_S, x + 1, y + 8, P);
+            if (o.armor) { B.map(PLATE_S, x + 2, y + 8, P); }
+            if (o.apron) { const pa = PX.pal({ c2: o.apron }); for (let j = 0; j < 7; j++) B.line(x + 5, y + 10 + j, x + 6, y + 10 + j, j % 3 ? pa.p : pa.q); }
+            if (o.robe) { for (let j = 0; j < legN + 1; j++) { B.line(x + 1 - (j >> 2), legTop + j, x + 6 + (j >> 2), legTop + j, j === legN ? P.A : (j & 1 ? P.c : P.a)); B.set(x + 2, legTop + j, P.C); } }
             B.map(HEAD_S, x, y, P);
-            B.set(x + 3, y + 4, P.k); B.set(x + 3, y + 5, P.K); B.set(x + 4, y + 5, P.k);   // orelha
-            if (race === 'elf') { B.set(x + 3, y + 3, P.s); B.set(x + 2, y + 2, P.s); B.set(x + 2, y + 3, P.k); }
-            if (race === 'orc') B.set(x + 8, y + 6, P.w);
-            if (F) B.set(x + 8, y + 4, P.e);
-            if (o.ears === 'goblin') { B.set(x + 3, y + 3, P.s); B.set(x + 2, y + 3, P.S); B.set(x + 1, y + 2, P.S); B.set(x, y + 1, P.s); B.set(x - 1, y + 1, P.k); B.set(x + 2, y + 4, P.k); B.set(x + 1, y + 3, P.k); }
+            B.set(x + 2, y + 4, P.k); B.set(x + 2, y + 5, P.K); B.set(x + 3, y + 5, P.k);   // orelha
+            if (race === 'elf') { B.set(x + 2, y + 3, P.s); B.set(x + 1, y + 2, P.s); B.set(x + 1, y + 3, P.k); }
+            if (race === 'orc') B.set(x + 7, y + 6, P.w);
+            if (F) B.set(x + 7, y + 4, P.e);
+            if (o.ears === 'goblin') { B.set(x + 2, y + 3, P.s); B.set(x + 1, y + 3, P.S); B.set(x, y + 2, P.S); B.set(x - 1, y + 1, P.s); B.set(x - 2, y + 1, P.k); B.set(x + 1, y + 4, P.k); B.set(x, y + 3, P.k); }
             faceSide(B, o, x, y, P);
             if (!hatCovers || o.helm === 'hood') {
-                B.map(HAIR_S, x - 1, y - 1, P);
-                if (long) B.map(HAIR_S_LONG, x - 1, y + 7, P);
-                if (hs === 6) B.map(TAIL_S, x - 3, y + 1, P);
-                if (hs === 7) B.map(BUN, x - 1, y - 3, P);
-                if (hs === 2) B.map(SPIKES, x - 2, y - 2, P);
-                if (hs === 3) { B.line(x, y + 6, x, y + 8, P.g); B.line(x + 1, y + 6, x + 1, y + 7, P.h); }
+                B.map(HAIR_S, x - 1, y - 2, P);
+                if (long) B.map(HAIR_S_LONG, x - 1, y + 6, P);
+                if (hs === 6) B.map(TAIL_S, x - 3, y, P);
+                if (hs === 7) B.map(BUN, x - 1, y - 5, P);
+                if (hs === 2) B.map(SPIKES_B, x - 2, y - 3, P);
+                if (hs === 3) { B.line(x, y + 5, x, y + 7, P.g); B.line(x + 1, y + 5, x + 1, y + 6, P.h); }
             }
             if (beard) B.map(BEARD_S, x + 2, y + 5, beard);
             hat(B, o, 'side', x, y, P, PH);
-            // braço da frente + arma
-            const raise = atk > 0.05 ? Math.round(-2 * sin(atk * PI)) : 0;
-            const hxp = x + 6 + (wk ? 1 : -swing), hyp = y + 15 + raise;
-            if (wk) weapon(B, wk, hxp, hyp - 1, wk === 'bow' ? PI / 2 : (0.25 + atk * 2.0 - (atk > 0 ? 0.6 : 0)), o.wpnCol, o.t);
+            // braço da frente + arma (o braço sai do ombro e vai até a mão)
+            const ang = wk === 'bow' ? PI / 2 : 0.3 - wind * 1.1 + hit * 2.3;
+            const hxp = x + 4 + (wk ? Math.round(sin(ang) * 3) + 1 : -swing), hyp = y + 14 + raise - (wk ? Math.round((1 - cos(ang)) * 1.5) : 0);
+            if (wk) weapon(B, wk, hxp, hyp - 1, ang, o.wpnCol, o.t);
             if (o.prop) prop(B, o.prop, hxp, hyp - 1, 'side');
-            B.line(x + 5, y + 10, hxp, hyp - 1, P.C); B.line(x + 6, y + 10, hxp + 1, hyp - 1, P.c); B.set(hxp, hyp, P.s); B.set(hxp + 1, hyp, P.k);
+            if (o.armor) { B.map(PAULD_L, x + 3, y + 8, P); }
+            B.line(x + 4, y + 9, hxp, hyp - 1, P.C); B.line(x + 5, y + 9, hxp + 1, hyp - 1, P.c); B.set(hxp, hyp, P.s); B.set(hxp + 1, hyp, P.k);
         } else {
             const back = view === 'back';
             const lUp = f === 1 ? 1 : 0, rUp = f === 3 ? 1 : 0;
-            // capa / cabelo longo atrás do corpo (de frente)
-            if (!back && o.cape) { const pc = PX.pal({ c1: o.cape }); B.rect(x - 1, y + 9, 12, 13, pc.a); }
-            if (back && o.shield && wk === 'bow') B.map(SHIELD_ROUND, x + 1, y + 9, PX.pal({ metal: o.shieldCol || '#9aa3ad' }));
-            // arma de costas fica atrás do corpo
-            const raise = atk > 0.05 ? Math.round(-2 * sin(atk * PI)) : 0;
+            if (!back && o.cape) { const pc = PX.pal({ c1: o.cape }); B.rect(x - 1, y + 9, 10, 14, pc.a); }
+            if (back && o.shield && wk === 'bow') B.map(SHIELD_ROUND, x, y + 9, PS);
             const la = f === 1 ? -1 : f === 3 ? 1 : 0;
-            // mão da arma: frente = esquerda da tela; costas = direita da tela
-            const whx = back ? x + 11 : x - 2, why = y + 15 + raise + (back ? (la < 0 ? 1 : 0) : (la > 0 ? 1 : 0));
-            if (wk && back) weapon(B, wk, whx, why, wk === 'bow' ? -PI / 2 : 0.3 + atk * 1.8, o.wpnCol, o.t);
+            const whx = back ? x + 9 : x - 2, why = y + 14 + raise + (back ? (la < 0 ? 1 : 0) : (la > 0 ? 1 : 0));
+            const ang = wk === 'bow' ? -PI / 2 : (back ? 0.3 + wind * 0.8 - hit * 1.0 : -0.3 + wind * 0.9 - hit * 2.1);
+            if (wk && back) weapon(B, wk, whx, why, ang, o.wpnCol, o.t);
             // pernas
-            const legRows = LEG_L.slice(5 - legN);
-            const lr = LEG_R.slice(5 - legN);
-            B.map(legRows, x + 1, legTop + lUp, P); B.map(lr, x + 6, legTop + rUp, P);
-            B.map(BOOT_F, x, feetY - 1 - lUp, P); B.map(BOOT_F, x + 6, feetY - 1 - rUp, P, true);
-            // tronco + braços
-            if (o.robe) { for (let j = 0; j < legN + 2; j++) { const w = 10 + (j >> 1); B.rect(x + 5 - (w >> 1), legTop - 1 + j, w, 1, j >= legN + 1 ? P.A : P.c); B.set(x + 5 - (w >> 1), legTop - 1 + j, P.a); B.set(x + 4 + (w >> 1) + (w & 1), legTop - 1 + j, P.A); if (!back) B.set(x + 4, legTop - 1 + j, P.a); } }
-            B.map(back ? TORSO_B : (F ? TORSO_FF : TORSO_F), x, y + 9, P);
-            if (o.armor) B.map(back ? PLATE_B : PLATE_F, x, y + 9, P);
-            if (o.apron && !back) { const pa = PX.pal({ c2: o.apron }); B.rect(x + 2, y + 11, 6, 9, pa.p); B.rect(x + 2, y + 11, 1, 9, pa.P); B.rect(x + 7, y + 11, 1, 9, pa.q); }
+            B.map(LEG_L.slice(7 - legN), x + 1, legTop + lUp, P); B.map(LEG_R.slice(7 - legN), x + 4, legTop + rUp, P);
+            B.map(BOOT_F, x, feetY - 1 - lUp, P); B.map(BOOT_F, x + 4, feetY - 1 - rUp, P, true);
+            if (o.robe) { for (let j = 0; j < legN + 2; j++) { const w = 8 + (j >> 1); B.rect(x + 4 - (w >> 1), legTop - 1 + j, w, 1, j >= legN + 1 ? P.A : P.c); B.set(x + 4 - (w >> 1), legTop - 1 + j, P.a); B.set(x + 3 + (w >> 1) + (w & 1), legTop - 1 + j, P.A); if (!back) B.set(x + 3, legTop - 1 + j, P.a); } }
+            B.map(back ? TORSO_B : (F ? TORSO_FF : TORSO_F), x, y + 8, P);
+            if (big) { B.set(x - 1, y + 9, P.C); B.set(x + 8, y + 9, P.a); }
+            if (o.armor) B.map(back ? PLATE_B : PLATE_F, x, y + 8, P);
+            if (o.ribs) B.map(back ? RIBS_B : RIBS_F, x, y + 9, P);
+            if (o.apron && !back) { const pa = PX.pal({ c2: o.apron }); B.rect(x + 2, y + 10, 4, 9, pa.p); B.rect(x + 2, y + 10, 1, 9, pa.P); B.rect(x + 5, y + 10, 1, 9, pa.q); }
             if (o.pack && back) B.map(M(`
-|.vlllv.|
-|vlLLllv|
-|vlLlllv|
-|vlllllv|
-|vvyvvvv|
-|.vvvvv.|`), x + 1, y + 10, P);
-            B.map(ARM_L, x - 2, y + 9 + (la > 0 ? 1 : 0) + (!back && raise ? raise : 0), P); B.map(ARM_R, x + 10, y + 9 + (la < 0 ? 1 : 0) + (back && raise ? raise : 0), P);
+|.vllv.|
+|vlLLlv|
+|vlLllv|
+|vllllv|
+|vvyvvv|
+|.vvvv.|`), x + 1, y + 9, P);
+            // braços: o da arma sobe/desce com o golpe
+            const armWy = (!back) ? raise : 0, armSy = back ? raise : 0;
+            B.map(ARM_L, x - 2, y + 9 + (la > 0 ? 1 : 0) + armWy, P); B.map(ARM_R, x + 8, y + 9 + (la < 0 ? 1 : 0) + armSy, P);
+            if (o.armor) { B.map(PAULD_L, x - 2, y + 8 + armWy, P); B.map(PAULD_R, x + 8, y + 8 + armSy, P); }
             // cabeça
             B.map(back ? HEAD_B : (F ? HEAD_FF : HEAD_F), x, y, P);
-            if (race === 'elf') { B.set(x - 1, y + 4, P.s); B.set(x - 1, y + 3, P.s); B.set(x - 2, y + 2, P.S); B.set(x - 2, y + 1, P.s); B.set(x + 10, y + 4, P.k); B.set(x + 10, y + 3, P.k); B.set(x + 11, y + 2, P.s); B.set(x + 11, y + 1, P.k); }
-            else { B.set(x - 1, y + 4, P.s); B.set(x - 1, y + 5, P.k); B.set(x + 10, y + 4, P.k); B.set(x + 10, y + 5, P.K); }
-            if (o.ears === 'goblin') { const L1 = P.S, L2 = P.s, R1 = P.k, R2 = P.K; [[-1, 3, L1], [-2, 3, L1], [-3, 2, L2], [-4, 2, L2], [-1, 4, L2], [-2, 4, P.k], [-5, 1, L2]].forEach(q => { B.set(x + q[0], y + q[1], q[2]); B.set(x + 9 - q[0], y + q[1], q[2] === L1 ? R2 : R1); }); B.set(x - 1, y + 5, null); }
+            if (race === 'elf') { B.set(x - 1, y + 4, P.s); B.set(x - 1, y + 3, P.s); B.set(x - 2, y + 2, P.S); B.set(x + 8, y + 4, P.k); B.set(x + 8, y + 3, P.k); B.set(x + 9, y + 2, P.s); }
+            else if (o.ears !== 'goblin') { B.set(x - 1, y + 4, P.s); B.set(x - 1, y + 5, P.k); B.set(x + 8, y + 4, P.k); B.set(x + 8, y + 5, P.K); }
+            if (o.ears === 'goblin') { [[-1, 3, P.S], [-2, 3, P.S], [-3, 2, P.s], [-4, 1, P.s], [-1, 4, P.s], [-2, 4, P.k]].forEach(q => { B.set(x + q[0], y + q[1], q[2]); B.set(x + 7 - q[0], y + q[1], q[2] === P.S ? P.s : P.k); }); }
+            if (race === 'orc' && !back) { B.set(x + 2, y + 6, P.W); B.set(x + 5, y + 6, P.W); }
             if (!back) faceFront(B, o, x, y, P);
-            if (o.ribs) B.map(back ? RIBS_B : RIBS_F, x, y + 9, P);
-            if (race === 'orc' && !back) { B.set(x + 3, y + 7, P.w); B.set(x + 6, y + 7, P.w); B.set(x + 3, y + 6, P.W); B.set(x + 6, y + 6, P.W); }
             if (!hatCovers || o.helm === 'hood') {
                 if (back) {
-                    B.map(HAIR_B, x - 1, y - 1, P);
-                    if (long) B.map(HAIR_B_LONG, x - 1, y + 8, P);
-                    if (hs === 6) B.map(TAIL_B, x + 2, y + 7, P);
-                    if (hs === 7) B.map(BUN, x + 2, y - 4, P);
-                    if (hs === 2) B.map(SPIKES, x - 1, y - 3, P);
+                    B.map(HAIR_B, x - 1, y - 2, P);
+                    if (long) B.map(HAIR_B_LONG, x - 1, y + 6, P);
+                    if (hs === 6) B.map(TAIL_B, x + 3, y + 6, P);
+                    if (hs === 7) B.map(BUN, x + 1, y - 5, P);
+                    if (hs === 2) B.map(SPIKES_B, x - 1, y - 3, P);
                 } else B.map(HAIR_F[hs], x - 1, y - HAIR_F_DY[hs], P);
             }
             if (beard && !back) B.map(BEARD_F, x, y + 4, beard);
             hat(B, o, view, x, y, P, PH);
-            // escudo (mão esquerda do personagem: direita da tela de frente)
-            if (!back && o.shield && wk !== 'bow') B.map(o.shield === 'heater' ? SHIELD_HEATER : SHIELD_ROUND, x + 9, y + 12 + (la < 0 ? 1 : 0), PX.pal({ metal: o.shieldCol || '#9aa3ad' }));
-            if (back && o.shield && wk !== 'bow') B.map(SHIELD_SIDE, x - 3, y + 12, PX.pal({ metal: o.shieldCol || '#9aa3ad' }));
-            if (wk && !back) weapon(B, wk, whx + 1, why, wk === 'bow' ? -PI / 2 : -0.3 - atk * 1.9, o.wpnCol, o.t);
-            if (o.prop) prop(B, o.prop, back ? x + 11 : x + 10, y + 15, view);
+            if (!back && o.shield && wk !== 'bow') B.map(o.shield === 'heater' ? SHIELD_HEATER : SHIELD_ROUND, x + 7, y + 12 + (la < 0 ? 1 : 0), PS);
+            if (back && o.shield && wk !== 'bow') B.map(SHIELD_SIDE, x - 3, y + 11, PS);
+            if (wk && !back) weapon(B, wk, whx + 1, why, ang, o.wpnCol, o.t);
+            if (o.prop) prop(B, o.prop, back ? x + 9 : x + 9, y + 14, view);
         }
         B.outline();
         return B;
     }
-    const RIBS_F = M(`
-|....KK....|
-|.K.KssK.K.|
-|.KK.ss.KK.|
-|..K.ss.K..|
-|....ss....|`), RIBS_B = M(`
-|..........|
-|....KK....|
-|.KK.KK.KK.|
-|....KK....|
-|....KK....|`);
-    function faceFront(B, o, x, y, P) {
-        if (o.face === 'skull') { const g = o.glow || '#ff3a3a'; [[2, 4], [3, 4], [6, 4], [7, 4], [2, 5], [7, 5]].forEach(q => B.set(x + q[0], y + q[1], P.e)); B.set(x + 3, y + 5, g); B.set(x + 6, y + 5, g); B.set(x + 4, y + 6, P.K); B.set(x + 5, y + 6, P.K); [3, 4, 5, 6].forEach(i => B.set(x + i, y + 7, i & 1 ? P.e : P.S)); }
-        else if (o.face === 'glow') { for (let j = 2; j < 9; j++) for (let i = 0; i < 10; i++) if (B.get(x + i, y + j)) B.set(x + i, y + j, j < 4 ? '#0e0a14' : '#17121f'); const g = o.glow || '#a24af0'; B.set(x + 2, y + 5, g); B.set(x + 3, y + 5, PX.mix(g, '#ffffff', 0.5)); B.set(x + 6, y + 5, PX.mix(g, '#ffffff', 0.5)); B.set(x + 7, y + 5, g); }
-        else if (o.face === 'goblin') { B.set(x + 2, y + 5, '#ffe75a'); B.set(x + 3, y + 5, '#b3131b'); B.set(x + 6, y + 5, '#b3131b'); B.set(x + 7, y + 5, '#ffe75a'); B.set(x + 4, y + 7, P.w); B.set(x + 5, y + 7, P.e); B.set(x + 6, y + 7, P.w); }
-    }
-    function faceSide(B, o, x, y, P) {
-        if (o.face === 'skull') { B.set(x + 6, y + 4, P.e); B.set(x + 7, y + 4, P.e); B.set(x + 7, y + 5, o.glow || '#ff3a3a'); B.set(x + 6, y + 5, P.e); B.set(x + 10, y + 5, null); B.set(x + 7, y + 7, P.e); B.set(x + 8, y + 7, P.S); }
-        else if (o.face === 'glow') { for (let j = 2; j < 9; j++) for (let i = 3; i < 11; i++) if (B.get(x + i, y + j)) B.set(x + i, y + j, '#17121f'); B.set(x + 7, y + 5, o.glow || '#a24af0'); B.set(x + 8, y + 5, PX.mix(o.glow || '#a24af0', '#ffffff', 0.5)); }
-        else if (o.face === 'goblin') { B.set(x + 7, y + 4, '#ffe75a'); B.set(x + 7, y + 5, '#b3131b'); B.set(x + 10, y + 5, P.s); B.set(x + 10, y + 6, P.k); B.set(x + 8, y + 7, P.w); }
-    }
     function hat(B, o, view, x, y, P, PH) {
-        const k = o.helm; if (!k) return;
+        const k = o.helm; if (!k || k === 'none') return;
         const side = view === 'side', back = view === 'back';
         if (k === 'open' || k === 'visor' || k === 'horned' || k === 'winged' || k === 'skull' || k === 'gold') {
-            const H0 = HELM[k === 'visor' || k === 'skull' ? 'visor' : 'open'];
+            const closed = k === 'visor' || k === 'skull' || k === 'horned';
+            const H0 = HELM[closed ? 'visor' : 'open'];
             if (k === 'horned' && !side) B.map(HORNS_F, x - 1, y - 4, PX.pal({}));
             if (k === 'winged' && !side) B.map(WINGS_F, x - 1, y - 2, PX.pal({}));
             if (k === 'horned' && side) B.map(M(`|..w|\n|.ww|\n|ww.|`), x - 1, y - 4, PX.pal({}));
             if (k === 'winged' && side) B.map(M(`|WW.|\n|wWW|\n|.wW|`), x - 2, y - 1, PX.pal({}));
-            B.map(side ? H0.s : back ? H0.b : H0.f, x - 1, y - (k === 'visor' || k === 'skull' ? 3 : 2), PH);
+            B.map(side ? H0.s : back ? H0.b : H0.f, x - 1, y - 2, PH);
+            if (k === 'visor') B.map(side ? PLUME_S : PLUME_F, x + (side ? 1 : 2), y - 4, PX.pal({}));
+            if (k === 'skull' && !back && !side) { B.set(x + 2, y + 4, '#ff4a3a'); B.set(x + 5, y + 4, '#ff4a3a'); }
             return;
         }
         if (k === 'crown') { B.map(CROWN, x, y - 3, P); return; }
-        if (k === 'wizard') { B.map(WIZ, x - 1, y - 9, PX.pal({ c1: o.helmCol || '#2b56b8' }), side); return; }
-        if (k === 'hood') { B.map(back ? HOOD_B : HOOD, x - 1, y - 2, PX.pal({ c1: o.helmCol || '#2f78b5' })); return; }
-        if (k === 'cap' || k === 'fisher') { B.map(CAP, x - 1 + (side ? 1 : 0), y - 2, PX.pal({ c1: o.helmCol || (k === 'fisher' ? '#1f8f7f' : '#8a3b2a') }), side); return; }
+        if (k === 'wizard') { B.map(WIZ, x - 1, y - 8, PX.pal({ c1: o.helmCol || '#2b56b8' }), side); return; }
+        if (k === 'hood') { B.map(back ? HOOD_B : HOOD, x - 1, y - 2, PX.pal({ c1: o.helmCol || '#2f78b5' }), side); return; }
+        if (k === 'cap' || k === 'fisher') { B.map(CAP, x - 1, y - 2, PX.pal({ c1: o.helmCol || (k === 'fisher' ? '#1f8f7f' : '#8a3b2a') }), side); return; }
         if (k === 'straw') { B.map(STRAW, x - 1, y - 3, PX.pal({ leather: '#e6c46a' })); return; }
-        if (k === 'mitre') { B.map(MITRE, x - 1, y - 6, P); return; }
-        if (k === 'chef') { B.map(CHEF, x, y - 5, P); return; }
+        if (k === 'mitre') { B.map(MITRE, x - 1, y - 5, P); return; }
+        if (k === 'chef') { B.map(CHEF, x, y - 4, P); return; }
     }
     function prop(B, kind, hx, hy, view) {
         const map = { staff: 'staff', spear: 'spear', hammer: 'hammer', rod: 'rod', pitchfork: 'spear', cross: 'staff' };
@@ -656,7 +631,8 @@
         else if (kind === 'sack') B.map(M(`|.vv.|\n|vlLl|\n|lLll|\n|vllv|`), hx - 1, hy - 2, P);
     }
 
-    function key(o) { return ['h', o.view, o.frame, Math.round((o.atk || 0) * 6), o.sex, o.race, o.hairStyle, o.skin, o.hair, o.shirt, o.pants, o.beard, o.armor, o.robe ? 1 : 0, o.helm, o.helmCol, o.wpn, o.wpnCol, o.shield, o.shieldCol, o.apron, o.cape, o.pack ? 1 : 0, o.prop, o.mini ? 1 : 0, o.ears, o.face, o.glow, o.ribs ? 1 : 0].join('|'); }
+
+    function key(o) { return ['h', o.view, o.frame, Math.round((o.atk || 0) * 8), o.sex, o.race, o.hairStyle, o.skin, o.hair, o.shirt, o.pants, o.beard, o.armor, o.robe ? 1 : 0, o.helm, o.helmCol, o.wpn, o.wpnCol, o.shield, o.shieldCol, o.apron, o.cape, o.pack ? 1 : 0, o.prop, o.mini ? 1 : 0, o.ears, o.face, o.glow, o.ribs ? 1 : 0].join('|'); }
     function frameCanvas(o) { return PX.cached(key(o), () => build(o).canvas()); }
     PX.Hum = { W, H, FX, FY, frameCanvas, build };
 })(typeof window !== 'undefined' ? window : globalThis);
