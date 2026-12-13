@@ -1,0 +1,119 @@
+/* ============================================================
+   MiniScape 2D - liga o PIXEL ART no motor.
+   Troca Art.drawCreature / Art.drawPlayer pelos sprites em pixel quando
+   PX.on() é verdadeiro; espécie sem sprite em pixel continua no desenho antigo.
+   ============================================================ */
+(function (root) {
+    'use strict';
+    const Art = root.Art, PX = root.PX; if (!Art || !PX || !PX.Hum || !PX.Mob) return;
+    const U = 2, PI = Math.PI, TAU = PI * 2, sin = Math.sin, abs = Math.abs;
+    const orig = { drawCreature: Art.drawCreature, drawPlayer: Art.drawPlayer, drawLook: Art.drawLook };
+    let enabled = true; try { const v = localStorage.getItem('ms_pixel'); if (v === '0') enabled = false; } catch (e) { }
+    PX.on = () => enabled;
+    PX.set = (v) => { enabled = !!v; try { localStorage.setItem('ms_pixel', v ? '1' : '0'); } catch (e) { } };
+    const shadowsOn = () => !(root.Quality && root.Quality.level === 0);
+    const walkFrame = (mv, ph) => mv > 0.35 ? (Math.floor(ph * 2 / PI) & 3) : 0;
+
+    function blit(ctx, r, x, y, scale, flip, hurt) {
+        const s = U * scale, w = r.cv.width * s, h = r.cv.height * s;
+        const pre = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+        ctx.save(); ctx.translate(Math.round(x), Math.round(y)); if (flip) ctx.scale(-1, 1); if (PX.tiltK) ctx.scale(1, PX.tiltK);
+        if (r.alpha < 1) ctx.globalAlpha *= r.alpha;
+        ctx.drawImage(r.cv, -r.fx * s, -r.fy * s, w, h);
+        if (hurt > 0.25) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(0.7, hurt * 0.7); ctx.drawImage(r.cv, -r.fx * s, -r.fy * s, w, h); }
+        ctx.restore(); ctx.imageSmoothingEnabled = pre;
+    }
+
+    /* ---------------- criaturas e NPCs ---------------- */
+    const NPCMAP = { cap: 'cap', hood: 'hood', helmet: 'open', fisher: 'fisher', mitre: 'mitre', wizard: 'wizard', straw: 'straw', chef: 'chef', crown: 'crown' };
+    function npcLook(sp, def, look) {
+        return {
+            sex: 'm', race: 'human', hairStyle: look.hs | 0, hair: look.hair || '#5a3a1e', skin: (def && def.c2) || '#f1c27d', shirt: (def && def.c1) || '#3b7dd8', pants: Art.shade((def && def.c1) || '#3b7dd8', -0.5),
+            beard: look.beard || null, helm: look.hat ? NPCMAP[look.hat] || null : null, helmCol: look.hatColor || null, robe: !!look.robe, armor: look.armor ? '#b9c2cc' : null,
+            apron: look.apron || null, cape: look.cape || null, pack: !!look.pack, prop: look.prop || null
+        };
+    }
+    Art.drawCreature = function (ctx, o, def, tx, ty) {
+        if (!enabled) return orig.drawCreature.apply(this, arguments);
+        const sp = Art.speciesOf(o.dbKey || '', def), look = Art.NPCLOOK[sp];
+        if (!look && !PX.Mob.has(sp)) return orig.drawCreature.apply(this, arguments);
+        const a = Art.stepState(o, tx, ty), now = performance.now() / 1000;
+        const ow = o.w || 30, oh = o.h || 30, fx = o.x + ow / 2, fy = o.y + oh;
+        if (look) {
+            let view = a.view || 'front'; if (view === 'back' && a.mv < 0.35) view = 'front';
+            const s = ow / 30;
+            if (shadowsOn()) { ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(fx, fy - 1, 11 * s, 3.2 * s, 0, 0, TAU); ctx.fill(); }
+            const L = Object.assign(npcLook(sp, def, look), { view, frame: walkFrame(a.mv, a.ph), atk: 0 });
+            blit(ctx, { cv: PX.Hum.frameCanvas(L), fx: PX.Hum.FX, fy: PX.Hum.FY, alpha: 1 }, fx, fy, s, view === 'side' && a.face < 0, a.hurt);
+            const bounce = sin(now * 3 + a.seed) * 1.5; ctx.fillStyle = '#f1c40f'; ctx.font = 'bold 12px Arial'; ctx.textAlign = 'center'; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 3;
+            ctx.strokeText('💬', fx, fy - oh - 4 + bounce); ctx.fillText('💬', fx, fy - oh - 4 + bounce); ctx.textAlign = 'start';
+            return;
+        }
+        const D = PX.Mob.SP[sp];
+        const view = a.view || 'side';
+        const r = PX.Mob.frame(sp, { view, frame: walkFrame(a.mv, a.ph), atk: Math.max(a.atk, a.wind * 0.3), c1: (def && def.c1) || '#8e44ad', c2: (def && def.c2) || '#f1c27d', t: now + a.seed });
+        const s = ow / D.w, fly = (D.fly || 0) * s * (1 + sin(now * 2 + a.seed) * 0.12);
+        if (shadowsOn()) { const sw = Math.max(8, r.cv.width * U * s * (r.scale || 1) * 0.3); ctx.fillStyle = 'rgba(0,0,0,0.26)'; ctx.beginPath(); ctx.ellipse(fx, fy - 1, D.hum ? 10 * s * (r.scale || 1) : sw, (D.hum ? 3 : 3.4) * s, 0, 0, TAU); ctx.fill(); }
+        blit(ctx, r, fx, fy - fly, s * (r.scale || 1), view === 'side' ? a.face < 0 : false, a.hurt);
+    };
+
+    /* ---------------- jogador ---------------- */
+    const _pst = {};
+    const HEX6 = /^#[0-9a-fA-F]{6}$/;
+    function tier(it) {
+        const n = String((it && it.name) || '').toLowerCase();
+        if (/dragon/.test(n)) return 7; if (/lich|bone/.test(n)) return 6; if (/mithril/.test(n)) return 5; if (/gold/.test(n)) return 4;
+        if (/steel/.test(n)) return 3; if (/iron/.test(n)) return 2; if (/bronze/.test(n)) return 1; if (/leather|wood|cloth|linen/.test(n)) return 0;
+        const v = Math.max((it && it.bonusDmg) | 0, (it && (it.bonusDef || it.def)) | 0); return v >= 15 ? 6 : v >= 10 ? 5 : v >= 7 ? 3 : v >= 4 ? 2 : 1;
+    }
+    function gcol(it, fb) {
+        if (!it || !it.name) return fb; if (typeof it.col === 'string' && HEX6.test(it.col)) return it.col; const n = it.name.toLowerCase();
+        if (n.includes('gold')) return '#e6c24a'; if (n.includes('mithril')) return '#5aa8ff'; if (n.includes('steel')) return '#c3cbd6'; if (n.includes('bone') || n.includes('lich')) return '#e6e0c8';
+        if (n.includes('dragon')) return '#a83a2a'; if (n.includes('iron')) return '#9aa3ad'; if (n.includes('bronze')) return '#b8783a'; if (n.includes('wood')) return '#a8743a'; if (n.includes('leather')) return '#8a5a34';
+        return fb;
+    }
+    function helmKind(it) {
+        const n = String((it && it.name) || '').toLowerCase(); if (it && (it.hat === 'wizard' || it.hat === 'hood')) return it.hat;
+        if (/crown|tiara|circlet/.test(n)) return 'crown'; const t = tier(it); return t >= 7 ? 'horned' : t === 6 ? 'skull' : t === 5 ? 'winged' : t >= 3 ? 'visor' : 'open';
+    }
+    function personOpts(view, frame, anim, equip, L) {
+        const wp = equip ? equip.weapon : null, sh = equip ? equip.shield : null, body = equip ? equip.body : null, hd = equip ? equip.head : null;
+        const atk = anim > 0 ? sin((anim / 15) * PI) : 0;
+        const robe = !!(body && body.robe);
+        return {
+            view, frame, atk, sex: L.sex, race: L.race, hairStyle: L.hairStyle | 0, hair: L.hair, skin: L.skin, shirt: robe ? gcol(body, L.shirt) : L.shirt, pants: L.pants,
+            beard: (L.sex !== 'f' && (L.beard === 1 || (L.beard === undefined && L.race === 'dwarf'))) ? Art.shade(L.hair || '#5a3a1e', -0.08) : null,
+            iris: (Art.dimsOf(L.sex, L.race) || {}).iris,
+            armor: body && !robe ? gcol(body, '#aab3bd') : null, robe,
+            helm: hd ? helmKind(hd) : null, helmCol: hd ? gcol(hd, '#b9c2cc') : null,
+            wpn: wp ? PX.wkind(wp) : null, wpnCol: wp ? (wp.tool === 'magic' ? (wp.col && HEX6.test(wp.col) ? wp.col : '#6ec8ff') : gcol(wp, '#b9c2cc')) : null,
+            shield: sh ? (tier(sh) >= 2 ? 'heater' : 'round') : null, shieldCol: sh ? gcol(sh, '#9aa3ad') : null
+        };
+    }
+    Art.drawPlayer = function (ctx, px, py, facing, anim, equip, name, isMain, extra) {
+        if (!enabled) return orig.drawPlayer.apply(this, arguments);
+        extra = extra || {}; const key = name || '_'; const now = performance.now() / 1000;
+        const st = Art.pstate(key);   // estado do desenho antigo (para outros módulos que leem pstate)
+        const p = _pst[key] || (_pst[key] = { x: px, y: py, mv: 0, ph: 0, view: null, vc: 0, face: 1, fc: 0 });
+        const dx = px - p.x, dy = py - p.y, sp = Math.hypot(dx, dy); let moving = false;
+        if (sp > 60) { p.x = px; p.y = py; } else { p.x = px; p.y = py; moving = sp > 0.08; p.mv += ((moving ? 1 : 0) - p.mv) * 0.2; p.ph += sp * (isMain && root.Stats && root.Stats.running ? 0.095 : 0.085); }
+        const wv = facing.y < 0 ? 'back' : facing.y > 0 ? 'front' : 'side', wf = facing.x < 0 ? -1 : facing.x > 0 ? 1 : p.face;
+        if (!p.view) p.view = wv; else if (wv !== p.view) { if (++p.vc >= 4) { p.view = wv; p.vc = 0; } } else p.vc = 0;
+        if (wf !== p.face && p.view === 'side') { if (++p.fc >= 3) { p.face = wf; p.fc = 0; } } else if (p.view !== 'side') p.face = wf, p.fc = 0; else p.fc = 0;
+        const view = p.view, flip = p.face;
+        const L = extra.look || Art.defaultLook(), D = Art.dimsOf(L.sex, L.race);
+        if (extra.sit) { ctx.save(); ctx.beginPath(); ctx.rect(px - 70, py + 8 - 320, 140, 320 - 12); ctx.clip(); }
+        else if (shadowsOn() || true) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(px, py + 8, 10 * D.sx, 3.4, 0, 0, TAU); ctx.fill(); }
+        root.__rodOut = !!(isMain && root.Fishing && root.Fishing.rodOut && root.Fishing.rodOut());
+        const o = personOpts(view, walkFrame(p.mv, p.ph), anim, equip, L);
+        blit(ctx, { cv: PX.Hum.frameCanvas(o), fx: PX.Hum.FX, fy: PX.Hum.FY, alpha: 1 }, px, py + 8, 1, view === 'side' && flip < 0, 0);
+        root.__rodOut = false;
+        ctx.font = 'bold 11px Arial'; ctx.textAlign = 'center'; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 3; const ny = py + 8 - ((equip && equip.head) ? (equip.head.hat === 'wizard' ? 66 : 56) : 54); ctx.strokeText(name, px, ny); ctx.fillStyle = isMain ? '#f1c40f' : '#ffffff'; ctx.fillText(name, px, ny); ctx.textAlign = 'start';
+        let ty = ny - 4;
+        if (extra.title) { ctx.font = 'italic 10px Georgia, serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ty = ny - 13; const tt = '‹' + extra.title + '›'; ctx.strokeText(tt, px, ty); ctx.fillStyle = '#e8c469'; ctx.fillText(tt, px, ty); ctx.textAlign = 'start'; ty -= 6; }
+        if (extra.emote && root.Emotes) root.Emotes.draw(ctx, px, ty - 4, extra.emote);
+        if (extra.sit) ctx.restore();
+        return { view: view, flip: flip, mv: p.mv, ph: p.ph, D: D };
+    };
+    PX.personOpts = personOpts;
+})(typeof window !== 'undefined' ? window : globalThis);
