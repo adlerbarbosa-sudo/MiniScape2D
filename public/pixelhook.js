@@ -144,7 +144,9 @@
         else if (shadowsOn() || true) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(px, py + 8, 10 * D.sx, 3.4, 0, 0, TAU); ctx.fill(); }
         root.__rodOut = !!(isMain && root.Fishing && root.Fishing.rodOut && root.Fishing.rodOut());
         const o = personOpts(view, walkFrame(p.mv, p.ph), anim, equip, L);
+        mimicFx('under', ctx, px, py + 8, 1, view, flip, equip, o, now);
         blit(ctx, { cv: PX.Hum.frameCanvas(o), fx: PX.Hum.FX, fy: PX.Hum.FY, alpha: 1 }, px, py + 8, 1, view === 'side' && flip < 0, 0);
+        mimicFx('overlay', ctx, px, py + 8, 1, view, flip, equip, o, now);
         root.__rodOut = false;
         ctx.font = 'bold 11px Arial'; ctx.textAlign = 'center'; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 3; const ny = py + 8 - ((equip && equip.head) ? (equip.head.hat === 'wizard' ? 66 : 56) : 54); ctx.strokeText(name, px, ny); ctx.fillStyle = isMain ? '#f1c40f' : '#ffffff'; ctx.fillText(name, px, ny); ctx.textAlign = 'start';
         let ty = ny - 4;
@@ -153,5 +155,38 @@
         if (extra.sit) ctx.restore();
         return { view: view, flip: flip, mv: p.mv, ph: p.ph, D: D };
     };
+
+    /* itens Mímicos (mimic.js): aura, olhos, runas e formas desenhados por cima do boneco em pixel.
+       "info" traduz as posições do sprite (mãos, cabeça, tronco) para o mesmo sistema do desenho antigo (pés em 0,0; unidades do mundo). */
+    function mimicInfo(view, o) {
+        const bob = (o.frame === 1 || o.frame === 3) ? 2 : 0, wind = o.atk > 0 && o.atk < 0.35 ? o.atk / 0.35 : 0, hit = o.atk >= 0.35 ? (o.atk - 0.35) / 0.65 : 0;
+        const raise = o.atk > 0.05 ? -4 * (wind || (1 - hit)) : 0;
+        if (view === 'side') return { sx: 1, sy: 1.1, bob, hy: -40 - bob, hand: { x: 6, y: -19 + raise - bob }, handL: { x: -2, y: -19 - bob } };
+        const back = view === 'back';
+        return { sx: 1, sy: 1.1, bob, hy: -40 - bob, hand: { x: back ? 12 : -11, y: -19 + raise - bob }, handL: { x: back ? -11 : 12, y: -19 - bob } };
+    }
+    function mimicFx(kind, ctx, x, y, sc, view, flip, equip, o, now) {
+        const Mi = root.Mimic; if (!Mi || !equip) return;
+        const has = (it) => it && it.mimic; if (!(has(equip.head) || has(equip.body) || has(equip.weapon) || has(equip.shield))) return;
+        if (kind === 'under' && !(has(equip.body) && view !== 'back')) return;
+        ctx.save(); ctx.translate(x, y); ctx.scale((view === 'side' ? (flip < 0 ? -1 : 1) : 1) * sc, sc);
+        try { Mi[kind](ctx, view, equip, mimicInfo(view, o), now); } catch (e) { }
+        ctx.restore();
+    }
+    /* prévia sem nome (painel do Mímico, criação de personagem): mesmo boneco em pixel do jogo */
+    const _WPN = { sword: { name: 'Bronze Sword' }, axe: { tool: 'axe', name: 'Bronze Axe' }, pickaxe: { tool: 'pickaxe', name: 'Bronze Pickaxe' }, bow: { tool: 'ranged', name: 'Shortbow' }, staff: { tool: 'magic', name: 'Staff' }, net: { tool: 'net', name: 'Net' } };
+    const _EQ = { shield: { name: 'Bronze Shield' }, body: { name: 'Bronze Platebody' }, head: { name: 'Bronze Helm' } };
+    Art.drawLook = function (ctx, x, y, look, view, opts) {
+        if (!PX.on()) return orig.drawLook.apply(this, arguments);
+        opts = opts || {}; const L = look || Art.defaultLook(), sc = opts.scale || 1, now = opts.t !== undefined ? opts.t : performance.now() / 1000; view = view || 'front';
+        const eq = opts.equip || { weapon: _WPN[opts.weapon] || null, shield: opts.shield ? _EQ.shield : null, body: opts.body ? _EQ.body : null, head: opts.head ? _EQ.head : null };
+        const D = Art.dimsOf(L.sex, L.race) || { sx: 1 };
+        ctx.save(); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x, y, 10 * D.sx * sc, 3.6 * sc, 0, 0, TAU); ctx.fill(); ctx.restore();
+        const o = personOpts(view, walkFrame(opts.mv || 0, opts.ph || 0), opts.anim || 0, eq, L), flip = view === 'side' && opts.flip ? -1 : 1;
+        mimicFx('under', ctx, x, y, sc, view, flip, eq, o, now);
+        blit(ctx, { cv: PX.Hum.frameCanvas(o), fx: PX.Hum.FX, fy: PX.Hum.FY, alpha: 1 }, x, y, sc, flip < 0, 0);
+        mimicFx('overlay', ctx, x, y, sc, view, flip, eq, o, now);
+    };
+    try { const st = document.createElement('style'); st.textContent = '#mm-big canvas,#mimic-win .mm-pv canvas,#cg-canvas{image-rendering:pixelated}'; document.head.appendChild(st); } catch (e) { }
     PX.personOpts = personOpts;
 })(typeof window !== 'undefined' ? window : globalThis);
