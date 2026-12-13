@@ -5,56 +5,99 @@
     const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const IC = (n) => `<svg class="ic"><use href="#i-${n}"/></svg>`;
 
-    /* ================= CENA ANIMADA DO LOGIN (vila medieval à noite) ================= */
+    /* ================= CENA ANIMADA DO LOGIN (vila medieval à noite, em pixel art) =================
+       Tudo é desenhado numa tela pequena (1 pixel da arte = S pixels da tela) e ampliado sem suavizar. */
     const scene = (function () {
         const cv = $('login-scene'); if (!cv) return null;
-        const g = cv.getContext('2d');
-        let W = 0, H = 0, stars = [], flies = [], t0 = performance.now(), run = true;
+        const g0 = cv.getContext('2d'), lo = document.createElement('canvas'), g = lo.getContext('2d');
+        let W = 0, H = 0, S = 4, w = 0, h = 0, t0 = performance.now(), run = true, stars = [], flies = [], clouds = [], houses = [], pines = [], hills = [];
         function rnd(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+        const R = (x, y, ww, hh, c) => { g.fillStyle = c; g.fillRect(x | 0, y | 0, ww | 0, hh | 0); };
+        const P = (x, y, c) => { g.fillStyle = c; g.fillRect(x | 0, y | 0, 1, 1); };
         function resize() {
-            const d = Math.min(window.devicePixelRatio || 1, 2);
-            W = cv.clientWidth; H = cv.clientHeight; cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0);
-            const r = rnd(7); stars = []; for (let i = 0; i < 90; i++) stars.push({ x: r() * W, y: r() * H * 0.6, s: r() * 1.4 + 0.3, p: r() * 6 });
-            flies = []; for (let i = 0; i < 26; i++) flies.push({ x: r() * W, y: H * (0.55 + r() * 0.4), p: r() * 6, sp: 0.2 + r() * 0.5 });
+            W = cv.clientWidth; H = cv.clientHeight; const d = Math.min(window.devicePixelRatio || 1, 2);
+            cv.width = Math.round(W * d); cv.height = Math.round(H * d);
+            S = Math.max(2, Math.round(Math.min(W, H * 1.6) / 300)) * d; w = Math.ceil(cv.width / S); h = Math.ceil(cv.height / S); lo.width = w; lo.height = h;
+            const r = rnd(7); stars = []; for (let i = 0; i < w * h / 90; i++) stars.push({ x: r() * w | 0, y: r() * h * 0.62 | 0, b: r() < 0.12, p: r() * 6, c: r() < 0.2 ? '#ffe9a8' : r() < 0.3 ? '#a8c8ff' : '#ffffff' });
+            flies = []; for (let i = 0; i < 18; i++) flies.push({ x: r() * w, y: h * (0.7 + r() * 0.25), p: r() * 6, sp: 0.2 + r() * 0.5 });
+            clouds = []; for (let i = 0; i < 4; i++) { const parts = []; const n = 3 + (r() * 3 | 0); for (let k = 0; k < n; k++) parts.push([k * 7 + (r() * 4 | 0), -(r() * 5 | 0), 10 + (r() * 8 | 0), 4 + (r() * 3 | 0)]); clouds.push({ x: r() * w, y: h * (0.1 + i * 0.08), sp: 1.2 + r() * 1.8, parts }); }
+            houses = []; let x = w * 0.5; while (x < w * 0.98) { const hw = 14 + (r() * 9 | 0), hh = 9 + (r() * 6 | 0); houses.push({ x: x | 0, w: hw, h: hh, by: (h * 0.76 + r() * 3) | 0, roof: r() < 0.5 ? '#3a1e2a' : '#2a2238', chim: r() < 0.6, seed: r() * 9 }); x += hw + 4 + r() * 8; }
+            pines = []; for (let x2 = -6; x2 < w + 8; x2 += 7 + r() * 9) pines.push({ x: x2 | 0, by: (h * (0.88 + r() * 0.05)) | 0, hh: 16 + (r() * 16 | 0) });
+            hills = [0, 1, 2].map((k) => { const pts = []; const rr = rnd(3 + k * 5); let ph = rr() * 10; for (let x2 = 0; x2 <= w; x2++) pts.push(Math.round(h * [0.6, 0.7, 0.8][k] - Math.sin(x2 * [0.02, 0.03, 0.045][k] + ph) * [9, 6, 4][k] - Math.sin(x2 * 0.09 + ph * 2) * [3, 2, 1.5][k] - (k === 0 ? Math.max(0, 14 - Math.abs(x2 - w * 0.86) * 0.5) : 0))); return pts; });
         }
-        function ridge(y0, amp, col, seed, step) {
-            const r = rnd(seed); g.fillStyle = col; g.beginPath(); g.moveTo(0, H);
-            let ph = r() * 10; for (let x = 0; x <= W + step; x += step) { g.lineTo(x, y0 - Math.sin(x * 0.004 + ph) * amp - Math.sin(x * 0.011 + ph * 2) * amp * 0.4); }
-            g.lineTo(W, H); g.closePath(); g.fill();
+        const SKY = ['#0b0e24', '#101634', '#182046', '#222a58', '#2e2f66', '#46356c', '#683a6a', '#8c4862'];
+        const DITHER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+        let skyCv = null, skyKey = '';
+        function skyLayer() {   // o céu com pontilhado não muda: desenhado uma vez
+            const key = w + 'x' + h; if (skyCv && skyKey === key) return skyCv;
+            const c = document.createElement('canvas'); c.width = w; c.height = h; const cg = c.getContext('2d');
+            const band = (h * 0.8) / SKY.length;
+            for (let y = 0; y < h; y++) { const f = Math.min(SKY.length - 1.001, y / band), i = f | 0, k = f - i; cg.fillStyle = SKY[i]; cg.fillRect(0, y, w, 1); if (i + 1 < SKY.length) { cg.fillStyle = SKY[i + 1]; for (let x = 0; x < w; x++) if (k * 16 > DITHER[y & 3][x & 3] + 0.5 && k > 0.5) cg.fillRect(x, y, 1, 1); } }
+            skyCv = c; skyKey = key; return c;
         }
-        function tower(x, y, w, h, col) { g.fillStyle = col; g.fillRect(x, y, w, h); const m = w / 5; for (let i = 0; i < 3; i++) g.fillRect(x + i * m * 2, y - m * 0.9, m, m * 0.9); }
-        function castle(cx, base, s, col, lit, t) {
-            g.fillStyle = col; g.fillRect(cx - 90 * s, base - 70 * s, 180 * s, 70 * s);
-            tower(cx - 110 * s, base - 120 * s, 40 * s, 120 * s, col); tower(cx + 70 * s, base - 120 * s, 40 * s, 120 * s, col); tower(cx - 22 * s, base - 150 * s, 44 * s, 150 * s, col);
-            g.beginPath(); g.moveTo(cx - 26 * s, base - 150 * s); g.lineTo(cx, base - 190 * s); g.lineTo(cx + 26 * s, base - 150 * s); g.fill();
-            g.fillStyle = lit; const w = [[cx - 8 * s, base - 120 * s], [cx - 94 * s, base - 90 * s], [cx + 86 * s, base - 90 * s], [cx - 50 * s, base - 40 * s], [cx + 40 * s, base - 40 * s]];
-            w.forEach((p, i) => { g.globalAlpha = 0.75 + Math.sin(t * 2 + i * 1.7) * 0.15; g.fillRect(p[0], p[1], 7 * s, 11 * s); }); g.globalAlpha = 1;
-            g.beginPath(); g.arc(cx, base, 16 * s, Math.PI, 0); g.fillStyle = '#05070f'; g.fill();
+        function moon(t) {
+            const tall = h > w * 1.2, mx = Math.round(w * (tall ? 0.82 : 0.8)), my = Math.round(h * (tall ? 0.07 : 0.2)), r = Math.max(7, Math.round(Math.min(h, w * 1.4) * 0.06));
+            for (let y = -r * 2; y <= r * 2; y++) for (let x = -r * 2; x <= r * 2; x++) { const d = Math.hypot(x, y); if (d > r && d < r * 2 && (DITHER[(y + 40) & 3][(x + 40) & 3] < 16 * (1 - (d - r) / r) * 0.45)) P(mx + x, my + y, '#3a3a6e'); }
+            for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) { const d = Math.hypot(x + 0.5, y + 0.5); if (d <= r) P(mx + x, my + y, d > r - 1.2 ? '#e8d8a8' : (x + y > r * 0.6 ? '#e8dcb0' : '#fff4cc')); }
+            [[-0.35, -0.2, 0.22], [0.3, 0.3, 0.16], [0.1, -0.45, 0.1], [-0.2, 0.45, 0.12]].forEach((c) => { const cx = mx + Math.round(c[0] * r), cy = my + Math.round(c[1] * r), cr = Math.max(1, Math.round(c[2] * r)); for (let y = -cr; y <= cr; y++) for (let x = -cr; x <= cr; x++) if (x * x + y * y <= cr * cr) P(cx + x, cy + y, '#d8c690'); });
         }
-        function house(x, base, w, h, col, lit, seed, t) {
-            g.fillStyle = col; g.fillRect(x, base - h, w, h); g.beginPath(); g.moveTo(x - 6, base - h); g.lineTo(x + w / 2, base - h - w * 0.5); g.lineTo(x + w + 6, base - h); g.closePath(); g.fill();
-            g.fillStyle = lit; g.globalAlpha = 0.8 + Math.sin(t * 3 + seed) * 0.1; g.fillRect(x + w * 0.2, base - h * 0.65, w * 0.22, h * 0.28); g.fillRect(x + w * 0.62, base - h * 0.65, w * 0.22, h * 0.28); g.globalAlpha = 1;
+        function ridge(pts, col, top) { g.fillStyle = col; for (let x = 0; x < pts.length; x++) g.fillRect(x, pts[x], 1, h - pts[x]); if (top) { g.fillStyle = top; for (let x = 0; x < pts.length; x++) if (pts[x] < (pts[x - 1] || 1e9) || pts[x] < (pts[x + 1] || 1e9)) g.fillRect(x, pts[x], 1, 1); } }
+        function castle(t) {
+            const s = Math.max(1, Math.round(h / 140)), cx = Math.round(w * 0.2), by = hills[1][Math.min(w, cx)] + 2, C = '#1c1f44', CL = '#262a58', LIT = '#ffcf6a';
+            const tw = (x, ww, hh) => { R(x, by - hh, ww, hh, C); R(x, by - hh, 1, hh, CL); for (let i = 0; i < ww; i += 2 * s) R(x + i, by - hh - s * 2, s, s * 2, C); };
+            R(cx - 26 * s, by - 18 * s, 52 * s, 18 * s, C); for (let i = 0; i < 52 * s; i += 3 * s) R(cx - 26 * s + i, by - 20 * s, 2 * s, 2 * s, C);
+            tw(cx - 32 * s, 10 * s, 30 * s); tw(cx + 22 * s, 10 * s, 30 * s); tw(cx - 6 * s, 12 * s, 40 * s);
+            for (let i = 0; i < 7 * s; i++) R(cx - 6 * s + i, by - 40 * s - (7 * s - i), 12 * s - 2 * i, 1, C);   // telhado da torre
+            R(cx, by - 54 * s, 1, 8 * s, '#8a7a5a'); const fw = Math.sin(t * 6) > 0 ? 1 : 0; R(cx + 1, by - 54 * s, 5 * s, 3 * s - fw, '#c0392b'); R(cx + 1 + 5 * s, by - 54 * s + fw, 2 * s, 2 * s, '#a02a20');
+            [[cx - 29 * s, by - 24 * s], [cx + 25 * s, by - 24 * s], [cx - 2 * s, by - 32 * s], [cx - 2 * s, by - 22 * s], [cx - 16 * s, by - 11 * s], [cx + 12 * s, by - 11 * s]].forEach((p, i) => { const on = Math.sin(t * 1.3 + i * 2.7) > -0.85; R(p[0], p[1], 2 * s, 3 * s, on ? LIT : '#3a3040'); });
+            R(cx - 4 * s, by - 7 * s, 8 * s, 7 * s, '#090a18'); R(cx - 3 * s, by - 8 * s, 6 * s, 1, '#090a18');
         }
-        function pine(x, base, h, col) { g.fillStyle = col; for (let i = 0; i < 4; i++) { const yy = base - h * (i * 0.24), ww = h * (0.42 - i * 0.08); g.beginPath(); g.moveTo(x - ww, yy); g.lineTo(x, yy - h * 0.36); g.lineTo(x + ww, yy); g.fill(); } g.fillRect(x - 3, base, 6, h * 0.1); }
+        function house(o, t) {
+            const { x, w: ww, h: hh, by } = o, C = '#151838', LIT = '#ffc35a';
+            R(x, by - hh, ww, hh, C); R(x, by - hh, 1, hh, '#1f2350');
+            const rh = Math.ceil(ww / 2) + 1; for (let i = 0; i < rh; i++) R(x - 1 + i, by - hh - i, ww + 2 - 2 * i, 1, o.roof);
+            const wy = by - hh + Math.round(hh * 0.35); [x + 2, x + ww - 5].forEach((wx, i) => { const fl = Math.sin(t * 3 + o.seed + i) > -0.7; R(wx, wy, 3, 3, fl ? LIT : '#c08a40'); P(wx + 1, wy, '#fff0b0'); });
+            if (o.chim) { const cxh = x + ww - 4; R(cxh, by - hh - rh + 3, 2, 4, '#2a1e28'); for (let i = 0; i < 4; i++) { const p = ((t * 0.4 + i / 4 + o.seed) % 1); P(cxh + Math.round(Math.sin(t + i * 2) * p * 3), by - hh - rh + 2 - Math.round(p * 12), p < 0.5 ? '#6a6a88' : '#48486a'); } }
+        }
+        function pine(o) { const { x, by, hh } = o; R(x, by - 3, 2, 4, '#0a0812'); for (let k = 0; k < 3; k++) { const top = by - 3 - hh * (0.28 + k * 0.24), ww = Math.round(hh * (0.36 - k * 0.08)); for (let i = 0; i < hh * 0.4; i++) { const half = Math.round((i / (hh * 0.4)) * ww); R(x + 1 - half, top + i, half * 2 + 1, 1, k === 0 ? '#0a0e1c' : '#0c1222'); } } }
+        const FIRE = ['#fff6c0', '#ffd23a', '#ff8a2a', '#e0401a', '#8a2010'];
+        function campfire(cx, by, t) {
+            for (let y = -14; y <= 14; y++) for (let x = -22; x <= 22; x++) { const d = Math.hypot(x, y * 1.6) / 22; if (d < 1 && DITHER[(y + 40) & 3][(x + 40) & 3] < 16 * (1 - d) * (0.7 + Math.sin(t * 9) * 0.06)) P(cx + x, by + y - 2, d < 0.45 ? '#5a3a24' : '#3a2a26'); }
+            R(cx - 7, by - 1, 14, 2, '#5a3a22'); R(cx - 6, by - 2, 5, 1, '#7a4e2a'); R(cx + 1, by - 2, 5, 1, '#7a4e2a'); R(cx - 8, by, 2, 1, '#6a6a70'); R(cx + 6, by, 2, 1, '#6a6a70');
+            for (let i = -4; i <= 4; i++) { const hh = Math.max(1, Math.round((11 - Math.abs(i) * 2) * (0.75 + 0.25 * Math.sin(t * 11 + i * 2.1)))); for (let j = 0; j < hh; j++) { if (j === hh - 1 && ((i + Math.floor(t * 12)) & 1)) continue; P(cx + i, by - 2 - j, FIRE[Math.min(4, Math.floor(j / hh * 3 + Math.abs(i) / 4 * 1.5))]); } }
+            for (let i = 0; i < 4; i++) { const p = (t * 0.7 + i / 4) % 1; P(cx + Math.round(Math.sin(t * 3 + i * 4) * 4 * p), by - 8 - Math.round(p * 16), p < 0.5 ? '#ffd23a' : '#ff8a2a'); }
+        }
+        function heroes(cx, by, t) {   // os bonecos do jogo em pixel, em volta da fogueira
+            const Hm = window.PX && PX.Hum; if (!Hm) return;
+            const L = [{ view: 'side', frame: 0, sex: 'm', race: 'human', hairStyle: 0, hair: '#6b4a2a', skin: '#f1c27d', shirt: '#3b7dd8', pants: '#3a2e24', armor: '#c3cbd6', helm: 'visor', helmCol: '#c3cbd6', wpn: 'long', wpnCol: '#c3cbd6', shield: 'heater', shieldCol: '#9a3a2a' },
+                { view: 'side', frame: 0, sex: 'f', race: 'elf', hairStyle: 4, hair: '#e3c77a', skin: '#f6e4d2', shirt: '#3f9a52', pants: '#4a3a2a', wpn: 'bow', wpnCol: '#7a4e2a' },
+                { view: 'front', frame: 0, sex: 'm', race: 'dwarf', hairStyle: 1, hair: '#a8582a', skin: '#e8b48a', shirt: '#7a3fa0', pants: '#3a2e24', robe: true, wpn: 'staff', wpnCol: '#6ec8ff' }];
+            const pos = [[-19, 2, 1], [19, 2, -1], [0, -9, 1]];
+            const one = (k) => { let c; try { c = Hm.frameCanvas(L[k]); } catch (e) { return; } if (!c) return; const b = Math.sin(t * 2 + k) > 0.92 ? 1 : 0; g.save(); g.translate(cx + pos[k][0], by + pos[k][1] - b); g.scale(pos[k][2], 1); g.drawImage(c, -Hm.FX, -Hm.FY); g.restore(); };
+            one(2); campfire(cx, by, t); one(0); one(1);   // o mago fica atrás da fogueira, os outros dois dos lados
+        }
         function frame(now) {
             if (!run) return; requestAnimationFrame(frame);
             if ($('login-overlay').style.display === 'none') { run = false; return; }
             if (cv.clientWidth !== W || cv.clientHeight !== H) resize();
             const t = (now - t0) / 1000;
-            const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#070b1e'); sky.addColorStop(0.55, '#1a2050'); sky.addColorStop(0.85, '#4a3060'); sky.addColorStop(1, '#8a4a50');
-            g.fillStyle = sky; g.fillRect(0, 0, W, H);
-            stars.forEach((s) => { g.globalAlpha = 0.4 + Math.sin(t * 1.5 + s.p) * 0.35; g.fillStyle = '#fff'; g.fillRect(s.x, s.y, s.s, s.s); }); g.globalAlpha = 1;
-            const mx = W * 0.78, my = H * 0.2, mr = Math.min(W, H) * 0.07;
-            const halo = g.createRadialGradient(mx, my, mr * 0.5, mx, my, mr * 4); halo.addColorStop(0, 'rgba(255,240,190,.35)'); halo.addColorStop(1, 'rgba(255,240,190,0)'); g.fillStyle = halo; g.fillRect(mx - mr * 4, my - mr * 4, mr * 8, mr * 8);
-            g.fillStyle = '#fff3c8'; g.beginPath(); g.arc(mx, my, mr, 0, 7); g.fill(); g.fillStyle = 'rgba(200,170,110,.35)'; g.beginPath(); g.arc(mx - mr * .3, my - mr * .2, mr * .22, 0, 7); g.arc(mx + mr * .25, my + mr * .3, mr * .16, 0, 7); g.fill();
-            g.globalAlpha = 0.5; for (let i = 0; i < 3; i++) { const cx = ((t * (8 + i * 4) + i * 400) % (W + 300)) - 150; g.fillStyle = '#3a3a6a'; g.beginPath(); g.ellipse(cx, H * (0.16 + i * 0.09), 90, 16, 0, 0, 7); g.ellipse(cx + 40, H * (0.15 + i * 0.09), 60, 14, 0, 0, 7); g.fill(); } g.globalAlpha = 1;
-            ridge(H * 0.62, 34, '#2a2650', 3, 14); castle(W * 0.28, H * 0.66, Math.max(0.7, Math.min(1.3, W / 1100)), '#171a3a', '#ffd070', t);
-            ridge(H * 0.72, 26, '#1a1c3a', 5, 12);
-            const r = rnd(11); for (let i = 0; i < 9; i++) house(W * (0.42 + i * 0.065) + r() * 14, H * (0.76 + r() * 0.03), 34 + r() * 20, 26 + r() * 16, '#10132c', '#ffc760', i, t);
-            ridge(H * 0.82, 20, '#0d0f24', 8, 10);
-            for (let i = 0; i < 16; i++) pine(i * (W / 14) + (i % 3) * 20 - 10, H * (0.86 + (i % 2) * 0.03), 70 + (i % 4) * 22, '#070914');
-            g.fillStyle = '#05060f'; g.fillRect(0, H * 0.93, W, H * 0.07);
-            flies.forEach((f) => { const x = f.x + Math.sin(t * f.sp + f.p) * 26, y = f.y + Math.cos(t * f.sp * 1.3 + f.p) * 14; const a = 0.4 + Math.sin(t * 2 + f.p * 3) * 0.4; const gr = g.createRadialGradient(x, y, 0, x, y, 9); gr.addColorStop(0, `rgba(255,230,120,${a})`); gr.addColorStop(1, 'rgba(255,230,120,0)'); g.fillStyle = gr; g.fillRect(x - 9, y - 9, 18, 18); });
+            g.drawImage(skyLayer(), 0, 0);
+            stars.forEach((s) => { const a = Math.sin(t * 1.5 + s.p); if (a < -0.6) return; P(s.x, s.y, s.c); if (s.b && a > 0.6) { P(s.x - 1, s.y, '#8890c0'); P(s.x + 1, s.y, '#8890c0'); P(s.x, s.y - 1, '#8890c0'); P(s.x, s.y + 1, '#8890c0'); } });
+            { const p = (t * 0.13) % 1; if (p < 0.12) { const k = p / 0.12, sx = Math.round(w * (0.15 + k * 0.4)), sy = Math.round(h * (0.08 + k * 0.12)); for (let i = 0; i < 6; i++) P(sx - i * 2, sy - i, i < 2 ? '#ffffff' : '#8890c0'); } }
+            moon(t);
+            clouds.forEach((c) => { const x = Math.round(((c.x + t * c.sp) % (w + 60)) - 40); c.parts.forEach((q) => { R(x + q[0], c.y + q[1], q[2], q[3], '#2a2c5c'); R(x + q[0] + 1, c.y + q[1], q[2] - 2, 1, '#3a3c74'); }); });
+            ridge(hills[0], '#262452', '#3a3870');
+            for (let x = 0; x < w; x++) if (hills[0][x] < h * 0.52) P(x, hills[0][x], '#c8c8e8');   // neve no pico
+            castle(t);
+            ridge(hills[1], '#1a1b3c', '#25264e');
+            houses.forEach((o) => house(o, t));
+            ridge(hills[2], '#101228', '#181a36');
+            const fx = Math.round(w * 0.2), fy = Math.round(h * 0.9);
+            pines.forEach((o) => { if (Math.abs(o.x - fx) > 26) pine(o); });
+            R(0, Math.round(h * 0.93), w, h, '#07080f');
+            if (h <= w * 1.2) { if (window.PX && PX.Hum) heroes(fx, fy, t); else campfire(fx, fy, t); }   // em tela de celular em pé o grupo ficaria embaixo do texto
+            flies.forEach((f) => { const x = Math.round(f.x + Math.sin(t * f.sp + f.p) * 12), y = Math.round(f.y + Math.cos(t * f.sp * 1.3 + f.p) * 6); if (Math.sin(t * 2 + f.p * 3) > 0) { P(x, y, '#fff6a0'); if (Math.sin(t * 2 + f.p * 3) > 0.8) { P(x - 1, y, '#8a8a30'); P(x + 1, y, '#8a8a30'); } } });
+            g0.imageSmoothingEnabled = false; g0.drawImage(lo, 0, 0, w * S, h * S);
         }
         resize(); requestAnimationFrame(frame); window.addEventListener('resize', resize);
         return { restart() { if (!run) { run = true; requestAnimationFrame(frame); } } };
