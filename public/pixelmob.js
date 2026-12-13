@@ -39,7 +39,7 @@
     SP.orc = humSp(st => ({ sex: 'm', race: 'orc', hairStyle: 6, hair: '#1c1410', skin: st.c1, shirt: '#5a3a24', pants: '#3a2c22', armor: st.c2, helm: 'horned', helmCol: st.c2, wpn: 'axe', wpnCol: '#b9c2cc', iris: '#d8a020' }), 40);
     SP.skeleton = humSp(st => ({ sex: 'm', race: 'human', face: 'skull', ribs: true, glow: st.c2 && st.c2 !== '#f1c27d' ? st.c2 : '#ff3a3a', hairStyle: 0, skin: st.c1, hair: st.c1, shirt: st.c1, pants: st.c1, wpn: 'short', wpnCol: '#8f98a3', shield: 'round', shieldCol: '#7a5a3a', helm: 'none' }), 30);
     SP.darkmage = humSp(st => ({ sex: 'm', race: 'human', face: 'glow', glow: st.c2, hairStyle: 0, skin: '#c9a888', hair: '#1c1410', shirt: st.c1, pants: st.c1, robe: true, helm: 'hood', helmCol: st.c1, wpn: 'staff', wpnCol: st.c2 }), 32);
-    SP.troll = humSp(st => ({ sex: 'm', race: 'orc', hairStyle: 2, hair: '#3a4a2a', skin: st.c1, shirt: '#6a4a2a', pants: '#5a3a24', wpn: 'mace', wpnCol: '#7a5a3a', iris: '#ffcc33' }), 30);
+    SP.troll = humSp(st => ({ sex: 'm', race: 'orc', hairStyle: 2, hair: '#3a4a2a', skin: st.c1, shirt: '#6a4a2a', pants: '#5a3a24', wpn: 'mace', wpnCol: '#7a5a3a', iris: '#ffcc33' }), 57);
     SP.troll.big = 1.9;
 
     /* ---------------- SLIME ---------------- */
@@ -278,7 +278,7 @@
     function quadFB(B, st, K, R, S) {
         const f = st.frame, bob = (f === 1 || f === 3) ? -1 : 0, back = st.view === 'back', gy = K.ch - 2, cx = K.cw >> 1, lw = K.legW || 2, hw = K.fbW || 4;
         const lg = (x, up, far) => { const c = far ? (K.legC ? PX.ramp(K.legC)[1] : R[1]) : (K.legC || R[2]); B.rect(x, K.legTop + bob, lw, gy - K.legTop - bob - up, c); B.rect(x, gy - up, lw, 1, K.hoof || R[0]); };
-        lg(cx - hw - lw + 1, f === 3 ? 1 : 0, true); lg(cx + hw - 1, f === 1 ? 1 : 0, true);
+        lg(cx - hw, f === 3 ? 1 : 0, true); lg(cx + hw - lw, f === 1 ? 1 : 0, true);
         const b = K.body; blob(B, cx, b[1] + bob, Math.min(b[2], hw + 3.5), b[3] + 0.5, R);
         if (K.deco) K.deco(B, R, S, st.view, bob);
         lg(cx - hw + 1, f === 1 ? 1 : 0, false); lg(cx + hw - lw - 1, f === 3 ? 1 : 0, false);
@@ -316,7 +316,7 @@
         }
     });
     SP.deer = quad({
-        cw: 32, ch: 32, w: 46, body: [14, 17, 9, 4.5], legX: [8, 19], legTop: 20, legW: 2, stride: 2, hoof: '#2a1c14', fbW: 3,
+        cw: 32, ch: 32, w: 46, body: [14, 17, 9, 4.5], legX: [8, 19], legTop: 20, legW: 2, stride: 2, hoof: '#2a1c14', fbW: 5,
         deco(B, R, S, view, bob) { const w = '#fbf3e0'; if (view === 'side') [[10, 15], [14, 14], [18, 15], [12, 17]].forEach(q => B.set(q[0], q[1] + bob, w)); },
         tail(B, R, S, bob) { B.set(5, 15 + bob, '#fbf3e0'); B.set(4, 15 + bob, '#fbf3e0'); },
         head(B, R, S, view, bob) {
