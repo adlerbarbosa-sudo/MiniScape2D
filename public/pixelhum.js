@@ -418,14 +418,20 @@
     /* ================= ARMAS (raster por linhas: nítido em qualquer ângulo) ================= */
     function seg(B, x0, y0, dx, dy, a0, a1, col) { B.line(x0 + dx * a0, y0 + dy * a0, x0 + dx * a1, y0 + dy * a1, col); }
     const WCOL = { wood: ['#4a2c16', '#7a4e2a', '#a8743a'], leather: ['#3a2216', '#5c3a22', '#8a5a34'] };
-    function weapon(B, kind, hx, hy, a, col, t) {
+    function weapon(B, kind, hx, hy, a, col, t, fm) {
         const dx = sin(a), dy = -cos(a), nx = cos(a), ny = sin(a);
         const mr = PX.ramp(col || '#b9c2cc'), lr = WCOL.leather, wr = WCOL.wood;
         const at = (k, o) => [hx + dx * k + nx * (o || 0), hy + dy * k + ny * (o || 0)];
         const L = (k0, k1, c, o) => { const p0 = at(k0, o), p1 = at(k1, o); B.line(p0[0], p0[1], p1[0], p1[1], c); };
-        if (kind === 'bow') {
-            for (let i = -7; i <= 7; i++) { const k = 2.4 * (1 - (i * i) / 49); const p = at(k + 0.5, i); B.set(Math.round(p[0]), Math.round(p[1]), Math.abs(i) > 5 ? wr[0] : Math.abs(i) < 2 ? lr[2] : wr[1]); }
-            const s0 = at(0, -7), s1 = at(0, 7); B.line(s0[0], s0[1], s1[0], s1[1], '#e8e2d0');
+        if (kind === 'bow') {   // formas do Mímico: w_long, w_recurve, w_dragon, w_elven (mesmas de art.js)
+            const BP = { std: [7, 2.4, 0, null, null], w_long: [9, 2.0, 0, '#8b5a2b', '#d8c090'], w_recurve: [7, 2.8, 1.6, '#6b3f1e', '#e8b93c'], w_dragon: [8, 2.8, 1.6, '#8e1b22', '#e8b93c'], w_elven: [8, 2.6, 1.3, '#dcc690', '#e8b93c'] };
+            const P = BP[fm] || BP.std, h = P[0], br = PX.ramp(col || P[3] || '#7a4e2a'), tip = P[4], grip = fm === 'w_dragon' ? '#3a1f1a' : fm === 'w_elven' ? '#4f6b3a' : lr[2];
+            const bend = (i) => { const u = i / h; let k = P[1] * (1 - u * u); if (P[2] && Math.abs(i) >= h - 2) k -= P[2] * (Math.abs(i) - (h - 3)) / 2; return k; };
+            const s0 = at(bend(-h) + 0.5, -h), s1 = at(bend(h) + 0.5, h); B.line(s0[0], s0[1], s1[0], s1[1], fm === 'w_elven' ? '#f4f0d8' : '#e8e2d0');
+            for (let i = -h; i <= h; i++) { const p = at(bend(i) + 0.5, i), ai = Math.abs(i); B.set(Math.round(p[0]), Math.round(p[1]), ai < 2 ? grip : tip && ai >= h - 1 ? tip : ai > h - 3 ? br[0] : ai % 3 === 0 ? br[2] : br[1]); if (ai > 1 && ai < h - 1) { const q = at(bend(i) - 0.5, i); B.set(Math.round(q[0]), Math.round(q[1]), br[0]); } }
+            if (fm === 'w_dragon') for (const i of [-5, -3, 3, 5]) { const p = at(bend(i) + 1.6, i); B.set(Math.round(p[0]), Math.round(p[1]), '#e8b93c'); }
+            if (fm === 'w_elven') for (const i of [-4, 4]) { const p = at(bend(i) + 1.4, i); B.set(Math.round(p[0]), Math.round(p[1]), '#7dffb0'); }
+            if (fm === 'w_elven' || fm === 'w_dragon') { const p = at(bend(0) + 1.4, 0); B.set(Math.round(p[0]), Math.round(p[1]), fm === 'w_elven' ? '#7dffb0' : '#ff8a3a'); }
             return;
         }
         if (kind === 'staff') { L(-4, 12, wr[1]); L(-4, 12, wr[0], 1); const p = at(14); B.disc(p[0], p[1], 2.2, 2.2, mr[1]); B.disc(p[0] - 0.4, p[1] - 0.4, 1.5, 1.5, mr[3]); B.set(Math.round(p[0] - 1), Math.round(p[1] - 1), '#ffffff'); return; }
@@ -580,7 +586,7 @@
             // braço da frente + arma (o braço sai do ombro e vai até a mão)
             const ang = wk === 'bow' ? PI / 2 : 0.3 - wind * 1.1 + hit * 2.3;
             const hxp = x + 4 + (wk ? Math.round(sin(ang) * 3) + 1 : -swing), hyp = y + 14 + raise - (wk ? Math.round((1 - cos(ang)) * 1.5) : 0);
-            if (wk) weapon(B, wk, hxp, hyp - 1, ang, o.wpnCol, o.t);
+            if (wk) weapon(B, wk, hxp, hyp - 1, ang, o.wpnCol, o.t, o.wpnForm);
             if (o.prop) prop(B, o.prop, hxp, hyp - 1, 'side');
             if (o.armor) { B.map(PAULD_L, x + 3, y + 8, P); }
             if (o.brute) B.map(FUR_PAD, x + 2, y + 7, PF);
@@ -598,7 +604,7 @@
             const la = f === 1 ? -1 : f === 3 ? 1 : 0;
             const whx = back ? x + 9 : x - 2, why = y + 14 + raise + (back ? (la < 0 ? 1 : 0) : (la > 0 ? 1 : 0));
             const ang = wk === 'bow' ? -PI / 2 : (back ? 0.3 + wind * 0.8 - hit * 1.0 : -0.3 + wind * 0.9 - hit * 2.1);
-            if (wk && back) weapon(B, wk, whx, why, ang, o.wpnCol, o.t);
+            if (wk && back) weapon(B, wk, whx, why, ang, o.wpnCol, o.t, o.wpnForm);
             // pernas
             B.map(LEG_L.slice(7 - legN), x + 1, legTop + lUp, P); B.map(LEG_R.slice(7 - legN), x + 4, legTop + rUp, P);
             B.map(BOOT_F, x, feetY - 1 - lUp, P); B.map(BOOT_F, x + 4, feetY - 1 - rUp, P, true);
@@ -642,7 +648,7 @@
             hat(B, o, view, x, y, P, PH);
             if (!back && o.shield && wk !== 'bow') B.map(o.shield === 'heater' ? SHIELD_HEATER : SHIELD_ROUND, x + 7, y + 12 + (la < 0 ? 1 : 0), PS);
             if (back && o.shield && wk !== 'bow') B.map(SHIELD_SIDE, x - 3, y + 11, PS);
-            if (wk && !back) weapon(B, wk, whx + 1, why, ang, o.wpnCol, o.t);
+            if (wk && !back) weapon(B, wk, whx + 1, why, ang, o.wpnCol, o.t, o.wpnForm);
             if (o.prop) prop(B, o.prop, back ? x + 9 : x + 9, y + 14, view);
         }
         B.outline();
@@ -682,7 +688,7 @@
     }
 
 
-    function key(o) { return ['h', o.view, o.frame, Math.round((o.atk || 0) * 8), o.sex, o.race, o.hairStyle, o.skin, o.hair, o.shirt, o.pants, o.beard, o.armor, o.robe ? 1 : 0, o.helm, o.helmCol, o.wpn, o.wpnCol, o.shield, o.shieldCol, o.apron, o.cape, o.pack ? 1 : 0, o.prop, o.mini ? 1 : 0, o.ears, o.face, o.glow, o.ribs ? 1 : 0, o.brute ? 1 : 0, o.fur, o.bald ? 1 : 0].join('|'); }
+    function key(o) { return ['h', o.view, o.frame, Math.round((o.atk || 0) * 8), o.sex, o.race, o.hairStyle, o.skin, o.hair, o.shirt, o.pants, o.beard, o.armor, o.robe ? 1 : 0, o.helm, o.helmCol, o.wpn, o.wpnCol, o.wpnForm, o.shield, o.shieldCol, o.apron, o.cape, o.pack ? 1 : 0, o.prop, o.mini ? 1 : 0, o.ears, o.face, o.glow, o.ribs ? 1 : 0, o.brute ? 1 : 0, o.fur, o.bald ? 1 : 0].join('|'); }
     function frameCanvas(o) { return PX.cached(key(o), () => build(o).canvas()); }
     PX.Hum = { W, H, FX, FY, frameCanvas, build };
 })(typeof window !== 'undefined' ? window : globalThis);

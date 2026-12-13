@@ -124,7 +124,7 @@
             iris: (Art.dimsOf(L.sex, L.race) || {}).iris,
             armor: body && !robe ? gcol(body, '#aab3bd') : null, robe,
             helm: hd ? helmKind(hd) : null, helmCol: hd ? gcol(hd, '#b9c2cc') : null,
-            wpn: wp ? PX.wkind(wp) : null, wpnCol: wp ? (wp.tool === 'magic' ? (wp.col && HEX6.test(wp.col) ? wp.col : '#6ec8ff') : gcol(wp, '#b9c2cc')) : null,
+            wpn: wp ? PX.wkind(wp) : null, wpnCol: wp ? (wp.tool === 'magic' ? (wp.col && HEX6.test(wp.col) ? wp.col : '#6ec8ff') : (wp.tool === 'ranged' && wp.mfm && !wp.msk ? null : gcol(wp, wp.tool === 'ranged' ? '#7a4e2a' : '#b9c2cc'))) : null, wpnForm: wp && typeof wp.mfm === 'string' ? wp.mfm : '',
             shield: sh ? (tier(sh) >= 2 ? 'heater' : 'round') : null, shieldCol: sh ? gcol(sh, '#9aa3ad') : null
         };
     }
@@ -169,10 +169,36 @@
         const Mi = root.Mimic; if (!Mi || !equip) return;
         const has = (it) => it && it.mimic; if (!(has(equip.head) || has(equip.body) || has(equip.weapon) || has(equip.shield))) return;
         if (kind === 'under' && !(has(equip.body) && view !== 'back')) return;
-        ctx.save(); ctx.translate(x, y); ctx.scale((view === 'side' ? (flip < 0 ? -1 : 1) : 1) * sc, sc);
-        try { Mi[kind](ctx, view, equip, mimicInfo(view, o), now); } catch (e) { }
+        const info = mimicInfo(view, o), fl = view === 'side' && flip < 0 ? -1 : 1;
+        // formas do Mímico em pixel: desenhadas numa tela de meia resolução (1 px = 1 pixel de arte), limpas e ampliadas sem suavizar
+        if (Mi.forms && (has(equip.head) || has(equip.body))) {
+            const g = _mfx.g; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, _MFX.w / 2, _MFX.h / 2);
+            g.setTransform(fl * 0.5, 0, 0, 0.5, _MFX.ox / 2, _MFX.oy / 2);
+            let drew = false; try { Mi.forms(g, view, equip, info, now, kind === 'under' ? 'under' : 'over'); drew = true; } catch (e) { }
+            if (drew) { _mfxClean(g); ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc); ctx.imageSmoothingEnabled = false; ctx.drawImage(_mfx.cv, -_MFX.ox, -_MFX.oy, _MFX.w, _MFX.h); ctx.restore(); }
+            info.noForms = !!drew;
+        }
+        if (kind === 'under') { if (!Mi.forms) { ctx.save(); ctx.translate(x, y); ctx.scale(fl * sc, sc); try { Mi.under(ctx, view, equip, info, now); } catch (e) { } ctx.restore(); } return; }
+        // brilho, runas e partículas continuam suaves (luz)
+        ctx.save(); ctx.translate(x, y); ctx.scale(fl * sc, sc);
+        try { Mi.overlay(ctx, view, equip, info, now); } catch (e) { }
         ctx.restore();
     }
+    // limpeza: o que é sólido (alfa alto) vira pixel cheio com cor em degraus e contorno escuro; brilhos suaves (alfa baixo) ficam como estão
+    function _mfxClean(g) {
+        const W = _MFX.w / 2, H = _MFX.h / 2, im = g.getImageData(0, 0, W, H), d = im.data, solid = new Uint8Array(W * H);
+        for (let i = 0, j = 0; i < d.length; i += 4, j++) {
+            const a = d[i + 3]; if (a < 110) continue; solid[j] = 1;
+            for (let c = 0; c < 3; c++) d[i + c] = Math.min(255, Math.round(d[i + c] / 17) * 17); d[i + 3] = 255;
+        }
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+            const j = y * W + x; if (solid[j]) continue;
+            if ((x > 0 && solid[j - 1]) || (x < W - 1 && solid[j + 1]) || (y > 0 && solid[j - W]) || (y < H - 1 && solid[j + W])) { const i = j * 4; d[i] = 27; d[i + 1] = 17; d[i + 2] = 9; d[i + 3] = Math.max(d[i + 3], 200); }
+        }
+        g.putImageData(im, 0, 0);
+    }
+    const _MFX = { w: 176, h: 136, ox: 88, oy: 112 };   // unidades do mundo; pés em (ox, oy)
+    const _mfx = (() => { const cv = document.createElement('canvas'); cv.width = _MFX.w / 2; cv.height = _MFX.h / 2; return { cv, g: cv.getContext('2d') }; })();
     /* prévia sem nome (painel do Mímico, criação de personagem): mesmo boneco em pixel do jogo */
     const _WPN = { sword: { name: 'Bronze Sword' }, axe: { tool: 'axe', name: 'Bronze Axe' }, pickaxe: { tool: 'pickaxe', name: 'Bronze Pickaxe' }, bow: { tool: 'ranged', name: 'Shortbow' }, staff: { tool: 'magic', name: 'Staff' }, net: { tool: 'net', name: 'Net' } };
     const _EQ = { shield: { name: 'Bronze Shield' }, body: { name: 'Bronze Platebody' }, head: { name: 'Bronze Helm' } };
