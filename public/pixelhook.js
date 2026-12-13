@@ -208,6 +208,26 @@
     }
     const _MFX = { w: 176, h: 136, ox: 88, oy: 112 };   // unidades do mundo; pés em (ox, oy)
     const _mfx = (() => { const cv = document.createElement('canvas'); cv.width = _MFX.w / 2; cv.height = _MFX.h / 2; return { cv, g: cv.getContext('2d') }; })();
+    /* pernas do cavaleiro montado, em pixel: coxa na sela e bota pendurada no flanco (lado: só a perna de perto; frente/costas: as duas, abertas) */
+    const LEG = {
+        side: ['.oooooo.', 'oppppppo', 'oPPPPppo', '.ooooPpo', '....oPpo', '....oPpo', '....oPpo', '....obbo', '....obbbo', '.....oooo'],
+        front: ['.ooo......ooo.', 'oppo......oppo', 'oPpo......opPo', 'oPpo......opPo', 'oPpo......opPo', 'obbo......obbo', 'obbbo....obbbo', '.ooo......ooo.'],
+        back: ['.ooo......ooo.', 'oPpo......opPo', 'oPpo......opPo', 'oPpo......opPo', 'oPpo......opPo', 'oBbo......obBo', 'obbo......obbo', '.oo........oo.']
+    };
+    function riderLegs(ctx, sx, hipY, view, flip, pants) {
+        const v = LEG[view] ? view : 'front', pc = pants && HEX6.test(pants) ? pants : '#4a3a2a';
+        const cv = PX.cached('rleg|' + v + '|' + pc, () => {
+            const rows = LEG[v], w = Math.max.apply(null, rows.map((r) => r.length)), B = new PX.Buf(w, rows.length), r = PX.ramp(pc), bt = PX.ramp('#5a3a22');
+            const P = { o: '#1b1109', p: r[2], P: r[1], b: bt[1], B: bt[0] };
+            rows.forEach((row, y) => { for (let x = 0; x < row.length; x++) B.set(x, y, P[row[x]]); });
+            return B.canvas();
+        });
+        const pre = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.save();
+        if (v === 'side') { ctx.translate(Math.round(sx), Math.round(hipY - 2)); if (flip < 0) ctx.scale(-1, 1); ctx.drawImage(cv, -2 * U, 0, cv.width * U, cv.height * U); }
+        else ctx.drawImage(cv, Math.round(sx - cv.width * U / 2), Math.round(hipY - 2), cv.width * U, cv.height * U);
+        ctx.restore(); ctx.imageSmoothingEnabled = pre;
+    }
+    PX.riderLegs = riderLegs;
     /* prévia sem nome (painel do Mímico, criação de personagem): mesmo boneco em pixel do jogo */
     const _WPN = { sword: { name: 'Bronze Sword' }, axe: { tool: 'axe', name: 'Bronze Axe' }, pickaxe: { tool: 'pickaxe', name: 'Bronze Pickaxe' }, bow: { tool: 'ranged', name: 'Shortbow' }, staff: { tool: 'magic', name: 'Staff' }, net: { tool: 'net', name: 'Net' } };
     const _EQ = { shield: { name: 'Bronze Shield' }, body: { name: 'Bronze Platebody' }, head: { name: 'Bronze Helm' } };

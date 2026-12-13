@@ -276,7 +276,21 @@
         });
         return Object.assign({ cv: cvb }, cvb._b);
     }
+    /* kit da ferraria: fornalha e bigorna encostadas na frente da forja de uma ferraria (smithy) não são desenhadas soltas;
+       a própria forja (com fogo ao vivo) e a bigorna do desenho da casa fazem esse papel. A área de clique continua a da entidade. */
+    const _kit = new WeakMap();
+    function kitOf(o) {
+        let es = null; try { es = gameMaps[currentMap].entities; } catch (e) { } if (!Array.isArray(es)) return null;
+        const c = _kit.get(o); if (c && c.x === o.x && c.y === o.y && c.es === es && c.n === es.length) return c.h;
+        const cx = o.x + (o.w || 40) / 2, cy = o.y + (o.h || 40); let h = null;
+        for (const e of es) if (e && e.type === 'house' && e.style === 'smithy' && e.active !== false) { const k = (e.w || 138) / 138; if (cx >= e.x + 14 * k && cx <= e.x + 82 * k && cy >= e.y + e.h - 6 && cy <= e.y + e.h + 26) { h = e; break; } }
+        _kit.set(o, { x: o.x, y: o.y, es, n: es.length, h }); return h;
+    }
     function drawStation(ctx, o, t) {
+        if (o && (o.type === 'furnace' || o.type === 'anvil') && kitOf(o)) {
+            if (typeof isDevBuildMode !== 'undefined' && isDevBuildMode) { ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = o.type === 'furnace' ? 'rgba(255,140,60,.9)' : 'rgba(200,210,220,.9)'; ctx.lineWidth = 1.5; ctx.strokeRect(o.x, o.y, o.w || 40, o.h || 40); ctx.restore(); }
+            return;
+        }
         if (!PX.on() || !o || !(o.type === 'furnace' || o.type === 'anvil' || o.type === 'bank' || o.type === 'fire')) return orig.drawStation.apply(this, arguments);
         const ow = o.w || 30, oh = o.h || 30, x = o.x, y = o.y, cx = x + ow / 2, by = y + oh, pre = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
         const G = (rx, ry, r, col, a) => { const g = ctx.createRadialGradient(rx, ry, 0, rx, ry, r); g.addColorStop(0, col.replace(')', ',' + a + ')').replace('rgb', 'rgba')); g.addColorStop(1, col.replace(')', ',0)').replace('rgb', 'rgba')); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(rx, ry, r, 0, TAU); ctx.fill(); };
@@ -312,5 +326,5 @@
     }
 
     Object.assign(Art, { drawTree, drawStump, drawRock, drawStation });
-    PX.World = { buildTree, buildRock, kindOf, LEAF };
+    PX.World = { buildTree, buildRock, kindOf, LEAF, flames, kitOf };
 })(typeof window !== 'undefined' ? window : globalThis);
