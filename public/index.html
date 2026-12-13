@@ -206,6 +206,12 @@
     <script src="petart.js"></script>
     <script src="pets.js"></script>
     <script src="mimic.js"></script>
+    <script src="pixel.js"></script>
+    <script src="pixelhum.js"></script>
+    <script src="pixelmob.js"></script>
+    <script src="pixelbeast.js"></script>
+    <script src="pixelhook.js"></script>
+    <script src="tilt.js"></script>
     <script src="skillnodes.js"></script>
     <script src="skilltree.js"></script>
     <script src="setskills.js"></script>
@@ -1015,6 +1021,7 @@
             let cX = e.clientX, cY = e.clientY, pX = e.pageX, pY = e.pageY;
             if(e.type && e.type.includes('touch')) { cX = e.touches[0].clientX; cY = e.touches[0].clientY; pX = e.touches[0].pageX; pY = e.touches[0].pageY; }
             let rawX = (cX - rect.left) * scaleX; let rawY = (cY - rect.top) * scaleY;
+            if (window.Tilt && Tilt.on() && Tilt.S.LW) { const w = Tilt.unproj(rawX, rawY); return { x: w.x, y: w.y, pageX: pX, pageY: pY }; }   // câmera inclinada: clique volta para o chão
             let offset = getCameraOffset(); return { x: rawX - offset.x, y: rawY - offset.y, pageX: pX, pageY: pY };
         }
 
@@ -1946,24 +1953,28 @@
                 const T = performance.now() / 1000;
                 if (!mapObj.id) mapObj.id = currentMap;
                 const VW = { x: -offset.x, y: -offset.y, w: LW, h: LH };
+                const TL = !!(window.Tilt && Tilt.on()); if (TL) Tilt.frame(ctx, canvas, offset, LW, LH, VW);   // câmera inclinada (tilt.js): chão em perspectiva, o resto em pé
                 const inView = (o, m) => { const w = o.w || 30, h = o.h || 30; m = m || 90; return o.x + w * 1.6 + m >= VW.x && o.x - w * 0.6 - m <= VW.x + VW.w && o.y + h + m >= VW.y && o.y - h * 0.6 - m <= VW.y + VW.h; };
                 Art.cam(offset.x, offset.y);
                 let cur = mapObj.entities || [];
                 // chão + pintura ficam num cache (refeito só quando o mapa muda); enquanto o admin edita, a pintura é desenhada ao vivo
-                if (Art.drawGround(ctx, mapObj, T, VW)) Art.drawWaterAnim(ctx, T, VW);
+                const _ground = (g) => {
+                if (Art.drawGround(g, mapObj, T, VW)) Art.drawWaterAnim(g, T, VW);
                 else {
                     Art.paintAdjacency(cur);
                     cur.forEach(o => { 
                         if(!o || !o.type) return; 
-                        if(o.type === 'paint' && inView(o, 40)) { renderEntity(ctx, o, false); } 
+                        if(o.type === 'paint' && inView(o, 40)) { renderEntity(g, o, false); } 
                     });
                 }
 
-                if (currentMap === 'casa') { for (let i = 0; i < cur.length; i++) { const o = cur[i]; if (o && o.room) renderEntity(ctx, o, false); } for (let i = 0; i < cur.length; i++) { const o = cur[i]; if (o && o.hf && o.type === 'paint' && !o.room) renderEntity(ctx, o, false); } }   // a sala da casa é desenhada ao vivo (fogo, luz) por cima do cache do chão
+                if (currentMap === 'casa') { for (let i = 0; i < cur.length; i++) { const o = cur[i]; if (o && o.room) renderEntity(g, o, false); } for (let i = 0; i < cur.length; i++) { const o = cur[i]; if (o && o.hf && o.type === 'paint' && !o.room) renderEntity(g, o, false); } }
+                };
+                if (TL) Tilt.ground(ctx, _ground); else _ground(ctx);   // a sala da casa é desenhada ao vivo (fogo, luz) por cima do cache do chão
 
                 // DESENHA ITENS NO CHÃO
                 cur.forEach(o => { 
-                    if (o && o.type === 'ground_item' && o.active && inView(o, 40)) { Art.drawGroundItem(ctx, o, T, itemDB[o.item] ? itemDB[o.item].icon : '?'); if (o.wi && isDevBuildMode && userRole === 'admin') drawWorldItemTag(ctx, o); }
+                    if (o && o.type === 'ground_item' && o.active && inView(o, 40)) { if (TL) { ctx.save(); Tilt.at(ctx, o.y + (o.h || 20)); } Art.drawGroundItem(ctx, o, T, itemDB[o.item] ? itemDB[o.item].icon : '?'); if (o.wi && isDevBuildMode && userRole === 'admin') drawWorldItemTag(ctx, o); if (TL) ctx.restore(); }
                 });
                 
                 // === Y-SORTING ===
@@ -1992,6 +2003,8 @@
                 renderQueue.sort((a, b) => a.sortY - b.sortY);
                 
                 renderQueue.forEach(item => {
+                    if (TL) { ctx.save(); Tilt.at(ctx, item.type === 'entity' ? item.obj.y + (item.obj.h || 30) : item.type === 'fn' ? item.sortY : item.py); }
+                    try {
                     if (item.type === 'entity') {
                         renderEntity(ctx, item.obj, false);
                     } else if (item.type === 'fn') {
@@ -2004,7 +2017,9 @@
                         if (_mt) Pets.drawMounted(ctx, item, _mt, myEquip, { title: item.op.title || '', emote: item.op._em || null, look: item.op.look || null }, T, mapObj);
                         else if (Art.isWater(mapObj, item.px, item.py)) Art.drawSubmerged(ctx, item.px, item.py, 26, 50, 0.4, T, _pf); else _pf();
                     }
+                    } finally { if (TL) ctx.restore(); }
                 });
+                if (TL) Tilt.at(ctx, renderPY || player.y);   // efeitos, projéteis e números: na profundidade do jogador
 
                 Art.fxDraw(ctx); if (window.Fishing) Fishing.draw(ctx, T); if (window.World2 && World2.drawOverlay) World2.drawOverlay(ctx, T);
                 if (rangedTarget && rangedTarget.active) { const _rt = rangedTarget, _cx = _rt.x + (_rt.w || 30) / 2, _by = _rt.y + (_rt.h || 30); ctx.strokeStyle = 'rgba(255,90,70,0.85)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(_cx, _by - 1, Math.max(12, (_rt.w || 30) * 0.42) + Math.sin(T * 6) * 1.2, Math.max(4, (_rt.w || 30) * 0.14), 0, 0, 6.283); ctx.stroke(); }
