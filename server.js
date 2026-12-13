@@ -202,6 +202,15 @@ function balanceMigrate() {
     return out;
 }
 try { balMigrated = balanceMigrate(); if (balMigrated.accounts || balMigrated.mobs || balMigrated.ents) { console.log('[balanceamento] migrado: ' + balMigrated.accounts + ' conta(s), ' + balMigrated.mobs + ' monstro(s) do catálogo, ' + balMigrated.ents + ' criatura(s) do mundo.'); worldStr = db.worldData ? JSON.stringify(db.worldData) : ''; dbStr = JSON.stringify([db.itemDB, db.npcDB]); markDirty(); } } catch (e) { console.error('[balanceamento] falha na migração:', e); }
+/* layout: em Pedralta os dois bancos ficavam no meio da praça, tampando a estrada do norte. Vão para o canto nordeste da praça, colados (viram um prédio de banco só).
+   Só mexe se ainda estiverem exatamente na posição antiga, então um ajuste feito à mão pelo admin nunca é desfeito. */
+function layoutMigrate() {
+    const m = db.worldData && hasOwn(db.worldData, 'pedralta') ? db.worldData.pedralta : null; if (!m || !Array.isArray(m.entities)) return 0;
+    const at = (x, y) => m.entities.find((o) => o && o.type === 'bank' && o.x === x && o.y === y);
+    const a = at(830, 560), b = at(920, 560); if (!a || !b) return 0;
+    a.x = 965; a.y = 530; b.x = 1045; b.y = 530; return 2;
+}
+try { const n = layoutMigrate(); if (n) { db.mapVersion = Math.max(Date.now(), (db.mapVersion || 0) + 1); worldStr = JSON.stringify(db.worldData); markDirty(); console.log('[layout] ' + n + ' banco(s) de Pedralta movidos para o canto da praça.'); } } catch (e) { console.error('[layout] falha:', e.message); }
 
 /* grava de forma atômica (arquivo temporário + fsync + rename + fsync da pasta) e mantém cópias: .bak (a cada gravação se o banco é pequeno; no máx. 1 por minuto se é grande) e snapshots de hora em hora (últimos 12) */
 function flushDB(fast) {

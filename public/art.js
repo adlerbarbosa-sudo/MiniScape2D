@@ -1804,7 +1804,8 @@
     function drawBowShape(ctx, wp, pull, view) {
         const fm = typeof wp.mfm === 'string' ? wp.mfm : '', hexc = (typeof wp.col === 'string' && /^#[0-9a-fA-F]{6}$/.test(wp.col)) ? wp.col : '#a85a1a';
         const P = { std: { L: 19, b: 8, r: 0, col: hexc, tip: '#e8d8a8', w: 3.2 }, w_long: { L: 25, b: 7, r: 0, col: '#8b5a2b', tip: '#d8c090', w: 2.8 }, w_recurve: { L: 20, b: 9.5, r: 5, col: '#6b3f1e', tip: '#e8b93c', w: 3.2 }, w_dragon: { L: 23, b: 9.5, r: 5, col: '#8e1b22', tip: '#e8b93c', w: 3.6 }, w_elven: { L: 24, b: 9.5, r: 4, col: '#dcc690', tip: '#e8b93c', w: 2.6 } };
-        const B = P[fm] || P.std, N = 14, pt = (u, sg) => { const x = -B.b * u * u + B.r * Math.pow(Math.max(0, u - 0.62) / 0.38, 2) * 1; return [x, sg * u * B.L]; };
+        const B = Object.assign({}, P[fm] || P.std), N = 14; if (fm && wp.msk && wp.col === hexc) B.col = hexc;   // aparência do Mímico tinge a forma
+        const pt = (u, sg) => { const x = -B.b * u * u + B.r * Math.pow(Math.max(0, u - 0.62) / 0.38, 2) * 1; return [x, sg * u * B.L]; };
         ctx.lineCap = 'round'; ctx.lineJoin = 'round';
         const tipT = pt(1, -1), tipB = pt(1, 1), pl = pull * 4;
         // corda

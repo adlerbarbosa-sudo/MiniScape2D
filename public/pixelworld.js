@@ -234,6 +234,48 @@
             for (let j = 0; j < h; j++) { const k = j / h, ci = min(4, Math.floor(k * 3 + abs(i) / n * 1.5)); if (j === h - 1 && ((i + Math.floor(t * 12)) & 1)) continue; ctx.fillStyle = FIRE[ci]; ctx.fillRect(Math.round(cx + i * s), Math.round(by - (j + 1) * s), s, s); }
         }
     }
+    /* banco em pixel: prédio de pedra com frontão, colunas e balcão. Bancos colados (mesma linha, até 140 de distância) viram um prédio só, mais largo */
+    function bankGroup(o) {
+        let es = null; try { es = gameMaps[currentMap].entities; } catch (e) { }
+        if (!Array.isArray(es)) return { x: o.x, w: o.w || 80 };
+        const near = (a, b) => a.type === 'bank' && a.active !== false && abs(a.y - b.y) < 14 && abs(a.x - b.x) <= 140;
+        const g = [o]; let grow = true;
+        while (grow) { grow = false; for (const e of es) if (e && g.indexOf(e) < 0 && g.some((q) => near(e, q))) { g.push(e); grow = true; } }
+        if (g.length === 1) return { x: o.x, w: o.w || 80 };
+        const lead = g.reduce((a, b) => (b.x < a.x || (b.x === a.x && String(b.id) < String(a.id)) ? b : a));
+        if (lead !== o) return null;
+        const x0 = Math.min.apply(null, g.map((e) => e.x)), x1 = Math.max.apply(null, g.map((e) => e.x + (e.w || 80)));
+        return { x: x0, w: x1 - x0 };
+    }
+    function bankCv(Wp) {
+        const cvb = PX.cached('bankb|' + Wp, () => {
+            const ph = Math.min(13, Math.max(8, rnd(Wp * 0.2))), H = ph + 40, B = new PX.Buf(Wp, H);
+            const st = PX.ramp('#d8cdb0'), rf = PX.ramp('#4a5f8a'), wd = PX.ramp('#7a4a24'), G = ['#7a5a1a', '#a8842a', '#e8c04a', '#fff2a0'], IN = '#231a20', cx = (Wp - 1) / 2;
+            // frontão
+            for (let r = 0; r < ph; r++) { const hw = (r + 1) / ph * (Wp / 2); for (let x = 0; x < Wp; x++) { const d = abs(x - cx); if (d > hw) continue; B.set(x, r, d > hw - 2 ? (x < cx ? rf[3] : rf[1]) : (r < 2 ? rf[2] : st[2])); } }
+            const coin = [rnd(cx), Math.round(ph * 0.62)]; B.disc(cx + 0.5, coin[1] + 0.5, 2.6, 2.6, G[1]); B.disc(cx + 0.2, coin[1] + 0.2, 1.8, 1.8, G[2]); B.set(coin[0], coin[1], G[3]); B.set(coin[0] - 1, coin[1] - 1, G[3]);
+            // cornija, friso com placa e arquitrave
+            B.rect(0, ph, Wp, 2, rf[1]); B.rect(0, ph, Wp, 1, rf[2]);
+            B.rect(1, ph + 2, Wp - 2, 7, st[2]); B.rect(1, ph + 2, Wp - 2, 1, st[3]);
+            const sw = Math.min(Wp - 6, 26), sx = rnd(cx - sw / 2 + 0.5), signY = ph + 3, signH = 5;
+            B.rect(sx, signY, sw, signH, '#3a2416'); B.rect(sx, signY - 1, sw, 1, G[1]); B.rect(sx, signY + signH, sw, 1, G[0]); B.rect(sx - 1, signY, 1, signH, G[1]); B.rect(sx + sw, signY, 1, signH, G[0]);
+            B.rect(0, ph + 9, Wp, 1, st[1]); B.rect(0, ph + 10, Wp, 1, st[3]);
+            // vão escuro, colunas e balcão
+            const top = ph + 11, bot = H - 5, n = Wp >= 64 ? 6 : 4, xs = []; for (let i = 0; i < n; i++) xs.push(rnd(2 + i * (Wp - 7) / (n - 1)));
+            B.rect(3, top, Wp - 6, bot - top + 1, IN);
+            for (let y = top; y < top + 3; y++) B.rect(3, y, Wp - 6, 1, y === top ? '#120c10' : '#2e2228');
+            const cw = Math.max(8, Wp - 16), cxl = rnd(cx - cw / 2 + 0.5);
+            for (let x = cxl; x < cxl + cw; x += 2) for (let y = top + 4; y < bot - 5; y++) B.set(x, y, '#5a4630');   // grade do caixa
+            B.rect(cxl, bot - 5, cw, 1, wd[3]); B.rect(cxl, bot - 4, cw, 4, wd[2]); B.rect(cxl, bot - 1, cw, 1, wd[0]); for (let x = cxl + 2; x < cxl + cw - 1; x += 4) B.rect(x, bot - 3, 2, 2, wd[1]);
+            for (let x = cxl + 2; x < cxl + cw - 2; x += 5) { B.set(x, bot - 6, G[2]); B.set(x + 1, bot - 6, G[3]); B.set(x, bot - 7, G[2]); }   // moedas no balcão
+            for (const x of xs) { B.rect(x - 1, top, 5, 1, st[3]); B.rect(x - 1, top + 1, 5, 1, st[1]); for (let y = top + 2; y < bot; y++) { B.set(x, y, st[3]); B.set(x + 1, y, st[2]); B.set(x + 2, y, st[1]); } B.rect(x - 1, bot, 5, 1, st[2]); }
+            // escadaria
+            B.rect(1, H - 4, Wp - 2, 1, st[3]); B.rect(1, H - 3, Wp - 2, 1, st[1]); B.rect(0, H - 2, Wp, 1, st[2]); B.rect(0, H - 1, Wp, 1, st[0]);
+            B.outline();
+            const cv = B.canvas(); cv._b = { H, signY, signH, coin }; return cv;
+        });
+        return Object.assign({ cv: cvb }, cvb._b);
+    }
     function drawStation(ctx, o, t) {
         if (!PX.on() || !o || !(o.type === 'furnace' || o.type === 'anvil' || o.type === 'bank' || o.type === 'fire')) return orig.drawStation.apply(this, arguments);
         const ow = o.w || 30, oh = o.h || 30, x = o.x, y = o.y, cx = x + ow / 2, by = y + oh, pre = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
@@ -250,6 +292,13 @@
             ctx.drawImage(stationCv('anvil'), Math.round(cx - 8 * s), Math.round(by - 10 * s), 16 * s, 10 * s);
             const sp = sin(t * 4 + o.x); if (sp > 0.6) { ctx.fillStyle = '#ffd24a'; ctx.fillRect(Math.round(cx - 2 * s), Math.round(by - 11 * s - (sp - 0.6) * 10), s / 2, s / 2); ctx.fillRect(Math.round(cx + 3 * s), Math.round(by - 12 * s - (sp - 0.6) * 8), s / 2, s / 2); }
         } else if (o.type === 'bank') {
+            const grp = bankGroup(o); if (!grp) { ctx.imageSmoothingEnabled = pre; return; }   // outro banco do grupo desenha o prédio inteiro
+            const Wp = Math.max(30, rnd(grp.w / U)), b = bankCv(Wp), X = Math.round(grp.x + grp.w / 2 - Wp * U / 2), Y = Math.round(by - b.H * U);
+            ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(grp.x + grp.w / 2, by - 1, grp.w * 0.56, 6, 0, 0, TAU); ctx.fill();
+            ctx.drawImage(b.cv, X, Y, Wp * U, b.H * U);
+            ctx.font = '700 12px PixelifySans, Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffe27a'; ctx.fillText('BANCO', X + Wp * U / 2, Y + (b.signY + b.signH / 2) * U + 1); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'start';
+            const tw = (t * 0.6 + o.x * 0.01) % 3; if (tw < 0.25) { ctx.fillStyle = 'rgba(255,250,210,' + (1 - tw * 4).toFixed(2) + ')'; ctx.fillRect(X + b.coin[0] * U - 1, Y + (b.coin[1] - 3) * U, U, U * 1.5); }
+        } else if (o.type === 'bank_old') {
             const s = U * ow / 36; ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(cx, by, ow * 0.55, 5, 0, 0, TAU); ctx.fill();
             ctx.drawImage(stationCv('bank'), Math.round(cx - 9 * s), Math.round(by - 12 * s), 18 * s, 12 * s);
             ctx.font = 'bold 9px Arial'; ctx.textAlign = 'center'; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.lineWidth = 3; ctx.strokeText('BANCO', cx, by - 12 * s - 6); ctx.fillStyle = '#f6d24a'; ctx.fillText('BANCO', cx, by - 12 * s - 6); ctx.textAlign = 'start';

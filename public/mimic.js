@@ -500,7 +500,15 @@
             if (typeof otherPlayers !== 'undefined') for (const u of Object.keys(otherPlayers)) { const o = otherPlayers[u]; if (!o || !o.equipment) continue; one(o.equipment, (o.displayX !== undefined ? o.displayX : o.x) + off.x, (o.displayY !== undefined ? o.displayY : o.y) + off.y - 16); }
         } catch (e) { }
     }
-    function under(ctx, view, equip, info, now) { const B = equip && equip.body && PIECES[equip.body.name] ? equip.body : null; if (B && view !== 'back') bodyBack(ctx, view, B, info, now, thOf(B)); }
+    function under(ctx, view, equip, info, now) { if (info && info.noForms) return; const B = equip && equip.body && PIECES[equip.body.name] ? equip.body : null; if (B && view !== 'back') bodyBack(ctx, view, B, info, now, thOf(B)); }
+    // só as formas (asas, capa, ombreiras, armadura draconiana, elmos), para quem desenha o resto à parte (modo pixel): layer 'under' = atrás do corpo, 'over' = por cima
+    function forms(ctx, view, equip, info, now, layer) {
+        if (!equip || !info) return; const mm = (it) => (it && typeof it.name === 'string' && PIECES[it.name] ? it : null), H = mm(equip.head), B = mm(equip.body);
+        if (layer === 'under') { if (B && view !== 'back') bodyBack(ctx, view, B, info, now, thOf(B)); return; }
+        if (B && view === 'back') bodyBack(ctx, view, B, info, now, thOf(B));
+        if (B && !info.noForms) bodyFront(ctx, view, B, info, now, thOf(B));
+        if (H && !info.noForms) headForm(ctx, view, H, info, now, thOf(H), H.hat);
+    }
     function overlay(ctx, view, equip, info, now) {
         if (!equip || !info) return;
         const mm = (it) => (it && typeof it.name === 'string' && PIECES[it.name] ? it : null);
@@ -511,7 +519,7 @@
         const cy = -22 * sy - bob, hy = info.hy, blink = (now % 4.3) < 0.13, kk = 1 + 0.2 * S;
         const glow = (x, y, r, c, a) => { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(' + c + ',' + Math.min(0.5, a).toFixed(3) + ')'); g.addColorStop(1, 'rgba(' + c + ',0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); };
         const cA = colA(TM, now), cB = colB(TM, now);
-        if (B && back) bodyBack(ctx, view, B, info, now, thOf(B));   // costas: asas/capa por cima do corpo
+        if (B && back && !info.noForms) bodyBack(ctx, view, B, info, now, thOf(B));   // costas: asas/capa por cima do corpo
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         if (B) glow(0, cy, 11 * sx * (1 + 0.08 * S), colA(thOf(B), now), (0.07 + 0.06 * pulse) * kk);
@@ -541,8 +549,8 @@
         }
         if (TM.fx === 'ring' && B) { ctx.strokeStyle = 'rgba(' + cA + ',' + (0.35 + 0.25 * pulse).toFixed(3) + ')'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(0, hy - 2, 8.5, 2.4, 0, 0, 6.283); ctx.stroke(); }
         ctx.restore();
-        if (B) bodyFront(ctx, view, B, info, now, thOf(B));
-        if (H) headForm(ctx, view, H, info, now, thOf(H), H.hat);
+        if (B && !info.noForms) bodyFront(ctx, view, B, info, now, thOf(B));
+        if (H && !info.noForms) headForm(ctx, view, H, info, now, thOf(H), H.hat);
         const eyeC = (it) => thOf(it).eye;
         const FACES = false;   // olhos/dentes nas peças ficaram estranhos: só o brilho, as runas e as formas ficam
         const eye = (x, y, rx, ry, dir, c) => {
@@ -782,7 +790,7 @@ body.mimic-open #qb{display:none!important}`;
     window.addEventListener('load', () => { wire(); setTimeout(() => { registerStats(); wrapTip(); }, 1500); });
 
     window.Mimic = {
-        PIECES, LIST, CLS, SETB, SK, SKIN_IDS, SPECIAL, MAXLVL, cfg, merge, grant, takeMail, setPct, addXp: addXpTo, need, statsAt, setInfo, bonus, equipped, where, is: isMimic, brief, tipHtml, iconOverlay, iconKey, overlay, under, lights, FORMS, formOf, setForm, open, close, toggle, divert, syncAll,
+        PIECES, LIST, CLS, SETB, SK, SKIN_IDS, SPECIAL, MAXLVL, cfg, merge, grant, takeMail, setPct, addXp: addXpTo, need, statsAt, setInfo, bonus, equipped, where, is: isMimic, brief, tipHtml, iconOverlay, iconKey, overlay, under, forms, lights, FORMS, formOf, setForm, open, close, toggle, divert, syncAll,
         setSkin, setSkinAll, skinOf, skinUnlocked, stageOf, useSkinItem, previewEquip, drawPreviews,
         pct: () => (gameOn() ? player.mimicPct | 0 : 0), effPct: () => (gameOn() && ensure() && targets().length ? player.mimicPct | 0 : 0), lvl: (n) => (gameOn() ? lvlOf(n) : 1),
         state: () => ({ mimic: gameOn() ? player.mimic : null, skins: gameOn() ? player.mimicSkins : null, pct: gameOn() ? player.mimicPct : 0, acc: S.acc, open: S.ui.open }), _S: S
