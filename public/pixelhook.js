@@ -88,7 +88,7 @@
         }
         const D = PX.Mob.SP[sp];
         const view = a.view || 'side';
-        const r = PX.Mob.frame(sp, { view, frame: walkFrame(a.mv, a.ph), atk: Math.max(a.atk, a.wind * 0.3), c1: (def && def.c1) || '#8e44ad', c2: (def && def.c2) || '#f1c27d', t: now + a.seed });
+        const r = PX.Mob.frame(sp, { view, frame: walkFrame(a.mv, a.ph), f8: a.mv > 0.35 ? (Math.floor(a.ph * 4 / PI) & 7) : -1, atk: Math.max(a.atk, a.wind * 0.3), c1: (def && def.c1) || '#8e44ad', c2: (def && def.c2) || '#f1c27d', t: now + a.seed });
         const s = ow / D.w, fly = (D.fly || 0) * s * (1 + sin(now * 2 + a.seed) * 0.12);
         if (shadowsOn()) { const sw = Math.max(8, r.cv.width * U * s * (r.scale || 1) * 0.3); ctx.fillStyle = 'rgba(0,0,0,0.26)'; ctx.beginPath(); ctx.ellipse(fx, fy - 1, D.hum ? 10 * s * (r.scale || 1) : sw, (D.hum ? 3 : 3.4) * s, 0, 0, TAU); ctx.fill(); }
         const side = r.view === 'side', nudge = side && !D.hum ? Math.round(a.atk * 2) * U * s * (a.face < 0 ? -1 : 1) : 0;

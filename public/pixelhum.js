@@ -474,6 +474,44 @@
         else if (o.face === 'goblin') { B.set(x + 5, y + 4, '#ffe75a'); B.set(x + 6, y + 4, '#b3131b'); B.set(x + 8, y + 5, P.s); B.set(x + 9, y + 5, P.k); B.set(x + 7, y + 6, P.w); }
     }
 
+    /* ================= BRUTAMONTES (orc/troll monstro: pele à mostra, couro e pele de bicho, sem metal) ================= */
+    const FUR_PAD = M(`
+|.jJj.|
+|jJJjx|
+|xjjxX|
+|.XxX.|`);
+    const LOIN_F = M(`
+|vvyvvv|
+|.jJjx.|
+|.jjxx.|
+|.x.xX.|`);
+    const LOIN_B = M(`
+|vvvvvv|
+|.jjjx.|
+|.jjxx.|
+|.xX.x.|`);
+    function bruteFront(B, o, x, y, P, PF, back, la) {
+        if (!back) { B.set(x + 2, y + 11, P.k); B.set(x + 5, y + 11, P.k); B.set(x + 3, y + 12, P.k); B.set(x + 4, y + 12, P.k); B.set(x + 2, y + 10, P.S); }   // peitoral
+        // correia de couro em diagonal
+        for (let i = 0; i < 5; i++) { const xx = back ? x + 6 - i : x + 1 + i; B.set(xx, y + 9 + i, P.v); }
+        B.map(back ? LOIN_B : LOIN_F, x + 1, y + 13, PF);   // tanga de pele no lugar do cinto
+    }
+    function bruteHead(B, o, x, y, P, view) {
+        const ey = o.iris || '#ffcc33';
+        if (view === 'back') { for (let j = -1; j < 4; j++) B.set(x + 3 + (j & 1), y + j, P.g); return; }
+        if (view === 'side') {
+            for (let j = -1; j < 3; j++) B.set(x + 3, y + j, P.g);   // moicano
+            B.set(x + 5, y + 3, P.K); B.set(x + 6, y + 3, P.K);   // sobrancelha pesada
+            B.set(x + 6, y + 4, ey); B.set(x + 5, y + 4, P.k);
+            B.set(x + 7, y + 6, P.W); B.set(x + 7, y + 5, P.w);   // presa
+            return;
+        }
+        for (let j = -1; j < 3; j++) { B.set(x + 3, y + j, P.g); B.set(x + 4, y + j, P.h); }   // moicano
+        B.set(x + 1, y + 3, P.K); B.set(x + 2, y + 3, P.K); B.set(x + 5, y + 3, P.K); B.set(x + 6, y + 3, P.K);   // testa franzida
+        B.set(x + 2, y + 4, ey); B.set(x + 5, y + 4, ey);
+        B.set(x + 2, y + 6, P.W); B.set(x + 5, y + 6, P.W); B.set(x + 3, y + 6, P.K); B.set(x + 4, y + 6, P.K);   // presas e boca
+    }
+
     /* ================= MONTAGEM DO QUADRO ================= */
     // o: { view, frame, atk(0..1), sex, race, hairStyle, skin, hair, shirt, pants, beard(cor|null), iris,
     //      armor(cor|null), robe(bool), helm, helmCol, wpn(kind|null), wpnCol, shield(null|'round'|'heater'), shieldCol,
@@ -481,7 +519,8 @@
     function build(o) {
         const B = new PX.Buf(W, H);
         const view = o.view || 'front', f = o.frame | 0, F = o.sex === 'f', race = o.race || 'human';
-        const shirt = o.armor || o.shirt || '#3b7dd8';
+        const shirt = o.brute ? (o.skin || '#5b7a3a') : (o.armor || o.shirt || '#3b7dd8');
+        const PF = PX.pal({ x: o.fur || '#6a5642', leather: '#5a3a24' });
         const P = PX.pal({ skin: o.skin || '#f1c27d', hair: o.hair || '#6b4a2a', c1: shirt, c2: o.pants || '#4a3a2a', metal: o.armor || o.helmCol || '#aab3bd', leather: '#5a3a24', iris: o.iris || '#3a2a1a', extra: { '1': PX.mix(o.skin || '#f1c27d', '#e05050', 0.35) } });
         const PH = PX.pal({ metal: o.helmCol || '#b9c2cc', c1: o.helmCol || '#b9c2cc' });
         const PS = PX.pal({ metal: o.shieldCol || '#9aa3ad' });
@@ -517,6 +556,7 @@
             leg(hipX + step * 3, false);
             B.map(TORSO_S, x + 1, y + 8, P);
             if (o.armor) { B.map(PLATE_S, x + 2, y + 8, P); }
+            if (o.brute) { B.set(x + 5, y + 11, P.k); for (let i = 0; i < 5; i++) B.set(x + 2 + (i >> 1), y + 9 + i, P.v); B.map(M(`|vvyv|\n|jJjx|\n|jjxX|\n|.xX.|`), x + 2, y + 13, PF); }
             if (o.apron) { const pa = PX.pal({ c2: o.apron }); for (let j = 0; j < 7; j++) B.line(x + 5, y + 10 + j, x + 6, y + 10 + j, j % 3 ? pa.p : pa.q); }
             if (o.robe) { for (let j = 0; j < legN + 1; j++) { B.line(x + 1 - (j >> 2), legTop + j, x + 6 + (j >> 2), legTop + j, j === legN ? P.A : (j & 1 ? P.c : P.a)); B.set(x + 2, legTop + j, P.C); } }
             B.map(HEAD_S, x, y, P);
@@ -526,7 +566,8 @@
             if (F) B.set(x + 7, y + 4, P.e);
             if (o.ears === 'goblin') { B.set(x + 2, y + 3, P.s); B.set(x + 1, y + 3, P.S); B.set(x, y + 2, P.S); B.set(x - 1, y + 1, P.s); B.set(x - 2, y + 1, P.k); B.set(x + 1, y + 4, P.k); B.set(x, y + 3, P.k); }
             faceSide(B, o, x, y, P);
-            if (!hatCovers || o.helm === 'hood') {
+            if (o.brute) bruteHead(B, o, x, y, P, 'side');
+            if (!o.bald && (!hatCovers || o.helm === 'hood')) {
                 B.map(HAIR_S, x - 1, y - 2, P);
                 if (long) B.map(HAIR_S_LONG, x - 1, y + 6, P);
                 if (hs === 6) B.map(TAIL_S, x - 3, y, P);
@@ -542,6 +583,7 @@
             if (wk) weapon(B, wk, hxp, hyp - 1, ang, o.wpnCol, o.t);
             if (o.prop) prop(B, o.prop, hxp, hyp - 1, 'side');
             if (o.armor) { B.map(PAULD_L, x + 3, y + 8, P); }
+            if (o.brute) B.map(FUR_PAD, x + 2, y + 7, PF);
             B.line(x + 4, y + 9, hxp, hyp - 1, P.C); B.line(x + 5, y + 9, hxp + 1, hyp - 1, P.c); B.set(hxp, hyp, P.s); B.set(hxp + 1, hyp, P.k);
         } else {
             const back = view === 'back';
@@ -559,6 +601,7 @@
             B.map(back ? TORSO_B : (F ? TORSO_FF : TORSO_F), x, y + 8, P);
             if (big) { B.set(x - 1, y + 9, P.C); B.set(x + 8, y + 9, P.a); }
             if (o.armor) B.map(back ? PLATE_B : PLATE_F, x, y + 8, P);
+            if (o.brute) bruteFront(B, o, x, y, P, PF, back, la);
             if (o.ribs) B.map(back ? RIBS_B : RIBS_F, x, y + 9, P);
             if (o.apron && !back) { const pa = PX.pal({ c2: o.apron }); B.rect(x + 2, y + 10, 4, 9, pa.p); B.rect(x + 2, y + 10, 1, 9, pa.P); B.rect(x + 5, y + 10, 1, 9, pa.q); }
             if (o.pack && back) B.map(M(`
@@ -572,6 +615,7 @@
             const armWy = (!back) ? raise : 0, armSy = back ? raise : 0;
             B.map(ARM_L, x - 2, y + 9 + (la > 0 ? 1 : 0) + armWy, P); B.map(ARM_R, x + 8, y + 9 + (la < 0 ? 1 : 0) + armSy, P);
             if (o.armor) { B.map(PAULD_L, x - 2, y + 8 + armWy, P); B.map(PAULD_R, x + 8, y + 8 + armSy, P); }
+            if (o.brute) { if (back) B.map(FUR_PAD, x + 6, y + 7 + armSy, PF); else B.map(FUR_PAD, x - 3, y + 7 + armWy, PF); }
             // cabeça
             B.map(back ? HEAD_B : (F ? HEAD_FF : HEAD_F), x, y, P);
             if (race === 'elf') { B.set(x - 1, y + 4, P.s); B.set(x - 1, y + 3, P.s); B.set(x - 2, y + 2, P.S); B.set(x + 8, y + 4, P.k); B.set(x + 8, y + 3, P.k); B.set(x + 9, y + 2, P.s); }
@@ -579,7 +623,8 @@
             if (o.ears === 'goblin') { [[-1, 3, P.S], [-2, 3, P.S], [-3, 2, P.s], [-4, 1, P.s], [-1, 4, P.s], [-2, 4, P.k]].forEach(q => { B.set(x + q[0], y + q[1], q[2]); B.set(x + 7 - q[0], y + q[1], q[2] === P.S ? P.s : P.k); }); }
             if (race === 'orc' && !back) { B.set(x + 2, y + 6, P.W); B.set(x + 5, y + 6, P.W); }
             if (!back) faceFront(B, o, x, y, P);
-            if (!hatCovers || o.helm === 'hood') {
+            if (o.brute) bruteHead(B, o, x, y, P, view);
+            if (!o.bald && (!hatCovers || o.helm === 'hood')) {
                 if (back) {
                     B.map(HAIR_B, x - 1, y - 2, P);
                     if (long) B.map(HAIR_B_LONG, x - 1, y + 6, P);
@@ -632,7 +677,7 @@
     }
 
 
-    function key(o) { return ['h', o.view, o.frame, Math.round((o.atk || 0) * 8), o.sex, o.race, o.hairStyle, o.skin, o.hair, o.shirt, o.pants, o.beard, o.armor, o.robe ? 1 : 0, o.helm, o.helmCol, o.wpn, o.wpnCol, o.shield, o.shieldCol, o.apron, o.cape, o.pack ? 1 : 0, o.prop, o.mini ? 1 : 0, o.ears, o.face, o.glow, o.ribs ? 1 : 0].join('|'); }
+    function key(o) { return ['h', o.view, o.frame, Math.round((o.atk || 0) * 8), o.sex, o.race, o.hairStyle, o.skin, o.hair, o.shirt, o.pants, o.beard, o.armor, o.robe ? 1 : 0, o.helm, o.helmCol, o.wpn, o.wpnCol, o.shield, o.shieldCol, o.apron, o.cape, o.pack ? 1 : 0, o.prop, o.mini ? 1 : 0, o.ears, o.face, o.glow, o.ribs ? 1 : 0, o.brute ? 1 : 0, o.fur, o.bald ? 1 : 0].join('|'); }
     function frameCanvas(o) { return PX.cached(key(o), () => build(o).canvas()); }
     PX.Hum = { W, H, FX, FY, frameCanvas, build };
 })(typeof window !== 'undefined' ? window : globalThis);

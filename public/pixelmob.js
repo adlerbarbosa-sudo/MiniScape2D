@@ -36,10 +36,11 @@
         };
     }
     SP.goblin = humSp(st => ({ sex: 'm', race: 'human', mini: true, ears: 'goblin', face: 'goblin', hairStyle: 2, hair: PX.ramp(st.c1)[0], skin: st.c1, shirt: st.c2, pants: '#4a3524', wpn: 'dagger', wpnCol: '#c8d0d8' }), 30);
-    SP.orc = humSp(st => ({ sex: 'm', race: 'orc', hairStyle: 6, hair: '#1c1410', skin: st.c1, shirt: '#5a3a24', pants: '#3a2c22', armor: st.c2, helm: 'horned', helmCol: st.c2, wpn: 'axe', wpnCol: '#b9c2cc', iris: '#d8a020' }), 40);
+    SP.orc = humSp(st => ({ sex: 'm', race: 'orc', brute: true, hairStyle: 0, hair: '#1c1410', skin: st.c1, bald: true, pants: '#4a3426', fur: '#6a5642', wpn: 'axe', wpnCol: '#8a8f98', iris: '#ffcc33' }), 40);
+    SP.orc.big = 1.15;
     SP.skeleton = humSp(st => ({ sex: 'm', race: 'human', face: 'skull', ribs: true, glow: st.c2 && st.c2 !== '#f1c27d' ? st.c2 : '#ff3a3a', hairStyle: 0, skin: st.c1, hair: st.c1, shirt: st.c1, pants: st.c1, wpn: 'short', wpnCol: '#8f98a3', shield: 'round', shieldCol: '#7a5a3a', helm: 'none' }), 30);
     SP.darkmage = humSp(st => ({ sex: 'm', race: 'human', face: 'glow', glow: st.c2, hairStyle: 0, skin: '#c9a888', hair: '#1c1410', shirt: st.c1, pants: st.c1, robe: true, helm: 'hood', helmCol: st.c1, wpn: 'staff', wpnCol: st.c2 }), 32);
-    SP.troll = humSp(st => ({ sex: 'm', race: 'orc', hairStyle: 2, hair: '#3a4a2a', skin: st.c1, shirt: '#6a4a2a', pants: '#5a3a24', wpn: 'mace', wpnCol: '#7a5a3a', iris: '#ffcc33' }), 57);
+    SP.troll = humSp(st => ({ sex: 'm', race: 'orc', brute: true, hairStyle: 0, hair: '#2a3420', skin: st.c1, bald: true, pants: '#5a3a24', fur: '#7a6a52', wpn: 'mace', wpnCol: '#7a5a3a', iris: '#ffcc33' }), 57);
     SP.troll.big = 1.9;
 
     /* ---------------- SLIME ---------------- */
@@ -407,10 +408,10 @@
     function frame(sp, st) {
         const D = SP[sp]; if (!D) return null;
         const view = D.sideOnly ? 'side' : VIEWS[st.view] ? st.view : 'side';
-        const q = { view, frame: st.frame | 0, atk: Math.round((st.atk || 0) * 5) / 5, c1: st.c1, c2: st.c2, t: st.t };
+        const q = { view, frame: st.frame | 0, f8: st.f8 == null ? -1 : st.f8, atk: Math.round((st.atk || 0) * 5) / 5, c1: st.c1, c2: st.c2, t: st.t };
         if (D.hum) { const cv = D.draw(q); return { cv, fx: PX.Hum.FX, fy: PX.Hum.FY, scale: (D.big || 1), alpha: 1, view }; }
-        const fl = sp === 'bat' ? Math.floor((st.t || 0) * 10) % 3 : (sp === 'whelp' || sp === 'dragon') ? Math.floor((st.t || 0) * 5) % 4 : 0;
-        const key = 'm|' + sp + '|' + view + '|' + q.frame + '|' + q.atk + '|' + q.c1 + '|' + q.c2 + '|' + fl;
+        const fl = sp === 'bat' ? Math.floor((st.t || 0) * 10) % 3 : sp === 'dragon' ? Math.floor((st.t || 0) * 5) % 6 : sp === 'whelp' ? Math.floor((st.t || 0) * 7) % 6 : 0;
+        const key = 'm|' + sp + '|' + view + '|' + q.frame + '|' + q.f8 + '|' + q.atk + '|' + q.c1 + '|' + q.c2 + '|' + fl;
         const cv = PX.cached(key, () => { const B = new PX.Buf(D.cw, D.ch); D.draw(B, PX.pal({}), q); B.outline(); return B.canvas(); });
         return { cv, fx: D.fx, fy: D.fy, scale: 1, alpha: D.alpha || 1, view };
     }
