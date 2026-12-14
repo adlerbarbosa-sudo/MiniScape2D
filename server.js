@@ -33,7 +33,10 @@ const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
 const app = express();
 app.disable('x-powered-by');
-app.set('trust proxy', 1);
+/* proxy confiável: só lemos X-Forwarded-For de quem é o nosso proxy. Padrão: Caddy/nginx na mesma máquina (loopback); no Render (RENDER definido), 1 salto.
+   TRUST_PROXY sobrescreve: número de saltos, true/false ou lista de IPs/sub-redes (ex.: "loopback, 10.0.0.0/8"). Sem proxy na frente, ninguém consegue forjar o IP e furar os limites por IP. */
+const TRUST_PROXY = (() => { const v = String(process.env.TRUST_PROXY || '').trim(); if (!v) return process.env.RENDER ? 1 : 'loopback'; if (/^\d+$/.test(v)) return +v; if (v === 'true') return true; if (v === 'false') return false; return v; })();
+app.set('trust proxy', TRUST_PROXY);
 app.use((req, res, next) => { if (/%00|\0|%5c|\\|%2e%2e%2f|%2e%2e\//i.test(req.url)) return res.status(400).end('Não foi possível concluir. Tente de novo.'); next(); });   // bytes nulos e tentativas de sair da pasta
 app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -69,8 +72,19 @@ app.get('/balance.js', (req, res, next) => {   // XP_RATE (env) chega ao cliente
     try { const src = fs.readFileSync(path.join(__dirname, 'public', 'balance.js'), 'utf8'); res.type('application/javascript').set('Cache-Control', 'no-cache').send('self.MS_XP_RATE=' + (+process.env.XP_RATE) + ';\n' + src); } catch (e) { next(); }
 });
 const _idx = { m: 0, s: '' };   // index.html leva a versão do servidor embutida (window.__BUILD): quem está com a aba antiga aberta descobre que precisa recarregar
-app.get(['/', '/index.html'], (req, res, next) => { try { const f = path.join(__dirname, 'public', 'index.html'), st = fs.statSync(f); if (st.mtimeMs !== _idx.m) { _idx.m = st.mtimeMs; _idx.s = fs.readFileSync(f, 'utf8'); } res.set('Cache-Control', 'no-cache'); res.type('html').send(_idx.s.replace('<head>', '<head><script>window.__BUILD=' + JSON.stringify(CLIENT_VER) + ';</script>')); } catch (e) { next(); } });
-app.use(express.static(path.join(__dirname, 'public'), { dotfiles: 'ignore', index: 'index.html', setHeaders: (res, p) => { if (/\.(js|html|css|json)$/.test(p)) res.setHeader('Cache-Control', 'no-cache'); } }));   // sempre revalida: ninguém fica com versão velha do jogo
+app.get(['/', '/index.html'], (req, res, next) => { try { const f = path.join(__dirname, 'public', 'index.html'), st = fs.statSync(f); if (st.mtimeMs !== _idx.m) { _idx.m = st.mtimeMs; _idx.s = fs.readFileSync(f, 'utf8'); } res.set('Cache-Control', 'no-cache'); const k = CLIENT_VER + '|' + _idx.m; if (_idx.k !== k) { _idx.k = k; _idx.out = versioned(_idx.s).replace('<head>', '<head><script>window.__BUILD=' + JSON.stringify(CLIENT_VER) + ';</script>'); } res.type('html').send(_idx.out); } catch (e) { next(); } });
+/* scripts e CSS do index.html ganham ?v=<hash do conteúdo>: com a versão no endereço, o navegador guarda por 1 ano e não revalida os ~70 arquivos a cada abertura.
+   Mudou o arquivo, muda o hash e o endereço. balance.js fica de fora (o servidor monta com XP_RATE). */
+const _fv = new Map();   // arquivo -> { m, h }
+function fileVer(rel) {
+    const f = path.join(__dirname, 'public', rel); if (!f.startsWith(path.join(__dirname, 'public') + path.sep)) return null;
+    try { const st = fs.statSync(f); const c = _fv.get(rel); if (c && c.m === st.mtimeMs) return c.h; const h = crypto.createHash('sha256').update(fs.readFileSync(f)).digest('base64url').slice(0, 10); _fv.set(rel, { m: st.mtimeMs, h }); return h; } catch (e) { return null; }
+}
+function versioned(html) {
+    return html.replace(/(<script\b[^>]*\ssrc=")([\w\-./]+\.js)(")/g, (all, a, rel, b) => { if (rel === 'balance.js' || rel.includes('..')) return all; const h = fileVer(rel); return h ? a + rel + '?v=' + h + b : all; })
+        .replace(/(<link\b[^>]*\shref=")([\w\-./]+\.css)(")/g, (all, a, rel, b) => { if (rel.includes('..')) return all; const h = fileVer(rel); return h ? a + rel + '?v=' + h + b : all; });
+}
+app.use(express.static(path.join(__dirname, 'public'), { dotfiles: 'ignore', index: 'index.html', setHeaders: (res, p) => { if (/\.(js|css)$/.test(p) && res.req && res.req.query && typeof res.req.query.v === 'string' && /^[\w-]{6,16}$/.test(res.req.query.v)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable'); else if (/\.(js|html|css|json)$/.test(p)) res.setHeader('Cache-Control', 'no-cache'); } }));   // sempre revalida: ninguém fica com versão velha do jogo
 /* versão do cliente = data do arquivo mais novo em public/: o jogo avisa quem está com uma versão velha para recarregar (senão os dois lados não se veem direito) */
 let CLIENT_VER = '0'; function calcVer() { try { let m = 0; const walk = (d, n) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) { if (n < 2) walk(p, n + 1); } else { const t = fs.statSync(p).mtimeMs; if (t > m) m = t; } } }; walk(path.join(__dirname, 'public'), 0); CLIENT_VER = String(Math.round(m)); } catch (e) { } }
 calcVer(); setInterval(calcVer, 60000).unref();
@@ -185,6 +199,8 @@ let dbStr = JSON.stringify([db.itemDB, db.npcDB]);
 let dirty = false, flushTimer = null, lastSnap = 0, lastFlushMs = 0, lastBak = 0, flushErrs = 0;
 let balMigrated = null;   // resultado da migração de balanceamento no início (aplicada depois que as funções de gravação existem)
 /* O banco é regravado inteiro (JSON). Com milhares de contas isso custa CPU: o intervalo cresce com a duração da última gravação (8x), sem nunca passar de 30 s. STORAGE=sqlite só grava o que mudou. */
+/* SQLite grava a conta quando o objeto playerData é trocado. Quem alterar playerData no lugar chama touchUser(nome). */
+function touchUser(name) { if (sql && sql.touch) sql.touch(name); markDirty(); }
 function markDirty() { dirty = true; if (!flushTimer) flushTimer = setTimeout(flushDB, Math.min(30000, Math.max(1500, lastFlushMs * 8))); }
 /* operações que mexem em itens/moedas (mercado, troca, presente, missão, save com pendência) gravam NA HORA antes de responder: uma queda logo depois não faz o servidor "esquecer" algo que o cliente já viu.
    Se o banco for grande (gravação lenta), cai para um atraso curto (50 ms) para não travar o servidor. */
@@ -192,6 +208,16 @@ function persistNow() {
     dirty = true;
     if (lastFlushMs < 150) { flushDB(true); dirty = true; if (!flushTimer) flushTimer = setTimeout(flushDB, 1500); }   // grava já (sem fsync: sobrevive a kill -9) e confirma com fsync logo depois
     else { if (flushTimer) clearTimeout(flushTimer); flushTimer = setTimeout(flushDB, 50); }
+}
+/* mundo + catálogos já serializados (login e /api/map), com uma etiqueta do conteúdo (wtag) para o navegador guardar e não baixar de novo.
+   A etiqueta vem do conteúdo, não do mapVersion: mudanças que não sobem a versão (migrações no início) também trocam a etiqueta. Refeito no máx. a cada 30 s. */
+let _wp = { t: 0, ver: null, w: null, i: null, n: null, str: '', tag: '' };
+function worldPack() {
+    const now = Date.now();
+    if (_wp.str && _wp.ver === db.mapVersion && _wp.w === db.worldData && _wp.i === db.itemDB && _wp.n === db.npcDB && now - _wp.t < 30000) return _wp;
+    const str = JSON.stringify({ worldData: db.worldData, itemDB: db.itemDB, npcDB: db.npcDB });
+    const tag = str === _wp.str ? _wp.tag : crypto.createHash('sha256').update(str).digest('base64url').slice(0, 22);
+    _wp = { t: now, ver: db.mapVersion, w: db.worldData, i: db.itemDB, n: db.npcDB, str, tag }; return _wp;
 }
 /* ---------- balanceamento v2: migração única das contas, do catálogo de monstros e do mundo salvo (idempotente: playerData.balV, def.balV) ---------- */
 function balanceMigrate() {
@@ -406,6 +432,12 @@ setInterval(() => { const now = Date.now(); for (const [k, e] of failedLogins) i
 const activePlayers = Object.create(null);   // user -> {x,y,map,facing,actionAnim,equipment,lastSeen}
 const serverMobs = Object.create(null);      // map -> id -> {hp,maxHp,aggro,isDead,deadTime}
 const mobPos = Object.create(null);          // map -> id -> {x,y}  (enviado pelo host)
+/* posições em delta: mpMeta[map] = { ver, reset, by, v: id -> versão }. O host manda a lista completa de tempos em tempos (mobPos) e, no meio, só quem andou (mobD).
+   Quem não é host informa a versão que já tem (mpv/mpm) e recebe só o que mudou (mobPosD); versão velha demais ou outro mapa recebe a lista completa. */
+const mpMeta = Object.create(null);
+let mpClock = Date.now();   // relógio único (cresce sempre, inclusive entre reinícios): versão de um mapa recriado nunca se confunde com a antiga
+const cleanMP = (p) => (p && Number.isFinite(p.x) && Number.isFinite(p.y)) ? { x: Math.round(Math.max(-1000, Math.min(21000, p.x)) * 10) / 10, y: Math.round(Math.max(-1000, Math.min(21000, p.y)) * 10) / 10 } : null;
+const sig = (str) => { let h = 5381; for (let i = 0; i < str.length; i++) h = ((h * 33) ^ str.charCodeAt(i)) >>> 0; return h.toString(36); };
 const hostByMap = Object.create(null);       // map -> username do host
 const lastChat = Object.create(null);        // user -> timestamp
 const social = createSocial({ db, activePlayers, markDirty });
@@ -466,7 +498,7 @@ function cleanupPlayers() {
     for (const m of Object.keys(hostByMap)) { const h = hostByMap[m]; if (!activePlayers[h] || activePlayers[h].map !== m) delete hostByMap[m]; }
     for (const m of Object.keys(serverMobs)) if (!mapsInUse.has(m)) {   // mapa vazio: só os mortos ficam guardados (o relógio de respawn continua); os feridos curam
         for (const id of Object.keys(serverMobs[m])) if (!serverMobs[m][id].isDead) delete serverMobs[m][id];
-        if (!Object.keys(serverMobs[m]).length) delete serverMobs[m]; delete mobPos[m];
+        if (!Object.keys(serverMobs[m]).length) delete serverMobs[m]; delete mobPos[m]; delete mpMeta[m];
     }
 }
 setInterval(cleanupPlayers, 2000).unref();
@@ -539,10 +571,10 @@ app.post('/api/login', rateLimit('login', 20, 60000), async (req, res) => {
         failedLogins.delete(fk); userFails.delete(lk);
         if (!user.password.startsWith('scrypt$')) { user.password = await hashPw(password); markDirty(); }   // migra conta antiga (texto puro) para scrypt
         const ns = newSession(real, ip);
-        res.json({
-            success: true, token: ns.token, sid: ns.sid, replaced: ns.replaced, username: real, role: user.role, playerData: user.playerData,
-            worldData: db.worldData, itemDB: db.itemDB, npcDB: db.npcDB, chat: chatFor(real), chatVer: db.chatVer, mapVersion: db.mapVersion
-        });
+        const wp = worldPack();
+        const base = { success: true, token: ns.token, sid: ns.sid, replaced: ns.replaced, username: real, role: user.role, playerData: user.playerData, chat: chatFor(real), chatVer: db.chatVer, mapVersion: db.mapVersion, wtag: wp.tag };
+        if (typeof lb.wtag === 'string' && lb.wtag === wp.tag) { base.cached = true; return res.json(base); }   // o navegador já tem este mundo guardado: não manda 2,5 MB de novo
+        res.type('application/json').send(JSON.stringify(base).slice(0, -1) + ',' + wp.str.slice(1));
     });
 });
 
@@ -705,6 +737,7 @@ app.post('/api/save', (req, res) => {
         pendChanged = pendSig(pd) !== pendSig(u.playerData);
         cleanFishData(pd); cleanStatsData(pd); sec.cleanTree(req.user, ip, pd, req.role); eng.cleanEngage(pd); extras.cleanPetData(pd); require('./mimicnames').cleanMimicData(pd);
         sec.checkCollections(req.user, req.role, pd, u.playerData, ip);
+        { const cut = sq.checkTake(req.user, pd); if (cut) { sec.slog('SQ-TAKE', req.user, ip, cut + ' item(ns) da entrega da missão especial retirados pelo servidor', true); } }
         { const irev = invRev(u); if (irev) pd.irev = irev; else delete pd.irev; }
         u.playerData = pd; lastSaveAt[req.user] = now;
         if (r.notes.length) adjusted = r.notes.slice(0, 12);   // o cliente deve avisar: o servidor corrigiu parte do progresso enviado
@@ -758,10 +791,17 @@ const invRev = (u) => (u && u.playerData && typeof u.playerData === 'object' && 
 function savedLook(user) { const u = hasOwn(db.users, user) ? db.users[user] : null; return u && u.playerData && typeof u.playerData === 'object' ? cleanLook(u.playerData.look) : null; }
 /* casa_<dono>: só o dono, convidados e admin entram (o mesmo critério de /api/house) */
 const houseKeyOf = (n) => 'casa_' + String(n).toLowerCase().replace(/[^\w\-]/g, '_').slice(0, 34);
+/* dono da casa pela chave do mapa: índice refeito só quando o conjunto de contas muda (antes cada sync dentro de uma casa percorria todas as contas) */
+let _houseIdx = { db: null, n: -1, m: new Map() };
+function houseOwner(map) {
+    const n = Object.keys(db.users).length;
+    if (_houseIdx.db !== db || _houseIdx.n !== n) { const m = new Map(); for (const u of Object.keys(db.users)) { const k = houseKeyOf(u); if (!m.has(k)) m.set(k, u); } _houseIdx = { db, n, m }; }
+    const o = _houseIdx.m.get(map); return o && hasOwn(db.users, o) ? o : null;
+}
 function houseMapAllowed(user, map) {
     try {
         if (db.users[user] && db.users[user].role === 'admin') return true;
-        const owner = Object.keys(db.users).find(n => houseKeyOf(n) === map); if (!owner) return false; if (owner === user) return true;
+        const owner = houseOwner(map); if (!owner) return false; if (owner === user) return true;
         const h = db.users[owner].playerData && db.users[owner].playerData.house; const me = user.toLowerCase();
         return !!(h && Array.isArray(h.guests) && h.guests.some(g => String(g).toLowerCase() === me));
     } catch (e) { return false; }   // na dúvida, NÃO entra (antes falhava aberto)
@@ -874,11 +914,18 @@ function doSync(user, b, ip) {
         const sm = serverMobs[map][id];
         if (sm.aggro && (!activePlayers[sm.aggro] || activePlayers[sm.aggro].map !== map)) sm.aggro = null;
     }
-    if (isHost && b.mobPos && typeof b.mobPos === 'object') {
-        const mp = Object.create(null); let n = 0;
-        for (const id of Object.keys(b.mobPos)) { if (++n > 400) break; if (!ID_RE.test(id) || RESERVED.has(id.toLowerCase())) continue; const p = b.mobPos[id]; if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) mp[id] = { x: Math.round(Math.max(-1000, Math.min(21000, p.x)) * 10) / 10, y: Math.round(Math.max(-1000, Math.min(21000, p.y)) * 10) / 10 }; }
-        mobPos[map] = mp;
-    }
+    let needFull = false;
+    if (isHost && b.mobPos && typeof b.mobPos === 'object') {   // lista completa: substitui (monstros que sumiram saem)
+        const mp = Object.create(null), old = mobPos[map], M = mpMeta[map] || (mpMeta[map] = { ver: 0, reset: 0, by: '', v: Object.create(null) }); let n = 0; const ver = M.ver = ++mpClock, vv = Object.create(null);
+        const fresh = !old || M.by !== user; if (fresh) M.reset = ver;
+        for (const id of Object.keys(b.mobPos)) { if (++n > 400) break; if (!ID_RE.test(id) || RESERVED.has(id.toLowerCase())) continue; const p = cleanMP(b.mobPos[id]); if (!p) continue; mp[id] = p; const o = old && old[id]; vv[id] = (!fresh && o && o.x === p.x && o.y === p.y && M.v[id]) ? M.v[id] : ver; }
+        if (old && !fresh) for (const id of Object.keys(old)) if (!mp[id]) { M.reset = ver; break; }   // algum monstro saiu: quem só recebe delta precisa da lista nova
+        mobPos[map] = mp; M.v = vv; M.by = user;
+    } else if (isHost && b.mobD && typeof b.mobD === 'object') {   // delta: só quem andou
+        const mp = mobPos[map], M = mpMeta[map];
+        if (!mp || !M || M.by !== user) needFull = true;
+        else { let n = 0, ver = 0; for (const id of Object.keys(b.mobD)) { if (++n > 400) break; if (!ID_RE.test(id) || RESERVED.has(id.toLowerCase())) continue; if (!mp[id] && Object.keys(mp).length >= 400) continue; const p = cleanMP(b.mobD[id]); if (!p) continue; if (!ver) ver = M.ver = ++mpClock; mp[id] = p; M.v[id] = ver; } }
+    } else if (isHost && b.mpd === 1 && (!mobPos[map] || !mpMeta[map] || mpMeta[map].by !== user)) needFull = true;   // host que manda delta vazio sem o servidor ter a lista
     if (mobPos[map]) {   // "leash": o monstro desiste se o alvo ficou muito longe
         for (const id of Object.keys(serverMobs[map])) {
             const sm = serverMobs[map][id], mp0 = mobPos[map][id], ap = sm.aggro && activePlayers[sm.aggro];
@@ -893,7 +940,17 @@ function doSync(user, b, ip) {
     if (killed.length) out.kills = killed;
     const lk = sec.lockedUntil(user); if (lk) out.lock = lk;
     { const ir = invRev(hasOwn(db.users, user) ? db.users[user] : null); if (ir) out.irev = ir; }   // o admin mexeu no inventário: o cliente recarrega mochila/banco/equipamento do servidor   // salvamento suspenso: o cliente deve avisar o jogador
-    if (!isHost && mobPos[map]) out.mobPos = mobPos[map];
+    if (needFull) out.mpFull = 1;
+    if (!isHost && mobPos[map]) {
+        const M = mpMeta[map], have = Number.isInteger(b.mpv) && b.mpm === map ? b.mpv : -1;
+        if (!M || have < M.reset || have > M.ver) out.mobPos = mobPos[map];
+        else if (have < M.ver) { const d = {}; for (const id of Object.keys(M.v)) if (M.v[id] > have && mobPos[map][id]) d[id] = mobPos[map][id]; out.mobPosD = d; }
+        if (M) { out.mpv = M.ver; out.mpm = map; }
+    }
+    if (b.lite === 1) {   // cliente novo: toggles e social só quando mudam (ele guarda o último e informa a assinatura)
+        const tg = sig(JSON.stringify(out.toggles || null)), so = sig(JSON.stringify(out.social || null));
+        out.tgs = tg; out.sos = so; if (b.tgs === tg) delete out.toggles; if (b.sos === so) delete out.social;
+    }
     return out;
 }
 /* sync: no máximo ~25/s por jogador (o jogo manda 10/s) e 150/s por IP (várias pessoas na mesma rede); acima disso o pedido é ignorado e o cliente tenta de novo */
@@ -913,7 +970,7 @@ app.post('/api/house', auth, userLimit('house', 60, 60000), (req, res) => { res.
 app.post('/api/market', auth, userLimit('market', 90, 60000), (req, res) => { const r = extras.market(req.user, req.body); if (r && r.ok && req.body && req.body.a !== 'browse' && req.body.a !== 'mail') persistNow(); res.json(r); });
 app.post('/api/rank', auth, userLimit('rank', 30, 60000), (req, res) => { res.json(extras.ranking(req.user, req.body || {})); });
 
-app.get('/api/map', auth, userLimit('map', 30, 60000), (req, res) => res.json({ worldData: db.worldData, itemDB: db.itemDB, npcDB: db.npcDB, mapVersion: db.mapVersion }));
+app.get('/api/map', auth, userLimit('map', 30, 60000), (req, res) => { const wp = worldPack(); res.type('application/json').send('{"mapVersion":' + JSON.stringify(db.mapVersion) + ',"wtag":"' + wp.tag + '",' + wp.str.slice(1)); });
 
 app.post('/api/chat', auth, (req, res) => {
     const cb = req.body || {};
@@ -940,7 +997,7 @@ app.post('/api/chat', auth, (req, res) => {
 const wsByIp = Object.create(null);
 function onWsConnect(conn, req) {
     let ip = req && req.socket ? String(req.socket.remoteAddress || '').replace(/^::ffff:/, '') : '-';
-    if (req && req.headers && req.headers['x-forwarded-for']) { const parts = String(req.headers['x-forwarded-for']).split(',').map(x => x.trim()).filter(Boolean); if (parts.length) ip = parts[parts.length - 1].replace(/^::ffff:/, ''); }   // confia só no último salto (nosso proxy)
+    if (req && req.headers && req.headers['x-forwarded-for'] && app.get('trust proxy fn')(ip, 0)) { const parts = String(req.headers['x-forwarded-for']).split(',').map(x => x.trim()).filter(Boolean); if (parts.length) ip = parts[parts.length - 1].replace(/^::ffff:/, ''); }   // confia só no último salto (nosso proxy)
     conn.ip = ip; wsByIp[ip] = (wsByIp[ip] || 0) + 1; conn.on('close', () => { if (--wsByIp[ip] <= 0) delete wsByIp[ip]; });
     if (wsByIp[ip] > 20) { sec.slog('RATE:ws-conns', '-', ip, 'mais de 20 conexões WebSocket do mesmo IP'); return conn.close(1008); }
     let user = null, key = '', n = 0, win = Date.now();

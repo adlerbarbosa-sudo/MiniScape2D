@@ -68,6 +68,7 @@ if [ ! -f "$ENVF" ]; then
 PORT=3000
 HOST=127.0.0.1
 DATA_DIR=$DATA
+STORAGE=sqlite
 ADMIN_USER="$(envq "$AU")"
 ADMIN_PASSWORD="$(envq "$AP")"
 ENV
@@ -77,6 +78,8 @@ fi
 grep -q '^HOST=' "$ENVF" || echo 'HOST=127.0.0.1' | sudo tee -a "$ENVF" >/dev/null
 grep -q '^DATA_DIR=' "$ENVF" || echo "DATA_DIR=$DATA" | sudo tee -a "$ENVF" >/dev/null
 grep -q '^PORT=' "$ENVF" || echo 'PORT=3000' | sudo tee -a "$ENVF" >/dev/null
+# banco em SQLite (grava só o que mudou). Na 1ª vez o database.json é importado e o arquivo original fica guardado.
+grep -q '^STORAGE=' "$ENVF" || echo 'STORAGE=sqlite' | sudo tee -a "$ENVF" >/dev/null
 sudo chmod 600 "$ENVF"
 
 # ---------- 6. serviço (sobe sozinho no boot e se cair; SIGTERM salva o banco antes de sair) ----------

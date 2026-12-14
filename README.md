@@ -10,6 +10,9 @@ ADMIN_PASSWORD=sua-senha-forte npm start
 ```
 Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 
+## Testes
+`npm test` roda o teste de fumaça (`tests/smoke.js`): sobe o servidor numa pasta temporária (com `database.json` e com SQLite), entra como admin e como jogador no navegador, salva, confere multiplayer, sessão única, mundo em cache, reinício do servidor e se as missões e passagens entre mapas apontam para coisas que existem. Precisa do Playwright: `npm i --no-save playwright && npx playwright install chromium`. O GitHub Actions roda o mesmo teste em todo PR e em todo push na `main`.
+
 ## Variáveis de ambiente
 | Nome | Para quê |
 |---|---|
@@ -17,6 +20,7 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 | `ADMIN_USER` | nome da conta admin (padrão `Admin`) |
 | `DATA_DIR` | pasta do `database.json`. No Render, aponte para um **Disk** persistente (ex.: `/data`) para não perder contas. |
 | `PORT` | porta (padrão 3000) |
+| `TRUST_PROXY` | de quem aceitar `X-Forwarded-For` (IP real do jogador). Padrão: `loopback` (Caddy/nginx na mesma máquina); com `RENDER` definido, `1`. Aceita número de saltos, `true`/`false` ou lista de IPs/sub-redes. Sem proxy na frente, o IP não pode ser forjado para furar os limites por IP |
 | `REG_PER_IP_HOUR` | contas novas por IP por hora (padrão 5; `0` = sem limite) |
 | `SECURITY_STRICT` | `1` (padrão) aplica as correções da validação de save/sync; `0` só registra no `security.log` (modo observação) |
 | `SEC_LOCK_STRIKES` | nº de infrações em 30 min que suspende os saves por 10 min (padrão 40) |
@@ -222,7 +226,7 @@ Também adiciona 38 criaturas novas (mescladas em `npcDB` só se ainda não exis
 ## Rede, grupo, troca e SQLite
 - `wsserver.js`: WebSocket em `/ws` sem dependências. O cliente (`public/net.js`) usa WebSocket para o sync e cai para HTTP sozinho se o host não suportar (tenta 3 vezes e desiste). Nada muda no jogo se o WebSocket não funcionar.
 - `social.js`: grupo (até 5, vida dos membros na tela, chat só do grupo com `/g texto`) e troca entre jogadores em fases: convite, oferta, os dois confirmam, cada lado tira as peças da mochila para um depósito salvo no personagem, só então cada um recebe. Se algo falhar, o depósito volta. Trocas pendentes ficam gravadas no banco até os dois confirmarem. Itens encantados não são trocáveis.
-- `STORAGE=sqlite` (opcional, Node 22.5+): grava em `database.sqlite` (uma linha por conta, só o que mudou) em vez de `database.json`. Na primeira execução o `database.json` existente é importado e mantido. Sem a variável, tudo continua como antes. Backups por hora em `backups/` (`.sqlite` neste modo).
+- `STORAGE=sqlite` (opcional, Node 22.5+): grava em `database.sqlite` (uma linha por conta, só o que mudou) em vez de `database.json`. Na primeira execução o `database.json` existente é importado e mantido. Sem a variável, tudo continua como antes. Backups por hora em `backups/` (`.sqlite` neste modo). O `deploy/oracle-setup.sh` já liga `STORAGE=sqlite` (instalação nova ou reexecução). Num servidor que já está no ar: `echo STORAGE=sqlite | sudo tee -a /etc/miniscape.env && sudo systemctl restart miniscape`. Depois de ligar, não tire a variável (o servidor recusa iniciar sem ela para não subir com o JSON antigo).
 
 ## Vida no mundo, mercado e ranking
 - `public/life.js`: conquistas (com título ao lado do nick), 3 missões diárias por dia (mudam à meia-noite, com sequência e bônus), pesca por clima e hora (salmão na chuva, enguia na neblina, peixe-lua à noite, carpa dourada de dia), emotes (balões; `/e heart`) e o **Colosso de Pedra**, chefe de mundo que aparece na Vila por 25 minutos a cada hora cheia (horário definido pelo servidor). Todo mundo que causar dano ganha a recompensa. O chefe não é salvo no mundo.

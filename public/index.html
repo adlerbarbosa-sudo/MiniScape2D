@@ -202,6 +202,7 @@
     <script src="env.js"></script>
     <script src="sfx.js"></script>
     <script src="quests.js"></script>
+    <script src="questnav.js"></script>
     <script src="story.js"></script>
     <script src="artworld.js"></script>
     <script src="terrain.js"></script>
@@ -280,7 +281,7 @@
             return list;
         }
         let _errN = 0; function logErr(e) { if (_errN++ < 5) console.error('[MiniScape]', e); }
-        let lastLookStr = '', lookTick = 0; let lastEqStr = ''; let eqTick = 0; let authToken = null; let worldDirty = false; let lastChatVer = 0; let mobPosFromHost = {};
+        let lastLookStr = '', lookTick = 0; let lastEqStr = ''; let eqTick = 0; let authToken = null; let worldDirty = false; let lastChatVer = 0; let mobPosFromHost = {}; let _mpLast = {}, _mpSentMap = '', _mpTick = 0, _mpWasHost = false, _mpFull = true, _mpv = null, _mpHaveMap = '', _tgC, _tgS, _soC, _soS;   // sync em delta (posições dos monstros, toggles e social)
         function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
         /* SESSÃO ÚNICA: outro login na mesma conta derrubou esta sessão. Para tudo (sync, loop, save, reconexão), NÃO salva de volta e mostra o aviso. */
         let _sessionDead = false; const SESSION_DEAD_MSG = 'Sua conta foi conectada em outro lugar. Você foi desconectado.';
@@ -689,6 +690,17 @@
             } });
         }
 
+        /* mundo guardado no navegador (IndexedDB): no login o cliente manda a etiqueta (wtag) do que tem; se for a mesma do servidor, o mundo não é baixado de novo */
+        const WorldCache = (() => {
+            const open = () => new Promise((ok, no) => { try { const r = indexedDB.open('miniscape', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); } catch (e) { no(e); } });
+            const tmo = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]);
+            return {
+                async get() { try { const d = await tmo(open(), 1500); return await tmo(new Promise((ok, no) => { const q = d.transaction('kv').objectStore('kv').get('world'); q.onsuccess = () => ok(q.result || null); q.onerror = () => no(q.error); }), 3000); } catch (e) { return null; } },
+                put(tag, data) { if (!tag || !data || !data.worldData) return; open().then((d) => { try { d.transaction('kv', 'readwrite').objectStore('kv').put({ tag, worldData: data.worldData, itemDB: data.itemDB, npcDB: data.npcDB }, 'world'); } catch (e) { } }).catch(() => { }); }   // put() copia o objeto na hora (antes de o jogo mexer nele)
+            };
+        })();
+        window.WorldCache = WorldCache;
+
         let _loginBusy = false;
         async function login() {
             if (_loginBusy) return; _loginBusy = true; try { await loginInner(); } finally { setTimeout(() => { _loginBusy = false; }, 600); }
@@ -702,8 +714,10 @@
 
             try {
                 let data;
-                try { data = await api('/login', { username: user, password: pass }); }
+                const wc = await WorldCache.get(); const wcOk = !!(wc && typeof wc.tag === 'string' && wc.worldData);
+                try { data = await api('/login', wcOk ? { username: user, password: pass, wtag: wc.tag } : { username: user, password: pass }); }
                 catch (netErr) { data = null; }
+                if (data && data.success) { if (data.cached && wcOk) { data.worldData = wc.worldData; data.itemDB = wc.itemDB; data.npcDB = wc.npcDB; } else if (data.wtag) WorldCache.put(data.wtag, data); }
                 if (data) {
                     if (data.error || !data.success) { msg.innerText = data.error || "Usuário ou senha incorretos!"; return; }
                     authToken = data.token; currentUser = data.username || user; userRole = data.role || 'player'; isOfflineMode = false;
@@ -810,16 +824,25 @@
                 const sentLogs = pendingCombatLogs; pendingCombatLogs = [];
                 if (window._tpPending) { payload.tp = 1; window._tpPending = false; }   // teleporte legítimo do jogo (portal, renascer): o servidor não conta como excesso de velocidade
                 const lootSnap = pendingLoot.slice(), lootMap = currentMap;   // loot cujos golpes finais viajam neste pedido
-                if (isMapHost) {
+                payload.lite = 1; if (_tgS) payload.tgs = _tgS; if (_soS) payload.sos = _soS;   // toggles/social só vêm quando mudam
+                let _mpSnap = null;
+                if (isMapHost) {   // host: lista completa a cada ~2 s (ou ao trocar de mapa / virar host); no meio, só os monstros que andaram
                     const mp = {}; const cm = gameMaps[currentMap];
-                    if (cm && cm.entities) cm.entities.forEach(o => { if (o.type === 'enemy' && o.id != null) mp[o.id] = { x: o.x, y: o.y }; });
-                    payload.mobPos = mp;
-                }
+                    if (cm && cm.entities) cm.entities.forEach(o => { if (o.type === 'enemy' && o.id != null) mp[o.id] = { x: Math.round(o.x * 10) / 10, y: Math.round(o.y * 10) / 10 }; });
+                    if (_mpFull || !_mpWasHost || _mpSentMap !== payload.map || ++_mpTick >= 20) { payload.mobPos = mp; _mpFull = false; _mpTick = 0; }
+                    else { const d = {}; let k = 0; for (const id in mp) { const l = _mpLast[id]; if (!l || l.x !== mp[id].x || l.y !== mp[id].y) { d[id] = mp[id]; k++; } } payload.mpd = 1; if (k) payload.mobD = d; }
+                    _mpSnap = mp; _mpLast = mp; _mpSentMap = payload.map; _mpv = null; _mpHaveMap = '';
+                } else if (_mpv && _mpHaveMap === payload.map) { payload.mpv = _mpv; payload.mpm = _mpHaveMap; }
+                _mpWasHost = isMapHost;
                 let data;
-                try { data = await (window.Net ? Net.sync(payload) : api('/sync', payload)); } catch(e) { pendingCombatLogs = sentLogs.concat(pendingCombatLogs); lastEqStr = ''; lastLookStr = ''; if (payload.tp) window._tpPending = true; throw e; }
+                try { data = await (window.Net ? Net.sync(payload) : api('/sync', payload)); } catch(e) { if (_mpSnap) _mpFull = true; pendingCombatLogs = sentLogs.concat(pendingCombatLogs); lastEqStr = ''; lastLookStr = ''; if (payload.tp) window._tpPending = true; throw e; }
                 if (data && data.code === 'session_replaced') { onSessionReplaced(); isSyncing = false; return; }
+                if (data.error && _mpSnap) _mpFull = true;   // o servidor não recebeu: a próxima leva a lista completa
                 if (data.error) { if (data._status !== 401) pendingCombatLogs = sentLogs.concat(pendingCombatLogs); lastEqStr = ''; lastLookStr = ''; if (payload.tp) window._tpPending = true; isSyncing = false; return; }
 
+                if (data.mpFull) _mpFull = true;
+                if (data.tgs) { if (data.toggles !== undefined) { _tgC = data.toggles; _tgS = data.tgs; } else data.toggles = _tgC; }
+                if (data.sos) { if (data.social !== undefined) { _soC = data.social; _soS = data.sos; } else data.social = _soC; }
                 if (data.isHost !== undefined) { isMapHost = data.isHost; }
                 try { settleLoot(lootSnap, data.kills, lootMap); } catch (e) { console.error(e); }
                 if (data.lock) noteSaveLock(data.lock); else if (_saveLockUntil && _saveWhy === 'LOCKED') { _saveLockUntil = 0; _saveWhy = ''; }
@@ -844,7 +867,8 @@
 
                 if(data.chat) { chatMessages = data.chat; lastChatVer = data.chatVer || 0; updateChatUI(); }
 
-                mobPosFromHost = (!isMapHost && data.mobPos) ? data.mobPos : {};
+                if (isMapHost || !data.mpv) { mobPosFromHost = (!isMapHost && data.mobPos) ? data.mobPos : {}; _mpv = null; _mpHaveMap = ''; }
+                else { if (data.mobPos) mobPosFromHost = data.mobPos; else if (data.mobPosD && _mpHaveMap === data.mpm) Object.assign(mobPosFromHost, data.mobPosD); else if (_mpHaveMap !== data.mpm) mobPosFromHost = {}; _mpv = data.mpv; _mpHaveMap = data.mpm; }
                 if (data.serverMobs) {
                     let curM = gameMaps[currentMap];
                     if (curM && curM.entities) {
@@ -863,7 +887,7 @@
 
                 if(data.mapVersion > currentMapVersion) {
                     currentMapVersion = data.mapVersion;
-                    if (!worldDirty) api('/map').then(m => { if(m.worldData) { gameMaps = m.worldData; if(!gameMaps[currentMap]) currentMap = 'lumbridge'; try { normalizeWorldItems(); } catch (e) {} } if(m.itemDB) itemDB = m.itemDB; if(m.npcDB) npcDB = m.npcDB; mergeCatalog(); try { ensurePlayerFree(); } catch (e) {} updateUI(); }).catch(() => {});
+                    if (!worldDirty) api('/map').then(m => { if (m && m.wtag) WorldCache.put(m.wtag, m); if(m.worldData) { gameMaps = m.worldData; if(!gameMaps[currentMap]) currentMap = 'lumbridge'; try { normalizeWorldItems(); } catch (e) {} } if(m.itemDB) itemDB = m.itemDB; if(m.npcDB) npcDB = m.npcDB; mergeCatalog(); try { ensurePlayerFree(); } catch (e) {} updateUI(); }).catch(() => {});
                 }
             } catch(e) {}
             isSyncing = false;
@@ -2144,6 +2168,7 @@
                 }
                 if (typeof otherPlayers !== 'undefined') { Object.keys(otherPlayers).forEach(u => { let px = otherPlayers[u].displayX !== undefined ? otherPlayers[u].displayX : otherPlayers[u].x; let py = otherPlayers[u].displayY !== undefined ? otherPlayers[u].displayY : otherPlayers[u].y; mCtx.fillStyle = '#2980b9'; mCtx.fillRect(px * scaleX, py * scaleY, 4, 4); }); }
                 mCtx.fillStyle = 'white'; mCtx.fillRect(player.x * scaleX, player.y * scaleY, 4, 4);
+                if (window.QuestNav) { try { QuestNav.drawMini(mCtx, scaleX, scaleY); } catch (e) { } }   // missão ativa: alvo ou saída do caminho
             } catch(e) {}
         }
 

@@ -11,13 +11,13 @@ function open(file) {
                CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT);
                CREATE TABLE IF NOT EXISTS sessions (h TEXT PRIMARY KEY, user TEXT NOT NULL, exp INTEGER NOT NULL);`);
     for (const col of ['sid INTEGER DEFAULT 0', 'rep INTEGER DEFAULT 0']) { try { conn.exec('ALTER TABLE sessions ADD COLUMN ' + col); } catch (e) { } }   // sessão única: número da sessão e "derrubada por outro login"
-    const cache = { users: new Map(), kv: new Map() };   // name -> {pw, role, ref}   |  k -> ref/str
+    const cache = { users: new Map(), kv: new Map(), sess: new Map() }; let sessFull = false;   // name -> {pw, role, ref}   |  k -> ref/str
     const st = {
         upU: conn.prepare('INSERT INTO users(name,password,role,player) VALUES(?,?,?,?) ON CONFLICT(name) DO UPDATE SET password=excluded.password, role=excluded.role, player=excluded.player'),
         delU: conn.prepare('DELETE FROM users WHERE name=?'),
         upK: conn.prepare('INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v'),
         allU: conn.prepare('SELECT name,password,role,player FROM users'), allK: conn.prepare('SELECT k,v FROM kv'), allS: conn.prepare('SELECT h,user,exp,sid,rep FROM sessions'),
-        delS: conn.prepare('DELETE FROM sessions'), insS: conn.prepare('INSERT OR REPLACE INTO sessions(h,user,exp,sid,rep) VALUES(?,?,?,?,?)')
+        delS: conn.prepare('DELETE FROM sessions'), delS1: conn.prepare('DELETE FROM sessions WHERE h=?'), insS: conn.prepare('INSERT OR REPLACE INTO sessions(h,user,exp,sid,rep) VALUES(?,?,?,?,?)')
     };
     function isEmpty() { const r = conn.prepare('SELECT (SELECT COUNT(*) FROM users) AS u, (SELECT COUNT(*) FROM kv) AS k').get(); return r.u === 0 && r.k === 0; }
     function load() {
@@ -25,7 +25,7 @@ function open(file) {
         const d = { users: Object.create(null), sessions: Object.create(null) };
         for (const r of st.allU.all()) { let p = null; try { p = r.player ? JSON.parse(r.player) : null; } catch (e) { throw new Error('conta ' + r.name + ' ilegível no SQLite'); } d.users[r.name] = { password: r.password, role: r.role, playerData: p }; }
         for (const r of st.allK.all()) { try { d[r.k] = JSON.parse(r.v); } catch (e) { throw new Error('chave ' + r.k + ' ilegível no SQLite'); } }
-        for (const r of st.allS.all()) d.sessions[r.h] = { user: r.user, exp: r.exp, sid: r.sid || 0, rep: r.rep ? 1 : 0 };
+        for (const r of st.allS.all()) { d.sessions[r.h] = { user: r.user, exp: r.exp, sid: r.sid || 0, rep: r.rep ? 1 : 0 }; cache.sess.set(r.h, r.user + '|' + r.exp + '|' + (r.sid || 0) + '|' + (r.rep ? 1 : 0)); }
         return d;
     }
     function save(db) {
@@ -45,12 +45,17 @@ function open(file) {
                 const s = JSON.stringify(kv[k] === undefined ? null : kv[k]); if (!big && cache.kv.get(k) === s) continue;
                 st.upK.run(k, s); cache.kv.set(k, big ? kv[k] : s);
             }
-            st.delS.run(); for (const h of Object.keys(db.sessions)) { const s = db.sessions[h]; st.insS.run(h, s.user, s.exp, s.sid || 0, s.rep ? 1 : 0); }
+            if (sessFull) { st.delS.run(); sessFull = false; }   // depois de um erro o cache é zerado: regrava a tabela inteira uma vez
+            const seenS = new Set();   // sessões: só grava as que mudaram e apaga as que sumiram (antes a tabela inteira era regravada a cada gravação)
+            for (const h of Object.keys(db.sessions)) { const s = db.sessions[h], sig = s.user + '|' + s.exp + '|' + (s.sid || 0) + '|' + (s.rep ? 1 : 0); seenS.add(h); if (cache.sess.get(h) === sig) continue; st.insS.run(h, s.user, s.exp, s.sid || 0, s.rep ? 1 : 0); cache.sess.set(h, sig); }
+            for (const h of [...cache.sess.keys()]) if (!seenS.has(h)) { st.delS1.run(h); cache.sess.delete(h); }
             conn.exec('COMMIT');
-        } catch (e) { try { conn.exec('ROLLBACK'); } catch (_) { } cache.users.clear(); cache.kv.clear(); throw e; }
+        } catch (e) { try { conn.exec('ROLLBACK'); } catch (_) { } cache.users.clear(); cache.kv.clear(); cache.sess.clear(); sessFull = true; throw e; }
     }
+    /* a conta é gravada quando o objeto playerData é TROCADO (comparação por referência). Quem alterar playerData no lugar deve chamar touch(nome). */
+    function touch(name) { cache.users.delete(name); }
     function snapshot(file) { conn.exec("VACUUM INTO '" + file.replace(/'/g, "''") + "'"); }
     function close() { try { conn.close(); } catch (e) { } }
-    return { load, save, snapshot, close, file: path.basename(file) };
+    return { load, save, snapshot, close, touch, file: path.basename(file) };
 }
 module.exports = { open };

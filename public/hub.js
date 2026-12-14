@@ -54,12 +54,12 @@
     function refresh() { if (open) render(true); }
 
     /* ============ janela ============ */
-    const TABS = [['daily', 'Diárias'], ['special', 'Especiais'], ['ach', 'Conquistas'], ['market', 'Mercado'], ['rank', 'Ranking'], ['map', 'Mapa'], ['emote', 'Emotes']];
+    const TABS = [['daily', 'Diárias'], ['story', 'História'], ['special', 'Especiais'], ['ach', 'Conquistas'], ['market', 'Mercado'], ['rank', 'Ranking'], ['map', 'Mapa'], ['emote', 'Emotes']];
     function render(soft) {
         const box = $('custom-modal-box'); if (!box) return; const ov = $('custom-modal-overlay');
         if (soft && (ov.style.display === 'none' || !box.querySelector('#hub-box'))) { open = false; return; }
         const sc = box.querySelector('#hub-box') ? box.querySelector('#hub-box').scrollTop : 0;
-        let body = ''; try { body = tab === 'daily' ? dailyHtml() : tab === 'special' ? specialHtml() : tab === 'ach' ? achHtml() : tab === 'market' ? marketHtml() : tab === 'rank' ? rankHtml() : tab === 'map' ? mapHtml() : emoteHtml(); } catch (e) { body = '<i>Erro ao montar esta aba.</i>'; console.error(e); }
+        let body = ''; try { body = tab === 'daily' ? dailyHtml() : tab === 'story' ? storyHtml() : tab === 'special' ? specialHtml() : tab === 'ach' ? achHtml() : tab === 'market' ? marketHtml() : tab === 'rank' ? rankHtml() : tab === 'map' ? mapHtml() : emoteHtml(); } catch (e) { body = '<i>Erro ao montar esta aba.</i>'; console.error(e); }
         openModal(`<div id="hub-box"><h3>Diário do Aventureiro</h3><div class="hub-tabs">${TABS.map((t) => `<b data-t="${t[0]}" class="${tab === t[0] ? 'on' : ''}">${t[1]}${t[0] === 'daily' && claimable() ? ' •' : t[0] === 'special' && sqReady() ? ' •' : t[0] === 'market' && mailN ? ' •' : ''}</b>`).join('')}</div><div id="hub-body">${body}</div><div style="text-align:right;margin-top:8px"><button class="hb" data-close="1">Fechar (Esc)</button></div></div>`);
         const nb = $('custom-modal-box'); nb.dataset.social = '0'; nb.dataset.hub = '1'; nb.style.width = tab === 'map' ? 'min(96vw, 1040px)' : 'min(94vw, 680px)'; nb.style.maxWidth = 'none'; nb.style.boxSizing = 'border-box'; nb.style.padding = '16px'; const el = nb.querySelector('#hub-box'); if (el && soft) el.scrollTop = sc;
         nb.onclick = onClick; afterRender();
@@ -84,7 +84,7 @@
         if (q.type === 'code') return 'Descubra e digite o código secreto.';
         if (q.type === 'kill') return 'Derrote ' + q.need + '× ' + esc((npcDB[q.species] && npcDB[q.species].name) || q.species) + '.';
         if (q.type === 'map') return 'Chegue a ' + esc((gameMaps[q.map] && gameMaps[q.map].name) || q.map) + '.';
-        return 'Entregue ' + q.need + '× ' + esc(q.item) + '.';
+        return 'Entregue ' + q.need + '× ' + esc(q.item) + ' (na mochila).';
     }
     function specialHtml() {
         if (!online()) return '<i>As missões especiais só ficam disponíveis online.</i>';
@@ -118,6 +118,25 @@
     }
 
     /* ---------- conquistas ---------- */
+    /* História "A Coroa Partida": capítulos com progresso, a missão em andamento e onde ela acontece */
+    function storyHtml() {
+        if (!window.Story || !Story.CHAPTERS) return '<i>A história ainda não está disponível.</i>';
+        const st = (player.quests && typeof player.quests === 'object') ? player.quests : {}, Q = window.Quests;
+        const all = Story.list(); const doneN = all.filter((q) => st[q.id] && st[q.id].s === 'done').length;
+        let h = `<div style="font-size:.78rem;margin-bottom:6px"><b style="color:#e8c469">A Coroa Partida</b>: ${doneN} de ${all.length} missões concluídas. Comece com o Cronista Aurélio, na praça da Vila Real.</div>`;
+        Story.CHAPTERS.forEach((c) => {
+            const qs = Story.list(c.ch), d = qs.filter((q) => st[q.id] && st[q.id].s === 'done').length, act = qs.find((q) => st[q.id] && st[q.id].s === 'active');
+            const next = act || qs.find((q) => !st[q.id] && (!q.req || (st[q.req] && st[q.req].s === 'done')));
+            const full = qs.length && d === qs.length, lock = !full && !act && !next;
+            let line = '';
+            if (full) line = 'Capítulo concluído.';
+            else if (act) line = 'Em andamento: <b>' + esc(act.title) + '</b>' + (Q && Q.ready && Q.ready(act) ? ' (pronta para entregar)' : '') + (act.where ? ' · ' + esc(act.where) : '');
+            else if (next) line = 'Próxima: <b>' + esc(next.title) + '</b>' + (next.where ? ' · ' + esc(next.where) : '');
+            else line = 'Bloqueado: conclua as missões anteriores da história para liberar.';
+            h += `<div class="hub-row ${full ? 'done' : lock ? 'lock' : ''}"><div class="g"><b>${esc(c.name)}: ${esc(c.title)}</b><small>${esc(c.where)} · nível ${esc(c.lvl)}</small><small>${line}</small>${bar(d, qs.length || 1)}<small>${d}/${qs.length}</small></div></div>`;
+        });
+        return h;
+    }
     function achHtml() {
         const got = player.ach || {}; const list = Life.A; const n = list.filter((a) => got[a.id]).length;
         let h = `<div style="font-size:.78rem;margin-bottom:6px">${n} de ${list.length} conquistas. Título atual: <b style="color:#e8c469">${esc(player.title || 'nenhum')}</b> ${player.title ? '<button class="hb" data-title="">Tirar título</button>' : ''}</div>`;

@@ -5,8 +5,8 @@
    - code:    o admin define um código secreto; o jogador digita e resgata (o código nunca é enviado a jogadores). Forma mais segura.
    - kill:    matar N monstros de uma espécie (dbKey do npcDB). Contado pelo servidor a partir das mortes que ele mesmo decide (db.specialProg), só com a missão ativa.
    - map:     chegar a um mapa. O servidor marca o progresso quando o jogador sincroniza com a posição nesse mapa.
-   - deliver: entregar N de um item. O servidor confere o inventário/banco salvo da conta; o cliente retira os itens ao resgatar (modelo de confiança do jogo: se o cliente
-              não retirar, a conta só mantém os itens; para recompensas valiosas prefira "code").
+   - deliver: entregar N de um item que está na MOCHILA (o banco não conta: é da mochila que o cliente tira). O servidor confere o último save e, no primeiro save
+              depois do resgate, garante que os N itens saíram da mochila (se o cliente não tirou, o servidor tira; nunca tira mais que N).
    Resgate: 1 por jogador, limite total opcional, ativar/desativar. A recompensa vai pelo correio do mercado (inbox) com id único: nunca duplica ao relogar. Tudo registrado em admin-gifts.log. */
 const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const TYPES = ['code', 'kill', 'deliver', 'map'];
@@ -41,11 +41,22 @@ module.exports = function createSQ(ctx) {
     const claimCount = (id) => { const c = claimsOf(id); return c ? Object.keys(c).length : 0; };
     const progOf = (id, user) => { const db = getDB(); const p = hasOwn(db.specialProg, id) ? db.specialProg[id] : null; return p && hasOwn(p, user) ? p[user] : 0; };
     function addProg(id, user, add, cap) { const db = getDB(); const p = db.specialProg[id] || (db.specialProg[id] = Object.create(null)); const v = Math.min(cap, (p[user] || 0) + add); if (v !== p[user]) { p[user] = v; markDirty(); } }
-    function have(user, item) {   // quantidade do item na conta (mochila + banco + equipado) do último save
+    const invCount = (pd, item) => { let n = 0; (pd && Array.isArray(pd.inventory) ? pd.inventory : []).forEach((it) => { if (it && it.name === item) n += typeof it.qty === 'number' ? it.qty : 1; }); return n; };
+    function have(user, item) {   // quantidade do item na mochila do último save
         const db = getDB(), u = hasOwn(db.users, user) ? db.users[user] : null; const pd = u && u.playerData; if (!pd || typeof pd !== 'object') return 0;
-        let n = 0; const each = (it) => { if (it && it.name === item) n += typeof it.qty === 'number' ? it.qty : 1; };
-        (Array.isArray(pd.inventory) ? pd.inventory : []).forEach(each); (Array.isArray(pd.bank) ? pd.bank : []).forEach(each);
-        return n;
+        return invCount(pd, item);
+    }
+    /* entrega: o primeiro save depois do resgate precisa vir com N itens a menos na mochila. Se vier com mais, o excedente (no máx. N) é retirado do save. */
+    const takes = new Map();   // user -> { item, qty, need, t }
+    function checkTake(user, pd) {
+        const tk = takes.get(user); if (!tk) return 0; takes.delete(user);
+        if (Date.now() - tk.t > 10 * 60000 || !pd || !Array.isArray(pd.inventory)) return 0;
+        let extra = Math.min(tk.qty, invCount(pd, tk.item) - tk.need); if (extra <= 0) return 0; const cut = extra;
+        for (let i = pd.inventory.length - 1; i >= 0 && extra > 0; i--) {
+            const it = pd.inventory[i]; if (!it || it.name !== tk.item) continue;
+            if (typeof it.qty === 'number' && it.qty > extra) { it.qty -= extra; extra = 0; } else { extra -= typeof it.qty === 'number' ? it.qty : 1; pd.inventory.splice(i, 1); }
+        }
+        return cut;
     }
     function view(q, user, admin) {   // o que cada um vê (o código só o admin)
         const prog = q.type === 'kill' ? progOf(q.id, user) : q.type === 'map' ? progOf(q.id, user) : q.type === 'deliver' ? Math.min(q.n, have(user, q.item)) : 0;
@@ -88,11 +99,12 @@ module.exports = function createSQ(ctx) {
             if (norm(b.code) !== norm(q.code)) { bad.push(now); badCodes.set(user, bad); sec.slog('SQ-BADCODE', user, ip, 'código errado em ' + id); return fail('Código incorreto.', 'CODE'); }
         }
         else if (q.type === 'kill' || q.type === 'map') { if (progOf(id, user) < (q.type === 'map' ? 1 : q.n)) return fail('Você ainda não cumpriu o objetivo (' + progOf(id, user) + '/' + (q.type === 'map' ? 1 : q.n) + ').', 'PROG'); }
-        else if (q.type === 'deliver') { if (have(user, q.item) < q.n) return fail('Você precisa de ' + q.n + '× ' + q.item + ' para entregar.', 'PROG'); take = { item: q.item, qty: q.n }; }
+        else if (q.type === 'deliver') { const h = have(user, q.item); if (h < q.n) return fail('Você precisa de ' + q.n + '× ' + q.item + ' na mochila para entregar.', 'PROG'); take = { item: q.item, qty: q.n, need: h - q.n }; }
         if (!hasOwn(db.specialClaims, id)) db.specialClaims[id] = Object.create(null);
         db.specialClaims[id][user] = Date.now();   // marca ANTES de entregar: o resgate nunca duplica
         const mid = extras.giveMail(user, q.reward.item, q.reward.qty, 'Missão especial: ' + q.name);
         if (!mid) { delete db.specialClaims[id][user]; return fail('O correio está cheio. Esvazie-o e tente de novo.', 'MAIL'); }
+        if (take) { takes.set(user, { item: take.item, qty: take.qty, need: take.need, t: Date.now() }); take = { item: take.item, qty: take.qty }; }
         markDirty(); giftLog({ t: new Date().toISOString(), kind: 'specialquest', quest: id, name: q.name, to: user, item: q.reward.item, qty: q.reward.qty, id: mid, ip });
         sec.slog('SQ-CLAIM', user, ip, id + ' (' + q.name + ') -> ' + q.reward.qty + 'x ' + q.reward.item, true);
         return { ok: true, item: q.reward.item, qty: q.reward.qty, take, name: q.name };
@@ -120,6 +132,6 @@ module.exports = function createSQ(ctx) {
         if (b.a === 'reset') { delete db.specialClaims[id]; delete db.specialProg[id]; markDirty(); giftLog({ t: new Date().toISOString(), kind: 'specialquest-reset', admin, quest: id, ip }); return { ok: true }; }
         return fail('Ação desconhecida.');
     }
-    return { list, adminList, claim, adminAct, onKill, onVisit };
+    return { list, adminList, claim, adminAct, onKill, onVisit, checkTake };
 };
 module.exports.cleanSQ = cleanSQ;
