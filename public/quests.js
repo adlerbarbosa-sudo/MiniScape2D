@@ -4,8 +4,9 @@
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-    /* obj.type: 'have' (entregar itens que você carrega) | 'kill' (derrotar criaturas)
-       reward: { coins, xp:{perícia:quantidade}, items:[[nome, qtd]] }  ·  req: id de missão que precisa estar concluída */
+    /* obj.type: 'have' (entregar itens que você carrega) | 'kill' (derrotar criaturas) | 'talk' (levar um recado: a missão é entregue a outro NPC, obj.npc)
+       reward: { coins, xp:{perícia:quantidade}, items:[[nome, qtd]] }  ·  req: id de missão que precisa estar concluída
+       where: texto curto com o lugar (aparece no objetivo)  ·  story/ch: capítulo da história (story.js, base do futuro modo história) */
     const QUESTS = [
         { id: 'q_wood', giver: 'guide_npc', title: 'Lenha para o Inverno', intro: 'O inverno se aproxima e a vila está sem lenha. Corte algumas árvores e traga 10 Lenha.', done: 'Isso vai aquecer muitas casas. Obrigado, aventureiro!', obj: { type: 'have', item: 'Logs', qty: 10 }, reward: { coins: 60, xp: { woodcutting: 40 } } },
         { id: 'q_beef', giver: 'farmer_npc', title: 'Jantar da Fazenda', intro: 'Tenho clientes famintos! Traga 5 Carne de Vaca Assada. Mate vacas, e cozinhe a carne numa fogueira.', done: 'Que cheirinho bom! Toma aqui pelo trabalho.', obj: { type: 'have', item: 'Cooked Beef', qty: 5 }, reward: { coins: 120, xp: { cooking: 60 }, items: [['Egg', 5]] } },
@@ -40,13 +41,17 @@
     const isKnown = (q) => !q.obj.item || itemDB[q.obj.item];
     const available = (q) => !st()[q.id] && (!q.req || done(q.req)) && isKnown(q);
     function progress(q) {
+        if (q.obj.type === 'talk') return 0;
         if (q.obj.type === 'have') return Math.min(q.obj.qty, getInvCount(q.obj.item));
         return Math.min(q.obj.qty, (st()[q.id] && st()[q.id].p) || 0);
     }
-    const ready = (q) => active(q.id) && progress(q) >= q.obj.qty;
+    const need = (q) => q.obj.type === 'talk' ? 1 : q.obj.qty;
+    const ready = (q) => q.obj.type !== 'talk' && active(q.id) && progress(q) >= q.obj.qty;
+    // pronta para entregar A ESTE NPC: recado ('talk') entrega-se ao destinatário; o resto, a quem deu a missão
+    const readyAt = (q, key) => q.obj.type === 'talk' ? (active(q.id) && q.obj.npc === key) : (q.giver === key && ready(q));
     const itemName = (n) => (itemDB[n] ? itemDB[n].icon + ' ' + itemDB[n].name : n);
     const mobName = (k) => (npcDB[k] ? npcDB[k].name : k);
-    const objText = (q) => q.obj.type === 'have' ? `Entregar ${q.obj.qty}× ${itemName(q.obj.item)}` : `Derrotar ${q.obj.qty}× ${mobName(q.obj.mob)}`;
+    const objText = (q) => (q.obj.type === 'talk' ? `Falar com ${mobName(q.obj.npc)}` : q.obj.type === 'have' ? `Entregar ${q.obj.qty}× ${itemName(q.obj.item)}` : `Derrotar ${q.obj.qty}× ${mobName(q.obj.mob)}`) + (q.where ? ` (${q.where})` : '');
     const XPQ = 6;   // balanceamento v2: recompensas de XP das missões x6 (a tabela de XP é a do RuneScape)
     const rewardText = (r) => [r.coins ? `${r.coins} moedas` : '', ...Object.keys(r.xp || {}).map((k) => `${r.xp[k] * XPQ} XP de ${(player.stats.skills[k] || {}).name || k}`), ...(r.items || []).map((i) => `${i[1]}× ${itemName(i[0])}`)].filter(Boolean).join(' · ');
 
@@ -55,7 +60,7 @@
         st()[id] = { s: 'active', p: 0 }; if (window.Sfx) Sfx.play('accept'); setActionText(`Missão aceita: ${q.title}`, '#f1c40f'); saveDataLogic(); render(); refreshTracker();
     }
     function turnIn(id) {
-        const q = byId(id); if (!q || !ready(q)) return;
+        const q = byId(id); if (!q || !readyAt(q, q.obj.type === 'talk' ? npcKey : q.giver)) return;
         const r = q.reward || {};
         // confere o espaço ANTES de tirar qualquer coisa: nada se perde
         const inv = JSON.parse(JSON.stringify(player.inventory)); let ok = true;
@@ -63,7 +68,7 @@
         if (ok) { if (r.coins && !addInvItem('Coins', r.coins)) ok = false; (r.items || []).forEach((i) => { if (ok && itemDB[i[0]] && !addInvItem(i[0], i[1])) ok = false; }); }
         if (!ok) { player.inventory = inv; setActionText('Mochila cheia! Libere espaço para a recompensa.', '#e74c3c'); return; }
         Object.keys(r.xp || {}).forEach((k) => addXP(k, r.xp[k] * XPQ));
-        st()[id] = { s: 'done', p: q.obj.qty };
+        st()[id] = { s: 'done', p: need(q) };
         if (window.Sfx) Sfx.play('quest'); setActionText(`Missão concluída: ${q.title}!`, '#2ecc71'); addFloatingText(player.x, player.y - 30, 'Missão concluída!', '#f1c40f');
         saveDataLogic(); updateUI(); render(); refreshTracker();
     }
@@ -75,10 +80,10 @@
 
     /* ---------- painel dentro da conversa com o NPC ---------- */
     function card(q, mode) {
-        const p = progress(q);
-        let h = `<div class="qcard ${mode}"><div class="qt">${esc(q.title)}${mode === 'done' ? ' <small>concluída</small>' : ''}</div>`;
+        const p = progress(q), talk = q.obj.type === 'talk';
+        let h = `<div class="qcard ${mode}"><div class="qt">${q.story ? '<small>' + esc(q.chName || 'História') + '</small> ' : ''}${esc(q.title)}${mode === 'done' ? ' <small>concluída</small>' : ''}</div>`;
         if (mode === 'done') return h + '</div>';
-        h += `<div class="qi">${esc(mode === 'ready' ? q.done : q.intro)}</div><div class="qo">${esc(objText(q))}${mode !== 'new' ? ` <b>(${p}/${q.obj.qty})</b>` : ''}</div><div class="qr">Recompensa: ${esc(rewardText(q.reward || {}))}</div>`;
+        h += `<div class="qi">${esc(mode === 'ready' ? q.done : q.intro)}</div><div class="qo">${esc(objText(q))}${mode !== 'new' && !talk ? ` <b>(${p}/${q.obj.qty})</b>` : ''}</div><div class="qr">Recompensa: ${esc(rewardText(q.reward || {}))}</div>`;
         if (mode === 'new') h += `<button class="shop-btn" data-q-accept="${esc(q.id)}">Aceitar missão</button>`;
         else if (mode === 'ready') h += `<button class="shop-btn" data-q-turn="${esc(q.id)}">Entregar</button>`;
         else h += `<div class="qs">Em andamento</div>`;
@@ -87,8 +92,8 @@
     function render() {
         const host = $('npc-quests'); if (!host) return;
         if (!npcKey) { host.innerHTML = ''; return; }
-        const mine = QUESTS.filter((q) => q.giver === npcKey && isKnown(q)); if (!mine.length) { host.innerHTML = ''; return; }
-        const rd = mine.filter(ready), ac = mine.filter((q) => active(q.id) && !ready(q)), nw = mine.filter(available), dn = mine.filter((q) => done(q.id));
+        const mine = QUESTS.filter((q) => (q.giver === npcKey || (q.obj.type === 'talk' && q.obj.npc === npcKey && active(q.id))) && isKnown(q)); if (!mine.length) { host.innerHTML = ''; return; }
+        const rd = mine.filter((q) => readyAt(q, npcKey)), ac = mine.filter((q) => q.giver === npcKey && active(q.id) && !readyAt(q, npcKey)), nw = mine.filter((q) => q.giver === npcKey && available(q)), dn = mine.filter((q) => q.giver === npcKey && done(q.id));
         host.innerHTML = `<h4 class="qh">Missões</h4>` + rd.map((q) => card(q, 'ready')).join('') + ac.map((q) => card(q, 'active')).join('') + nw.slice(0, 2).map((q) => card(q, 'new')).join('') + dn.map((q) => card(q, 'done')).join('');
     }
     function ensureHost() {
@@ -99,7 +104,7 @@
 
     /* ---------- marcadores acima dos NPCs: ! (missão nova) e ? (pronta para entregar) ---------- */
     function markerFor(key) {
-        let m = null; for (const q of QUESTS) { if (q.giver !== key) continue; if (ready(q)) return '?'; if (available(q)) m = '!'; else if (active(q.id) && !m) m = '…'; }
+        let m = null; for (const q of QUESTS) { if (readyAt(q, key)) return '?'; if (q.giver !== key) continue; if (available(q)) m = '!'; else if (active(q.id) && !m) m = '…'; }
         return m === '…' ? null : m;
     }
     function drawMarker(ctx, o, y) {
@@ -108,7 +113,7 @@
     }
 
     /* ---------- resumo para o diário de missões ---------- */
-    function summary() { return QUESTS.filter((q) => active(q.id)).map((q) => ({ id: q.id, title: q.title, giverName: mobName(q.giver), text: objText(q), cur: progress(q), need: q.obj.qty, ready: ready(q) })); }
+    function summary() { return QUESTS.filter((q) => active(q.id)).map((q) => ({ id: q.id, title: q.title, giverName: mobName(q.giver), text: objText(q), cur: progress(q), need: need(q), ready: ready(q), story: q.story || null, ch: q.ch || 0 })); }
     function refreshTracker() { if (window.refreshQuestTracker) window.refreshQuestTracker(); }
 
     /* ---------- ligações com o jogo ---------- */
@@ -119,5 +124,5 @@
         const ou = window.updateUI; if (typeof ou === 'function') window.updateUI = function () { const r = ou.apply(this, arguments); try { render(); } catch (e) {} return r; };
     }
     window.addEventListener('load', wire);
-    window.Quests = { QUESTS, add, accept, turnIn, onKill, markerFor, drawMarker, summary, render, done, active, ready, progress };
+    window.Quests = { QUESTS, add, accept, turnIn, onKill, markerFor, drawMarker, summary, render, done, active, ready, readyAt, progress };
 })();

@@ -160,7 +160,13 @@
         floresta: [['normal', 0.55], ['oak', 0.35], ['willow', 0.1]], porto_mares: [['normal', 0.6], ['oak', 0.4]], praia_naufragios: [['normal', 0.5], ['oak', 0.5]],
         trilha_elfica: [['normal', 0.15], ['oak', 0.5], ['willow', 0.35]], silvaluz: [['oak', 0.25], ['willow', 0.3], ['maple', 0.3], ['magic', 0.15]],
         pantano: [['normal', 0.2], ['oak', 0.3], ['willow', 0.5]], estrada_sombria: [['oak', 0.3], ['willow', 0.4], ['maple', 0.3]], cemiterio: [['willow', 0.3], ['maple', 0.35], ['yew', 0.35]],
-        trilha_serra: [['normal', 0.2], ['oak', 0.5], ['maple', 0.3]], pedralta: [['oak', 0.4], ['maple', 0.4], ['yew', 0.2]], passo_gelado: [['maple', 0.5], ['yew', 0.5]], vale_gelado: [['maple', 0.3], ['yew', 0.55], ['magic', 0.15]]
+        trilha_serra: [['normal', 0.2], ['oak', 0.5], ['maple', 0.3]], pedralta: [['oak', 0.4], ['maple', 0.4], ['yew', 0.2]], passo_gelado: [['maple', 0.5], ['yew', 0.5]], vale_gelado: [['maple', 0.3], ['yew', 0.55], ['magic', 0.15]],
+        falesias: [['normal', 0.4], ['oak', 0.4], ['willow', 0.2]], vila_farol: [['normal', 0.6], ['oak', 0.4]], baia_piratas: [['normal', 0.5], ['oak', 0.5]], mangue: [['oak', 0.3], ['willow', 0.7]],
+        selva_jade: [['oak', 0.3], ['willow', 0.4], ['maple', 0.3]], aldeia_yara: [['oak', 0.5], ['willow', 0.5]], encosta_fumegante: [['willow', 0.4], ['maple', 0.6]], savana_dourada: [['oak', 0.5], ['maple', 0.5]],
+        rota_caravana: [['oak', 0.6], ['maple', 0.4]], estepe_ventosa: [['oak', 0.3], ['maple', 0.5], ['yew', 0.2]], tundra_uivos: [['maple', 0.4], ['yew', 0.6]], invernia: [['maple', 0.5], ['yew', 0.5]],
+        geleira_azul: [['yew', 0.7], ['magic', 0.3]], lago_congelado: [['maple', 0.3], ['yew', 0.6], ['magic', 0.1]], picos_cristal: [['yew', 0.6], ['magic', 0.4]],
+        charneca_corvos: [['willow', 0.4], ['maple', 0.6]], corvalia: [['willow', 0.5], ['maple', 0.5]], bosque_morto: [['maple', 0.4], ['yew', 0.6]],
+        clareira_fadas: [['oak', 0.3], ['willow', 0.4], ['maple', 0.3]], colinas_enevoadas: [['oak', 0.3], ['maple', 0.5], ['yew', 0.2]], vila_alta: [['oak', 0.5], ['maple', 0.5]], planalto_ventos: [['maple', 0.4], ['yew', 0.6]]
     };
     function hash01(id) {
         let n = Number(id); if (!isFinite(n)) { const s = String(id); n = 0; for (let i = 0; i < s.length; i++) n = (n * 31 + s.charCodeAt(i)) % 1000003; }

@@ -21,7 +21,7 @@
     function clockText() { const f = dayFrac(), m = Math.floor(f * 1440); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
 
     /* ---------- mapas fechados (cavernas, masmorras) ---------- */
-    const KIND_BY_ID = { torre_mago: 'dark', covil_goblins: 'dark', cripta_real: 'dark', ninho_dragao: 'dark', catacumbas: 'dark', fenda: 'dark', covil: 'dark', mina_abandonada: 'dim', ruinas: 'dim', mina: 'dim', casa: 'home' };
+    const KIND_BY_ID = { torre_mago: 'dark', covil_goblins: 'dark', cripta_real: 'dark', ninho_dragao: 'dark', catacumbas: 'dark', fenda: 'dark', covil: 'dark', mina_abandonada: 'dim', ruinas: 'dim', mina: 'dim', casa: 'home', gruta_contrabandistas: 'dark', templo_serpente: 'dark', ninho_escorpioes: 'dark', caverna_gelida: 'dim', solar_carmesim: 'dark', saloes_durmak: 'dim' };
     function mapKind(m) {
         if (m && (m.env === 'dark' || m.env === 'dim' || m.env === 'home' || m.env === 'open')) return m.env;
         const id = (m && m.id) || '';
@@ -51,6 +51,11 @@
         cemiterio: { fog: [0.45, 0.4, 0.5], rain: [0, 0.5, 0.2], gloom: 0.12 },
         fortaleza: { fog: [0.2, 0.3, 0.3], rain: [0, 0.6, 0.3], ash: [0, 0.25, 0.2], storm: 0.5, gloom: 0.16 },
         vulcao:    { ash: [0.6, 0.4, 0.7], heat: 0.55, gloom: 0.12 },
+        selva:     { rain: [0.05, 0.8, 0.4], fog: [0.1, 0.45, 0.3], heat: 0.3, storm: 0.25 },
+        encosta:   { ash: [0.1, 0.4, 0.4], heat: 0.35, rain: [0, 0.4, 0.2], gloom: 0.04 },
+        canion:    { heat: 0.6, sand: [0, 0.5, 0.2] },
+        savana:    { heat: 0.45, rain: [0, 0.45, 0.12], sand: [0, 0.15, 0.08] },
+        estepe:    { rain: [0, 0.4, 0.15], snow: [0, 0.35, 0.15], fog: [0, 0.35, 0.15] },
         interior:  {}
     };
     const REGION_OF = {
@@ -59,7 +64,11 @@
         rio: 'rio', estrada_costa: 'litoral', porto_mares: 'litoral', praia_naufragios: 'litoral', pantano: 'pantano',
         mina: 'serra', trilha_serra: 'serra', pedralta: 'serra', passo_gelado: 'gelo', vale_gelado: 'gelo',
         estrada_areias: 'estrada_areias', deserto: 'deserto', oasis: 'oasis',
-        estrada_sombria: 'sombria', cemiterio: 'cemiterio', fortaleza: 'fortaleza', vulcao: 'vulcao'
+        estrada_sombria: 'sombria', cemiterio: 'cemiterio', fortaleza: 'fortaleza', vulcao: 'vulcao',
+        falesias: 'litoral', vila_farol: 'litoral', baia_piratas: 'litoral', mangue: 'pantano', selva_jade: 'selva', aldeia_yara: 'selva', encosta_fumegante: 'encosta',
+        dunas_vermelhas: 'deserto', canion_escarlate: 'canion', savana_dourada: 'savana', sol_poente: 'savana', rota_caravana: 'estrada_areias', estepe_ventosa: 'estepe',
+        tundra_uivos: 'gelo', invernia: 'gelo', geleira_azul: 'gelo', lago_congelado: 'gelo', picos_cristal: 'gelo', charneca_corvos: 'sombria', corvalia: 'sombria', bosque_morto: 'cemiterio',
+        clareira_fadas: 'floresta', colinas_enevoadas: 'serra', vila_alta: 'serra', planalto_ventos: 'serra'
     };
     const CHS = ['rain', 'storm', 'fog', 'snow', 'sand', 'ash', 'heat', 'gloom'];
     function regionOf(m) {

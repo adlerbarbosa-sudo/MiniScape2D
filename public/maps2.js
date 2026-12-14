@@ -943,5 +943,7 @@
     /* ============================ LIGAÇÃO COM O JOGO ============================ */
     function wrapMerge() { const W2 = window.World2; if (!W2 || W2.merge._m2) return; const om = W2.merge; W2.merge = function () { const r = om.apply(this, arguments); try { mergeCreatures(); } catch (e) {} return r; }; W2.merge._m2 = true; }
     wrapMerge();
-    window.Maps2 = { place, refill, MAPS, LINKS, CREATURES, NEWDECOR, Builder, mergeCreatures, installArt, slotFor, bsz, dsz, version: 1 };
+    window.Maps2 = { place, refill, MAPS, LINKS, CREATURES, NEWDECOR, Builder, mergeCreatures, installArt, slotFor, bsz, dsz, version: 1,
+        // ajudantes de composição (usados por maps3.js para criar mais mapas com o mesmo construtor)
+        H: { def, link, ring, gridWalls, roomRect, floors, HB, flora, lampRow, doorPath, VOAK, VPINE, VMIX, VBIRCH, LANDING } };
 })();
