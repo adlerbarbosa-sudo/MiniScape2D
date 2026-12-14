@@ -411,6 +411,12 @@ setInterval(() => { const now = Date.now(); for (const [k, e] of failedLogins) i
 const activePlayers = Object.create(null);   // user -> {x,y,map,facing,actionAnim,equipment,lastSeen}
 const serverMobs = Object.create(null);      // map -> id -> {hp,maxHp,aggro,isDead,deadTime}
 const mobPos = Object.create(null);          // map -> id -> {x,y}  (enviado pelo host)
+/* posições em delta: mpMeta[map] = { ver, reset, by, v: id -> versão }. O host manda a lista completa de tempos em tempos (mobPos) e, no meio, só quem andou (mobD).
+   Quem não é host informa a versão que já tem (mpv/mpm) e recebe só o que mudou (mobPosD); versão velha demais ou outro mapa recebe a lista completa. */
+const mpMeta = Object.create(null);
+let mpClock = Date.now();   // relógio único (cresce sempre, inclusive entre reinícios): versão de um mapa recriado nunca se confunde com a antiga
+const cleanMP = (p) => (p && Number.isFinite(p.x) && Number.isFinite(p.y)) ? { x: Math.round(Math.max(-1000, Math.min(21000, p.x)) * 10) / 10, y: Math.round(Math.max(-1000, Math.min(21000, p.y)) * 10) / 10 } : null;
+const sig = (str) => { let h = 5381; for (let i = 0; i < str.length; i++) h = ((h * 33) ^ str.charCodeAt(i)) >>> 0; return h.toString(36); };
 const hostByMap = Object.create(null);       // map -> username do host
 const lastChat = Object.create(null);        // user -> timestamp
 const social = createSocial({ db, activePlayers, markDirty });
@@ -471,7 +477,7 @@ function cleanupPlayers() {
     for (const m of Object.keys(hostByMap)) { const h = hostByMap[m]; if (!activePlayers[h] || activePlayers[h].map !== m) delete hostByMap[m]; }
     for (const m of Object.keys(serverMobs)) if (!mapsInUse.has(m)) {   // mapa vazio: só os mortos ficam guardados (o relógio de respawn continua); os feridos curam
         for (const id of Object.keys(serverMobs[m])) if (!serverMobs[m][id].isDead) delete serverMobs[m][id];
-        if (!Object.keys(serverMobs[m]).length) delete serverMobs[m]; delete mobPos[m];
+        if (!Object.keys(serverMobs[m]).length) delete serverMobs[m]; delete mobPos[m]; delete mpMeta[m];
     }
 }
 setInterval(cleanupPlayers, 2000).unref();
@@ -887,11 +893,18 @@ function doSync(user, b, ip) {
         const sm = serverMobs[map][id];
         if (sm.aggro && (!activePlayers[sm.aggro] || activePlayers[sm.aggro].map !== map)) sm.aggro = null;
     }
-    if (isHost && b.mobPos && typeof b.mobPos === 'object') {
-        const mp = Object.create(null); let n = 0;
-        for (const id of Object.keys(b.mobPos)) { if (++n > 400) break; if (!ID_RE.test(id) || RESERVED.has(id.toLowerCase())) continue; const p = b.mobPos[id]; if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) mp[id] = { x: Math.round(Math.max(-1000, Math.min(21000, p.x)) * 10) / 10, y: Math.round(Math.max(-1000, Math.min(21000, p.y)) * 10) / 10 }; }
-        mobPos[map] = mp;
-    }
+    let needFull = false;
+    if (isHost && b.mobPos && typeof b.mobPos === 'object') {   // lista completa: substitui (monstros que sumiram saem)
+        const mp = Object.create(null), old = mobPos[map], M = mpMeta[map] || (mpMeta[map] = { ver: 0, reset: 0, by: '', v: Object.create(null) }); let n = 0; const ver = M.ver = ++mpClock, vv = Object.create(null);
+        const fresh = !old || M.by !== user; if (fresh) M.reset = ver;
+        for (const id of Object.keys(b.mobPos)) { if (++n > 400) break; if (!ID_RE.test(id) || RESERVED.has(id.toLowerCase())) continue; const p = cleanMP(b.mobPos[id]); if (!p) continue; mp[id] = p; const o = old && old[id]; vv[id] = (!fresh && o && o.x === p.x && o.y === p.y && M.v[id]) ? M.v[id] : ver; }
+        if (old && !fresh) for (const id of Object.keys(old)) if (!mp[id]) { M.reset = ver; break; }   // algum monstro saiu: quem só recebe delta precisa da lista nova
+        mobPos[map] = mp; M.v = vv; M.by = user;
+    } else if (isHost && b.mobD && typeof b.mobD === 'object') {   // delta: só quem andou
+        const mp = mobPos[map], M = mpMeta[map];
+        if (!mp || !M || M.by !== user) needFull = true;
+        else { let n = 0, ver = 0; for (const id of Object.keys(b.mobD)) { if (++n > 400) break; if (!ID_RE.test(id) || RESERVED.has(id.toLowerCase())) continue; if (!mp[id] && Object.keys(mp).length >= 400) continue; const p = cleanMP(b.mobD[id]); if (!p) continue; if (!ver) ver = M.ver = ++mpClock; mp[id] = p; M.v[id] = ver; } }
+    } else if (isHost && b.mpd === 1 && (!mobPos[map] || !mpMeta[map] || mpMeta[map].by !== user)) needFull = true;   // host que manda delta vazio sem o servidor ter a lista
     if (mobPos[map]) {   // "leash": o monstro desiste se o alvo ficou muito longe
         for (const id of Object.keys(serverMobs[map])) {
             const sm = serverMobs[map][id], mp0 = mobPos[map][id], ap = sm.aggro && activePlayers[sm.aggro];
@@ -906,7 +919,17 @@ function doSync(user, b, ip) {
     if (killed.length) out.kills = killed;
     const lk = sec.lockedUntil(user); if (lk) out.lock = lk;
     { const ir = invRev(hasOwn(db.users, user) ? db.users[user] : null); if (ir) out.irev = ir; }   // o admin mexeu no inventário: o cliente recarrega mochila/banco/equipamento do servidor   // salvamento suspenso: o cliente deve avisar o jogador
-    if (!isHost && mobPos[map]) out.mobPos = mobPos[map];
+    if (needFull) out.mpFull = 1;
+    if (!isHost && mobPos[map]) {
+        const M = mpMeta[map], have = Number.isInteger(b.mpv) && b.mpm === map ? b.mpv : -1;
+        if (!M || have < M.reset || have > M.ver) out.mobPos = mobPos[map];
+        else if (have < M.ver) { const d = {}; for (const id of Object.keys(M.v)) if (M.v[id] > have && mobPos[map][id]) d[id] = mobPos[map][id]; out.mobPosD = d; }
+        if (M) { out.mpv = M.ver; out.mpm = map; }
+    }
+    if (b.lite === 1) {   // cliente novo: toggles e social só quando mudam (ele guarda o último e informa a assinatura)
+        const tg = sig(JSON.stringify(out.toggles || null)), so = sig(JSON.stringify(out.social || null));
+        out.tgs = tg; out.sos = so; if (b.tgs === tg) delete out.toggles; if (b.sos === so) delete out.social;
+    }
     return out;
 }
 /* sync: no máximo ~25/s por jogador (o jogo manda 10/s) e 150/s por IP (várias pessoas na mesma rede); acima disso o pedido é ignorado e o cliente tenta de novo */
