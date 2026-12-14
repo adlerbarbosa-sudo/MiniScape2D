@@ -60,7 +60,11 @@
     function place() {   // abaixo do botão Diário (Diário, Social e a estrela da árvore ocupam a linha de cima)
         if (!btn) return; const h = document.querySelector('.hub-btn'), hr = h && h.offsetWidth ? h.getBoundingClientRect() : null, c = $('gameCanvas'), r = c ? c.getBoundingClientRect() : { right: window.innerWidth - 20, top: 10 };
         const left = hr ? hr.left : r.right - 208, top = hr ? hr.bottom + 6 : r.top + 100;
-        btn.style.left = Math.max(8, Math.min(window.innerWidth - 90, left)) + 'px'; btn.style.top = Math.max(8, Math.min(window.innerHeight - 40, top)) + 'px';
+        let x = Math.max(8, Math.min(window.innerWidth - 90, left)), y = Math.max(8, Math.min(window.innerHeight - 40, top));
+        // no celular a linha de baixo cai em cima do relógio/clima: nesse caso o botão vai para a esquerda dele
+        const eb = document.querySelector('#env-badge .eb-main'), er = eb && eb.offsetWidth ? eb.getBoundingClientRect() : null, bw = btn.offsetWidth || 90, bh = btn.offsetHeight || 26;
+        if (er && x < er.right && x + bw > er.left && y < er.bottom && y + bh > er.top) { x = Math.max(8, er.left - bw - 8); y = er.top + (er.height - bh) / 2; }
+        btn.style.left = x + 'px'; btn.style.top = y + 'px';
     }
     function badge() {
         if (!S) return 0; let n = S.daily && !S.daily.claimed ? 1 : 0;
@@ -69,7 +73,7 @@
         return n;
     }
     function tick() {
-        if (!btn) return; const on = ready() && online(); btn.style.display = on ? 'block' : 'none'; if (!on) return; place();
+        if (!btn) return; const on = ready() && online() && !document.body.classList.contains('m-drawer'); btn.style.display = on ? 'block' : 'none'; if (!on) return; place();
         if (!S && !tick._f) { tick._f = 1; load(true).then(() => { tick._f = 0; }); }
         const n = badge(), b = btn.querySelector('i'); b.style.display = n ? '' : 'none'; b.textContent = n;
         if (open && !$('eng-box')) open = false; if (open && Date.now() - lastFetch > 30000) refresh(true);
