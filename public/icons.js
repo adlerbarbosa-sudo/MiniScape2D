@@ -258,12 +258,36 @@
         return ['sack'];
     }
     const cache = Object.create(null);
+    /* ---------- modo Pixel art: o mesmo desenho vira um ícone de 32x32 pixels (cores em degraus, sem meio-tom) ampliado sem suavizar ---------- */
+    const pxOn = () => !!(window.PX && PX.on && PX.on());
+    const ART = 24;
+    function pixelate(cv) {
+        const t = document.createElement('canvas'); t.width = t.height = ART; const tg = t.getContext('2d', { willReadFrequently: true });
+        tg.imageSmoothingEnabled = true; tg.imageSmoothingQuality = 'high'; tg.drawImage(cv, 0, 0, ART, ART);
+        const im = tg.getImageData(0, 0, ART, ART), d = im.data;
+        for (let i = 0; i < d.length; i += 4) {
+            const a = d[i + 3];
+            if (a < 28) { d[i + 3] = 0; continue; }
+            for (let j = 0; j < 3; j++) d[i + j] = Math.min(255, Math.round(d[i + j] / 17) * 17);
+            d[i + 3] = a >= 120 ? 255 : a >= 70 ? 150 : 80;   // brilhos e auras ficam em 2 degraus de transparência
+        }
+        // contorno de 1 pixel: vazio colado num pixel cheio vira a cor do vizinho bem escura
+        const o = new Uint8ClampedArray(d), solid = (x, y) => x >= 0 && y >= 0 && x < ART && y < ART && d[(y * ART + x) * 4 + 3] === 255;
+        for (let y = 0; y < ART; y++) for (let x = 0; x < ART; x++) {
+            const i = (y * ART + x) * 4; if (d[i + 3] === 255) continue; let nb = -1;
+            if (solid(x, y + 1)) nb = i + ART * 4; else if (solid(x, y - 1)) nb = i - ART * 4; else if (solid(x - 1, y)) nb = i - 4; else if (solid(x + 1, y)) nb = i + 4;
+            if (nb < 0) continue; for (let j = 0; j < 3; j++) o[i + j] = Math.round(d[nb + j] * 0.2 + [27, 17, 9][j] * 0.8); o[i + 3] = 255;
+        }
+        tg.putImageData(new ImageData(o, ART, ART), 0, 0);
+        const c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height); c.imageSmoothingEnabled = false; c.drawImage(t, 0, 0, cv.width, cv.height);
+        return cv;
+    }
     function canvas(name) {
-        const key = name + '|' + ((typeof itemDB !== 'undefined' && itemDB[name] && itemDB[name].icon) || '') + ((typeof itemDB !== 'undefined' && itemDB[name] && itemDB[name].mimic && window.Mimic) ? '|' + Mimic.iconKey(name) : '');   // Mímicos: a aparência/estágio faz parte da chave
+        const key = name + '|' + ((typeof itemDB !== 'undefined' && itemDB[name] && itemDB[name].icon) || '') + ((typeof itemDB !== 'undefined' && itemDB[name] && itemDB[name].mimic && window.Mimic) ? '|' + Mimic.iconKey(name) : '') + (pxOn() ? '|px' : '');   // Mímicos: a aparência/estágio faz parte da chave
         if (cache[key]) return cache[key];
         const it = (typeof itemDB !== 'undefined' && itemDB[name]) || { name, icon: '' };
         const cv = document.createElement('canvas'); cv.width = cv.height = SZ; g = cv.getContext('2d');
-        if ((it.petId || it.mountId) && window.PetIcon) { const pc = window.PetIcon(it, SZ); if (pc) { g.drawImage(pc, 0, 0); cache[key] = cv; return cv; } }   // pets e selas (pets.js)
+        if ((it.petId || it.mountId) && window.PetIcon) { const pc = window.PetIcon(it, SZ); if (pc) { g.drawImage(pc, 0, 0); if (pxOn()) pixelate(cv); cache[key] = cv; return cv; } }   // pets e selas (pets.js)
         try {
             const p = pick(it), fn = p[0];
             if (fn === 'sack') D.sack(it);
@@ -279,10 +303,11 @@
             else D[fn](p[1], it);
         } catch (e) { g.clearRect(0, 0, SZ, SZ); D.sack(it); }
         if (it.mimic && window.Mimic) { try { Mimic.iconOverlay(g, SZ, it); } catch (e) { } }   // itens Mímicos (mimic.js): aura e selo de baú vivo
+        if (pxOn()) pixelate(cv);
         cache[key] = cv; return cv;
     }
     const urls = Object.create(null);
-    function url(name) { const key = name + '|' + ((typeof itemDB !== 'undefined' && itemDB[name] && itemDB[name].icon) || '') + ((typeof itemDB !== 'undefined' && itemDB[name] && itemDB[name].mimic && window.Mimic) ? '|' + Mimic.iconKey(name) : ''); return urls[key] || (urls[key] = canvas(name).toDataURL()); }
+    function url(name) { const key = name + '|' + ((typeof itemDB !== 'undefined' && itemDB[name] && itemDB[name].icon) || '') + ((typeof itemDB !== 'undefined' && itemDB[name] && itemDB[name].mimic && window.Mimic) ? '|' + Mimic.iconKey(name) : '') + (pxOn() ? '|px' : ''); return urls[key] || (urls[key] = canvas(name).toDataURL()); }
     function html(name, px) { return '<img class="ic-item" alt="" draggable="false" src="' + url(name) + '"' + (px ? ' style="width:' + px + 'px;height:' + px + 'px"' : '') + '>'; }
 
     /* ---------- ícones das HABILIDADES (árvores de habilidades e barra de habilidades: skilltree.js / setskills.js) ---------- */
@@ -351,10 +376,11 @@
     SKD.fountain = () => { gl(32, 30, 31, 'rgba(160,120,255,A)', 0.6); path(() => { g.moveTo(8, 38); g.lineTo(56, 38); g.quadraticCurveTo(54, 54, 32, 56); g.quadraticCurveTo(10, 54, 8, 38); g.closePath(); }, grad(8, 38, 56, 56, '#8d959c'), 3); ell(32, 38, 24, 6, grad(8, 32, 56, 44, '#6aa8ff'), 2.6); path(() => { g.moveTo(32, 36); g.bezierCurveTo(22, 26, 30, 14, 32, 6); g.bezierCurveTo(34, 14, 42, 26, 32, 36); }, grad(24, 6, 40, 36, '#b88aff'), 2.6); circ(32, 22, 3.4, '#fff', 0); star(14, 18, 4, 6, 2, 0, '#e8d8ff', 1.2); star(52, 16, 4, 5, 2, 0, '#e8d8ff', 1.2); star(46, 28, 4, 4, 1.6, 0, '#fff', 1); };
     const skc = Object.create(null), sku = Object.create(null);
     function skillCanvas(key) {
-        if (skc[key]) return skc[key]; const cv = document.createElement('canvas'); cv.width = cv.height = SZ; g = cv.getContext('2d');
-        try { (SKD[key] || SKD.star)(); } catch (e) { g.clearRect(0, 0, SZ, SZ); SKD.star(); }
+        const k0 = key; key = key + (pxOn() ? '|px' : ''); if (skc[key]) return skc[key]; const cv = document.createElement('canvas'); cv.width = cv.height = SZ; g = cv.getContext('2d');
+        try { (SKD[k0] || SKD.star)(); } catch (e) { g.clearRect(0, 0, SZ, SZ); SKD.star(); }
+        if (pxOn()) pixelate(cv);
         skc[key] = cv; return cv;
     }
-    const skillUrl = (key) => sku[key] || (sku[key] = skillCanvas(key).toDataURL());
+    const skillUrl = (key) => { const k = key + (pxOn() ? '|px' : ''); return sku[k] || (sku[k] = skillCanvas(key).toDataURL()); };
     window.Icons = { canvas, url, html, pick, SZ, skill: skillCanvas, skillUrl, SKILL_KEYS: Object.keys(SKD) };
 })();
