@@ -665,6 +665,10 @@
             const p = spotNear(vr, 760, 790, 30, 50);
             if (p) { vr.entities.push({ id: 'c8_aurelio', type: 'npc', dbKey: 'npc_aurelio', name: NPCS.npc_aurelio.name, x: p.x, y: p.y, w: 30, h: 50, hp: 0, maxHp: 0, active: true }); flag(vr, 'aurelio'); }
         }
+        // o enfeite automático das entradas de masmorra (edges.js) é pensado para deserto/pântano: troca pelo que combina com o bioma
+        const SWAP = { selva_jade: { cactus: ['bush'] }, picos_cristal: { reeds: ['icespire'], mushrooms: ['boulder', 'snow'] }, canion_escarlate: { reeds: ['cactus'], mushrooms: ['boulder', 'sand'] } };
+        Object.keys(SWAP).forEach((id) => { const m = maps[id]; if (!m || !Array.isArray(m.entities) || !(m.c7 && Object.keys(m.c7).some((k) => /^dg:l3_/.test(k))) || !flag(m, 'dgswap')) return;
+            m.entities.forEach((o) => { const t = o && o.type === 'decor' && typeof o.id === 'string' && o.id.indexOf('c7_dc_') === 0 && SWAP[id][o.kind]; if (!t) return; const s = dsz(t[0]); o.kind = t[0]; o.name = ((window.CATALOG && CATALOG.DECOR[t[0]]) || {}).name || t[0]; o.w = s[0]; o.h = s[1]; if (t[1]) o.tone = t[1]; else delete o.tone; }); });
         [['covil_goblins', 1, 2], ['ninho_dragao', 2, 4]].forEach((r) => { const m = maps[r[0]]; if (m && flag(m, 'grid')) { m.gridX = r[1]; m.gridY = r[2]; } });
     }
 
