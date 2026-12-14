@@ -202,6 +202,7 @@
     <script src="env.js"></script>
     <script src="sfx.js"></script>
     <script src="quests.js"></script>
+    <script src="questnav.js"></script>
     <script src="story.js"></script>
     <script src="artworld.js"></script>
     <script src="terrain.js"></script>
@@ -2167,6 +2168,7 @@
                 }
                 if (typeof otherPlayers !== 'undefined') { Object.keys(otherPlayers).forEach(u => { let px = otherPlayers[u].displayX !== undefined ? otherPlayers[u].displayX : otherPlayers[u].x; let py = otherPlayers[u].displayY !== undefined ? otherPlayers[u].displayY : otherPlayers[u].y; mCtx.fillStyle = '#2980b9'; mCtx.fillRect(px * scaleX, py * scaleY, 4, 4); }); }
                 mCtx.fillStyle = 'white'; mCtx.fillRect(player.x * scaleX, player.y * scaleY, 4, 4);
+                if (window.QuestNav) { try { QuestNav.drawMini(mCtx, scaleX, scaleY); } catch (e) { } }   // missão ativa: alvo ou saída do caminho
             } catch(e) {}
         }
 
