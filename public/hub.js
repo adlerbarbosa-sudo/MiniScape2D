@@ -84,7 +84,7 @@
         if (q.type === 'code') return 'Descubra e digite o código secreto.';
         if (q.type === 'kill') return 'Derrote ' + q.need + '× ' + esc((npcDB[q.species] && npcDB[q.species].name) || q.species) + '.';
         if (q.type === 'map') return 'Chegue a ' + esc((gameMaps[q.map] && gameMaps[q.map].name) || q.map) + '.';
-        return 'Entregue ' + q.need + '× ' + esc(q.item) + '.';
+        return 'Entregue ' + q.need + '× ' + esc(q.item) + ' (na mochila).';
     }
     function specialHtml() {
         if (!online()) return '<i>As missões especiais só ficam disponíveis online.</i>';

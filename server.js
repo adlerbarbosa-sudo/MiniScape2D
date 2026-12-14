@@ -33,7 +33,10 @@ const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
 const app = express();
 app.disable('x-powered-by');
-app.set('trust proxy', 1);
+/* proxy confiável: só lemos X-Forwarded-For de quem é o nosso proxy. Padrão: Caddy/nginx na mesma máquina (loopback); no Render (RENDER definido), 1 salto.
+   TRUST_PROXY sobrescreve: número de saltos, true/false ou lista de IPs/sub-redes (ex.: "loopback, 10.0.0.0/8"). Sem proxy na frente, ninguém consegue forjar o IP e furar os limites por IP. */
+const TRUST_PROXY = (() => { const v = String(process.env.TRUST_PROXY || '').trim(); if (!v) return process.env.RENDER ? 1 : 'loopback'; if (/^\d+$/.test(v)) return +v; if (v === 'true') return true; if (v === 'false') return false; return v; })();
+app.set('trust proxy', TRUST_PROXY);
 app.use((req, res, next) => { if (/%00|\0|%5c|\\|%2e%2e%2f|%2e%2e\//i.test(req.url)) return res.status(400).end('Não foi possível concluir. Tente de novo.'); next(); });   // bytes nulos e tentativas de sair da pasta
 app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -185,6 +188,8 @@ let dbStr = JSON.stringify([db.itemDB, db.npcDB]);
 let dirty = false, flushTimer = null, lastSnap = 0, lastFlushMs = 0, lastBak = 0, flushErrs = 0;
 let balMigrated = null;   // resultado da migração de balanceamento no início (aplicada depois que as funções de gravação existem)
 /* O banco é regravado inteiro (JSON). Com milhares de contas isso custa CPU: o intervalo cresce com a duração da última gravação (8x), sem nunca passar de 30 s. STORAGE=sqlite só grava o que mudou. */
+/* SQLite grava a conta quando o objeto playerData é trocado. Quem alterar playerData no lugar chama touchUser(nome). */
+function touchUser(name) { if (sql && sql.touch) sql.touch(name); markDirty(); }
 function markDirty() { dirty = true; if (!flushTimer) flushTimer = setTimeout(flushDB, Math.min(30000, Math.max(1500, lastFlushMs * 8))); }
 /* operações que mexem em itens/moedas (mercado, troca, presente, missão, save com pendência) gravam NA HORA antes de responder: uma queda logo depois não faz o servidor "esquecer" algo que o cliente já viu.
    Se o banco for grande (gravação lenta), cai para um atraso curto (50 ms) para não travar o servidor. */
@@ -705,6 +710,7 @@ app.post('/api/save', (req, res) => {
         pendChanged = pendSig(pd) !== pendSig(u.playerData);
         cleanFishData(pd); cleanStatsData(pd); sec.cleanTree(req.user, ip, pd, req.role); eng.cleanEngage(pd); extras.cleanPetData(pd); require('./mimicnames').cleanMimicData(pd);
         sec.checkCollections(req.user, req.role, pd, u.playerData, ip);
+        { const cut = sq.checkTake(req.user, pd); if (cut) { sec.slog('SQ-TAKE', req.user, ip, cut + ' item(ns) da entrega da missão especial retirados pelo servidor', true); } }
         { const irev = invRev(u); if (irev) pd.irev = irev; else delete pd.irev; }
         u.playerData = pd; lastSaveAt[req.user] = now;
         if (r.notes.length) adjusted = r.notes.slice(0, 12);   // o cliente deve avisar: o servidor corrigiu parte do progresso enviado
@@ -758,10 +764,17 @@ const invRev = (u) => (u && u.playerData && typeof u.playerData === 'object' && 
 function savedLook(user) { const u = hasOwn(db.users, user) ? db.users[user] : null; return u && u.playerData && typeof u.playerData === 'object' ? cleanLook(u.playerData.look) : null; }
 /* casa_<dono>: só o dono, convidados e admin entram (o mesmo critério de /api/house) */
 const houseKeyOf = (n) => 'casa_' + String(n).toLowerCase().replace(/[^\w\-]/g, '_').slice(0, 34);
+/* dono da casa pela chave do mapa: índice refeito só quando o conjunto de contas muda (antes cada sync dentro de uma casa percorria todas as contas) */
+let _houseIdx = { db: null, n: -1, m: new Map() };
+function houseOwner(map) {
+    const n = Object.keys(db.users).length;
+    if (_houseIdx.db !== db || _houseIdx.n !== n) { const m = new Map(); for (const u of Object.keys(db.users)) { const k = houseKeyOf(u); if (!m.has(k)) m.set(k, u); } _houseIdx = { db, n, m }; }
+    const o = _houseIdx.m.get(map); return o && hasOwn(db.users, o) ? o : null;
+}
 function houseMapAllowed(user, map) {
     try {
         if (db.users[user] && db.users[user].role === 'admin') return true;
-        const owner = Object.keys(db.users).find(n => houseKeyOf(n) === map); if (!owner) return false; if (owner === user) return true;
+        const owner = houseOwner(map); if (!owner) return false; if (owner === user) return true;
         const h = db.users[owner].playerData && db.users[owner].playerData.house; const me = user.toLowerCase();
         return !!(h && Array.isArray(h.guests) && h.guests.some(g => String(g).toLowerCase() === me));
     } catch (e) { return false; }   // na dúvida, NÃO entra (antes falhava aberto)
@@ -940,7 +953,7 @@ app.post('/api/chat', auth, (req, res) => {
 const wsByIp = Object.create(null);
 function onWsConnect(conn, req) {
     let ip = req && req.socket ? String(req.socket.remoteAddress || '').replace(/^::ffff:/, '') : '-';
-    if (req && req.headers && req.headers['x-forwarded-for']) { const parts = String(req.headers['x-forwarded-for']).split(',').map(x => x.trim()).filter(Boolean); if (parts.length) ip = parts[parts.length - 1].replace(/^::ffff:/, ''); }   // confia só no último salto (nosso proxy)
+    if (req && req.headers && req.headers['x-forwarded-for'] && app.get('trust proxy fn')(ip, 0)) { const parts = String(req.headers['x-forwarded-for']).split(',').map(x => x.trim()).filter(Boolean); if (parts.length) ip = parts[parts.length - 1].replace(/^::ffff:/, ''); }   // confia só no último salto (nosso proxy)
     conn.ip = ip; wsByIp[ip] = (wsByIp[ip] || 0) + 1; conn.on('close', () => { if (--wsByIp[ip] <= 0) delete wsByIp[ip]; });
     if (wsByIp[ip] > 20) { sec.slog('RATE:ws-conns', '-', ip, 'mais de 20 conexões WebSocket do mesmo IP'); return conn.close(1008); }
     let user = null, key = '', n = 0, win = Date.now();

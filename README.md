@@ -17,6 +17,7 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 | `ADMIN_USER` | nome da conta admin (padrão `Admin`) |
 | `DATA_DIR` | pasta do `database.json`. No Render, aponte para um **Disk** persistente (ex.: `/data`) para não perder contas. |
 | `PORT` | porta (padrão 3000) |
+| `TRUST_PROXY` | de quem aceitar `X-Forwarded-For` (IP real do jogador). Padrão: `loopback` (Caddy/nginx na mesma máquina); com `RENDER` definido, `1`. Aceita número de saltos, `true`/`false` ou lista de IPs/sub-redes. Sem proxy na frente, o IP não pode ser forjado para furar os limites por IP |
 | `REG_PER_IP_HOUR` | contas novas por IP por hora (padrão 5; `0` = sem limite) |
 | `SECURITY_STRICT` | `1` (padrão) aplica as correções da validação de save/sync; `0` só registra no `security.log` (modo observação) |
 | `SEC_LOCK_STRIKES` | nº de infrações em 30 min que suspende os saves por 10 min (padrão 40) |
