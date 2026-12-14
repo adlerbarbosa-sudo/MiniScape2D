@@ -1,4 +1,4 @@
-/* MiniScape 2D — som: efeitos e música gerados por código (WebAudio), sem arquivos de áudio.
+/* MiniScape 2D — som: efeitos gerados por código (WebAudio). A música fica em music.js (faixas em audio/music/).
    Só inicia depois do primeiro clique/tecla (regra dos navegadores). Volume e mudo ficam salvos neste aparelho. */
 (function () {
     'use strict';
