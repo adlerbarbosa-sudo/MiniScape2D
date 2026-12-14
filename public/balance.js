@@ -132,7 +132,18 @@
         whelp_base: [16, 'elite'], troll_base: [20, 'boss'], goblin_chief: [22, 'boss'], golem_base: [24, 'boss'], ent_elder: [26, 'boss'], sand_golem: [30, 'boss'],      // chefes de área (mina, covil, silvaluz, deserto)
         troll_elder: [38, 'boss'], dragon_boss: [40, 'boss'], ice_golem: [42, 'boss'], mummy_king: [43, 'boss'], arcane_golem: [45, 'boss'], fire_whelp: [46, 'elite'],
         lich_boss: [48, 'boss'], frost_giant: [52, 'boss'], lava_golem: [54, 'boss'], forgotten_king: [55, 'boss'], mad_mage: [58, 'boss'], warlord: [58, 'boss'], drake: [62, 'boss'],
-        black_dragon: [78, 'raid'], wboss_golem: [50, 'world']
+        black_dragon: [78, 'raid'], wboss_golem: [50, 'world'],
+        // Mapas 3 (maps3.js): Costa dos Ventos 12-34, Selva de Jade 16-50, Areias Rubras 20-48, Norte Silencioso 18-72, Corvália 26-70, Noroeste 18-58
+        gaivota_feroz: [12, 'common'], gosma_coral: [13, 'light'], serpente_marinha: [14, 'common'], pirata_saqueador: [17, 'common'], bruxo_mar: [20, 'common'], morcego_gruta: [21, 'trash'], contrabandista: [22, 'common'], capitao_sal_negro: [30, 'boss'],
+        gosma_mangue: [16, 'light'], cobra_dagua: [17, 'common'], mosquito_gigante: [18, 'trash'], onca_pintada: [24, 'common'], aranha_tigre: [25, 'common'], serpente_esmeralda: [26, 'common'], guerreiro_corrompido: [27, 'common'],
+        salamandra_brasa: [32, 'common'], golem_basalto: [34, 'elite'], mumia_jade: [35, 'common'], sacerdote_serpente: [36, 'elite'], guardiao_jade: [38, 'elite'], ixara: [44, 'boss'],
+        abutre: [21, 'common'], escorpiao_rubro: [22, 'common'], bandido_deserto: [25, 'common'], lagarto_pedra: [28, 'common'], harpia_canion: [29, 'common'], golem_rubro: [31, 'elite'], hiena: [29, 'common'], javali_savana: [28, 'common'], leao_dourado: [33, 'elite'],
+        escorpiao_operario: [33, 'common'], escorpiao_gigante: [37, 'elite'], zahrak: [46, 'boss'],
+        chacal: [19, 'common'], saqueador_estepe: [21, 'common'], aguia_estepe: [26, 'common'], lobo_estepe: [27, 'common'], javali_lanudo: [28, 'common'], lobo_uivante: [36, 'common'], gosma_gelada: [38, 'light'], yeti: [40, 'elite'], espirito_lago: [40, 'common'],
+        elemental_gelo: [44, 'common'], gigante_gelo_menor: [46, 'elite'], harpia_gelida: [50, 'common'], golem_cristal: [52, 'elite'], serpe_gelo: [54, 'elite'], guardiao_cristalino: [58, 'elite'], serpe_ancestral: [62, 'elite'], halvora: [66, 'boss'],
+        corvo_carniceiro: [26, 'trash'], lobo_sarnento: [28, 'common'], espantalho: [30, 'common'], aranha_nevoa: [36, 'common'], arvore_sombria: [38, 'elite'], lobisomem: [41, 'elite'], morcego_vampiro: [44, 'common'], servo_carmesim: [48, 'elite'], feiticeira_sanguinea: [50, 'elite'], cavaleiro_carmesim: [53, 'elite'], vesperina: [70, 'boss'],
+        gosma_musgo: [18, 'light'], fada_travessa: [19, 'common'], lobo_bosque: [20, 'common'], bode_montes: [23, 'common'], bandido_colinas: [24, 'common'], ogro_colinas: [28, 'elite'], harpia_ventos: [33, 'common'], orc_alturas: [34, 'common'], gargula: [36, 'elite'],
+        anao_morto: [42, 'common'], forjador_espectral: [44, 'common'], automato_bronze: [46, 'elite'], durmak: [54, 'boss'], cultista_eclipse: [24, 'common']
     };
     function legacyLevel(def) {   // criatura que não está na tabela (criada no editor): estima o nível pelo dano máximo antigo
         const mh = Number(def && def.maxHit) || 0, hp = Number(def && def.hp) || 0;

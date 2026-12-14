@@ -127,7 +127,9 @@
 
     /* ============================ ÁGUA POR MAPA ============================ */
     const ZMAP = { pantano: 'pantano', estrada_sombria: 'pantano', cemiterio: 'pantano', porto_mares: 'mar', praia_naufragios: 'mar', estrada_costa: 'mar', vale_gelado: 'gelo', passo_gelado: 'gelo',
-        oasis: 'oasis', deserto: 'oasis', estrada_areias: 'oasis', ruinas: 'oasis', vulcao: 'lava', ninho_dragao: 'lava', mina_abandonada: 'caverna', covil_goblins: 'caverna', torre_mago: 'caverna', cripta_real: 'caverna', catacumbas: 'caverna' };
+        oasis: 'oasis', deserto: 'oasis', estrada_areias: 'oasis', ruinas: 'oasis', vulcao: 'lava', ninho_dragao: 'lava', mina_abandonada: 'caverna', covil_goblins: 'caverna', torre_mago: 'caverna', cripta_real: 'caverna', catacumbas: 'caverna',
+        falesias: 'mar', vila_farol: 'mar', baia_piratas: 'mar', gruta_contrabandistas: 'mar', mangue: 'pantano', selva_jade: 'rio', aldeia_yara: 'rio', templo_serpente: 'caverna', encosta_fumegante: 'lava', savana_dourada: 'rio', estepe_ventosa: 'rio',
+        tundra_uivos: 'gelo', invernia: 'gelo', lago_congelado: 'gelo', geleira_azul: 'gelo', picos_cristal: 'gelo', caverna_gelida: 'gelo', bosque_morto: 'pantano', charneca_corvos: 'pantano', clareira_fadas: 'rio', colinas_enevoadas: 'rio' };
     function zoneOf(id) {
         try {
             id = id || currentMap; if (ZMAP[id]) return ZMAP[id];

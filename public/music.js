@@ -28,7 +28,7 @@
         combat_dark: { root: 50, mode: 'phryg', bpm: 152, prog: [0, 1, 5, 0], arp: 'drive', lead: 'brass', drums: 'battle', mel: 157, pad: 0.08, dens: 0.9 }
     };
     const DARK = { lair: 1, grave: 1, volcano: 1, mine: 1, swamp: 1 };
-    const REG2SONG = { temperado: 'village', floresta: 'forest', rio: 'river', litoral: 'sea', pantano: 'swamp', serra: 'mountain', gelo: 'snow', estrada_areias: 'desert', deserto: 'desert', oasis: 'oasis', sombria: 'grave', cemiterio: 'grave', fortaleza: 'grave', vulcao: 'volcano' };
+    const REG2SONG = { temperado: 'village', floresta: 'forest', rio: 'river', litoral: 'sea', pantano: 'swamp', serra: 'mountain', gelo: 'snow', estrada_areias: 'desert', deserto: 'desert', oasis: 'oasis', sombria: 'grave', cemiterio: 'grave', fortaleza: 'grave', vulcao: 'volcano', selva: 'forest', encosta: 'volcano', canion: 'desert', savana: 'oasis', estepe: 'mountain' };
 
     let X = null, ctx, musBus, reverbIn, noiseBuf, S;
     let cur = null, want = 'village', combatUntil = 0, song = null, nextT = 0, step = 0, files = null, fileBuf = {}, filesTried = false;

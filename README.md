@@ -137,6 +137,24 @@ O cliente (`public/index.html`, `hub.js`, `net.js`) fala exatamente este protoco
 | vulcao | Vulcão Brasa-Viva | 2000x1400 | 45-65 | Fortaleza (leste); cratera do Ninho do Dragão |
 | ninho_dragao | Ninho do Dragão Negro | 1600x1200 | 50-80 | cratera no Vulcão |
 
+## Mundo expandido 2: "A Coroa Partida" (`public/maps3.js` e `public/story.js`)
+
+**História.** Quando o Rei Esquecido Aldric caiu, a coroa dele se partiu em seis fragmentos que prendiam os males antigos do reino. A **Ordem do Eclipse**, liderada por **Vesperina**, está caçando os fragmentos para apagar o sol. O **Cronista Aurélio** (praça da Vila Real) manda o aventureiro atrás de cada fragmento, um capítulo por região, em ordem de nível. Cada capítulo termina num chefe de masmorra e numa volta ao Cronista.
+
+**31 mapas novos** (mesmo construtor do `maps2.js`: `Maps2.H` exporta os ajudantes; os mapas entram em `Maps2.MAPS/LINKS` e as bordas em `Edges.EDGE_LINKS`, então `Maps2.place` + `Edges.migrate` criam tudo uma vez só no login do admin). Ids de entidade a partir de 1.100.000 (não colidem com os pacotes). Biomas sempre em transição com o vizinho:
+| Região (capítulo) | Mapas | Nível | Liga com |
+|---|---|---|---|
+| Costa dos Ventos (1) | Falésias do Vento, Vila do Farol (cidade), Baía dos Piratas, Gruta dos Contrabandistas (masmorra) | 12-34 | Trilha Élfica (sul), Praia dos Naufrágios (norte) |
+| Selva de Jade (2) | Mangue das Raízes, Selva de Jade, Aldeia de Yara (aldeia), Encosta Fumegante, Templo da Serpente (masmorra) | 16-50 | Pântano (sul), Vulcão (sul) |
+| Areias Rubras (3) | Dunas Vermelhas, Cânion Escarlate, Savana Dourada, Sol-Poente (cidade), Ninho dos Escorpiões (masmorra) | 20-48 | Deserto de Sahr (sul) |
+| Brumas do Noroeste (4) | Clareira das Fadas, Colinas Enevoadas, Vila Alta (vila), Planalto dos Ventos, Salões de Durmak (masmorra) | 18-58 | Silvaluz (norte) |
+| Norte Silencioso (5) | Rota da Caravana, Estepe Ventosa, Tundra dos Uivos, Invernia (cidade), Geleira Azul, Lago Congelado, Picos de Cristal, Caverna da Rainha Gélida (masmorra) | 18-72 | Oásis (norte) e Vale Gelado (leste): fecha um anel areia → estepe → tundra → gelo |
+| Noite de Corvália (6) | Charneca dos Corvos, Corvália (cidade), Bosque Morto, Solar Carmesim (masmorra) | 26-70 | Cemitério das Brumas (sul) |
+
+Também: 61 criaturas novas (níveis na tabela `MOBS` do `balance.js`), 55 NPCs com nome próprio (cada um com `dbKey` próprio, então diálogo, loja e missões são só deles), clima/música por região (`env.js`, `music.js`), pesca (`fishing.js`), árvores (`econ.js`) e posições no mapa-múndi (`hub.js`). O Cronista Aurélio é colocado na Vila Real uma vez (marca `m.c8`).
+
+**Missões (`story.js`): 84** = 53 da história (`story:'coroa'`, `ch` 0 a 6, base do futuro modo história; `Story.CHAPTERS` e `Story.list(ch)`) + 31 secundárias que ensinam ofícios nas cidades novas (pesca, cozinha, mineração, forja, agricultura, alquimia). Novo tipo de objetivo em `quests.js`: `talk` (levar um recado; a missão é entregue ao NPC de destino, que ganha o `?`). Campo `where` mostra o lugar no objetivo.
+
 ### Passagens naturais entre mapas (`public/edges.js`)
 Os mapas antigos e novos se ligam como um mundo contínuo: o jogador **anda até uma abertura de estrada na borda** e passa ao mapa vizinho (fade curto), chegando na abertura correspondente do outro lado. Nada de portal no meio do mato.
 - **Dados:** cada mapa de borda tem `m.edges = [{id, d, a, b, to, td, ta, tb}]` (lado `n/s/e/w`, faixa `a..b` na borda, mapa destino, lado e faixa de chegada). `Edges.step` (chamado em `update()`) dispara a 22 px da borda, chega a 72 px do outro lado, com recarga de 40 quadros contra vai-e-volta. Mapa com `edges` ignora a lógica antiga de grade; mapa sem `edges` (casa, masmorras) segue como antes. O editor do admin continua funcionando: `edges` é só dado do mapa e o servidor guarda o `worldData` como veio.

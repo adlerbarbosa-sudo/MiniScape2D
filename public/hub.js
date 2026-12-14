@@ -272,8 +272,16 @@
         lumbridge: [0, 0], floresta: [-1, 0], trilha_elfica: [-2, 0], silvaluz: [-3, 0], torre_mago: [-4, 0],
         covil: [0, -1], mina: [1, 0], trilha_serra: [1, -1], pedralta: [1, -2], mina_abandonada: [1, -3], passo_gelado: [2, -2], vale_gelado: [3, -2],
         campos: [1, 1], estrada_rei: [2, 1], vila_real: [3, 1], estrada_areias: [4, 1], deserto: [5, 1], oasis: [6, 1], ruinas: [7, 1],
-        rio: [0, 1], pantano: [0, 2], covil_goblins: [0, 3], estrada_costa: [-1, 1], porto_mares: [-1, 2], praia_naufragios: [-2, 2],
-        estrada_sombria: [3, 2], cemiterio: [3, 3], cripta_real: [4, 3], fortaleza: [2, 3], vulcao: [1, 3], ninho_dragao: [1, 4]
+        rio: [0, 1], pantano: [0, 2], covil_goblins: [1, 2], estrada_costa: [-1, 1], porto_mares: [-1, 2], praia_naufragios: [-2, 2],
+        estrada_sombria: [3, 2], cemiterio: [3, 3], cripta_real: [4, 3], fortaleza: [2, 3], vulcao: [1, 3], ninho_dragao: [2, 4],
+        colinas_ventosas: [2, 0], floresta_cogumelos: [3, 0], montanha_trovao: [4, 0], lago_cristalino: [2, -1], ruinas_solares: [3, -1], cidadela_tempestade: [4, -1],
+        porto_aurora: [-1, 3], navio_sombrio: [-2, 3], costa_ossos: [-3, 3], pantano_negro: [-4, 3], floresta_murcha: [-3, 4], cemiterio_reis: [-4, 4], fortaleza_obsidiana: [-5, 3], cratera_cinzas: [-5, 4],
+        falesias: [-2, 1], vila_farol: [-3, 1], baia_piratas: [-3, 2], gruta_contrabandistas: [-4, 2],
+        mangue: [0, 3], selva_jade: [0, 4], aldeia_yara: [-1, 4], encosta_fumegante: [1, 4], templo_serpente: [-1, 5],
+        dunas_vermelhas: [5, 2], canion_escarlate: [5, 3], savana_dourada: [6, 3], sol_poente: [6, 4], ninho_escorpioes: [5, 4],
+        rota_caravana: [6, 0], estepe_ventosa: [6, -1], tundra_uivos: [6, -2], invernia: [5, -2], geleira_azul: [4, -2], lago_congelado: [5, -3], picos_cristal: [5, -4], caverna_gelida: [5, -5],
+        charneca_corvos: [3, 4], corvalia: [3, 5], bosque_morto: [4, 5], solar_carmesim: [4, 6],
+        clareira_fadas: [-3, -1], colinas_enevoadas: [-3, -2], vila_alta: [-2, -2], planalto_ventos: [-3, -3], saloes_durmak: [-3, -4]
     };
     const WM_W = 120, WM_H = 80, WM_G = 8;
     let wmZoom = null, wmThumbs = {};
