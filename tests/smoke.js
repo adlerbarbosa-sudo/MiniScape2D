@@ -1,0 +1,140 @@
+'use strict';
+/* Teste de fumaça do MiniScape 2D: sobe o servidor numa pasta de dados temporária e confere o básico de ponta a ponta.
+   Uso: node tests/smoke.js            (precisa do pacote "playwright" e do Chromium: npm i --no-save playwright && npx playwright install chromium)
+   Roda duas vezes: com database.json e com STORAGE=sqlite (Node 22.5+). Sai com código 1 se algo falhar. */
+const { spawn } = require('child_process');
+const fs = require('fs'), os = require('os'), path = require('path');
+const ROOT = path.join(__dirname, '..');
+const ADMIN_PW = 'Smoke-Teste-Forte-123';
+let failed = 0;
+const ok = (cond, msg) => { console.log((cond ? '  ok   ' : '  FALHOU ') + msg); if (!cond) failed++; };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function startServer(port, dir, extra) {
+    const env = Object.assign({}, process.env, { PORT: String(port), DATA_DIR: dir, ADMIN_PASSWORD: ADMIN_PW, REG_PER_IP_HOUR: '0' }, extra || {});
+    const p = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = ''; p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; });
+    p.log = () => out;
+    return p;
+}
+async function waitUp(port) { for (let i = 0; i < 60; i++) { try { const r = await fetch('http://127.0.0.1:' + port + '/healthz'); if (r.ok) return true; } catch (e) { } await sleep(250); } return false; }
+const stop = (p) => new Promise((res) => { if (p.exitCode !== null) return res(); p.once('exit', res); p.kill('SIGTERM'); setTimeout(() => { try { p.kill('SIGKILL'); } catch (e) { } }, 8000); });
+
+async function api(port, p, body, token) {
+    const H = 'http://127.0.0.1:' + port;
+    const r = await fetch(H + p, { method: body ? 'POST' : 'GET', headers: Object.assign({ 'content-type': 'application/json', Origin: H }, token ? { Authorization: 'Bearer ' + token } : {}), body: body ? JSON.stringify(body) : undefined });
+    let j = {}; try { j = await r.json(); } catch (e) { } j._status = r.status; return j;
+}
+
+function unreachable(maps) {   // mapas que não dá para alcançar a partir de Lumbridge (portais e passagens pela borda)
+    const edges = {}; for (const k of Object.keys(maps)) edges[k] = ((maps[k] && maps[k].entities) || []).filter((o) => o && o.destMap).map((o) => o.destMap).concat(((maps[k] && Array.isArray(maps[k].edges)) ? maps[k].edges : []).map((e) => e && e.to).filter(Boolean));
+    const seen = new Set(['lumbridge']), st = ['lumbridge']; while (st.length) { for (const t of edges[st.pop()] || []) if (!seen.has(t)) { seen.add(t); st.push(t); } }
+    return Object.keys(maps).filter((k) => !seen.has(k) && !/^casa/.test(k));
+}
+async function browserLogin(page, port, user, pw) {
+    await page.goto('http://127.0.0.1:' + port + '/');
+    await page.fill('#auth-user', user); await page.fill('#auth-pass', pw);
+    await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /entrar/i.test(x.textContent)); b && b.click(); });
+    await page.waitForFunction(() => { try { return !!currentUser && !!player && Object.keys(gameMaps).length > 10; } catch (e) { return false; } }, null, { timeout: 20000 });
+}
+
+async function run(label, extraEnv) {
+    console.log('\n== ' + label);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-smoke-')), port = 3900 + Math.floor(Math.random() * 90);
+    let srv = startServer(port, dir, extraEnv);
+    const { chromium } = require('playwright');
+    const browser = await chromium.launch();
+    try {
+        ok(await waitUp(port), 'servidor subiu');
+        const reg = await api(port, '/api/register', { username: 'Teste1', password: 'Abacate!9x' }); ok(reg.success === true, 'registro de conta');
+
+        // admin entra primeiro: grava o mundo padrão no servidor
+        const ctxA = await browser.newContext(); const pa = await ctxA.newPage(); const errs = []; pa.on('pageerror', (e) => errs.push(e.message));
+        await browserLogin(pa, port, 'Admin', ADMIN_PW);
+        // o 1º login do admin monta os mapas novos e as passagens entre eles aos poucos e grava o mundo: espera ficar completo no servidor
+        let wm = null; for (let i = 0; i < 40; i++) {
+            await pa.waitForTimeout(1000);
+            wm = await pa.evaluate(async () => { try { worldDirty = true; await saveDataNow(); const m = await api('/map'); return m && m.worldData ? m.worldData : null; } catch (e) { return null; } });
+            if (wm && Object.keys(wm).length >= 80 && !unreachable(wm).length) break;
+        }
+        ok(wm && Object.keys(wm).length >= 80, 'admin gravou o mundo no servidor (' + (wm ? Object.keys(wm).length : 0) + ' mapas)');
+        await pa.close(); const pa2 = await ctxA.newPage(); pa2.on('pageerror', (e) => errs.push(e.message)); await browserLogin(pa2, port, 'Admin', ADMIN_PW); const paRef = pa2;
+
+        // jogador: entra, anda, troca de mapa, salva, sai e entra de novo
+        const ctx = await browser.newContext(); const page = await ctx.newPage(); page.on('pageerror', (e) => errs.push(e.message));
+        await browserLogin(page, port, 'Teste1', 'Abacate!9x'); ok(true, 'login do jogador no navegador');
+        const st = await page.evaluate(() => ({ maps: Object.keys(gameMaps).length, items: Object.keys(itemDB).length }));
+        ok(st.maps >= 80 && st.items > 100, 'mundo carregado (' + st.maps + ' mapas, ' + st.items + ' itens)');
+        await page.evaluate(() => { player.x = 640; player.y = 420; player.destX = 640; player.destY = 420; });
+        await page.waitForTimeout(1500);
+        const saved = await page.evaluate(async () => { const ok = await saveDataNow(); return { ok, x: player.x, y: player.y }; }); ok(saved.ok === true, 'save confirmado pelo servidor');
+        const me = await page.evaluate(async () => { const r = await api('/me'); return r && r.playerData ? { x: r.playerData.x, y: r.playerData.y } : null; });
+        ok(me && Math.abs(me.x - saved.x) < 1 && Math.abs(me.y - saved.y) < 1, 'posição salva no servidor');
+        const draw = await page.evaluate(() => { const t = performance.now(); for (let i = 0; i < 10; i++) draw(); return (performance.now() - t) / 10; });
+        ok(draw < 50, 'desenho de um quadro em ' + draw.toFixed(1) + ' ms');
+
+        // multiplayer: os dois no mesmo mapa se enxergam
+        for (const p of [paRef, page]) await p.evaluate(() => { currentMap = 'lumbridge'; player.x = 700; player.y = 500; player.destX = 700; player.destY = 500; });
+        await page.waitForTimeout(2500);
+        const sees = await page.evaluate(() => Object.keys(otherPlayers)); ok(sees.includes('Admin'), 'jogador vê o admin no mapa');
+        const hosts = [await paRef.evaluate(() => isMapHost), await page.evaluate(() => isMapHost)]; ok(hosts.filter(Boolean).length === 1, 'exatamente um host no mapa');
+
+        // conteúdo: missões e portais
+        const c = await page.evaluate(() => {
+            const out = []; const npcs = new Set(), mobs = new Set(), edges = {};
+            for (const k of Object.keys(gameMaps)) { edges[k] = (Array.isArray(gameMaps[k].edges) ? gameMaps[k].edges : []).map((e) => e && e.to).filter(Boolean); for (const o of (gameMaps[k].entities || [])) { if (!o) continue; if (o.dbKey) (o.type === 'enemy' ? mobs : npcs).add(o.dbKey); if (o.destMap) { if (!gameMaps[o.destMap] && !/^casa/.test(o.destMap)) out.push('portal ' + k + ' -> ' + o.destMap); else edges[k].push(o.destMap); } } }
+            const ids = new Set((window.Story ? Story.QUESTS : []).map((q) => q.id));
+            for (const q of (window.Story ? Story.QUESTS : [])) {
+                if (!npcs.has(q.giver)) out.push(q.id + ': NPC ' + q.giver);
+                if (q.obj.type === 'kill' && !mobs.has(q.obj.mob)) out.push(q.id + ': monstro ' + q.obj.mob);
+                if (q.obj.type === 'talk' && !npcs.has(q.obj.npc)) out.push(q.id + ': NPC ' + q.obj.npc);
+                if (q.obj.type === 'have' && !itemDB[q.obj.item]) out.push(q.id + ': item ' + q.obj.item);
+                if (typeof q.req === 'string' && !ids.has(q.req)) out.push(q.id + ': requisito ' + q.req);
+                ((q.reward && q.reward.items) || []).forEach(([n]) => { if (!itemDB[n]) out.push(q.id + ': recompensa ' + n); });
+            }
+            const seen = new Set(['lumbridge']), st = ['lumbridge']; while (st.length) { for (const t of edges[st.pop()] || []) if (!seen.has(t)) { seen.add(t); st.push(t); } }
+            Object.keys(gameMaps).forEach((k) => { if (!seen.has(k) && !/^casa/.test(k)) out.push('mapa inalcançável: ' + k); });
+            return { n: ids.size, out };
+        });
+        ok(c.n >= 80 && !c.out.length, 'conteúdo: ' + c.n + ' missões da história, ' + (c.out.length ? c.out.slice(0, 8).join('; ') : 'sem referência quebrada'));
+
+        // sessão única: um novo login derruba o anterior
+        const l2 = await api(port, '/api/login', { username: 'Teste1', password: 'Abacate!9x' }); ok(!!l2.token, 'segundo login');
+        await page.waitForTimeout(1500);
+        const dead = await page.evaluate(() => { try { return !!_sessionDead; } catch (e) { return null; } }); ok(dead === true, 'sessão antiga derrubada');
+
+        // mundo em cache: com a etiqueta certa o login não traz o mundo
+        const l3 = await api(port, '/api/login', { username: 'Teste1', password: 'Abacate!9x', wtag: l2.wtag }); ok(l3.cached === true && !l3.worldData, 'login com mundo em cache');
+
+        ok(!errs.length, 'sem erros de JavaScript na página' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
+        await ctx.close(); await ctxA.close();
+
+        // reinício: contas e sessão continuam
+        await stop(srv); srv = startServer(port, dir, extraEnv); ok(await waitUp(port), 'servidor voltou depois de reiniciar');
+        const s2 = await api(port, '/api/sync', { x: 100, y: 100, map: 'lumbridge' }, l3.token); ok(s2._status === 200, 'sessão válida depois de reiniciar');
+        const s1 = await api(port, '/api/sync', { x: 100, y: 100, map: 'lumbridge' }, l2.token); ok(s1._status === 401 && s1.code === 'session_replaced', 'sessão derrubada continua derrubada');
+    } catch (e) { ok(false, 'erro: ' + (e && e.stack || e)); console.log(srv.log().slice(-2000)); }
+    finally { await browser.close(); await stop(srv); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { } }
+}
+
+function unitTests() {
+    console.log('\n== missões especiais (entrega)');
+    const createSQ = require(path.join(ROOT, 'specialquests'));
+    const db = { users: { Ana: { playerData: { inventory: [{ name: 'Logs', qty: 12 }], bank: [{ name: 'Logs', qty: 50 }] } } }, specialQuests: {}, specialClaims: {}, specialProg: {} };
+    const sq = createSQ({ getDB: () => db, extras: { giveMail: () => 'm1' }, sec: { slog() { }, knownItem: () => true }, markDirty() { }, giftLog() { } });
+    db.specialQuests.qabcde = { id: 'qabcde', name: 'Lenha', type: 'deliver', item: 'Logs', n: 10, active: true, max: 0, reward: { item: 'Coins', qty: 5 } };
+    ok(sq.claim('Ana', { id: 'qabcde' }).ok === true, 'resgate com 12 na mochila');
+    const pd = { inventory: [{ name: 'Logs', qty: 12 }] }; ok(sq.checkTake('Ana', pd) === 10 && pd.inventory[0].qty === 2, 'servidor tira os 10 se o cliente não tirou');
+    db.specialClaims = {}; db.users.Ana.playerData.inventory = [{ name: 'Logs', qty: 12 }]; sq.claim('Ana', { id: 'qabcde' });
+    const pd2 = { inventory: [{ name: 'Logs', qty: 2 }] }; ok(sq.checkTake('Ana', pd2) === 0 && pd2.inventory[0].qty === 2, 'cliente honesto não perde nada a mais');
+    db.specialClaims = {}; db.users.Ana.playerData.inventory = []; ok(!sq.claim('Ana', { id: 'qabcde' }).ok, 'itens só no banco não valem');
+}
+
+(async () => {
+    unitTests();
+    await run('banco JSON');
+    const [maj, min] = process.versions.node.split('.').map(Number);
+    if (maj > 22 || (maj === 22 && min >= 5)) await run('banco SQLite', { STORAGE: 'sqlite' }); else console.log('\n(SQLite pulado: precisa de Node 22.5+)');
+    console.log(failed ? '\n' + failed + ' verificação(ões) falharam' : '\nTudo certo');
+    process.exit(failed ? 1 : 0);
+})();

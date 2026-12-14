@@ -1,0 +1,20 @@
+name: Teste de fumaça
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --omit=dev
+      - run: node --check server.js
+      - run: npm i --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/smoke.js

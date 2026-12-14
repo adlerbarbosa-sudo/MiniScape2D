@@ -4,7 +4,8 @@
   "description": "MiniScape 2D - MMO 2D estilo RuneScape (servidor Node + cliente canvas)",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node tests/smoke.js"
   },
   "keywords": [],
   "author": "",

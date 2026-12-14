@@ -10,6 +10,9 @@ ADMIN_PASSWORD=sua-senha-forte npm start
 ```
 Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 
+## Testes
+`npm test` roda o teste de fumaça (`tests/smoke.js`): sobe o servidor numa pasta temporária (com `database.json` e com SQLite), entra como admin e como jogador no navegador, salva, confere multiplayer, sessão única, mundo em cache, reinício do servidor e se as missões e passagens entre mapas apontam para coisas que existem. Precisa do Playwright: `npm i --no-save playwright && npx playwright install chromium`. O GitHub Actions roda o mesmo teste em todo PR e em todo push na `main`.
+
 ## Variáveis de ambiente
 | Nome | Para quê |
 |---|---|
