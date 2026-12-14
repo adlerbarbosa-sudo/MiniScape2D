@@ -207,10 +207,28 @@ module.exports = function createExtras(ctx) {
     /* presente do admin: entra no mesmo correio do mercado (id único, entrega com confirmação, fica na fila se a mochila estiver cheia) */
     function giveMail(user, item, qty, msg) {
         const m = ensure(); const arr = hasOwn(m.mail, user) ? m.mail[user] : []; if (arr.length >= 250) return null;
+        if (qty > 1 && ctx.stackable && ctx.stackable(item) === false) qty = 1;   // última defesa: item não empilhável nunca sai em lote por presente/missão (as rotas já recusam antes)
         const why = 'Presente' + (msg ? ': ' + msg : ''); pushMail(user, item, qty, why); markDirty();
         const a = m.mail[user]; return a[a.length - 1].id;
     }
+    /* painel do admin: correio pendente de um jogador e remoção de entradas (o item some antes de o jogador resgatar) */
+    function mailOf(user) { const m = ensure(); return hasOwn(m.mail, user) ? m.mail[user] : []; }
+    function mailRemove(user, id, item, qty) {   // tira qty unidades (ou a entrada inteira) de uma entrada do correio; devolve quantas saíram
+        const m = ensure(); if (!hasOwn(m.mail, user)) return 0; const arr = m.mail[user]; const i = arr.findIndex((e) => e && e.id === id && e.item === item); if (i < 0) return 0;
+        const e = arr[i]; const n = Math.min(e.qty, qty); if (n >= e.qty) arr.splice(i, 1); else e.qty -= n;
+        if (!arr.length) delete m.mail[user]; markDirty(); return n;
+    }
+    /* presentes antigos de item NÃO empilhável com quantidade > 1 (ex.: 999 espadas) nunca cabem na mochila e ficam presos no correio: viram 1 */
+    function fixGiftStacks(log) {
+        const m = ensure(); let n = 0; if (!ctx.stackable) return 0;
+        for (const u of Object.keys(m.mail)) for (const e of m.mail[u]) {
+            if (!e || !(e.qty > 1) || !/^(Presente|Missão especial)/.test(e.why || '') || ctx.stackable(e.item) !== false) continue;
+            if (log) try { log(u, e); } catch (er) { }
+            e.qty = 1; n++;
+        }
+        if (n) markDirty(); return n;
+    }
     function rebind(nd) { db = nd; ensure(); rankCache = { t: 0, data: null }; }
-    return { giveMail, findUser, house, market, ranking, rebind, lotCost, cleanPetSync, cleanMountId, cleanMountStage, mountNeed, MOUNT_MAXLVL, cleanPetData, bossInfo, bossHour, bossOpen, cleanTitle: (s) => (typeof s === 'string' ? s.replace(/[^\p{L}\p{N} '\-]/gu, '').trim().slice(0, 28) : '') };
+    return { giveMail, mailOf, mailRemove, fixGiftStacks, findUser, house, market, ranking, rebind, lotCost, cleanPetSync, cleanMountId, cleanMountStage, mountNeed, MOUNT_MAXLVL, cleanPetData, bossInfo, bossHour, bossOpen, cleanTitle: (s) => (typeof s === 'string' ? s.replace(/[^\p{L}\p{N} '\-]/gu, '').trim().slice(0, 28) : '') };
 };
 module.exports.cleanMarket = cleanMarket;

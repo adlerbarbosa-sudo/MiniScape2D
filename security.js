@@ -59,6 +59,22 @@ module.exports = function createSecurity(opts) {
         for (const x of arr.slice(0, 3000)) if (typeof x === 'string' && ITEM_RE.test(x) && !known.has(x)) { known.add(x); n++; }
         if (n) { try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(LEARN, JSON.stringify([...known].filter(k => ITEM_RE.test(k)).slice(0, 20000))); } catch (e) { } }
     }
+    /* empilhável ou não: o catálogo final do cliente do admin (depois de todos os merges) é a fonte mais fiel; o itemDB do servidor vem em seguida.
+       Guardado em learned-stack.json: { nome: 1 (empilha) | 0 (não empilha) }. Usado nos presentes do admin (item não empilhável = no máximo 1 por envio). */
+    const STACKF = path.join(DATA_DIR, 'learned-stack.json'); const stackMap = new Map();
+    try { const o = JSON.parse(fs.readFileSync(STACKF, 'utf8')); if (o && typeof o === 'object') for (const k of Object.keys(o)) if (ITEM_RE.test(k)) stackMap.set(k, o[k] === 1); } catch (e) { }
+    function learnStack(stack, single) {   // listas de nomes vindas do admin; devolve quantos mudaram
+        let n = 0; const put = (arr, v) => { if (!Array.isArray(arr)) return; for (const x of arr.slice(0, 6000)) if (typeof x === 'string' && ITEM_RE.test(x) && stackMap.get(x) !== v) { stackMap.set(x, v); n++; } };
+        put(stack, true); put(single, false);
+        if (n) { try { fs.mkdirSync(DATA_DIR, { recursive: true }); const o = {}; for (const [k, v] of stackMap) o[k] = v ? 1 : 0; fs.writeFileSync(STACKF, JSON.stringify(o)); } catch (e) { } }
+        return n;
+    }
+    function stackable(name) {   // true / false / null (não sei)
+        if (typeof name !== 'string') return null;
+        if (stackMap.has(name)) return stackMap.get(name);
+        const db = getDB(); if (db.itemDB && hasOwn(db.itemDB, name) && db.itemDB[name] && typeof db.itemDB[name] === 'object') return db.itemDB[name].stackable === true;
+        return null;
+    }
     function knownItem(name) {
         if (typeof name !== 'string' || !ITEM_RE.test(name)) return false;
         if (known.has(name)) return true;
@@ -459,5 +475,5 @@ module.exports = function createSecurity(opts) {
         return null;
     }
 
-    return { slog, rotate, STRICT, knownItem, learnItems, strike, strikeCount, lockedUntil, clearLock, checkSave, cleanTree, checkCollections, cleanSyncEquip, checkMove, hitCap, dmgPerSec, dmgOk, expectedMaxHp, chatCheck, weakPassword, scrub, scrubDeep, spend, totals, credits, _known: known };
+    return { slog, rotate, STRICT, knownItem, learnItems, learnStack, stackable, strike, strikeCount, lockedUntil, clearLock, checkSave, cleanTree, checkCollections, cleanSyncEquip, checkMove, hitCap, dmgPerSec, dmgOk, expectedMaxHp, chatCheck, weakPassword, scrub, scrubDeep, spend, totals, credits, _known: known };
 };

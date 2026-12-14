@@ -107,6 +107,7 @@ module.exports = function createSQ(ctx) {
             const q = cleanSQ(Object.assign({}, raw, { id, t: isNew ? Date.now() : db.specialQuests[id].t }), id);
             if (!q) return fail('Dados inválidos (nome, objetivo, recompensa).');
             if (!sec.knownItem(q.reward.item)) return fail('Item de recompensa desconhecido.');
+            if (q.reward.qty > 1 && sec.stackable && sec.stackable(q.reward.item) !== true) return fail('"' + q.reward.item + '" não é empilhável (ou não consegui confirmar): a recompensa pode ser no máximo 1.');
             if (q.type === 'deliver' && !sec.knownItem(q.item)) return fail('Item de entrega desconhecido.');
             if (q.type === 'kill' && !(db.npcDB && hasOwn(db.npcDB, q.species))) return fail('Espécie desconhecida (use o id do NPC/monstro).');
             if (q.type === 'map' && !(db.worldData && hasOwn(db.worldData, q.map))) return fail('Mapa desconhecido.');

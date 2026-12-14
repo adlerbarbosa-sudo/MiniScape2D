@@ -62,6 +62,7 @@ app.use(['/api/house', '/api/market', '/api/social'], express.json({ limit: '16k
 app.use('/api/sync', express.json({ limit: '64kb' }));
 app.use('/api/save', (req, res, next) => auth(req, res, next), (req, res, next) => userLimit('save', 150, 60000)(req, res, next), express.json({ limit: '8mb' }));   // login e limite por usuário ANTES de ler o corpo grande
 app.use('/api/restore', (req, res, next) => auth(req, res, () => adminOnly(req, res, next)), express.json({ limit: '30mb' }));
+app.use('/api/admin/itemmeta', (req, res, next) => auth(req, res, () => adminOnly(req, res, next)), express.json({ limit: '512kb' }));   // catálogo inteiro (empilha / não empilha) enviado pelo admin
 app.use(express.json({ limit: '64kb' }));
 app.get('/balance.js', (req, res, next) => {   // XP_RATE (env) chega ao cliente: o mesmo valor vale no navegador e no servidor
     if (!(+process.env.XP_RATE > 0)) return next();
@@ -408,7 +409,7 @@ const mobPos = Object.create(null);          // map -> id -> {x,y}  (enviado pel
 const hostByMap = Object.create(null);       // map -> username do host
 const lastChat = Object.create(null);        // user -> timestamp
 const social = createSocial({ db, activePlayers, markDirty });
-const extras = createExtras({ db, activePlayers, markDirty, knownItem: (n) => sec.knownItem(n) });
+const extras = createExtras({ db, activePlayers, markDirty, knownItem: (n) => sec.knownItem(n), stackable: (n) => sec.stackable(n) });
 const sq = createSQ({ getDB: () => db, extras, sec, markDirty, giftLog: (o) => giftLog(o) });   // missões especiais do admin (specialquests.js)
 eng = createEngageSrv({ getDB: () => db, extras, sec, markDirty, activePlayers });
 try { const RI = require('./public/riftitems.js'); if (db.itemDB && typeof db.itemDB === 'object') { let ch = false; for (const k of Object.keys(RI)) if (!hasOwn(db.itemDB, k)) { db.itemDB[k] = RI[k]; ch = true; } if (ch) { dbStr = JSON.stringify([db.itemDB, db.npcDB]); markDirty(); } } } catch (e) { console.error('[rift-items]', e); }   // itens das Fendas entram no catálogo do servidor (o correio só entrega itens conhecidos)
@@ -685,6 +686,9 @@ app.post('/api/save', (req, res) => {
     }
     let adjusted = null, pendChanged = false;
     if (playerData !== undefined) {
+        /* o admin mexeu na mochila/banco/correio desta conta (Dev > Inventários): saves feitos com o estado antigo são recusados até o cliente recarregar o estado do servidor */
+        const irev = invRev(u);
+        if (irev && !(playerData && typeof playerData === 'object' && playerData.irev === irev)) { sec.slog('SAVE-IREV', req.user, SEC_IP(req), 'save com inventário antigo (irev ' + (playerData && playerData.irev) + ' != ' + irev + ')'); return res.status(409).json({ error: 'Seu inventário foi atualizado pelo administrador. Recarregando...', code: 'IREV', irev }); }
         if (!isAdmin) {
             const lu = sec.lockedUntil(req.user);
             if (lu) return res.status(423).json({ error: 'Atividade suspeita detectada. Seu progresso fica em pausa por alguns minutos; tente novamente mais tarde.', code: 'LOCKED', until: lu, retryAfter: Math.max(1, Math.ceil((lu - now) / 1000)) });
@@ -701,6 +705,7 @@ app.post('/api/save', (req, res) => {
         pendChanged = pendSig(pd) !== pendSig(u.playerData);
         cleanFishData(pd); cleanStatsData(pd); sec.cleanTree(req.user, ip, pd, req.role); eng.cleanEngage(pd); extras.cleanPetData(pd); require('./mimicnames').cleanMimicData(pd);
         sec.checkCollections(req.user, req.role, pd, u.playerData, ip);
+        { const irev = invRev(u); if (irev) pd.irev = irev; else delete pd.irev; }
         u.playerData = pd; lastSaveAt[req.user] = now;
         if (r.notes.length) adjusted = r.notes.slice(0, 12);   // o cliente deve avisar: o servidor corrigiu parte do progresso enviado
         if (isAdmin && Array.isArray(body.itemNames)) sec.learnItems(body.itemNames);
@@ -749,6 +754,7 @@ function cleanLook(l) {
     return { sex, race, hairStyle: hs, hair: l.hair.toLowerCase(), skin: l.skin.toLowerCase(), shirt: l.shirt.toLowerCase(), pants: l.pants.toLowerCase(), beard: l.beard === 1 ? 1 : 0 };
 }
 
+const invRev = (u) => (u && u.playerData && typeof u.playerData === 'object' && Number.isInteger(u.playerData.irev) && u.playerData.irev > 0) ? u.playerData.irev : 0;   // versão do inventário mexido pelo admin (0 = nunca)
 function savedLook(user) { const u = hasOwn(db.users, user) ? db.users[user] : null; return u && u.playerData && typeof u.playerData === 'object' ? cleanLook(u.playerData.look) : null; }
 /* casa_<dono>: só o dono, convidados e admin entram (o mesmo critério de /api/house) */
 const houseKeyOf = (n) => 'casa_' + String(n).toLowerCase().replace(/[^\w\-]/g, '_').slice(0, 34);
@@ -885,7 +891,8 @@ function doSync(user, b, ip) {
     const out = { t: now, ver: CLIENT_VER, drops: dropsView(user, map), dmine: dropsMine(user, map), dep: depView(user, map), toggles: db.toggles, boss: extras.bossInfo(), players, mapVersion: db.mapVersion, serverMobs: serverMobs[map], isHost, chatVer: db.chatVer, social: social.view(user) };
     if (b.chatVer !== db.chatVer) out.chat = chatFor(user);
     if (killed.length) out.kills = killed;
-    const lk = sec.lockedUntil(user); if (lk) out.lock = lk;   // salvamento suspenso: o cliente deve avisar o jogador
+    const lk = sec.lockedUntil(user); if (lk) out.lock = lk;
+    { const ir = invRev(hasOwn(db.users, user) ? db.users[user] : null); if (ir) out.irev = ir; }   // o admin mexeu no inventário: o cliente recarrega mochila/banco/equipamento do servidor   // salvamento suspenso: o cliente deve avisar o jogador
     if (!isHost && mobPos[map]) out.mobPos = mobPos[map];
     return out;
 }
@@ -969,6 +976,11 @@ app.post('/api/admin/give', auth, adminOnly, userLimit('give', 60, 60000), (req,
     const item = typeof b.item === 'string' ? b.item.trim() : ''; const qty = b.qty;
     if (!sec.knownItem(item)) return res.status(400).json({ error: 'Item desconhecido.' });
     if (typeof qty !== 'number' || !Number.isInteger(qty) || qty < 1 || qty > 2147483647) return res.status(400).json({ error: 'Quantidade inválida (1 a 2.147.483.647).' });
+    if (qty > 1) {   // item que não empilha: no máximo 1 por presente (999 espadas nunca cabem na mochila e travam o correio)
+        const st = sec.stackable(item);
+        if (st === false) return res.status(400).json({ error: '"' + item + '" não é empilhável: envie no máximo 1 por presente.', code: 'NOSTACK' });
+        if (st === null) return res.status(400).json({ error: 'Não consegui confirmar se "' + item + '" empilha. Recarregue a página (Ctrl+F5) e tente de novo, ou envie 1.', code: 'NOSTACK' });
+    }
     const msg = typeof b.msg === 'string' ? b.msg.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100) : '';
     const id = extras.giveMail(to, item, qty, msg);
     if (!id) return res.status(400).json({ error: 'O correio de ' + to + ' está cheio (peça para ele esvaziar).' });
@@ -980,6 +992,68 @@ app.post('/api/admin/give', auth, adminOnly, userLimit('give', 60, 60000), (req,
 app.post('/api/admin/unlock', auth, adminOnly, userLimit('unlock', 30, 60000), (req, res) => {
     const to = extras.findUser((req.body || {}).user); if (!to) return res.status(404).json({ error: 'Jogador não encontrado.' });
     const was = sec.clearLock(to); sec.slog('ADMIN-UNLOCK', req.user, SEC_IP(req), to + (was ? ' destravado' : ' (não estava suspenso)'), true); res.json({ success: true, was });
+});
+/* catálogo do admin: quais itens empilham (o cliente junta vários catálogos; o servidor aprende o resultado final).
+   Depois de aprender, conserta presentes antigos de item não empilhável com quantidade > 1 que estão presos no correio. */
+app.post('/api/admin/itemmeta', auth, adminOnly, userLimit('itemmeta', 6, 60000), (req, res) => {
+    const b = req.body || {}; const n = sec.learnStack(b.stack, b.single);
+    const fixed = extras.fixGiftStacks((u, e) => { giftLog({ t: new Date().toISOString(), act: 'fix', admin: req.user, to: u, item: e.item, qty: e.qty, id: e.id, why: 'presente de item não empilhável com quantidade ' + e.qty + ' reduzido para 1', ip: SEC_IP(req) }); sec.slog('ADMIN-FIX', req.user, SEC_IP(req), u + ': correio ' + e.id + ' ' + e.qty + 'x ' + e.item + ' -> 1 (não empilhável)', true); });
+    if (fixed) persistNow(); res.json({ ok: true, learned: n, fixed });
+});
+/* Dev > Inventários: o admin vê mochila, equipamento, banco e correio pendente de qualquer conta (online ou offline) e remove itens.
+   A mudança vale na hora: o estado salvo é trocado por uma cópia nova, playerData.irev sobe e o cliente do jogador (se online) recarrega mochila/banco/equipamento
+   do servidor no próximo sync; saves com o estado antigo são recusados (código IREV) e nada "volta". Tudo vai para admin-gifts.log e security.log. */
+const EQ_SLOTS = ['head', 'body', 'weapon', 'shield', 'ammo', 'amulet', 'ring'];
+function adminInvView(user) {
+    const u = db.users[user], pd = u.playerData && typeof u.playerData === 'object' ? u.playerData : {}, now = Date.now();
+    const one = (x, k) => (x && typeof x === 'object' && typeof x.name === 'string') ? { k, name: x.name, qty: Number.isFinite(x.qty) ? x.qty : null, ench: Number.isFinite(x.ench) && x.ench > 0 ? x.ench : 0, st: sec.stackable(x.name) } : null;
+    const list = (a) => (Array.isArray(a) ? a : []).map(one).filter(Boolean);
+    const eq = pd.equipment && typeof pd.equipment === 'object' ? pd.equipment : {};
+    return { ok: true, user, role: u.role, online: !!activePlayers[user] && now - activePlayers[user].lastSeen < 6000, irev: invRev(u), locked: sec.lockedUntil(user) || 0, saved: pd._sv && Number.isFinite(pd._sv.t) ? pd._sv.t : 0, hasData: !!u.playerData,
+        inv: list(pd.inventory), bank: list(pd.bank), eq: EQ_SLOTS.map((s) => one(eq[s], s)).filter(Boolean),
+        mail: extras.mailOf(user).map((e) => ({ k: e.id, name: e.item, qty: e.qty, why: String(e.why || '').slice(0, 80), t: e.t, st: sec.stackable(e.item) })) };
+}
+app.get('/api/admin/inv', auth, adminOnly, userLimit('adminv', 120, 60000), (req, res) => {
+    const user = extras.findUser(String(req.query.user || '')); if (!user) return res.status(404).json({ error: 'Jogador não encontrado.' });
+    res.json(adminInvView(user));
+});
+app.post('/api/admin/inv', auth, adminOnly, userLimit('adminvw', 90, 60000), (req, res) => {
+    const b = req.body || {}; const user = extras.findUser(b.user); if (!user) return res.status(404).json({ error: 'Jogador não encontrado.' });
+    const name = typeof b.name === 'string' ? b.name : '', where = b.where, ip = SEC_IP(req);
+    if (!name || name.length > 60) return res.status(400).json({ error: 'Item inválido.' });
+    if (!['inv', 'bank', 'eq', 'mail', 'all'].includes(where)) return res.status(400).json({ error: 'Local inválido.' });
+    const qty = where === 'all' ? 2147483647 : b.qty; if (!Number.isInteger(qty) || qty < 1 || qty > 2147483647) return res.status(400).json({ error: 'Quantidade inválida.' });
+    const u = db.users[user]; const pd = u.playerData && typeof u.playerData === 'object' ? JSON.parse(JSON.stringify(u.playerData)) : null;   // cópia nova: o SQLite grava a conta (compara por referência) e ninguém segura o objeto antigo pela metade
+    let removed = 0, mailN = 0, pdN = 0; const STALE = 'O inventário mudou desde que você abriu. Atualize e tente de novo.';
+    const cut = (list, i) => {   // tira até "left" unidades da entrada i (pilha: diminui; item único: some); devolve quantas saíram
+        const x = list[i]; if (!x || x.name !== name) return 0;
+        if (Number.isFinite(x.qty) && x.qty > left) { x.qty -= left; return left; }
+        list.splice(i, 1); return Number.isFinite(x.qty) ? x.qty : 1;
+    };
+    let left = qty;
+    if (where === 'inv' || where === 'bank') {
+        if (!pd) return res.status(400).json({ error: STALE }); const list = Array.isArray(where === 'inv' ? pd.inventory : pd.bank) ? (where === 'inv' ? pd.inventory : pd.bank) : [];
+        const i = b.key; if (!Number.isInteger(i) || i < 0 || i >= list.length || !list[i] || list[i].name !== name) return res.status(409).json({ error: STALE, code: 'STALE' });
+        pdN = cut(list, i);
+    } else if (where === 'eq') {
+        if (!pd || !pd.equipment || !EQ_SLOTS.includes(b.key) || !pd.equipment[b.key] || pd.equipment[b.key].name !== name) return res.status(409).json({ error: STALE, code: 'STALE' });
+        const x = pd.equipment[b.key]; if (Number.isFinite(x.qty) && x.qty > qty) { x.qty -= qty; pdN = qty; } else { pd.equipment[b.key] = null; pdN = Number.isFinite(x.qty) ? x.qty : 1; }
+    } else if (where === 'mail') {
+        if (typeof b.key !== 'string') return res.status(400).json({ error: 'Entrada inválida.' });
+        mailN = extras.mailRemove(user, b.key, name, qty); if (!mailN) return res.status(409).json({ error: 'Essa entrada do correio já foi entregue ou removida. Atualize.', code: 'STALE' });
+    } else {   // all: o item inteiro some da conta (mochila, banco, equipamento e correio pendente)
+        if (pd) {
+            for (const k of ['inventory', 'bank']) if (Array.isArray(pd[k])) for (let i = pd[k].length - 1; i >= 0; i--) if (pd[k][i] && pd[k][i].name === name) { left = 2147483647; pdN += cut(pd[k], i); }
+            if (pd.equipment && typeof pd.equipment === 'object') for (const s of EQ_SLOTS) { const x = pd.equipment[s]; if (x && x.name === name) { pd.equipment[s] = null; pdN += Number.isFinite(x.qty) ? x.qty : 1; } }
+        }
+        for (const e of extras.mailOf(user).slice()) if (e.item === name) mailN += extras.mailRemove(user, e.id, name, e.qty);
+    }
+    removed = pdN + mailN; if (!removed) return res.json(Object.assign(adminInvView(user), { removed: 0, note: 'Nada para remover.' }));
+    if (pd) { pd.irev = invRev(u) + 1; u.playerData = pd; }   // o cliente online vê o irev novo no sync e recarrega; saves antigos passam a ser recusados
+    markDirty();
+    giftLog({ t: new Date().toISOString(), act: 'remove', admin: req.user, to: user, item: name, qty: removed, where, ip });
+    sec.slog('ADMIN-REMOVE', req.user, ip, user + ' -> ' + removed + 'x ' + name + ' (' + where + (where === 'all' ? '' : ' ' + String(b.key).slice(0, 30)) + ')', true); persistNow();
+    res.json(Object.assign(adminInvView(user), { removed }));
 });
 app.get('/api/admin/gifts', auth, adminOnly, userLimit('gifts', 30, 60000), (req, res) => {
     let rows = []; try { rows = fs.readFileSync(GIFT_LOG, 'utf8').trim().split('\n').slice(-40).map(l => { try { return JSON.parse(l); } catch (e) { return null; } }).filter(Boolean).reverse(); } catch (e) { }
@@ -1050,6 +1124,7 @@ app.use((err, req, res, next) => {
     console.error('[erro]', err); res.status(500).json({ error: 'Erro interno.' });
 });
 
+try { const fx = extras.fixGiftStacks((u, e) => { giftLog({ t: new Date().toISOString(), act: 'fix', admin: '(início)', to: u, item: e.item, qty: e.qty, id: e.id, why: 'presente de item não empilhável com quantidade ' + e.qty + ' reduzido para 1' }); sec.slog('ADMIN-FIX', '-', '-', u + ': correio ' + e.id + ' ' + e.qty + 'x ' + e.item + ' -> 1 (não empilhável)', true); }); if (fx) console.log('[correio] ' + fx + ' presente(s) de item não empilhável com quantidade > 1 corrigido(s) para 1.'); } catch (e) { console.error('[correio] correção de presentes:', e.message); }
 const PORT = process.env.PORT || 3000, HOST = process.env.HOST || undefined;   // HOST=127.0.0.1 quando há um proxy (Caddy/nginx) na frente: ninguém acessa a porta do jogo direto nem forja X-Forwarded-For
 hydrateDeaths();
 ensureAdmin().then(() => {
