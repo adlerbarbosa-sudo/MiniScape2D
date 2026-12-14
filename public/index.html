@@ -1971,6 +1971,32 @@
 
         function drawCharacter(ctx, px, py, facing, anim, equip, name, isMain, extra) { Art.drawPlayer(ctx, px, py, facing, anim, equip, name, isMain, extra || {}); }
 
+        /* === PROFUNDIDADE (y-sort) ===
+           Cada coisa é ordenada pela linha onde encosta no chão: objetos de pé pela base (y + h), personagens pelos pés (py + FEET_DY, onde o
+           sprite e a sombra são desenhados). O que é rente ao chão (escada de masmorra, flores, ossos, poça de lava, canteiro, cardume...) vai
+           para uma faixa abaixo de tudo, mantendo a ordem entre si: quem pisa ou passa ao lado aparece sempre por cima. */
+        const FEET_DY = 8;
+        const FLAT_DECOR = new Set(['flowers', 'bones', 'lily', 'mushrooms', 'lava']);
+        const FLAT_TYPES = new Set(['farm_plot', 'rift_next', 'fishing_spot']);
+        const FLAT_LOOKS = new Set(['down', 'up']);   // portal com degraus no chão (edges.js): entrada e saída de masmorra
+        function isFlat(o) { return FLAT_TYPES.has(o.type) || (o.type === 'decor' && FLAT_DECOR.has(o.kind)) || (o.type === 'portal' && FLAT_LOOKS.has(o.look)); }
+        function depthY(o) {
+            const h = o.h || 30, base = o.y + h;
+            if (isFlat(o)) return base - 1e6;
+            if (o.type === 'portal' && o.look === 'door') return base - 7.5;   // porta pintada na parede da torre: logo depois da torre, atrás de quem passa na frente
+            if (o.type === 'decor' && o.kind === 'torch') { const wy = torchWallY(o); if (wy !== null) return wy + 0.5; }   // tocha presa num muro: vem logo depois do muro, não pela ponta do cabo
+            return base;
+        }
+        // tocha cujo suporte encosta num muro horizontal (edges.js prende as tochas das masmorras na face do muro): devolve a base do muro.
+        // Cache fora do objeto (WeakMap) para nada disso ir parar no mundo salvo; refeito se a tocha mudar de lugar no editor.
+        const _torchWall = new WeakMap();
+        function torchWallY(o) {
+            const c = _torchWall.get(o); if (c && c.x === o.x && c.y === o.y && c.m === currentMap) return c.v;
+            const m = gameMaps[currentMap], sx = o.x + (o.w || 22) / 2, sy = o.y + (o.h || 50) * 0.2; let v = null;
+            for (const w of (m && m.entities) || []) { if (w && w.type === 'decor' && w.kind === 'wall_h' && w.active !== false && sx >= w.x && sx <= w.x + (w.w || 96) && sy >= w.y && sy <= w.y + (w.h || 34)) { const b = w.y + (w.h || 34); if (v === null || b > v) v = b; } }
+            _torchWall.set(o, { x: o.x, y: o.y, m: currentMap, v }); return v;
+        }
+
         function draw() {
             ctx.setTransform(1, 0, 0, 1, 0, 0); 
             try {
@@ -2015,22 +2041,21 @@
                     if (!o || !o.type || o.type === 'ground_item' || o.type === 'paint') return;
                     if (!inView(o, (o.type === 'enemy' || o.type === 'npc') ? 120 : 60)) return;
                     if (!o.active && !(o.type === 'tree' || (typeof o.type === 'string' && o.type.startsWith('rock')))) return;   // árvore/rocha esgotada ficam como toco/pedra vazia
-                    let sy = o.y + (o.h || 30); if (o.type === 'decor' && (o.kind === 'flowers' || o.kind === 'bones' || o.kind === 'lily' || o.kind === 'mushrooms')) sy -= 1000;
+                    let sy = depthY(o);
                     if (o.type === 'house_door') sy = 1e7;   // plaquinha "Casa de fulano": sempre por cima de tudo (antes ficava atrás do prédio)
                     else if (o.type === 'decor' && o.kind === 'sign') { for (const hh of _houses) { if (o.x + (o.w || 20) > hh.x && o.x < hh.x + hh.w && o.y < hh.y + hh.h && o.y + (o.h || 20) > hh.y - 40) { sy = Math.max(sy, hh.y + hh.h + 0.5); } } }   // placa na frente da casa, não atrás
                     if (_flyNow && flyOver(o)) sy -= 1000;   // sobrevoando: o dragão passa por cima da cerca, não por baixo
-                    if (o.type === 'farm_plot' || o.type === 'rift_next') sy -= 1000;   // canteiro e fissura são chão: quem anda por cima aparece na frente   // decoração rasteira fica sempre atrás
                     renderQueue.push({ type: 'entity', obj: o, sortY: sy });
                 });
                 
                 if (typeof otherPlayers !== 'undefined') {
                     Object.keys(otherPlayers).forEach(u => {
                         let op = otherPlayers[u]; let px = op.displayX !== undefined ? op.displayX : op.x; let py = op.displayY !== undefined ? op.displayY : op.y;
-                        renderQueue.push({ type: 'player', op: op, px: px, py: py, name: u, isMain: false, sortY: py });
+                        renderQueue.push({ type: 'player', op: op, px: px, py: py, name: u, isMain: false, sortY: py + FEET_DY });
                     });
                 }
                 
-                renderQueue.push({ type: 'player', op: player, px: renderPX || player.x, py: renderPY || player.y, name: currentUser || 'Player', isMain: true, sortY: renderPY || player.y });
+                renderQueue.push({ type: 'player', op: player, px: renderPX || player.x, py: renderPY || player.y, name: currentUser || 'Player', isMain: true, sortY: (renderPY || player.y) + FEET_DY });
                 if (window.Pets) Pets.queue(renderQueue, VW);   // pets seguidores entram na ordenação por y
                 renderQueue.sort((a, b) => a.sortY - b.sortY);
                 

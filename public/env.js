@@ -175,7 +175,7 @@
                     else if (o.kind === 'banner' || o.kind === 'sign') { /* sem luz */ }
                 } else if (o.type === 'fire') glowAt(ctx, sx + ow / 2, sy + oh / 2, 140, FIRE, 0.9 * lightK * flick(o.x));
                 else if (o.type === 'furnace') glowAt(ctx, sx + ow / 2, sy + oh * 0.7, 130, FIRE, 0.8 * lightK * flick(o.y));
-                else if (o.type === 'portal') glowAt(ctx, sx + ow / 2, sy + oh / 2, 120, COOL, 0.8 * lightK);
+                else if (o.type === 'portal') glowAt(ctx, sx + ow / 2, sy + oh / 2, 120, COOL, (o.look === 'up' || o.look === 'down' ? 0.4 : 0.8) * lightK);   // escada no chão: luz mais fraca, senão quem pisa nela some no clarão (a escada já tem o próprio brilho)
                 else if (o.type === 'house' && ow > 60) {   // janelas acesas
                     const a = 0.55 * lightK;
                     glowAt(ctx, sx + ow * 0.3, sy + oh * 0.72, ow * 0.34, WARM, a); glowAt(ctx, sx + ow * 0.7, sy + oh * 0.72, ow * 0.34, WARM, a);
