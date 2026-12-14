@@ -689,6 +689,17 @@
             } });
         }
 
+        /* mundo guardado no navegador (IndexedDB): no login o cliente manda a etiqueta (wtag) do que tem; se for a mesma do servidor, o mundo não é baixado de novo */
+        const WorldCache = (() => {
+            const open = () => new Promise((ok, no) => { try { const r = indexedDB.open('miniscape', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); } catch (e) { no(e); } });
+            const tmo = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]);
+            return {
+                async get() { try { const d = await tmo(open(), 1500); return await tmo(new Promise((ok, no) => { const q = d.transaction('kv').objectStore('kv').get('world'); q.onsuccess = () => ok(q.result || null); q.onerror = () => no(q.error); }), 3000); } catch (e) { return null; } },
+                put(tag, data) { if (!tag || !data || !data.worldData) return; open().then((d) => { try { d.transaction('kv', 'readwrite').objectStore('kv').put({ tag, worldData: data.worldData, itemDB: data.itemDB, npcDB: data.npcDB }, 'world'); } catch (e) { } }).catch(() => { }); }   // put() copia o objeto na hora (antes de o jogo mexer nele)
+            };
+        })();
+        window.WorldCache = WorldCache;
+
         let _loginBusy = false;
         async function login() {
             if (_loginBusy) return; _loginBusy = true; try { await loginInner(); } finally { setTimeout(() => { _loginBusy = false; }, 600); }
@@ -702,8 +713,10 @@
 
             try {
                 let data;
-                try { data = await api('/login', { username: user, password: pass }); }
+                const wc = await WorldCache.get(); const wcOk = !!(wc && typeof wc.tag === 'string' && wc.worldData);
+                try { data = await api('/login', wcOk ? { username: user, password: pass, wtag: wc.tag } : { username: user, password: pass }); }
                 catch (netErr) { data = null; }
+                if (data && data.success) { if (data.cached && wcOk) { data.worldData = wc.worldData; data.itemDB = wc.itemDB; data.npcDB = wc.npcDB; } else if (data.wtag) WorldCache.put(data.wtag, data); }
                 if (data) {
                     if (data.error || !data.success) { msg.innerText = data.error || "Usuário ou senha incorretos!"; return; }
                     authToken = data.token; currentUser = data.username || user; userRole = data.role || 'player'; isOfflineMode = false;
@@ -873,7 +886,7 @@
 
                 if(data.mapVersion > currentMapVersion) {
                     currentMapVersion = data.mapVersion;
-                    if (!worldDirty) api('/map').then(m => { if(m.worldData) { gameMaps = m.worldData; if(!gameMaps[currentMap]) currentMap = 'lumbridge'; try { normalizeWorldItems(); } catch (e) {} } if(m.itemDB) itemDB = m.itemDB; if(m.npcDB) npcDB = m.npcDB; mergeCatalog(); try { ensurePlayerFree(); } catch (e) {} updateUI(); }).catch(() => {});
+                    if (!worldDirty) api('/map').then(m => { if (m && m.wtag) WorldCache.put(m.wtag, m); if(m.worldData) { gameMaps = m.worldData; if(!gameMaps[currentMap]) currentMap = 'lumbridge'; try { normalizeWorldItems(); } catch (e) {} } if(m.itemDB) itemDB = m.itemDB; if(m.npcDB) npcDB = m.npcDB; mergeCatalog(); try { ensurePlayerFree(); } catch (e) {} updateUI(); }).catch(() => {});
                 }
             } catch(e) {}
             isSyncing = false;

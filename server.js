@@ -198,6 +198,16 @@ function persistNow() {
     if (lastFlushMs < 150) { flushDB(true); dirty = true; if (!flushTimer) flushTimer = setTimeout(flushDB, 1500); }   // grava já (sem fsync: sobrevive a kill -9) e confirma com fsync logo depois
     else { if (flushTimer) clearTimeout(flushTimer); flushTimer = setTimeout(flushDB, 50); }
 }
+/* mundo + catálogos já serializados (login e /api/map), com uma etiqueta do conteúdo (wtag) para o navegador guardar e não baixar de novo.
+   A etiqueta vem do conteúdo, não do mapVersion: mudanças que não sobem a versão (migrações no início) também trocam a etiqueta. Refeito no máx. a cada 30 s. */
+let _wp = { t: 0, ver: null, w: null, i: null, n: null, str: '', tag: '' };
+function worldPack() {
+    const now = Date.now();
+    if (_wp.str && _wp.ver === db.mapVersion && _wp.w === db.worldData && _wp.i === db.itemDB && _wp.n === db.npcDB && now - _wp.t < 30000) return _wp;
+    const str = JSON.stringify({ worldData: db.worldData, itemDB: db.itemDB, npcDB: db.npcDB });
+    const tag = str === _wp.str ? _wp.tag : crypto.createHash('sha256').update(str).digest('base64url').slice(0, 22);
+    _wp = { t: now, ver: db.mapVersion, w: db.worldData, i: db.itemDB, n: db.npcDB, str, tag }; return _wp;
+}
 /* ---------- balanceamento v2: migração única das contas, do catálogo de monstros e do mundo salvo (idempotente: playerData.balV, def.balV) ---------- */
 function balanceMigrate() {
     const out = { accounts: 0, mobs: 0, ents: 0 };
@@ -550,10 +560,10 @@ app.post('/api/login', rateLimit('login', 20, 60000), async (req, res) => {
         failedLogins.delete(fk); userFails.delete(lk);
         if (!user.password.startsWith('scrypt$')) { user.password = await hashPw(password); markDirty(); }   // migra conta antiga (texto puro) para scrypt
         const ns = newSession(real, ip);
-        res.json({
-            success: true, token: ns.token, sid: ns.sid, replaced: ns.replaced, username: real, role: user.role, playerData: user.playerData,
-            worldData: db.worldData, itemDB: db.itemDB, npcDB: db.npcDB, chat: chatFor(real), chatVer: db.chatVer, mapVersion: db.mapVersion
-        });
+        const wp = worldPack();
+        const base = { success: true, token: ns.token, sid: ns.sid, replaced: ns.replaced, username: real, role: user.role, playerData: user.playerData, chat: chatFor(real), chatVer: db.chatVer, mapVersion: db.mapVersion, wtag: wp.tag };
+        if (typeof lb.wtag === 'string' && lb.wtag === wp.tag) { base.cached = true; return res.json(base); }   // o navegador já tem este mundo guardado: não manda 2,5 MB de novo
+        res.type('application/json').send(JSON.stringify(base).slice(0, -1) + ',' + wp.str.slice(1));
     });
 });
 
@@ -949,7 +959,7 @@ app.post('/api/house', auth, userLimit('house', 60, 60000), (req, res) => { res.
 app.post('/api/market', auth, userLimit('market', 90, 60000), (req, res) => { const r = extras.market(req.user, req.body); if (r && r.ok && req.body && req.body.a !== 'browse' && req.body.a !== 'mail') persistNow(); res.json(r); });
 app.post('/api/rank', auth, userLimit('rank', 30, 60000), (req, res) => { res.json(extras.ranking(req.user, req.body || {})); });
 
-app.get('/api/map', auth, userLimit('map', 30, 60000), (req, res) => res.json({ worldData: db.worldData, itemDB: db.itemDB, npcDB: db.npcDB, mapVersion: db.mapVersion }));
+app.get('/api/map', auth, userLimit('map', 30, 60000), (req, res) => { const wp = worldPack(); res.type('application/json').send('{"mapVersion":' + JSON.stringify(db.mapVersion) + ',"wtag":"' + wp.tag + '",' + wp.str.slice(1)); });
 
 app.post('/api/chat', auth, (req, res) => {
     const cb = req.body || {};
