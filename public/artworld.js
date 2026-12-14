@@ -370,9 +370,12 @@
        TERRENO (chão, caminhos, água)
        ============================================================ */
     const _pat = {}, _bg = {};
+    const pxG = () => (root.PX && root.PX.Ground && root.PX.on && root.PX.on()) ? root.PX.Ground : null;
+    const pxPost = (c) => { const pg = pxG(); if (pg) { try { pg.post(c); } catch (e) { } } return c; };
     function tileCanvas(size) { const c = document.createElement('canvas'); c.width = c.height = size; return c; }
     function patternOf(ctx, name, base) {
-        const key = name + base; if (_pat[key]) return _pat[key];
+        const pg = pxG(), key = (pg ? 'px|' : '') + name + base; if (_pat[key]) return _pat[key];
+        if (pg) { try { return (_pat[key] = ctx.createPattern(pg.tile(name, base), 'repeat')); } catch (e) { } }   // chão em pixel art (pixelground.js)
         const S = 64, c = tileCanvas(S), g = c.getContext('2d');
         g.fillStyle = base; g.fillRect(0, 0, S, S);
         const rnd = (i) => hash(i * 12.9898 + name.length * 7.3 + base.length);
@@ -489,7 +492,7 @@
         for (let i = 0; i < Math.ceil(W * H / 26000); i++) { const x = hash(i * 1.7 + W) * W, y = hash(i * 2.9 + H) * H, r = 60 + hash(i * 5.3) * 110; if (x + r < ox || x - r > ox + tw || y + r < oy || y - r > oy + th) continue; g.fillStyle = rg(g, x, y, 0, r, [[0, hash(i) > 0.5 ? 'rgba(255,255,200,0.07)' : 'rgba(0,20,0,0.09)'], [1, 'rgba(0,0,0,0)']]); g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
         // detalhes: flores, pedrinhas, folhas
         for (let i = 0; i < Math.ceil(W * H / 2600); i++) { const x = hash(i * 3.1) * W, y = hash(i * 4.7 + 1) * H, k = hash(i * 9.9); if (x < ox - 8 || x > ox + tw + 8 || y < oy - 8 || y > oy + th + 8) continue; if (k < 0.4) { g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 1, y - 5); g.moveTo(x, y); g.lineTo(x - 2, y - 4); g.moveTo(x, y); g.lineTo(x + 3, y - 3.4); g.stroke(); } else if (k < 0.62) { const cols = ['#fff4c2', '#ffb0c8', '#d8b0ff', '#ffe27a']; g.fillStyle = cols[Math.floor(hash(i) * 4)]; g.beginPath(); g.arc(x, y, 1.5, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,200,0,0.9)'; g.fillRect(x - 0.4, y - 0.4, 0.8, 0.8); } else if (k < 0.8) { g.fillStyle = 'rgba(0,0,0,0.16)'; g.beginPath(); g.ellipse(x, y + 1, 3.4, 1.7, 0, 0, TAU); g.fill(); g.fillStyle = 'rgba(180,180,180,0.7)'; g.beginPath(); g.ellipse(x, y, 3, 1.8, 0, 0, TAU); g.fill(); } }
-        edgeShade(g, W, H); return c;
+        edgeShade(g, W, H); return pxPost(c);
     }
     function edgeShade(g, W, H) {   // borda escura suave do mapa (coordenadas do mundo; o bloco só recebe a parte que cai nele)
         const b = 26;
@@ -501,14 +504,14 @@
         for (const o of cur) { if (!o || o.type !== 'paint' || PAINT_KIND[o.color] || A.terrainTile) continue; const ow = o.w || 40, oh = o.h || 40; if (o.x > ox + c.width + 30 || o.x + ow < ox - 30 || o.y > oy + c.height + 30 || o.y + oh < oy - 30) continue; try { drawPaint(g, o, 0, true); } catch (er) { } }   // pinturas sem espécie (ex.: o piso da casa)
         if (A.terrainTile) { try { A.terrainTile(g, cur, ox, oy, c.width, c.height, (cx, kind) => kind.charAt(1) === ':' ? patternOf(cx, 'ground', kind.slice(2)) : patternOf(cx, kind, PAINT_BASE[kind]), W, H); } catch (er) { console.error('[terreno]', er); } }
         else for (const o of cur) { if (!o || o.type !== 'paint' || !PAINT_KIND[o.color]) continue; try { drawPaint(g, o, 0, true); } catch (er) { } }
-        edgeShade(g, W, H); return c;
+        edgeShade(g, W, H); return pxPost(c);
     }
     function prepPaint(e, m, cur, sig, ek) {   // pintura mudou (ou primeira vez): refaz adjacências/lista de água e descarta os blocos "com pintura"
         paintAdjacency(cur); e.water = []; for (const o of cur) if (o && o.type === 'paint' && PAINT_KIND[o.color] === 'water') e.water.push(o);
         tilesDrop(ek + '#c'); e.psig = sig; e.dirty = 0;
     }
     function drawGround(ctx, m, t, vw) {
-        const W = m.width || 800, H = m.height || 600, ek = (m.id || '') + '|' + m.color + '|' + W + '|' + H; let e = _bg[ek]; const cur = m.entities || [];
+        const W = m.width || 800, H = m.height || 600, ek = (m.id || '') + '|' + m.color + '|' + W + '|' + H + (pxG() ? '|px' : ''); let e = _bg[ek]; const cur = m.entities || [];
         if (!e) {
             Object.keys(_bg).forEach(k => { delete _bg[k]; tilesDrop(k + '#'); });   // guarda só o mapa atual
             e = _bg[ek] = { psig: null, dirty: 0, water: [], sigSeen: null };
@@ -531,11 +534,11 @@
     /* ondinhas da água: só linhas claras, só na tela (a base azul e a costa já estão no cache) */
     function drawWaterAnim(ctx, t, vw) {
         if (!_waterList || !_waterList.length || !hiQ()) return; const lowQ = root.Quality && root.Quality.level < 2;
-        ctx.lineWidth = 1.3;
+        ctx.lineWidth = 1.3; const pg = pxG();
         for (const o of _waterList) {
             const ow = o.w || 40, oh = o.h || 40, x = o.x, y = o.y; if (x + ow < vw.x || x > vw.x + vw.w || y + oh < vw.y || y > vw.y + vw.h) continue;
             const n = Math.max(2, ow * oh / 700) * (lowQ ? 0.5 : 1) | 0, iw = max(1, ow - 24), ih = max(1, oh - 12);
-            for (let i = 0; i < n; i++) { const px = x + 12 + hash(i * 3 + x) * iw, py = y + 6 + hash(i * 5 + y) * ih, ph = t * 1.2 + i * 1.7, sw = sin(ph); ctx.strokeStyle = 'rgba(255,255,255,' + (0.22 + 0.16 * sw).toFixed(2) + ')'; ctx.beginPath(); ctx.moveTo(px - 6 + sw * 3, py); ctx.quadraticCurveTo(px, py - 2.4, px + 6 + sw * 3, py); ctx.stroke(); }
+            for (let i = 0; i < n; i++) { const px = x + 12 + hash(i * 3 + x) * iw, py = y + 6 + hash(i * 5 + y) * ih, ph = t * 1.2 + i * 1.7, sw = sin(ph); if (pg) { pg.ripple(ctx, px, py, sw, 0.22 + 0.16 * sw); continue; } ctx.strokeStyle = 'rgba(255,255,255,' + (0.22 + 0.16 * sw).toFixed(2) + ')'; ctx.beginPath(); ctx.moveTo(px - 6 + sw * 3, py); ctx.quadraticCurveTo(px, py - 2.4, px + 6 + sw * 3, py); ctx.stroke(); }
         }
     }
 
