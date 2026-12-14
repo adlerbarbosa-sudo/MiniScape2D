@@ -72,8 +72,19 @@ app.get('/balance.js', (req, res, next) => {   // XP_RATE (env) chega ao cliente
     try { const src = fs.readFileSync(path.join(__dirname, 'public', 'balance.js'), 'utf8'); res.type('application/javascript').set('Cache-Control', 'no-cache').send('self.MS_XP_RATE=' + (+process.env.XP_RATE) + ';\n' + src); } catch (e) { next(); }
 });
 const _idx = { m: 0, s: '' };   // index.html leva a versão do servidor embutida (window.__BUILD): quem está com a aba antiga aberta descobre que precisa recarregar
-app.get(['/', '/index.html'], (req, res, next) => { try { const f = path.join(__dirname, 'public', 'index.html'), st = fs.statSync(f); if (st.mtimeMs !== _idx.m) { _idx.m = st.mtimeMs; _idx.s = fs.readFileSync(f, 'utf8'); } res.set('Cache-Control', 'no-cache'); res.type('html').send(_idx.s.replace('<head>', '<head><script>window.__BUILD=' + JSON.stringify(CLIENT_VER) + ';</script>')); } catch (e) { next(); } });
-app.use(express.static(path.join(__dirname, 'public'), { dotfiles: 'ignore', index: 'index.html', setHeaders: (res, p) => { if (/\.(js|html|css|json)$/.test(p)) res.setHeader('Cache-Control', 'no-cache'); } }));   // sempre revalida: ninguém fica com versão velha do jogo
+app.get(['/', '/index.html'], (req, res, next) => { try { const f = path.join(__dirname, 'public', 'index.html'), st = fs.statSync(f); if (st.mtimeMs !== _idx.m) { _idx.m = st.mtimeMs; _idx.s = fs.readFileSync(f, 'utf8'); } res.set('Cache-Control', 'no-cache'); const k = CLIENT_VER + '|' + _idx.m; if (_idx.k !== k) { _idx.k = k; _idx.out = versioned(_idx.s).replace('<head>', '<head><script>window.__BUILD=' + JSON.stringify(CLIENT_VER) + ';</script>'); } res.type('html').send(_idx.out); } catch (e) { next(); } });
+/* scripts e CSS do index.html ganham ?v=<hash do conteúdo>: com a versão no endereço, o navegador guarda por 1 ano e não revalida os ~70 arquivos a cada abertura.
+   Mudou o arquivo, muda o hash e o endereço. balance.js fica de fora (o servidor monta com XP_RATE). */
+const _fv = new Map();   // arquivo -> { m, h }
+function fileVer(rel) {
+    const f = path.join(__dirname, 'public', rel); if (!f.startsWith(path.join(__dirname, 'public') + path.sep)) return null;
+    try { const st = fs.statSync(f); const c = _fv.get(rel); if (c && c.m === st.mtimeMs) return c.h; const h = crypto.createHash('sha256').update(fs.readFileSync(f)).digest('base64url').slice(0, 10); _fv.set(rel, { m: st.mtimeMs, h }); return h; } catch (e) { return null; }
+}
+function versioned(html) {
+    return html.replace(/(<script\b[^>]*\ssrc=")([\w\-./]+\.js)(")/g, (all, a, rel, b) => { if (rel === 'balance.js' || rel.includes('..')) return all; const h = fileVer(rel); return h ? a + rel + '?v=' + h + b : all; })
+        .replace(/(<link\b[^>]*\shref=")([\w\-./]+\.css)(")/g, (all, a, rel, b) => { if (rel.includes('..')) return all; const h = fileVer(rel); return h ? a + rel + '?v=' + h + b : all; });
+}
+app.use(express.static(path.join(__dirname, 'public'), { dotfiles: 'ignore', index: 'index.html', setHeaders: (res, p) => { if (/\.(js|css)$/.test(p) && res.req && res.req.query && typeof res.req.query.v === 'string' && /^[\w-]{6,16}$/.test(res.req.query.v)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable'); else if (/\.(js|html|css|json)$/.test(p)) res.setHeader('Cache-Control', 'no-cache'); } }));   // sempre revalida: ninguém fica com versão velha do jogo
 /* versão do cliente = data do arquivo mais novo em public/: o jogo avisa quem está com uma versão velha para recarregar (senão os dois lados não se veem direito) */
 let CLIENT_VER = '0'; function calcVer() { try { let m = 0; const walk = (d, n) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) { if (n < 2) walk(p, n + 1); } else { const t = fs.statSync(p).mtimeMs; if (t > m) m = t; } } }; walk(path.join(__dirname, 'public'), 0); CLIENT_VER = String(Math.round(m)); } catch (e) { } }
 calcVer(); setInterval(calcVer, 60000).unref();
