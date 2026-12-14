@@ -23,5 +23,8 @@
         configurable: true, enumerable: d.enumerable, get: d.get,
         set(v) { d.set.call(this, ready && root.PX && root.PX.on && root.PX.on() ? remap(v) : v); }
     });
-    root.PXFont = { remap, ready: () => ready };
+    // menus e janelas (HTML) também em pixel: classe px-ui no <html> segue o modo Pixel art (estilos em ui.css)
+    function syncUi() { try { const on = !!(root.PX && root.PX.on && root.PX.on()); document.documentElement.classList.toggle('px-ui', on); } catch (e) { } }
+    syncUi(); setInterval(syncUi, 1000);
+    root.PXFont = { remap, ready: () => ready, syncUi };
 })(typeof window !== 'undefined' ? window : globalThis);

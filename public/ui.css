@@ -536,3 +536,19 @@ html.touch .sk-s.xs.cap .sk-k{font-size:.5rem;padding:0 2px;white-space:nowrap}h
 .sk-rp{display:none;height:26px;padding:0 8px;border-radius:8px;border:1px solid #000;background:#33220f;color:#e6d7b4;font:700 .7rem sans-serif;cursor:pointer}
 #sk-bar.edit .sk-rp{display:block}
 html.touch #sk-bar .sk-gr{width:30px;height:26px}html.touch #sk-bar .sk-col{min-width:30px;height:28px}
+
+/* ============================================================
+   MODO PIXEL ART nos menus e janelas (html.px-ui, ligado por pixelfont.js quando o Pixel art está ativo)
+   Fonte pixel, cantos retos e molduras em degrau. No modo Clássico nada disto vale.
+   ============================================================ */
+html.px-ui { --serif: 'PixelifySans', 'Palatino Linotype', Georgia, serif; --sans: 'PixelifySans', 'Trebuchet MS', sans-serif; --r: 0px; --r-sm: 0px;
+    --bevel: inset 0 2px 0 rgba(255, 235, 170, .28), inset 0 -3px 0 rgba(0, 0, 0, .45); }
+html.px-ui body, html.px-ui body *:not(code):not(pre):not(.mono) { font-family: 'PixelifySans', 'Trebuchet MS', sans-serif !important; }
+html.px-ui body *, html.px-ui body *::before, html.px-ui body *::after { border-radius: 0 !important; }
+html.px-ui body { font-size: 15px; -webkit-font-smoothing: none; }
+html.px-ui img.ic-item { image-rendering: pixelated; }
+/* molduras: borda dupla em degrau (ouro + preto) no lugar da sombra suave */
+html.px-ui #game-container, html.px-ui #ui-panel {
+    border: none !important; box-shadow: 0 0 0 4px #c79a3a, 0 0 0 8px #1b1109, 4px 4px 0 8px #1b1109, 0 14px 0 6px rgba(0, 0, 0, .45) !important; }
+html.px-ui .item-slot { box-shadow: inset 0 0 0 2px #1b1109, inset 2px 2px 0 2px rgba(0, 0, 0, .35), inset -2px -2px 0 2px rgba(255, 220, 150, .08) !important; }
+html.px-ui button { text-shadow: 0 2px 0 rgba(0, 0, 0, .35); }
