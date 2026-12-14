@@ -14,8 +14,13 @@
     const U = 2, TAU = Math.PI * 2, rnd = Math.round;
     const CAT = () => root.CATALOG || { BUILDINGS: {}, DECOR: {} };
     const orig = { drawBuilding: Art.drawBuilding, drawDecor: Art.drawDecor }, base = { drawBuilding: Art.drawBuilding, drawDecor: Art.drawDecor };
-    let busy = 0;   // quando um embrulho de fora (edges/maps2) chama de volta o pixel, cai direto no desenho base (sem laço)
-    const callOrig = (k, self, args) => { busy++; try { return orig[k].apply(self, args); } finally { busy--; } };
+    /* embrulhos de fora (edges, maps2…) se instalam por cima do pixel em momentos diferentes; cada um entra numa pilha.
+       O pixel chama o embrulho do topo; quando esse embrulho chama de volta o pixel, o pixel passa para o próximo da pilha,
+       até o desenho base. Assim nenhum embrulho se perde (antes, o maps2 instalado depois tirava o edges da cadeia
+       e as entradas de masmorra viravam um retângulo cinza). */
+    const chain = { drawBuilding: [orig.drawBuilding], drawDecor: [orig.drawDecor] };
+    let busy = 0;
+    const callOrig = (k, self, args) => { const c = chain[k], i = c.length - 1 - busy; if (i < 0) return; busy++; try { return c[i].apply(self, args); } finally { busy--; } };
     const B = Art.B || {};
 
     /* desenho vetorial -> pixel art. draw(g) desenha em unidades do mundo com origem no canto (0,0) da área W x H */
@@ -58,7 +63,7 @@
     function blit(ctx, cv, x, y) { const pre = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.drawImage(cv, rnd(x), rnd(y), cv.width * U, cv.height * U); ctx.imageSmoothingEnabled = pre; }
 
     function drawBuilding(ctx, o, t) {
-        if (busy) return base.drawBuilding.apply(this, arguments);
+        if (busy) return callOrig('drawBuilding', this, arguments);
         if (!PX.on()) return callOrig('drawBuilding', this, arguments);
         const style = (o.style && B[o.style]) ? o.style : 'cottage', d = CAT().BUILDINGS[style] || { w: 104, h: 96 };
         const ow = o.w || d.w, oh = o.h || d.h, sx = ow / d.w, sy = oh / d.h, ML = 26, MR = 26, MT = 76, MB = 14;
@@ -85,7 +90,7 @@
         }
     }
     function drawDecor(ctx, o, t) {
-        if (busy) return base.drawDecor.apply(this, arguments);
+        if (busy) return callOrig('drawDecor', this, arguments);
         if (!PX.on()) return callOrig('drawDecor', this, arguments);
         const d = CAT().DECOR[o.kind]; if (!d) return callOrig('drawDecor', this, arguments);
         const ow = o.w || d.w, oh = o.h || d.h, ML = 14 * ow / d.w, MT = 26 * oh / d.h, W = ow + 28 * ow / d.w, H = oh + 34 * oh / d.h;
@@ -102,8 +107,8 @@
     // outros módulos (edges.js, maps2.js) embrulham o drawDecor depois que o jogo carrega: o pixel fica sempre por fora, pegando todos eles
     drawBuilding._px = drawDecor._px = true;
     function ensure() {
-        if (!Art.drawDecor._px) { orig.drawDecor = Art.drawDecor; Art.drawDecor = drawDecor; }
-        if (!Art.drawBuilding._px) { orig.drawBuilding = Art.drawBuilding; Art.drawBuilding = drawBuilding; }
+        if (!Art.drawDecor._px) { chain.drawDecor.push(Art.drawDecor); Art.drawDecor = drawDecor; }
+        if (!Art.drawBuilding._px) { chain.drawBuilding.push(Art.drawBuilding); Art.drawBuilding = drawBuilding; }
     }
     Object.assign(Art, { drawBuilding, drawDecor });
 
