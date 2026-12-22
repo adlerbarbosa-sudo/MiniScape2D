@@ -73,7 +73,7 @@
         run.addEventListener('click', (e) => { e.preventDefault(); if (window.Stats) Stats.setRun(!Stats.isRunToggled()); });
         ctl.insertBefore(run, atk || act);
         const rst = document.createElement('style'); rst.textContent = 'html.touch #m-ctl #m-run{width:50px;height:50px;flex:none;margin-bottom:6px!important;background:linear-gradient(#4a3a24,#2a1d10);color:#e8c469;font-size:.52rem}html.touch #m-ctl #m-run.on{background:linear-gradient(#f0cf7c,#b98a2e);color:#2b1a05}'; document.head.appendChild(rst);
-        const at = $('action-text'); if (at) gc.appendChild(at);
+        const note = document.createElement('div'); note.id = 'm-note'; gc.appendChild(note); const at = $('action-text'); if (at) note.appendChild(at);
         // joystick (só aparece enquanto o dedo está na tela)
         const joy = document.createElement('div'); joy.id = 'm-joy'; joy.innerHTML = '<i></i>'; gc.appendChild(joy);
 
@@ -174,8 +174,13 @@
         set('mh-hp', Math.max(0, Math.min(100, s.hp / s.maxHp * 100)).toFixed(0) + '%'); set('mh-hpt', s.hp + '/' + s.maxHp);
         set('mh-mp', Math.max(0, Math.min(100, s.mp / s.maxMp * 100)).toFixed(0) + '%'); set('mh-mpt', s.mp + '/' + s.maxMp);
         const top = $('m-top'); ['.soc-btn', '.hub-btn'].forEach((sel) => { const hb = document.querySelector(sel); if (hb && top && hb.parentNode !== top) top.insertBefore(hb, $('m-menu')); });
-        // mensagens de ação: no vão entre as barras de vida e os botões do topo
-        const at = $('action-text'), hud = $('m-hud'); if (at && top && hud && hud.offsetWidth) { const a = hud.getBoundingClientRect().right + 8, w = top.getBoundingClientRect().left - 8 - a; { const fit = w > 150, l = fit ? Math.round(a + w / 2) + 'px' : '50%', mw = fit ? Math.round(w) + 'px' : '46vw', tp = fit ? '' : '100px'; if (at.style.top !== tp) at.style.top = tp; if (at.style.left !== l) at.style.left = l; if (at.style.maxWidth !== mw) at.style.maxWidth = mw; } }
+        // avisos (ação, chefe de mundo, invasão): uma pilha só, no vão entre a missão e os botões do topo; em tela muito estreita, abaixo deles
+        const note = $('m-note'), hud = $('m-hud'), qt = $('quest-tracker'); if (!note || !top || !hud) return;
+        ['action-text', 'wb-hud', 'inv-hud', 'wb-ann'].forEach((id) => { const e = $(id); if (e && e.parentNode !== note) note.appendChild(e); });
+        if (!top.offsetWidth) return;
+        const right = (e) => (e && e.offsetWidth ? e.getBoundingClientRect().right : 0), a = Math.max(right(hud), right(qt)) + 8, w = top.getBoundingClientRect().left - 8 - a, fit = w > 150;
+        const pos = { left: fit ? Math.round(a + w / 2) + 'px' : '50%', width: fit ? Math.round(w) + 'px' : '46vw', top: fit ? '' : '100px' };
+        for (const k in pos) if (note.style[k] !== pos[k]) note.style[k] = pos[k];
     }
     function init() { if (build()) { setTimeout(viewOption, 1600); setInterval(tick, 250); tick(); window.addEventListener('orientationchange', () => setTimeout(tick, 120)); window.addEventListener('resize', tick); if (window.matchMedia) { try { matchMedia('(orientation: portrait)').addEventListener('change', tick); } catch (e) { } } } }
     Mobile.setDrawer = setDrawer; Mobile.drawer = () => drawerOpen; Mobile.autoOpened = () => autoOpened; Mobile.fullscreen = goFullscreen;
