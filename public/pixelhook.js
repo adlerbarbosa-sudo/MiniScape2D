@@ -155,7 +155,7 @@
         return {
             view, frame, atk, sex: L.sex, race: L.race, hairStyle: L.hairStyle | 0, hair: L.hair, skin: L.skin, shirt: robe ? gcol(body, L.shirt) : L.shirt, pants: L.pants,
             beard: (L.sex !== 'f' && (L.beard === 1 || (L.beard === undefined && L.race === 'dwarf'))) ? Art.shade(L.hair || '#5a3a1e', -0.08) : null,
-            iris: (Art.dimsOf(L.sex, L.race) || {}).iris,
+            iris: L.dr ? '#ffc83a' : (Art.dimsOf(L.sex, L.race) || {}).iris, draco: L.dr || null,
             armor: body && !robe ? gcol(body, '#aab3bd') : null, robe,
             helm: hd ? helmKind(hd) : null, helmCol: hd ? gcol(hd, '#b9c2cc') : null,
             wpn: wp ? PX.wkind(wp) : null, wpnCol: wp ? (wp.tool === 'magic' ? (wp.col && HEX6.test(wp.col) ? wp.col : '#6ec8ff') : (wp.tool === 'ranged' && wp.mfm && !wp.msk ? null : gcol(wp, wp.tool === 'ranged' ? '#7a4e2a' : '#b9c2cc'))) : null, wpnForm: wp && typeof wp.mfm === 'string' ? wp.mfm : '',

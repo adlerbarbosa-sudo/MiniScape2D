@@ -38,14 +38,16 @@
     const S = {
         pl: null, frame: 0, bonus: {}, pass: {}, dmgPct: { combat: 0, ranged: 0, magic: 0 }, skd: { combat: 0, ranged: 0, magic: 0 }, cdr: 0, hpRegen: 0, mpRegen: 0,
         buffs: [], barrier: null, invuln: 0, dash: null, counter: 0, counterQ: 0, Q: [], tok: 8, win: [], pj: [], zn: [], fx: [], marks: [], status: [], en: { src: null, len: -1, t: 0, list: [] },
-        lvSig: '', free: { warrior: 0, archer: 0, mage: 0 }, rg: { hp: 0, mp: 0 }, inSkill: false, lastMsg: 0, extra: null, barSig: '', ui: { open: false, tab: 'warrior', sel: null, confirm: null }, tmp: []
+        lvSig: '', free: {}, mpc: 0, brt: 0, rg: { hp: 0, mp: 0 }, inSkill: false, lastMsg: 0, extra: null, barSig: '', ui: { open: false, tab: 'warrior', sel: null, confirm: null }, tmp: []
     };
     let installed = false;
+    /* draconiano (draconic.js): uma árvore só, a dele; os outros têm as três comuns */
+    const draco = () => !!(player && player.draco), IDS = () => SN.idsFor(draco()), mainTree = () => (draco() ? SN.DRACO_ID : TREES[player.cls] && player.cls !== SN.DRACO_ID ? player.cls : 'warrior');
 
     /* ---------- estado salvo ---------- */
     function levelsNow() { return { combat: lv('combat'), ranged: lv('ranged'), magic: lv('magic') }; }
     function init() {
-        S.pl = player; const r = SN.clean(player.skillTree, levelsNow(), Date.now()), st = r.tree;
+        S.pl = player; const r = SN.clean(player.skillTree, levelsNow(), Date.now(), draco()), st = r.tree;
         if (player.skillTree && typeof player.skillTree.ap === 'object') { st.ap = { hp: Math.max(0, +player.skillTree.ap.hp | 0), mp: Math.max(0, +player.skillTree.ap.mp | 0) }; }   // vida/mana já embutidas no maxHp/maxMp salvos
         else st.ap = { hp: 0, mp: 0 };
         while (st.bar.length < BAR_N) st.bar.push(null); st.bar.length = BAR_N; player.skillTree = st; S.lvSig = ''; S.buffs.length = 0; S.barrier = null; S.invuln = 0; S.dash = null; S.Q.length = 0; S.pj.length = 0; S.zn.length = 0; S.fx.length = 0; S.marks.length = 0; S.status.length = 0; S.tok = 8; S.win.length = 0;
@@ -53,15 +55,15 @@
         recompute(); S.free = freeAll(); S.baselined = true;
     }
     function ensure() { if (!gameOn()) return null; if (S.pl !== player) init(); return player.skillTree; }
-    function points(tree) { const t = TREES[tree], st = ensure(); if (!t || !st) return { total: 0, spent: 0, free: 0, lvl: 1 }; const l = lv(t.skill), total = SN.pointsFor(l), spent = SN.spentOf(st.pts[tree]); return { total, spent, free: Math.max(0, total - spent), lvl: l }; }
-    function freeAll() { const o = {}; SN.TREE_IDS.forEach((t) => { o[t] = points(t).free; }); return o; }
-    const totalFree = () => SN.TREE_IDS.reduce((a, t) => a + points(t).free, 0);
+    function points(tree) { const t = TREES[tree], st = ensure(); if (!t || !st) return { total: 0, spent: 0, free: 0, lvl: 1 }; const l = lv(t.skill), total = SN.pointsOf(tree, levelsNow()), spent = SN.spentOf(st.pts[tree]); return { total, spent, free: Math.max(0, total - spent), lvl: l }; }
+    function freeAll() { const o = {}; IDS().forEach((t) => { o[t] = points(t).free; }); return o; }
+    const totalFree = () => IDS().reduce((a, t) => a + points(t).free, 0);
     const rankOf = (id) => { const n = NODES[id], st = player && player.skillTree; return n && st ? SN.rankOf(st.pts[n.tree], id) : 0; };
     const learnedActives = () => SN.ACTIVE_IDS.filter((id) => rankOf(id) > 0);
     const STAT_KEYS = ['crit', 'critDmg', 'atkSpd', 'dr', 'lifesteal', 'luck', 'moveSpd', 'save', 'spellDmg', 'cdr'];
     function recompute() {   // soma as passivas e ajusta vida/mana máx. (embutidas no maxHp/maxMp; o servidor soma o mesmo limite)
         const st = player.skillTree, b = SN.bonusAll(st); S.bonus = b; S.pass = {}; STAT_KEYS.forEach((k) => { if (b[k] > 0) S.pass[k] = b[k]; });
-        const bt = b.byTree; S.dmgPct = { combat: bt.warrior.dmg || 0, ranged: bt.archer.dmg || 0, magic: bt.mage.dmg || 0 }; S.skd = { combat: bt.warrior.skd || 0, ranged: bt.archer.skd || 0, magic: bt.mage.skd || 0 };
+        const bt = b.byTree, dt = bt.dragon, sum = (k) => ({ combat: (bt.warrior[k] || 0) + (dt[k] || 0), ranged: (bt.archer[k] || 0) + (dt[k] || 0), magic: (bt.mage[k] || 0) + (dt[k] || 0) }); S.dmgPct = sum('dmg'); S.skd = sum('skd'); S.mpc = b.mpc || 0; S.brt = b.brt || 0;
         S.cdr = Math.min(40, b.cdr || 0); S.hpRegen = b.hpRegen || 0; S.mpRegen = b.mpRegen || 0;
         const hp = Math.round(b.maxHp || 0), mp = Math.round(b.maxMp || 0), dh = hp - (st.ap.hp | 0), dm = mp - (st.ap.mp | 0);
         if (dh) { player.stats.maxHp = Math.max(1, player.stats.maxHp + dh); player.stats.hp = dh > 0 ? Math.min(player.stats.maxHp, player.stats.hp + dh) : Math.min(player.stats.hp, player.stats.maxHp); st.ap.hp = hp; }
@@ -69,9 +71,9 @@
         try { Stats.invalidate(); if (dh || dm) updateUI(); } catch (e) { }
     }
     function validate() {   // níveis mudaram (subiu, ou o servidor corrigiu): tira o que passou do permitido e avisa de pontos novos
-        const st = player.skillTree, r = SN.clean(st, levelsNow(), Date.now());
+        const st = player.skillTree, r = SN.clean(st, levelsNow(), Date.now(), draco());
         if (r.trimmed || r.forged) { r.tree.ap = st.ap; r.tree.cd = st.cd || {}; while (r.tree.bar.length < BAR_N) r.tree.bar.push(null); player.skillTree = r.tree; recompute(); S.barSig = ''; }
-        const f = freeAll(); let gained = 0; SN.TREE_IDS.forEach((t) => { if (f[t] > S.free[t]) gained += f[t] - S.free[t]; }); S.free = f;
+        const f = freeAll(); let gained = 0; IDS().forEach((t) => { if (f[t] > S.free[t]) gained += f[t] - S.free[t]; }); S.free = f;
         if (gained > 0 && S.baselined) {
             const first = !player.skillTree.hint; player.skillTree.hint = true;
             say(first ? 'Você ganhou um ponto de habilidade! Pressione K.' : 'Novo ponto de habilidade! (K)', '#ffe27a');
@@ -80,14 +82,14 @@
         } else if (!player.skillTree.hint && totalFree() > 0) { player.skillTree.hint = true; say('Você tem pontos de habilidade! Pressione K.', '#ffe27a'); }
     }
     function adopt(raw) {   // estado vindo do servidor (depois de "ajustado")
-        if (!ensure() || !raw) return; const st = player.skillTree, r = SN.clean(raw, levelsNow(), Date.now()); r.tree.ap = st.ap; r.tree.cd = Object.assign({}, r.tree.cd, st.cd); while (r.tree.bar.length < BAR_N) r.tree.bar.push(null); player.skillTree = r.tree; recompute(); S.barSig = ''; S.free = freeAll(); renderAll();
+        if (!ensure() || !raw) return; const st = player.skillTree, r = SN.clean(raw, levelsNow(), Date.now(), draco()); r.tree.ap = st.ap; r.tree.cd = Object.assign({}, r.tree.cd, st.cd); while (r.tree.bar.length < BAR_N) r.tree.bar.push(null); player.skillTree = r.tree; recompute(); S.barSig = ''; S.free = freeAll(); renderAll();
     }
 
     /* ============================ DANO E ALVOS ============================ */
     function baseDmg(skill) {   // dano-base (decimal) da perícia: Balance.dmgBase(nível, poder da arma); a faixa dos golpes comuns é [0,9x, 1,5x] desse valor
         const L = lv(skill), w = wpn() || {}, b = (window.Content && Content.buff) ? Content.buff('dmg') : 0;
         let rt;
-        if (skill === 'combat') rt = (w.bonusDmg || 0) + b;
+        if (skill === 'combat') rt = (w.bonusDmg || 0) + b + (draco() ? Draco.claw() : 0);
         else if (skill === 'ranged') { const am = player.equipment.ammo; rt = (w.bonusDmg || 0) + (am ? (am.bonusDmg || 0) : (capOn('a_aljava_cap') && w.tool === 'ranged' ? quiverBonus(w) : 0)) + b; }
         else { let sp = null; try { sp = spellbookDB.find((s) => s.id === player.activeSpell); } catch (e) { } rt = (sp ? sp.dmg : 3) + (w.bonusDmg || 0) + (window.Stats ? Stats.spellDmg() : 0); }
         return Balance.dmgBase(L, rt);
@@ -277,10 +279,11 @@
     }
 
     /* ============================ DEFINIÇÃO DAS ATIVAS ============================ */
-    const NEED = { melee: 'uma arma corpo a corpo', bow: 'um arco', staff: 'um cajado' };
+    const NEED = { melee: 'uma arma corpo a corpo', bow: 'um arco', staff: 'um cajado', claw: 'uma arma corpo a corpo, ou lute de mãos vazias,', any: 'qualquer arma ou nenhuma' };
     function needOk(need) {
         const w = wpn();
         if (need === 'melee') return !!w && w.tool !== 'ranged' && w.tool !== 'magic';
+        if (need === 'claw') return !w || (w.tool !== 'ranged' && w.tool !== 'magic');
         if (need === 'bow') return !!w && w.tool === 'ranged';
         if (need === 'staff') return !!w && w.tool === 'magic';
         return true;
@@ -455,7 +458,7 @@
     const vigorMp = () => (prOn('w_vigor_cap') ? 1.5 : VIGOR_BASE_MP), vigorHeal = () => (prOn('w_vigor_cap') ? VIGOR_BASE_HEAL * 2 : VIGOR_BASE_HEAL);
     function costOf(a, r, live) { const _p = S.prcur; S.prcur = prOn(a.id) ? 1 : 0; try { return costOf0(a, r, live); } finally { S.prcur = _p; } }
     function costOf0(a, r, live) {   // live = checagem na hora de lançar (cai para flechas se a mana não der); sem live = custo "de vitrine" (barra e dicas)
-        const c = a.cost || {}, o = {}; if (a.mp) o.mp = at(a.mp, r); if (c.ammo) o.ammo = c.ammo;
+        const c = a.cost || {}, o = {}; if (a.mp) { o.mp = at(a.mp, r); if (draco()) o.mp = Math.max(1, Math.round(o.mp * Draco.manaMul())); } if (c.ammo) o.ammo = c.ammo;
         if (c.ammo && capOn('a_aljava_cap') && wpn() && wpn().tool === 'ranged') { const mp = (o.mp || 0) + c.ammo * shotMp(wpn()); if (!live || player.stats.mp >= mp) { o.mp = mp; o.ammo = 0; o.q = 1; } }
         return o;
     }
@@ -511,7 +514,7 @@
     /* ============================ CAPSTONES (alternáveis) ============================ */
     const CAPS = SN.CAP_IDS.slice();
     const learnedCaps = () => (player && player.skillTree ? CAPS.filter((id) => rankOf(id) > 0) : []);
-    const primaryCap = () => { const l = learnedCaps(); return l.find((id) => NODES[id].tree === player.cls) || l[0] || null; };
+    const primaryCap = () => { const l = learnedCaps(); return l.find((id) => NODES[id].tree === mainTree()) || l[0] || null; };
     const noteOnce = (k, t, c) => { const n = performance.now(); S.notes = S.notes || {}; if (n - (S.notes[k] || 0) < 5000) return; S.notes[k] = n; say(t, c || '#9ad3ff'); };
     function toggleCap(id) {
         const st = ensure(); if (!st) return false; id = id || primaryCap(); if (!id || !NODES[id] || NODES[id].kind !== 'c' || rankOf(id) < 1) { say1('Aprenda o poder final de uma árvore para poder ligá-lo (K).', '#9ad3ff'); return false; }
@@ -525,6 +528,7 @@
     function capPre(t) {
         if (!gameOn() || !t || t.type !== 'enemy' || !t.active || !(player.attackCooldown <= 0) || player.stats.hp <= 0 || !player.skillTree || !player.skillTree.tg) return undefined;
         const w = wpn(), eq = player.equipment, st = player.stats, pj = () => (typeof projectiles !== 'undefined' ? projectiles.length : 0);
+        if (draco()) return Draco.capPre(t, w, st, pj, spellMp);
         if (w && w.tool === 'ranged' && capOn('a_aljava_cap')) {   // Aljava Mágica
             const cost = shotMp(w), real = eq.ammo, has = !!(real && real.qty >= 1);
             if (st.mp >= cost) {
@@ -551,7 +555,8 @@
     }
     function capLines(n) {
         const out = [], on = capOn(n.id);
-        if (n.id === 'a_aljava_cap') { const w = wpn(), tw = w && w.tool === 'ranged' ? w : null; out.push('Ligado: seus disparos de arco (comuns e das habilidades) não gastam flechas.'); out.push('Custo: ' + (tw ? shotMp(tw) + ' de mana por disparo (seu arco atual)' : '2 a 6 de mana por disparo (conforme o arco: arcos melhores custam mais)') + '.'); out.push('Sem mana, volta a usar flechas; sem nenhuma das duas, avisa "Sem mana".'); }
+        if (n.tree === SN.DRACO_ID) Draco.capLines(n.id).forEach((l) => out.push(l));
+        else if (n.id === 'a_aljava_cap') { const w = wpn(), tw = w && w.tool === 'ranged' ? w : null; out.push('Ligado: seus disparos de arco (comuns e das habilidades) não gastam flechas.'); out.push('Custo: ' + (tw ? shotMp(tw) + ' de mana por disparo (seu arco atual)' : '2 a 6 de mana por disparo (conforme o arco: arcos melhores custam mais)') + '.'); out.push('Sem mana, volta a usar flechas; sem nenhuma das duas, avisa "Sem mana".'); }
         else if (n.id === 'm_fonte_cap') { out.push('Ligado: suas magias básicas não gastam runas.'); out.push('Custo: um pouco mais de mana por magia (6 a 12, conforme a magia).'); out.push('Sem mana, volta a usar runas; sem nenhuma das duas, avisa "Sem mana".'); }
         else { out.push('Ligado: cada golpe corpo a corpo cura ' + String(vigorHeal()).replace('.', ',') + '% da sua vida máxima.'); out.push('Custo: ' + vigorMp() + ' de mana por golpe. Sem mana, o vigor descansa e você luta normalmente.'); }
         out.push(TT('Alternável: tecla X, botão na barra de habilidades ou aqui no painel.')); out.push('Estado: ' + (rankOf(n.id) > 0 ? (on ? 'LIGADO' : 'desligado') : 'ainda não aprendido')); return out;
@@ -715,14 +720,14 @@
     }
     function renderTabs() {
         const t = $('sk-tabs'); if (!t) return; let h = '';
-        SN.TREE_IDS.forEach((id) => { const T = TREES[id], pt = points(id), mine = player.cls === id || (!player.cls && id === 'warrior'); h += '<button type="button" class="sk-tab' + (S.ui.tab === id ? ' on' : '') + '" data-a="tab" data-t="' + id + '" style="--c:' + T.color + ';--c2:' + T.color2 + '"><img src="' + Icons.skillUrl(id === 'warrior' ? 'sword' : id === 'archer' ? 'bow' : 'wand') + '" alt="">' + esc(T.name) + (mine ? '<em title="Sua classe">★</em>' : '') + '<b class="' + (pt.free > 0 ? 'has' : '') + '">' + pt.free + '</b></button>'; });
+        IDS().forEach((id) => { const T = TREES[id], pt = points(id), mine = mainTree() === id; h += '<button type="button" class="sk-tab' + (S.ui.tab === id ? ' on' : '') + '" data-a="tab" data-t="' + id + '" style="--c:' + T.color + ';--c2:' + T.color2 + '"><img src="' + Icons.skillUrl(T.ic) + '" alt="">' + esc(T.name) + (mine ? '<em title="Sua classe">★</em>' : '') + '<b class="' + (pt.free > 0 ? 'has' : '') + '">' + pt.free + '</b></button>'; });
         t.innerHTML = h;
     }
     function resetCost(tree) { const pt = points(tree), rs = (player.skillTree.rs && player.skillTree.rs[tree]) | 0; return rs < 1 ? 0 : Math.max(250, 250 * pt.spent); }
     function renderFoot() {
         const f = $('sk-ft-l'), f2 = $('sk-ft-r'); if (!f || !f2) return; const tree = S.ui.tab, T = TREES[tree], pt = points(tree), cost = resetCost(tree), coins = getInvCount('Coins');
         const sig = [tree, pt.free, pt.total, pt.lvl, pt.spent, cost].join('|'); if (f._sig === sig) { f.dataset.coins = coins; return renderStrip(false); } f._sig = sig;   // só redesenha quando muda: refazer a cada 100 ms fazia o botão Prestígio piscar e a barra pular
-        f.innerHTML = '<div class="sk-pts"><b>Pontos de ' + esc(T.name) + ': <span class="' + (pt.free > 0 ? 'hot' : '') + '">' + pt.free + '</span> disponíveis / ' + pt.total + ' totais</b><small>' + esc(T.skillName) + ' nível ' + pt.lvl + ' · 1 ponto a cada 2 níveis (' + pt.spent + ' gastos)</small></div>'; f2.innerHTML = '<button type="button" class="sk-b rs" data-a="reset"' + (pt.spent < 1 ? ' disabled' : '') + ' title="' + (cost ? 'Custa ' + cost + ' moedas' : 'A primeira vez desta árvore é grátis') + '">Redistribuir' + (pt.spent > 0 ? ' <small>' + (cost ? fmtNum(cost) + ' 🪙' : 'grátis') + '</small>' : '') + '</button><button type="button" class="sk-b pr" data-a="prwin">✦ Prestígio</button>';
+        f.innerHTML = '<div class="sk-pts"><b>Pontos de ' + esc(T.name) + ': <span class="' + (pt.free > 0 ? 'hot' : '') + '">' + pt.free + '</span> disponíveis / ' + pt.total + ' totais</b><small>' + (tree === SN.DRACO_ID ? 'Níveis de Combate, Arquearia e Magia somados · ' + pt.spent + ' gastos' : esc(T.skillName) + ' nível ' + pt.lvl + ' · 1 ponto a cada 2 níveis (' + pt.spent + ' gastos)') + '</small></div>'; f2.innerHTML = '<button type="button" class="sk-b rs" data-a="reset"' + (pt.spent < 1 ? ' disabled' : '') + ' title="' + (cost ? 'Custa ' + cost + ' moedas' : 'A primeira vez desta árvore é grátis') + '">Redistribuir' + (pt.spent > 0 ? ' <small>' + (cost ? fmtNum(cost) + ' 🪙' : 'grátis') + '</small>' : '') + '</button><button type="button" class="sk-b pr" data-a="prwin">✦ Prestígio</button>';
         f.dataset.coins = coins; renderStrip(false);
     }
     function barSlotsHtml(id) {
@@ -732,7 +737,7 @@
         return h + '</div>';
     }
     function renderSide() {
-        const s = $('sk-side'); if (!s) return; const id = S.ui.sel; if (!id || !NODES[id] || NODES[id].tree !== S.ui.tab) { const T = TREES[S.ui.tab]; s.innerHTML = '<div class="sk-ih"><img class="sk-big" src="' + Icons.skillUrl(S.ui.tab === 'warrior' ? 'sword' : S.ui.tab === 'archer' ? 'bow' : 'wand') + '" alt=""><div><b class="sk-nm">' + esc(T.name) + '</b><div class="sk-tg">' + esc(T.blurb) + '</div></div></div><p class="sk-d">Toque num nó para ver os detalhes e gastar pontos. <b>Hexágonos</b> são habilidades <b>ativas</b> (vão para a barra); <b>círculos</b> são <b>passivas</b>; o <b>grande círculo dourado</b> no fim da árvore é o <b>poder final</b>, que você liga e desliga.</p>' + (isTouch() ? '' : '<p class="sk-d">Arraste a árvore para mover e use a roda do mouse para aproximar.</p>') + '<p class="sk-d">Os pontos desta árvore vêm do nível de <b>' + esc(T.skillName) + '</b>: 1 ponto a cada 2 níveis.</p>' + (player.cls === S.ui.tab || (!player.cls && S.ui.tab === 'warrior') ? '<p class="sk-d rec">★ Árvore recomendada para a sua classe.</p>' : ''); return; }
+        const s = $('sk-side'); if (!s) return; const id = S.ui.sel; if (!id || !NODES[id] || NODES[id].tree !== S.ui.tab) { const T = TREES[S.ui.tab]; s.innerHTML = '<div class="sk-ih"><img class="sk-big" src="' + Icons.skillUrl(T.ic) + '" alt=""><div><b class="sk-nm">' + esc(T.name) + '</b><div class="sk-tg">' + esc(T.blurb) + '</div></div></div><p class="sk-d">Toque num nó para ver os detalhes e gastar pontos. <b>Hexágonos</b> são habilidades <b>ativas</b> (vão para a barra); <b>círculos</b> são <b>passivas</b>; o <b>grande círculo dourado</b> no fim da árvore é o <b>poder final</b>, que você liga e desliga.</p>' + (isTouch() ? '' : '<p class="sk-d">Arraste a árvore para mover e use a roda do mouse para aproximar.</p>') + '<p class="sk-d">Os pontos desta árvore vêm ' + (S.ui.tab === SN.DRACO_ID ? 'dos níveis de <b>' + esc(T.skillName) + '</b> somados: cada uma dá 1 ponto a cada 2 níveis, e você já começou com ' + SN.DRACO_START + '.' : 'do nível de <b>' + esc(T.skillName) + '</b>: 1 ponto a cada 2 níveis.') + '</p>' + (!draco() && mainTree() === S.ui.tab ? '<p class="sk-d rec">★ Árvore recomendada para a sua classe.</p>' : ''); return; }
         const n = NODES[id], r = rankOf(id), pt = points(n.tree), why = SN.canLearn(player.skillTree.pts[n.tree], id, pt.free);
         let h = nodeHtml(n, false); h += '<div class="sk-act">';
         if (r >= n.max) h += '<button type="button" class="sk-b go" disabled>Rank máximo</button>';
@@ -766,7 +771,7 @@
     }
     function openUI(tab) {
         if (!ensure()) return; buildUI(); S.ui.open = true;
-        let t = tab; if (!t) { try { t = localStorage.getItem('ms_sk_tab'); } catch (e) { } } if (!TREES[t]) t = (TREES[player.cls] ? player.cls : 'warrior'); S.ui.tab = t; S.ui.confirm = null;
+        let t = tab; if (!t) { try { t = localStorage.getItem('ms_sk_tab'); } catch (e) { } } if (IDS().indexOf(t) < 0) t = mainTree(); S.ui.tab = t; S.ui.confirm = null;
         try { releaseKeys(); } catch (e) { } ov.classList.add('on'); document.body.classList.add('sk-open'); measure(); renderAll(); requestAnimationFrame(() => { measure(); renderTree(); });
     }
     function closeUI() { S.ui.open = false; if (ov) ov.classList.remove('on'); document.body.classList.remove('sk-open'); if (tipEl) tipEl.classList.remove('on'); S.ui.confirm = null; }
@@ -799,7 +804,7 @@
         return { ok: true, msg: '✦ ' + n.name + ' alcançou o Prestígio!' };
     }
     function prestigeReset(tree) {   // chamado pelo Prestígio da perícia: zera os pontos da árvore (os Prestígios de habilidade já conquistados ficam)
-        const st = ensure(); if (!st || !TREES[tree]) return; st.pts[tree] = {}; if (st.tg) CAPS.forEach((c) => { if (NODES[c].tree === tree) delete st.tg[c]; });
+        const st = ensure(); if (!st || !TREES[tree]) return; if (IDS().indexOf(tree) < 0) { S.lvSig = ''; validate(); return; } st.pts[tree] = {}; if (st.tg) CAPS.forEach((c) => { if (NODES[c].tree === tree) delete st.tg[c]; });
         for (let i = 0; i < BAR_N; i++) if (st.bar[i] && NODES[st.bar[i]] && NODES[st.bar[i]].tree === tree) st.bar[i] = null; st.rs[tree] = 0;
         recompute(); S.barSig = ''; S.free = freeAll();
     }
@@ -997,8 +1002,8 @@
     }
     function panelSk() {   // pequeno cartão na aba Perícias
         const tab = $('tab-sk'); if (!tab || !tab.classList.contains('active-tab')) return; let p = $('sk-panel'); if (!p) { p = document.createElement('div'); p.id = 'sk-panel'; tab.insertBefore(p, tab.firstChild); }
-        const sig = SN.TREE_IDS.map((t) => points(t).free + '/' + points(t).total).join('|'); if (p._sig === sig && p.isConnected) return; p._sig = sig;
-        p.innerHTML = '<h4>Árvore de Habilidades</h4>' + SN.TREE_IDS.map((t) => { const pt = points(t); return '<div class="sk-pl" style="--c:' + TREES[t].color2 + '"><span>' + esc(TREES[t].name) + '</span><b class="' + (pt.free > 0 ? 'hot' : '') + '">' + pt.free + ' / ' + pt.total + ' pts</b></div>'; }).join('') + '<button type="button" class="sk-b" id="sk-open2">' + TT('Abrir árvore (K)') + '</button>';
+        const sig = IDS().map((t) => t + points(t).free + '/' + points(t).total).join('|'); if (p._sig === sig && p.isConnected) return; p._sig = sig;
+        p.innerHTML = '<h4>Árvore de Habilidades</h4>' + IDS().map((t) => { const pt = points(t); return '<div class="sk-pl" style="--c:' + TREES[t].color2 + '"><span>' + esc(TREES[t].name) + '</span><b class="' + (pt.free > 0 ? 'hot' : '') + '">' + pt.free + ' / ' + pt.total + ' pts</b></div>'; }).join('') + '<button type="button" class="sk-b" id="sk-open2">' + TT('Abrir árvore (K)') + '</button>';
         const b = $('sk-open2'); if (b) b.onclick = () => openUI();
     }
 
@@ -1026,7 +1031,7 @@
         setSlot, clearSlot, removeAt, setCollapsed, isCollapsed: barCollapsed, resetBarPos, barRect: () => (bar ? bar.getBoundingClientRect() : null), swapSlots, openPicker: (i) => { const el = bar && bar.querySelector('.sk-s[data-i="' + i + '"]'); if (el) openPick(i, el); }, setEdit, isEdit: () => !!S.edit, bar: () => (ensure() ? player.skillTree.bar.slice() : []), isOpen: () => S.ui.open,
         aura: () => { try { if (S.pl !== player) return null; let f = null; for (const b of S.buffs) if (b.until > S.frame) { f = (b.id === 'grito' || b.id === 'furor' || b.id === 'fury') ? '#ff6a2a' : (f || '#f1c40f'); } const br = S.barrier && S.barrier.hp > 0 && S.barrier.until > S.frame ? S.barrier.col : null; const ok = (v) => /^#[0-9a-fA-F]{6}$/.test(v || '') ? v : null; return (ok(br) || f) ? { b: ok(br), f } : null; } catch (e) { return null; } },
         state: () => ({ tree: ensure() ? JSON.parse(JSON.stringify(player.skillTree)) : null, frame: S.frame, buffs: S.buffs.map((b) => ({ id: b.id, left: b.until - S.frame })), barrier: S.barrier && { hp: S.barrier.hp, max: S.barrier.max }, invuln: S.invuln - S.frame, queue: S.Q.length, pj: S.pj.length, zones: S.zn.length, fx: S.fx.length, bonus: S.bonus, dmgPct: S.dmgPct, skd: S.skd, cdr: cdrNow(), tok: S.tok, caps: Object.assign({}, (player.skillTree && player.skillTree.tg) || {}) }),
-        api: { S, cdTime, hit, aoe, enemies, alive, pickTarget, sdmg, baseDmg, heal, mana, addBuff, setBarrier, ring, flash, bolt, slashFx, fx, burst, puff, face, stun, slow, shoot, zone, startDash, callout, sfx, ex, ey, er, los, lv, setCd, cdMs, fnum, esc, glowSprite, dirToward, facingVec, needOk, isPetRide, say1, canCastKeys, mimicLevel: null },
+        api: { S, cdTime, hit, aoe, enemies, alive, pickTarget, sdmg, baseDmg, heal, mana, addBuff, setBarrier, ring, flash, bolt, slashFx, fx, burst, puff, face, stun, slow, shoot, zone, startDash, callout, sfx, ex, ey, er, los, lv, setCd, cdMs, fnum, esc, glowSprite, dirToward, facingVec, needOk, isPetRide, say1, noteOnce, canCastKeys, mimicLevel: null, def, at, PRS, NEED, FR, wpn, capOn, prOn, blockedAt },
         setExtra: (x) => { S.extra = x; S.barSig = ''; }, setExtraDraw: (f) => { S.extraDraw = f; }, clear
     };
 })();

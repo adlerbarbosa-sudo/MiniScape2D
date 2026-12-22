@@ -1163,7 +1163,7 @@
         if (l.sex !== 'm' && l.sex !== 'f') return null; if (!DIMS.hasOwnProperty(l.race)) return null;
         if (typeof l.hairStyle !== 'number' || !Number.isInteger(l.hairStyle) || l.hairStyle < 0 || l.hairStyle > 7) return null;
         for (const k of ['hair', 'skin', 'shirt', 'pants']) if (typeof l[k] !== 'string' || !_HEX6.test(l[k])) return null;
-        return { sex: l.sex, race: l.race, hairStyle: l.hairStyle, hair: l.hair.toLowerCase(), skin: l.skin.toLowerCase(), shirt: l.shirt.toLowerCase(), pants: l.pants.toLowerCase(), beard: l.beard === 1 ? 1 : 0 };
+        return { sex: l.sex, race: l.race, hairStyle: l.hairStyle, hair: l.hair.toLowerCase(), skin: l.skin.toLowerCase(), shirt: l.shirt.toLowerCase(), pants: l.pants.toLowerCase(), beard: l.beard === 1 ? 1 : 0, ...(/^#[0-9a-f]{6}$/i.test(l.dr || '') ? { dr: l.dr.toLowerCase() } : {}) };   // dr: escamas do draconiano (o servidor confere)
     }
 
     /* ----- formas suaves (cada ponto vira "controle" de uma curva quadrática; y relativo a dy) ----- */
@@ -1491,6 +1491,7 @@
         }
         if (o.beard && !back) beardShape(g, o.beard, view, hy, hr, race === 'dwarf');
         hat(g, o.hat, hy, view, o.hatColor, o.hatStyle);
+        if (o.draco) { for (const s of view === 'side' ? [-1] : [-1, 1]) tri(g, s * 2.2, hy - 6.4, s * 5.4, hy - 5, s * 7.4, hy - 13.5, '#f0e0ba', OUT, 0.9); if (!back) { ell(g, view === 'side' ? 2 : -5, hy + 3, 1.4, 1, o.draco); if (view !== 'side') ell(g, 5, hy + 3, 1.4, 1, o.draco); } }   // chifres do draconiano
         if (tn) g.restore();
         g.restore();   // headXf
         // braço da frente (lado)
@@ -1880,7 +1881,7 @@
         const wp = equip ? equip.weapon : null, sh = equip ? equip.shield : null, body = equip ? equip.body : null, hd = equip ? equip.head : null;
         const D = dimsOf(L.sex, L.race), atk = anim > 0 ? sin((anim / 15) * PI) : 0;
         _W.wp = wp; _W.sh = sh; _W.view = view; _W.anim = anim; _W.skin = L.skin || '#f1c27d'; _W.D = D;
-        const o = _baseO; o.view = view; o.t = now; o.seed = 3; o.turn = turn || 0; o.lookX = turn || 0; o.mv = mv; o.ph = ph; o.atk = atk; o.sex = L.sex; o.race = L.race; o.hairStyle = L.hairStyle | 0; o.hair = L.hair; o.skin = L.skin; o.shirt = (body && body.robe) ? armorColor(body, L.shirt) : L.shirt; o.armorT = body ? gearTier(body) : null; o.armorCol = body ? armorColor(body, '#aab3bd') : null; o.pants = L.pants;
+        const o = _baseO; o.view = view; o.t = now; o.seed = 3; o.turn = turn || 0; o.lookX = turn || 0; o.mv = mv; o.ph = ph; o.atk = atk; o.sex = L.sex; o.race = L.race; o.draco = L.dr || null; o.hairStyle = L.hairStyle | 0; o.hair = L.hair; o.skin = L.skin; o.shirt = (body && body.robe) ? armorColor(body, L.shirt) : L.shirt; o.armorT = body ? gearTier(body) : null; o.armorCol = body ? armorColor(body, '#aab3bd') : null; o.pants = L.pants;
         o.armor = !!body && !body.robe; o.hat = hd ? (hd.hat === 'wizard' || hd.hat === 'hood' ? hd.hat : (helmKind(hd) === 'crown' ? 'crown' : 'helmet')) : null; o.hatStyle = hd ? helmKind(hd) : null; o.hatColor = armorColor(hd, '#b9c2cc'); o.beard = (L.sex !== 'f' && (L.beard === 1 || (L.beard === undefined && L.race === 'dwarf'))) ? shade(L.hair || '#5a3a1e', -0.08) : null;
         const bow = !!(wp && wp.tool === 'ranged'); o.bow = bow; o.bt = bow ? 0.85 * (1 - 0.85 * (anim > 0 ? sin((anim / 15) * PI) : 0)) : 0; _W.shBack = !!(bow && sh); o.behind = (wp || sh) ? behindFn : null; o.onBack = (bow && sh) ? shieldOnBack : (sh ? onBackFn : null); o.cape = null; o.apron = null; o.robe = !!(body && body.robe); o.pack = null; o.belt = null; o.boots = null; o.hatColor = o.hatColor;
         _W.eq = equip; _W.now = now; o.under = (_W.shBack && view === 'front') || (body && body.mimic && root.Mimic && root.Mimic.under && view !== 'back') ? underFn : null;
