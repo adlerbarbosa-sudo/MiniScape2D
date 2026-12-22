@@ -184,7 +184,7 @@
     let dirty = false;
     function placeInWorld(maps) {
         if (!maps || typeof maps !== 'object') return;
-        const mk = (m, k) => { if (!m.c3 || typeof m.c3 !== 'object') m.c3 = {}; if (m.c3[k]) return false; m.c3[k] = true; dirty = true; return true; };   // cada peça é colocada uma única vez por mapa
+        const mk = (m, k) => { if (m.ed) return false; /* mapa editado pelo admin: nada entra sozinho */ if (!m.c3 || typeof m.c3 !== 'object') m.c3 = {}; if (m.c3[k]) return false; m.c3[k] = true; dirty = true; return true; };   // cada peça é colocada uma única vez por mapa
         const findNpc = (key) => { for (const id of Object.keys(maps)) { const e = (maps[id].entities || []).find((o) => o && o.type === 'npc' && o.dbKey === key); if (e) return { m: maps[id], e }; } return null; };
         const lb = maps.lumbridge;
         const fa = findNpc('farmer_npc');

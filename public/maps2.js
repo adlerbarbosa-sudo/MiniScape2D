@@ -884,7 +884,7 @@
     function refill(maps) {
         let n = 0;
         Object.keys(MAPS).forEach((id) => {
-            const m = maps[id], sp = MAPS[id]; if (!m || !Array.isArray(m.entities) || (m.c6 && m.c6.mtu)) return;
+            const m = maps[id], sp = MAPS[id]; if (!m || !Array.isArray(m.entities) || m.ed || (m.c6 && m.c6.mtu)) return;
             try {
                 const b = Builder(sp.idx, id, sp.name, sp.w, sp.h, sp.color, sp.idx * 97 + 5); sp.build(b, sp); b.topUp();
                 const W = m.width || sp.w, H = m.height || sp.h, ids = new Set(m.entities.map((o) => o && o.id));

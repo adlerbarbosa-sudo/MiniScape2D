@@ -661,7 +661,7 @@
     }
     function extras(maps) {
         const vr = maps.vila_real;
-        if (vr && Array.isArray(vr.entities) && !(vr.c8 && vr.c8.aurelio) && npcDB.npc_aurelio) {
+        if (vr && !vr.ed && Array.isArray(vr.entities) && !(vr.c8 && vr.c8.aurelio) && npcDB.npc_aurelio) {
             const p = spotNear(vr, 760, 790, 30, 50);
             if (p) { vr.entities.push({ id: 'c8_aurelio', type: 'npc', dbKey: 'npc_aurelio', name: NPCS.npc_aurelio.name, x: p.x, y: p.y, w: 30, h: 50, hp: 0, maxHp: 0, active: true }); flag(vr, 'aurelio'); }
         }
