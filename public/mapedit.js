@@ -16,6 +16,7 @@
     const FLOORS = [['#cdb57a', 'Areia clara', '🟨'], ['#b99d63', 'Areia batida', '🟨'], ['#b8a78a', 'Trilha na neve', '🟫'], ['#c9d8e5', 'Neve', '⬜'], ['#b7dcef', 'Gelo', '🟦'], ['#7a5a3a', 'Tábuas de madeira', '🟫'], ['#8a8478', 'Laje do cais', '⬜'], ['#6b5b52', 'Cinza vulcânica', '⬛'], ['#c27a4a', 'Terra vermelha', '🟧'], ['#4a3e34', 'Terra escura', '🟫'], ['#34343f', 'Pedra de masmorra', '⬛'], ['#e8602a', 'Lava', '🟥']];
     const FNAME = { '#5c4033': 'Estrada de Terra', '#7f8c8d': 'Piso de Pedra', '#27ae60': 'Grama Escura', '#3498db': 'Água' }; FLOORS.forEach((f) => { FNAME[f[0]] = f[1]; });
     const RANK = { '#27ae60': 0, '#3498db': 2, '#5c4033': 3, '#7f8c8d': 4 };   // ordem em que o terreno é desenhado (terrain.js); cor livre = 1
+    Object.keys((root.Art && Art.FLOORS) || {}).forEach((c) => { PAINT[Art.FLOORS[c].v] = c; RANK[c] = 5; FNAME[c] = Art.FLOORS[c].n; });   // pisos internos (castleart.js): por cima de todos; entre eles, vale o último
     const rankOf = (c) => (c in RANK ? RANK[c] : 1);
     const G = 40, UNDO_MAX = 60, HEX = /^#[0-9a-f]{6}$/i;
     let mode = 'put', sel = [], soilSel = null, drag = null, clip = null, shift = false, touch = false;   // mode: put (colocar) | sel (selecionar) | paste (colar)
@@ -241,8 +242,8 @@
         if (!L.includes(o)) setSel([o]); begin(picked(), p);
     }
     const bounds = (L) => { const x = Math.min(...L.map((o) => o.x)), y = Math.min(...L.map((o) => o.y)); return { x, y, w: Math.max(...L.map((o) => o.x + (o.w || 30))) - x, h: Math.max(...L.map((o) => o.y + (o.h || 30))) - y }; };
-    // a porta "casa de fulano" acompanha a casa
-    function withDoors(L) { const out = L.slice(), cur = map().entities; L.forEach((h) => { if (h.type === 'house') cur.forEach((d) => { if (d && d.type === 'house_door' && !out.includes(d) && d.x + (d.w || 44) / 2 > h.x && d.x + (d.w || 44) / 2 < h.x + h.w && d.y + (d.h || 44) / 2 > h.y && d.y < h.y + h.h) out.push(d); }); }); return out; }
+    // a porta "casa de fulano" e o portão do castelo (portal com gx/gy, castles.js) acompanham a casa
+    function withDoors(L) { const out = L.slice(), cur = map().entities; L.forEach((h) => { if (h.type === 'house') cur.forEach((d) => { if (d && (d.type === 'house_door' || (d.type === 'portal' && d.gx !== undefined)) && !out.includes(d) && d.x + (d.w || 44) / 2 > h.x && d.x + (d.w || 44) / 2 < h.x + h.w && d.y + (d.h || 44) / 2 > h.y && d.y < h.y + h.h) out.push(d); }); }); return out; }
     function begin(L, p) { drag = { kind: 'move', p, moved: false, map: currentMap, items: withDoors(L).map((o) => ({ q: { o, id: o.id }, x: o.x, y: o.y, was: clean(o) })) }; }
     function dragTo(p) {
         if (!drag) return; const dx = Math.round(p.x - drag.p.x), dy = Math.round(p.y - drag.p.y); if (!drag.moved && Math.hypot(dx, dy) < 4) return; drag.moved = true; if (drag.kind === 'box') return;
@@ -258,7 +259,7 @@
         }
         if (!d.moved || !d.d || d.map !== currentMap) return; const L = d.items.map((it) => ({ it, o: find(it.q) })).filter((k) => k.o);
         if (L.some((k) => !fits(k.o))) { L.forEach((k) => put(k.o, k.it.x, k.it.y)); setActionText('Fora do mapa: voltou para o lugar.', '#e74c3c'); return; }
-        const cur = map().entities, ops = []; L.forEach((k) => { ops.push({ i: cur.indexOf(k.o), del: [k.it.was], add: [k.o] }); follow(k.o, k.it.x, k.it.y, d.d[0], d.d[1], ops); });
+        const cur = map().entities, ops = []; L.forEach((k) => { ops.push({ i: cur.indexOf(k.o), del: [k.it.was], add: [k.o] }); if (k.o.gx !== undefined && L.some((q) => q.o.type === 'house')) { k.o.gx += d.d[0]; k.o.gy += d.d[1]; } follow(k.o, k.it.x, k.it.y, d.d[0], d.d[1], ops); });
         done(ops);
     }
     function done(ops, msg) { if (!ops.length) return; push(currentMap, ops); saveDataLogic(false, true); if (msg) setActionText(msg, '#2ecc71'); try { ensurePlayerFree(); } catch (e) { } }
@@ -279,9 +280,12 @@
     }
     function removeSel() { const f = soil1(), L = f ? [f] : picked(); if (!L.length) return; removeAll(L); setSel([]); setActionText(L.length > 1 ? L.length + ' peças apagadas. Ctrl+Z desfaz.' : 'Apagado. Ctrl+Z desfaz.', '#f1c40f'); }
     function change(o, props) {   // troca campos de uma peça (undefined = tira o campo)
-        const m = map(), i = m.entities.indexOf(o); if (i < 0) return; const was = clean(o), old = { x: o.x, y: o.y, w: o.w, h: o.h };
+        const m = map(), i = m.entities.indexOf(o); if (i < 0) return; const was = clean(o), old = { x: o.x, y: o.y, w: o.w, h: o.h }, more = withDoors([o]).slice(1);
         Object.keys(props).forEach((k) => { if (props[k] === undefined) delete o[k]; else o[k] = props[k]; }); if (props.x !== undefined || props.y !== undefined) { const x = o.x, y = o.y; o.x = old.x; o.y = old.y; put(o, x, y); }
-        const ops = [{ i, del: [was], add: [o] }]; if (o.x !== old.x || o.y !== old.y) follow(o, old.x, old.y, o.x - old.x, o.y - old.y, ops);
+        const ops = [{ i, del: [was], add: [o] }]; if (o.x !== old.x || o.y !== old.y) {
+            const dx = o.x - old.x, dy = o.y - old.y; follow(o, old.x, old.y, dx, dy, ops);
+            more.forEach((d) => { const w0 = clean(d), x = d.x, y = d.y; put(d, x + dx, y + dy); if (d.gx !== undefined) { d.gx += dx; d.gy += dy; } ops.push({ i: m.entities.indexOf(d), del: [w0], add: [d] }); follow(d, x, y, dx, dy, ops); });
+        }
         if (o.type === 'paint') { prev = null; if (Art.patchGround) Art.patchGround(m, [old, o]); } done(ops);
     }
     const valOf = (o) => (o.type === 'tree' ? (o.tk ? 'tree_' + o.tk : 'tree') : o.type === 'decor' ? 'd_' + o.kind : o.type === 'house' && o.style ? 'b_' + o.style : o.type === 'enemy' || o.type === 'npc' ? 'e_' + o.dbKey : o.type);
@@ -295,7 +299,7 @@
         done(ops);
     }
     /* copiar e colar: a cópia guarda as distâncias entre as peças e vale também em outro mapa */
-    function copySel() { const L = withDoors(picked()); if (!L.length) return; const b = bounds(L); clip = L.map((o) => { const c = clean(o); delete c.pk; if (c.type === 'house_door') { c.owner = ''; c.name = 'Casa'; } return { o: c, dx: Math.round(o.x - b.x - b.w / 2), dy: Math.round(o.y - b.y - b.h / 2), x0: o.x, y0: o.y }; }); renew(); setMode('paste'); }
+    function copySel() { const L = withDoors(picked()).filter((o) => o.gx === undefined); if (!L.length) return; const b = bounds(L); clip = L.map((o) => { const c = clean(o); delete c.pk; if (c.type === 'house_door') { c.owner = ''; c.name = 'Casa'; } return { o: c, dx: Math.round(o.x - b.x - b.w / 2), dy: Math.round(o.y - b.y - b.h / 2), x0: o.x, y0: o.y }; }); renew(); setMode('paste'); }
     function renew() { const used = new Set((map().entities || []).map((o) => o && o.id)); clip.forEach((c) => { const min = newEntId(); let n = typeof c.o.id === 'number' ? c.o.id + PERIOD * Math.max(1, Math.ceil((min - c.o.id) / PERIOD)) : min; while (used.has(n)) n += PERIOD; used.add(n); c.o = Object.assign({}, c.o, { id: c.o.type === 'farm_plot' ? 'plot_' + n : n }); delete c.o._a; }); }   // id novo, mesmo desenho
     function clipAt(p) { return p && clip ? clip.map((c) => { const o = c.o, x = Math.round(p.x) + c.dx, y = Math.round(p.y) + c.dy; if (o._a) { o._a.x += x - o.x; o._a.y += y - o.y; } o.x = x; o.y = y; return o; }) : []; }
     function paste(p) {
