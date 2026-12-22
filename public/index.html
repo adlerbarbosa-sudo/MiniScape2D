@@ -239,6 +239,7 @@
     <script src="setskills.js"></script>
     <script src="spellart.js"></script>
     <script src="spellterrain.js"></script>
+    <script src="spells.js"></script>
     <script src="sqadmin.js"></script>
     <script src="devinv.js"></script>
     <script src="gift.js"></script>
@@ -1997,6 +1998,7 @@
         function mobLevel(def) { return Balance.mobLevelOf(def); }
         function mobBehavior(def) { return (def && def.behavior) || ((def && def.hp > 0) ? 'neutral' : 'npc'); }
         function drawNameplate(ctx, o) {
+            if (o.shy && Math.hypot(player.x - o.x - (o.w || 30) / 2, player.y - o.y - (o.h || 44)) > o.shy) return;   // nome só de perto (fileira de guardas, quem está escondido)
             const def = npcDB[o.dbKey]; const _top0 = (window.Art && Art.creatureTop) ? Art.creatureTop(o, def) : o.y; if (def && def.showName === false) { if (o.type === 'npc' && window.Quests) Quests.drawMarker(ctx, o, _top0 - 6); return; }
             const beh = mobBehavior(def); const col = (def && def.nameColor) || BEH_COLOR[beh] || '#fff';
             const top = (window.Art && Art.creatureTop) ? Art.creatureTop(o, def) : o.y; const cx = o.x + (o.w || 30) / 2;
@@ -2022,10 +2024,11 @@
         const FLAT_DECOR = new Set(['flowers', 'bones', 'lily', 'mushrooms', 'lava', 'veggies']);
         const FLAT_TYPES = new Set(['farm_plot', 'rift_next', 'fishing_spot']);
         const FLAT_LOOKS = new Set(['down', 'up', 'exit']);   // portal com degraus no chão (edges.js): entrada e saída de masmorra
-        function isFlat(o) { return FLAT_TYPES.has(o.type) || (o.type === 'decor' && FLAT_DECOR.has(o.kind)) || (o.type === 'portal' && FLAT_LOOKS.has(o.look)); }
+        function isFlat(o) { return FLAT_TYPES.has(o.type) || (o.type === 'decor' && (FLAT_DECOR.has(o.kind) || (CATALOG.DECOR[o.kind] || {}).flat)) || (o.type === 'portal' && FLAT_LOOKS.has(o.look)); }
         function depthY(o) {
             const h = o.h || 30, base = o.y + h;
             if (isFlat(o)) return base - 1e6;
+            if (o.sit) return base + o.sit;   // sentado: na frente do assento, mesmo com os pés acima da base dele
             if (o.type === 'portal' && (o.look === 'door' || o.look === 'gate')) return base - 7.5;   // porta pintada na parede da torre: logo depois da torre, atrás de quem passa na frente
             if (o.type === 'decor' && (o.kind === 'torch' || (CATALOG.DECOR[o.kind] || {}).wall)) { const wy = torchWallY(o); if (wy !== null) return wy + 0.5; }   // tocha presa num muro: vem logo depois do muro, não pela ponta do cabo
             return base;
@@ -2056,7 +2059,7 @@
                 ctx.setTransform(canvas.width / LW, 0, 0, canvas.height / LH, 0, 0);
                 ctx.clearRect(0, 0, LW, LH); 
                 let mapObj = gameMaps[currentMap]; if(!mapObj) { currentMap = 'lumbridge'; mapObj = gameMaps['lumbridge']; if (!mapObj) return; }
-                let offset = getCameraOffset();
+                let offset = getCameraOffset(); if (window.SpellFx) { SpellFx.frame(); SpellFx.shakeCam(offset); }
                 ctx.save(); ctx.translate(offset.x, offset.y); 
                 let mapW = mapObj.width || 800; let mapH = mapObj.height || 600;
                 
@@ -2081,6 +2084,7 @@
                 if (currentMap === 'casa') { for (let i = 0; i < cur.length; i++) { const o = cur[i]; if (o && o.room) renderEntity(g, o, false); } for (let i = 0; i < cur.length; i++) { const o = cur[i]; if (o && o.hf && o.type === 'paint' && !o.room) renderEntity(g, o, false); } }
                 if (window.SpellTerrain) SpellTerrain.ground(g, VW);   // crateras e marcas das magias
                 if (isDevBuildMode && window.MapEdit) MapEdit.drawGround(g, VW);
+                if (window.SpellFx) SpellFx.drawGround(g, VW);   // marcas e ondas das magias no chão
                 };
                 if (TL) Tilt.ground(ctx, _ground); else _ground(ctx);   // a sala da casa é desenhada ao vivo (fogo, luz) por cima do cache do chão
 
@@ -2115,6 +2119,7 @@
                 renderQueue.push({ type: 'player', op: player, px: renderPX || player.x, py: renderPY || player.y, name: currentUser || 'Player', isMain: true, sortY: (renderPY || player.y) + FEET_DY });
                 if (window.Pets) Pets.queue(renderQueue, VW);   // pets seguidores entram na ordenação por y
                 if (window.SpellTerrain) { SpellTerrain.tick(); SpellTerrain.queue(renderQueue); }   // árvores tombando e lascas
+                if (window.SpellFx) SpellFx.queue(renderQueue);   // peças em pé das magias
                 renderQueue.sort((a, b) => a.sortY - b.sortY);
                 
                 renderQueue.forEach(item => {
@@ -2143,7 +2148,7 @@
 
                 projectiles.forEach(p => { if (window.RemoteFx && RemoteFx.drawLocal) { ctx.save(); RemoteFx.drawLocal(ctx, p); ctx.restore(); } else if (p.type === 'ranged') { ctx.fillStyle = '#795548'; ctx.fillRect(p.x-2, p.y-2, 4, 4); } else { ctx.fillStyle = p.color || '#1abc9c'; ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, Math.PI*2); ctx.fill(); ctx.fillStyle = '#ecf0f1'; ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, Math.PI*2); ctx.fill(); } });
                 if (window.RemoteFx) RemoteFx.draw(ctx);
-                Fx.drawGhosts(ctx, drawMonster);
+                Fx.drawGhosts(ctx, drawMonster); if (window.SpellFx) SpellFx.drawTop(ctx, VW);
                 floatingTexts.forEach(ft => {
                     if (ft.dmg) { Fx.drawDmg(ctx, ft); return; }
                     if (ft.item && window.Icons) {   // ganho de item: ícone + quantidade, com contorno
@@ -2203,6 +2208,7 @@
         }
     </script>
     <script src="mapedit.js"></script>
+    <script src="spellfx.js"></script>
     <script src="remotefx.js"></script>
     <script src="drops.js"></script>
     <script src="music.js"></script>

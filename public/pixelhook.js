@@ -67,7 +67,7 @@
         return {
             sex: look.sex || 'm', race: 'human', hairStyle: look.hs | 0, hair: look.hair || '#5a3a1e', skin: (def && def.c2) || '#f1c27d', shirt: (def && def.c1) || '#3b7dd8', pants: Art.shade((def && def.c1) || '#3b7dd8', -0.5),
             beard: look.beard || null, helm: look.hat ? NPCMAP[look.hat] || null : null, helmCol: look.hatColor || null, robe: !!look.robe, armor: look.armor ? '#b9c2cc' : null,
-            apron: look.apron || null, cape: look.cape || null, pack: !!look.pack, prop: look.prop || null
+            mask: !!look.mask, apron: look.apron || null, cape: look.cape || null, pack: !!look.pack, prop: look.prop || null
         };
     }
     /* quadro da passada pela DISTÂNCIA andada: a pata que está no chão fica parada em relação ao chão. px = unidades do mundo por pixel do sprite.
@@ -108,11 +108,13 @@
         const a = Art.stepState(o, tx, ty), now = performance.now() / 1000;
         const ow = o.w || 30, oh = o.h || 30, fx = o.x + ow / 2, fy = o.y + oh;
         if (look) {
-            let view = a.view || 'front'; if (view === 'back' && a.mv < 0.35) view = 'front';
+            let view = a.view || 'front'; if (o.sit || (view === 'back' && a.mv < 0.35)) view = 'front';
+            const hid = o.hide && typeof player !== 'undefined' && player ? Math.min(1, Math.max(0.16, 1.35 - Math.hypot(player.x - fx, player.y - fy) / 170)) : 1;   // escondido nas sombras: aparece aos poucos para quem chega perto
             const s = ow / 30;
             if (shadowsOn()) { ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(fx, fy - 1, 11 * s, 3.2 * s, 0, 0, TAU); ctx.fill(); }
-            const L = Object.assign(npcLook(sp, def, look), { view, frame: walkFrame(a.mv, a.ph), atk: 0 });
-            blit(ctx, { cv: PX.Hum.frameCanvas(L), fx: PX.Hum.FX, fy: PX.Hum.FY, alpha: 1 }, fx, fy, s, view === 'side' && a.face < 0, a.hurt);
+            const L = Object.assign(npcLook(sp, def, look), { view, frame: o.sit ? 0 : walkFrame(a.mv, a.ph), atk: 0, sit: !!o.sit });
+            blit(ctx, { cv: PX.Hum.frameCanvas(L), fx: PX.Hum.FX, fy: PX.Hum.FY, alpha: hid }, fx, fy, s, view === 'side' && a.face < 0, a.hurt);
+            if (hid < 0.7 || (o.shy && typeof player !== 'undefined' && player && Math.hypot(player.x - fx, player.y - fy + 20) > o.shy)) return;   // balão de conversa só de perto
             const bounce = sin(now * 3 + a.seed) * 1.5; ctx.fillStyle = '#f1c40f'; ctx.font = 'bold 12px Arial'; ctx.textAlign = 'center'; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 3;
             ctx.strokeText('💬', fx, fy - oh - 4 + bounce); ctx.fillText('💬', fx, fy - oh - 4 + bounce); ctx.textAlign = 'start';
             return;

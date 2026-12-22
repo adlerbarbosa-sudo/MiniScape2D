@@ -572,6 +572,7 @@
             if (F) B.set(x + 7, y + 4, P.e);
             if (o.ears === 'goblin') { B.set(x + 2, y + 3, P.s); B.set(x + 1, y + 3, P.S); B.set(x, y + 2, P.S); B.set(x - 1, y + 1, P.s); B.set(x - 2, y + 1, P.k); B.set(x + 1, y + 4, P.k); B.set(x, y + 3, P.k); }
             faceSide(B, o, x, y, P);
+            if (o.mask) { B.rect(x + 3, y + 5, 5, 3, '#1a1828'); B.set(x + 6, y + 4, '#c98aff'); B.line(x + 2, y + 15, x + 6, y + 15, '#8a4ad8'); }
             if (o.brute) bruteHead(B, o, x, y, P, 'side');
             if (!o.bald && (!hatCovers || o.helm === 'hood')) {
                 B.map(HAIR_S, x - 1, y - 2, P);
@@ -609,6 +610,9 @@
             B.map(LEG_L.slice(7 - legN), x + 1, legTop + lUp, P); B.map(LEG_R.slice(7 - legN), x + 4, legTop + rUp, P);
             B.map(BOOT_F, x, feetY - 1 - lUp, P); B.map(BOOT_F, x + 4, feetY - 1 - rUp, P, true);
             if (o.robe) { for (let j = 0; j < legN + 2; j++) { const w = 8 + (j >> 1); B.rect(x + 4 - (w >> 1), legTop - 1 + j, w, 1, j >= legN + 1 ? P.A : P.c); B.set(x + 4 - (w >> 1), legTop - 1 + j, P.a); B.set(x + 3 + (w >> 1) + (w & 1), legTop - 1 + j, P.A); if (!back) B.set(x + 3, legTop - 1 + j, P.a); } }
+            if (o.sit && !back) {   // sentado de frente: coxas vindo para a frente, joelhos separados e a barra da roupa caindo até os pés
+                const c1 = o.robe ? P.C : P.P || P.p, c2 = o.robe ? P.c : P.p, c3 = o.robe ? P.a : P.q; B.rect(x - 2, legTop - 1, 12, 3, c1); B.rect(x - 2, legTop + 2, 12, 1, c3); B.rect(x - 1, legTop + 3, 4, legN - 2, c2); B.rect(x + 5, legTop + 3, 4, legN - 2, c2); B.rect(x + 3, legTop + 2, 2, legN - 1, c3); if (o.robe) B.rect(x - 1, legTop + legN, 10, 1, P.A);
+            }
             B.map(back ? TORSO_B : (F ? TORSO_FF : TORSO_F), x, y + 8, P);
             if (big) { B.set(x - 1, y + 9, P.C); B.set(x + 8, y + 9, P.a); }
             if (o.armor) B.map(back ? PLATE_B : PLATE_F, x, y + 8, P);
@@ -634,6 +638,7 @@
             if (o.ears === 'goblin') { [[-1, 3, P.S], [-2, 3, P.S], [-3, 2, P.s], [-4, 1, P.s], [-1, 4, P.s], [-2, 4, P.k]].forEach(q => { B.set(x + q[0], y + q[1], q[2]); B.set(x + 7 - q[0], y + q[1], q[2] === P.S ? P.s : P.k); }); }
             if (race === 'orc' && !back) { B.set(x + 2, y + 6, P.W); B.set(x + 5, y + 6, P.W); }
             if (!back) faceFront(B, o, x, y, P);
+            if (o.mask && !back) { B.rect(x, y + 5, 8, 3, '#1a1828'); B.rect(x, y + 5, 8, 1, '#2c2944'); B.set(x + 2, y + 4, '#c98aff'); B.set(x + 5, y + 4, '#c98aff'); B.line(x + 1, y + 9, x + 6, y + 14, '#8a4ad8'); B.rect(x, y + 15, 8, 1, '#8a4ad8'); }   // ninja: máscara, olhos acesos e faixa
             if (o.brute) bruteHead(B, o, x, y, P, view);
             if (!o.bald && (!hatCovers || o.helm === 'hood')) {
                 if (back) {
@@ -863,7 +868,7 @@
     }
     const cycOf = g => ({ walk: GAIT[g].S / MDUTY.walk, run: GAIT[g].Sr / MDUTY.run });
 
-    function key(o) { return ['h', o.view, o.frame, Math.round((o.atk || 0) * 8), o.sex, o.race, o.hairStyle, o.skin, o.hair, o.shirt, o.pants, o.beard, o.armor, o.robe ? 1 : 0, o.helm, o.helmCol, o.wpn, o.wpnCol, o.wpnForm, o.shield, o.shieldCol, o.apron, o.cape, o.pack ? 1 : 0, o.prop, o.mini ? 1 : 0, o.ears, o.face, o.glow, o.ribs ? 1 : 0, o.brute ? 1 : 0, o.fur, o.bald ? 1 : 0].join('|') + (o.mob ? '|' + o.gait + '|' + o.mob.w + '|' + (o.mob.run ? 1 : 0) + '|' + o.mob.act : ''); }
+    function key(o) { return ['h', o.view, o.frame, Math.round((o.atk || 0) * 8), o.sex, o.race, o.hairStyle, o.skin, o.hair, o.shirt, o.pants, o.beard, o.armor, o.robe ? 1 : 0, o.helm, o.helmCol, o.wpn, o.wpnCol, o.wpnForm, o.shield, o.shieldCol, o.apron, o.cape, o.pack ? 1 : 0, o.prop, o.mini ? 1 : 0, o.ears, o.face, o.glow, o.ribs ? 1 : 0, o.brute ? 1 : 0, o.fur, o.bald ? 1 : 0, o.sit ? 1 : 0, o.mask ? 1 : 0].join('|') + (o.mob ? '|' + o.gait + '|' + o.mob.w + '|' + (o.mob.run ? 1 : 0) + '|' + o.mob.act : ''); }
     function frameCanvas(o) { return PX.cached(key(o), () => (o.mob ? buildMob(o) : build(o)).canvas()); }
     PX.Hum = { W, H, FX, FY, MFX: FX + 8, MFY: FY + 6, frameCanvas, build, cycOf };
 })(typeof window !== 'undefined' ? window : globalThis);
