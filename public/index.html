@@ -196,6 +196,8 @@
     <script src="packs.js"></script>
     <script src="packauto.js"></script>
     <script src="towns.js"></script>
+    <script src="royalitems.js"></script>
+    <script src="royalfavor.js"></script>
     <script src="hub.js"></script>
     <script src="engage.js"></script>
     <script src="engage_ui.js"></script>
@@ -244,6 +246,7 @@
     <script src="dracoskills.js"></script>
     <script src="spellart.js"></script>
     <script src="spellterrain.js"></script>
+    <script src="royaladmin.js"></script>
     <script src="sqadmin.js"></script>
     <script src="devinv.js"></script>
     <script src="gift.js"></script>
@@ -510,6 +513,7 @@
             if (window.Pets) Pets.merge();
             if (window.Gear) Gear.merge();
             if (window.Mimic) Mimic.merge();
+            if (window.RoyalFavor) RoyalFavor.merge();
             try { Balance.applyNpcDB(npcDB); } catch (e) { console.error(e); }   // monstros salvos antes do balanceamento v2 (vida/dano por nível)
         }
         mergeCatalog();
@@ -856,6 +860,7 @@
                 if (data.lock) noteSaveLock(data.lock); else if (_saveLockUntil && _saveWhy === 'LOCKED') { _saveLockUntil = 0; _saveWhy = ''; }
                 if (data.irev && data.irev !== (player.irev | 0)) adminInvResync();   // o admin mexeu no inventário desta conta (Dev > Inventários)
                 try { if (window.Net) Net.onSync(data); } catch (e) { console.error(e); }
+                try { if (window.RoyalFavor) RoyalFavor.onSync(data); } catch (e) { console.error(e); }   // favores do Rei
 
                 if (window.DropSync && data.drops) { DropSync.onSync(data.drops, data.dmine); DropSync.onDep(data.dep); }
                 if (data.ver) { const _mine = window.__BUILD || window._srvVer; if (!window._srvVer) window._srvVer = data.ver; if (_mine && data.ver !== _mine && !window._verWarn) { window._verWarn = 1; try { setActionText('Nova versão do jogo no ar! A página vai recarregar sozinha em instantes (Ctrl+F5 para já).', '#e8c469'); } catch (e) { } setTimeout(async () => { try { await saveDataNow(true); } catch (e) { } location.reload(); }, 90000); } }

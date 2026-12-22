@@ -1563,7 +1563,7 @@
         if (T === 4) { g.strokeStyle = '#fff0a0'; g.lineWidth = 0.7; g.beginPath(); g.ellipse(x, yy, 3.2, 2.4, 0, 0, TAU); g.stroke(); }
     }
     function helmKind(it) {
-        const n = String((it && it.name) || '').toLowerCase(); if (/crown|tiara|circlet/.test(n)) return 'crown';
+        const n = String((it && it.name) || '').toLowerCase(); if (/crown|tiara|circlet|^coroa/.test(n)) return 'crown';
         const t = gearTier(it); return t >= 7 ? 'horned' : t === 6 ? 'skull' : t === 5 ? 'winged' : t === 4 ? 'gold' : t === 3 ? 'visor' : 'open';
     }
     function crownHat(g, hy, view, c) {

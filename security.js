@@ -49,6 +49,7 @@ module.exports = function createSecurity(opts) {
         } catch (e) { console.error('[SEC] varredura do cliente falhou:', e.message); }
         try { for (const n of JSON.parse(fs.readFileSync(path.join(ROOT, 'itemnames.json'), 'utf8'))) known.add(n); } catch (e) { }
         try { for (const n of require('./mimicnames').NAMES) known.add(n); } catch (e) { }
+        try { for (const n of require('./public/royalitems').NAMES) known.add(n); } catch (e) { }
     }
     scanClient();
     const LEARN = path.join(DATA_DIR, 'learned-items.json');
@@ -335,7 +336,9 @@ module.exports = function createSecurity(opts) {
                     if (allow < newDistinct) { notes.push('distinct+' + (newDistinct - allow)); n++; let over = newDistinct - allow; for (const [name] of b.t) { if (over <= 0) break; if ((a.t.get(name) || 0) === 0 && b.ns.has(name) && !cr.has(name)) { trim(pd, name, 1e9); over--; } } }
                 }
                 /* Itens Mímicos são EXCLUSIVOS DO ADMIN: só podem aparecer se já estavam na conta (save anterior) ou chegaram pelo correio (presente / missão especial). Qualquer outra "origem" é revertida. */
-                const MM = require('./mimicnames'), tt = totals(pd).t;
+                /* Relíquias do tesouro real: mesma regra (só chegam pelo correio, ao gastar um Favor do Rei) */
+                const MM = require('./mimicnames'), RY = require('./public/royalitems').NAMES, tt = totals(pd).t;
+                for (const [nm, t] of tt) if (RY.has(nm)) { const ok = (a.t.get(nm) || 0) + (cr.get(nm) || 0); if (t > ok) { trim(pd, nm, t - ok); notes.push('reliquia-sem-favor:' + nm); n++; } }
                 for (const [nm, t] of tt) {
                     if (!MM.NAMES.has(nm)) continue;
                     const allowed = (a.t.get(nm) || 0) + (cr.get(nm) || 0);

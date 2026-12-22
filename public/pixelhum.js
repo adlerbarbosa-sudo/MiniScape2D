@@ -409,6 +409,13 @@
 |nrrrrrN|
 |.nmrrN.|
 |..nmN..|`);
+    const SHIELD_BOOK = M(`
+|.nmmmm.|
+|nMyyymW|
+|nMyWymW|
+|nMyyymW|
+|nmmmmmW|
+|.NNNNN.|`);
     const SHIELD_SIDE = M(`
 |nm|
 |Mm|
@@ -454,7 +461,7 @@
     function wkind(wp) {
         if (!wp) return null; const n = String(wp.name || '').toLowerCase();
         if (wp.tool === 'ranged') return 'bow'; if (wp.tool === 'magic') return 'staff'; if (wp.tool === 'axe') return 'axe'; if (wp.tool === 'pickaxe') return 'pickaxe'; if (wp.tool === 'net') return 'net'; if (wp.tool === 'rod') return 'rod';
-        if (/dagger|knife|shiv|dirk/.test(n)) return 'dagger'; if (/mace|club|hammer|flail|maul/.test(n)) return 'mace'; if (/scimitar|sabre|saber|katana|cutlass|curved/.test(n)) return 'curved'; if (/great|claymore|2h|zweih|executioner/.test(n)) return 'great';
+        if (/dagger|knife|shiv|dirk/.test(n)) return 'dagger'; if (/mace|club|hammer|flail|maul/.test(n)) return 'mace'; if (/^machado/.test(n)) return 'axe'; if (/^presa|scimitar|sabre|saber|katana|cutlass|curved/.test(n)) return 'curved'; if (/great|claymore|2h|zweih|executioner/.test(n)) return 'great';
         if (/steel|mithril|gold|dragon|bone|lich|long/.test(n)) return 'long';
         return 'short';
     }
@@ -655,7 +662,7 @@
             }
             if (beard && !back) B.map(BEARD_F, x, y + 4, beard);
             hat(B, o, view, x, y, P, PH); draconic(B, o, view, x, y, legTop, 2);
-            if (!back && o.shield && wk !== 'bow') B.map(o.shield === 'heater' ? SHIELD_HEATER : SHIELD_ROUND, x + 7, y + 12 + (la < 0 ? 1 : 0), PS);
+            if (!back && o.shield && wk !== 'bow') B.map(o.shield === 'book' ? SHIELD_BOOK : o.shield === 'heater' ? SHIELD_HEATER : SHIELD_ROUND, x + 7, y + 12 + (la < 0 ? 1 : 0), PS);
             if (back && o.shield && wk !== 'bow') B.map(SHIELD_SIDE, x - 3, y + 11, PS);
             if (wk && !back) weapon(B, wk, whx + 1, why, ang, o.wpnCol, o.t, o.wpnForm);
             if (o.prop) prop(B, o.prop, back ? x + 9 : x + 9, y + 14, view);
