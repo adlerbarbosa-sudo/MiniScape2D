@@ -241,6 +241,8 @@
     <script src="skillnodes.js"></script>
     <script src="skilltree.js"></script>
     <script src="setskills.js"></script>
+    <script src="spellart.js"></script>
+    <script src="spellterrain.js"></script>
     <script src="royaladmin.js"></script>
     <script src="sqadmin.js"></script>
     <script src="devinv.js"></script>
@@ -1500,7 +1502,7 @@
                         let hasRunes = true; Object.keys(spell.req).forEach(rk => { if(getInvCount(rk) < spell.req[rk]) hasRunes = false; });
                         if(hasRunes) {
                             if (!(window.Stats && Stats.saves())) Object.keys(spell.req).forEach(rk => removeInvItem(rk, spell.req[rk])); rg = playerRange('magic', wp); d = Balance.rollDmg(rg); sT = 'magic';
-                            projectiles.push({ x: player.x, y: player.y, target: tObj, tx: tObj.x + (tObj.w||30)/2, ty: tObj.y + (tObj.h||30)/2, dmg: d, speed: 6, type: 'magic', color: spell.color }); try { Sfx.play('magic'); } catch (e) { } if (window.RemoteFx) RemoteFx.out('magic', spell.color, player.x, player.y, tObj.x + (tObj.w||30)/2, tObj.y + (tObj.h||30)/2);
+                            projectiles.push({ x: player.x, y: player.y, target: tObj, tx: tObj.x + (tObj.w||30)/2, ty: tObj.y + (tObj.h||30)/2, dmg: d, speed: 6, type: 'magic', color: spell.color, el: window.SpellCast && SpellCast.elOfSpell(spell) }); if (window.SpellFx) SpellFx.play('cast', { x: player.x, y: player.y, tx: tObj.x + (tObj.w||30)/2, ty: tObj.y + (tObj.h||30)/2, c: spell.color, el: window.SpellCast && SpellCast.elOfSpell(spell) }); try { Sfx.play('magic'); } catch (e) { } if (window.RemoteFx) RemoteFx.out('magic', spell.color, player.x, player.y, tObj.x + (tObj.w||30)/2, tObj.y + (tObj.h||30)/2);
                             updateUI(); return; 
                         } else { setActionText("Sem runas!", "#e74c3c"); return; }
                     } else { setActionText("Magia indisponível ou nível baixo.", "#e74c3c"); return; }
@@ -1784,6 +1786,11 @@
             return !(cx && cy);
         }
 
+        const NODE_RESPAWN_MS = 10000;
+        function depleteNode(o) {   // árvore/minério esgotado (machado, picareta ou magia forte): some e volta sempre no mesmo tempo
+            o.active = false; saveDataLogic(); setTimeout(() => { o.active = true; if (o.maxHp !== undefined) o.hp = o.maxHp; saveDataLogic(); }, NODE_RESPAWN_MS);
+        }
+
         function update() {
             try {
                 let curM = gameMaps[currentMap]; if(!curM) return; let cur = curM.entities || []; let mapW = curM.width || 800; let mapH = curM.height || 600;
@@ -1797,7 +1804,7 @@
                 if (typeof otherPlayers !== 'undefined') { Object.keys(otherPlayers).forEach(u => { let op = otherPlayers[u]; const sp = netSample(op, op.x, op.y); op.displayX = sp.x; op.displayY = sp.y; }); }
 
                 if (window.RemoteFx) RemoteFx.step();
-                for(let i = projectiles.length - 1; i >= 0; i--) { let p = projectiles[i]; if (p.target && p.target.active) { p.tx = p.target.x + (p.target.w||30) / 2; p.ty = p.target.y + (p.target.h||30) / 2; } let dx = p.tx - p.x; let dy = p.ty - p.y; let dist = Math.hypot(dx, dy); if (window.LOS && !(p._nl) && dist > 0 && !LOS.clear(p.x, p.y, p.x + (dx/dist)*Math.min(dist, p.speed + 4), p.y + (dy/dist)*Math.min(dist, p.speed + 4), cur)) { Art.burst(p.x, p.y, p.type === 'magic' ? (p.color || '#9ad') : '#cbb28a', 6, 0.8); projectiles.splice(i, 1); if (p.type === 'ranged' || p.type === 'magic') { if (!_losMsgT || performance.now() - _losMsgT > 1500) { _losMsgT = performance.now(); setActionText('O tiro bateu na parede.', '#e67e22'); } } continue; } if (dist < p.speed) { if(p.target && p.target.active) applyDamage(p.target, p.dmg, p.type); projectiles.splice(i, 1); } else { p.x += (dx/dist)*p.speed; p.y += (dy/dist)*p.speed; } }
+                for(let i = projectiles.length - 1; i >= 0; i--) { let p = projectiles[i]; if (p.target && p.target.active) { p.tx = p.target.x + (p.target.w||30) / 2; p.ty = p.target.y + (p.target.h||30) / 2; } let dx = p.tx - p.x; let dy = p.ty - p.y; let dist = Math.hypot(dx, dy); if (window.LOS && !(p._nl) && dist > 0 && !LOS.clear(p.x, p.y, p.x + (dx/dist)*Math.min(dist, p.speed + 4), p.y + (dy/dist)*Math.min(dist, p.speed + 4), cur)) { Art.burst(p.x, p.y, p.type === 'magic' ? (p.color || '#9ad') : '#cbb28a', 6, 0.8); projectiles.splice(i, 1); if (p.type === 'ranged' || p.type === 'magic') { if (!_losMsgT || performance.now() - _losMsgT > 1500) { _losMsgT = performance.now(); setActionText('O tiro bateu na parede.', '#e67e22'); } } continue; } if (dist < p.speed) { if(p.target && p.target.active) applyDamage(p.target, p.dmg, p.type); if (p.type === 'magic' && window.SpellFx) SpellFx.play('hit', { x: p.tx, y: p.ty, r: 30, c: p.color, el: p.el }); projectiles.splice(i, 1); } else { p.x += (dx/dist)*p.speed; p.y += (dy/dist)*p.speed; } }
 
                 if (rangedTarget) rangedTick(cur);
                 let dxK = 0, dyK = 0;
@@ -1887,7 +1894,7 @@
                         else if (player.actionType === 'smelt_iron') { if (getInvCount('Iron Ore') > 0) { removeInvItem('Iron Ore', 1); if (addInvItem('Iron Bar', 1)) addXP('smithing', 25); } player.isPerformingAction = false; }
                         else if (player.actionType === 'cook') { const raw = (window.Progress ? Progress.cookable() : player.inventory.find(i => itemDB[i.name] && itemDB[i.name].cooksInto)); if (raw) { const def = itemDB[raw.name]; removeInvItem(raw.name, 1); const _cout = (window.Fishing && Fishing.cookOut(def)) || def.cooksInto; if (!addInvItem(_cout, 1)) { addInvItem(raw.name, 1); setActionText('Mochila cheia!', '#e74c3c'); player.isPerformingAction = false; } else addXP('cooking', def.cookXp || 10); try { if (window.Engage && Engage.prog) Engage.prog('cook', 1); } catch (e) { } addFloatingText(player.x, player.y - 20, "Cozinhou!", "#f1c40f"); Art.burst(obj.x + (obj.w||30)/2, obj.y + 4, '#ffb03a', 6, 0.8); } if (!(window.Progress ? Progress.cookable() : player.inventory.find(i => itemDB[i.name] && itemDB[i.name].cooksInto))) { player.isPerformingAction = false; setActionText("Nada mais para cozinhar.", "#bdc3c7"); } }
 
-                        if(obj.hp !== undefined && obj.hp <= 0) { obj.active = false; player.isPerformingAction = false; player.actionToolItem = null; addFloatingText(obj.x, obj.y, "Vazio", "#bdc3c7"); saveDataLogic(); setTimeout(() => { obj.active = true; obj.hp = obj.maxHp; saveDataLogic(); }, 10000); } 
+                        if(obj.hp !== undefined && obj.hp <= 0) { player.isPerformingAction = false; player.actionToolItem = null; addFloatingText(obj.x, obj.y, "Vazio", "#bdc3c7"); depleteNode(obj); } 
                         else if (player.isPerformingAction) { player.actionTimer = player.actionDelay; } 
                         updateUI();
                     }
@@ -1974,6 +1981,7 @@
 
         function renderEntity(ctx, o, isHologram = false) {
             const T = performance.now() / 1000; const t = o.type;
+            if (!isHologram && window.SpellTerrain && SpellTerrain.draw(ctx, o, T)) return;   // quebrado por magia ou se remontando
             if (t === 'paint') { if (o.room && window.World2) World2.drawRoom(ctx, o, T); else Art.drawPaint(ctx, o, T); }
             else if (t === 'house_wall') { /* invisível: a sala é desenhada pelo World2 */ }
             else if (t === 'house') Art.drawBuilding(ctx, o, T);
@@ -2057,7 +2065,7 @@
                 ctx.setTransform(canvas.width / LW, 0, 0, canvas.height / LH, 0, 0);
                 ctx.clearRect(0, 0, LW, LH); 
                 let mapObj = gameMaps[currentMap]; if(!mapObj) { currentMap = 'lumbridge'; mapObj = gameMaps['lumbridge']; if (!mapObj) return; }
-                let offset = getCameraOffset();
+                let offset = getCameraOffset(); if (window.SpellFx) { SpellFx.frame(); SpellFx.shakeCam(offset); }
                 ctx.save(); ctx.translate(offset.x, offset.y); 
                 let mapW = mapObj.width || 800; let mapH = mapObj.height || 600;
                 
@@ -2080,7 +2088,9 @@
                 }
 
                 if (currentMap === 'casa') { for (let i = 0; i < cur.length; i++) { const o = cur[i]; if (o && o.room) renderEntity(g, o, false); } for (let i = 0; i < cur.length; i++) { const o = cur[i]; if (o && o.hf && o.type === 'paint' && !o.room) renderEntity(g, o, false); } }
+                if (window.SpellTerrain) SpellTerrain.ground(g, VW);   // crateras e marcas das magias
                 if (isDevBuildMode && window.MapEdit) MapEdit.drawGround(g, VW);
+                if (window.SpellFx) SpellFx.drawGround(g, VW);   // marcas e ondas das magias no chão
                 };
                 if (TL) Tilt.ground(ctx, _ground); else _ground(ctx);   // a sala da casa é desenhada ao vivo (fogo, luz) por cima do cache do chão
 
@@ -2114,6 +2124,8 @@
                 
                 renderQueue.push({ type: 'player', op: player, px: renderPX || player.x, py: renderPY || player.y, name: currentUser || 'Player', isMain: true, sortY: (renderPY || player.y) + FEET_DY });
                 if (window.Pets) Pets.queue(renderQueue, VW);   // pets seguidores entram na ordenação por y
+                if (window.SpellTerrain) { SpellTerrain.tick(); SpellTerrain.queue(renderQueue); }   // árvores tombando e lascas
+                if (window.SpellFx) SpellFx.queue(renderQueue);   // peças em pé das magias
                 renderQueue.sort((a, b) => a.sortY - b.sortY);
                 
                 renderQueue.forEach(item => {
@@ -2142,7 +2154,7 @@
 
                 projectiles.forEach(p => { if (window.RemoteFx && RemoteFx.drawLocal) { ctx.save(); RemoteFx.drawLocal(ctx, p); ctx.restore(); } else if (p.type === 'ranged') { ctx.fillStyle = '#795548'; ctx.fillRect(p.x-2, p.y-2, 4, 4); } else { ctx.fillStyle = p.color || '#1abc9c'; ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, Math.PI*2); ctx.fill(); ctx.fillStyle = '#ecf0f1'; ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, Math.PI*2); ctx.fill(); } });
                 if (window.RemoteFx) RemoteFx.draw(ctx);
-                Fx.drawGhosts(ctx, drawMonster);
+                Fx.drawGhosts(ctx, drawMonster); if (window.SpellFx) SpellFx.drawTop(ctx, VW);
                 floatingTexts.forEach(ft => {
                     if (ft.dmg) { Fx.drawDmg(ctx, ft); return; }
                     if (ft.item && window.Icons) {   // ganho de item: ícone + quantidade, com contorno
@@ -2202,6 +2214,8 @@
         }
     </script>
     <script src="mapedit.js"></script>
+    <script src="spellfx.js"></script>
+    <script src="spells.js"></script>
     <script src="remotefx.js"></script>
     <script src="drops.js"></script>
     <script src="music.js"></script>

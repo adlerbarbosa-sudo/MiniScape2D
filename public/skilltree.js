@@ -11,7 +11,8 @@
      Vigor Inabalável (golpes cercam de vigor: cada golpe corpo a corpo cura 1,5% da vida e custa 3 de mana). Ganchos em tryInteract (sem editar o código do jogo).
    - Dano das ativas = dano-base da perícia (o mesmo "d" dos golpes comuns) x multiplicador do rank x (1 + dano% + dano de habilidades%). Passa por applyDamage (crítico, roubo de vida, XP, loot, relatório ao servidor).
      Limitador de relatórios: no máx. ~9 golpes/s (rajada 8) e ~1100 de dano/s vindos de habilidades, para ficar longe dos tetos de security.js (20 relatórios/s, 3000 de dano/s, 900 por golpe).
-   - Efeitos visuais, partículas e projéteis são LOCAIS (outros jogadores só veem a animação de ataque); lentidão/atordoamento valem para quem simula os monstros do mapa (o host) e para o ataque do monstro em si.
+   - PROFICIÊNCIA (skillTree.pf): cada lançamento de magia de área que acerta um inimigo conta 1 uso; os níveis (SN.PF_STEPS) aumentam a área em 4% cada, até +40%.
+   - Efeitos visuais: cenas em spells.js (SpellFx.play), também vistas pelos outros jogadores; as magias supremas do Mago quebram o terreno (spellterrain.js); lentidão/atordoamento valem para quem simula os monstros do mapa (o host) e para o ataque do monstro em si.
    - Redistribuir: 1ª vez grátis por árvore; depois custa 250 moedas por ponto gasto naquela árvore.
    API: SkillTree.open/close/toggle · learn(id) · reset(tree) · cast(slot) · points(tree) · state() · api (hit, aoe, ring... para setskills.js) */
 (function () {
@@ -27,7 +28,9 @@
     const sr = (v) => { const f = Math.floor(v); return f + (rnd() < v - f ? 1 : 0); };
     // Prestígio da habilidade: dobra os efeitos de poder e reduz a mana (S.prcur = 1 enquanto uma habilidade com Prestígio é lançada/atua)
     const ARRK = new Map(), PRS = { mult: 2, dmgp: 2, drp: 2, asp: 2, ls: 2, pct: 2, dur: 1.5, st: 1.5, slow: 1.5, n: 1.5, rad: 1.25, len: 1.25, inv: 1.5, spd: 1.5, mp: 0.6, cd: 0.85 };
-    const at = (arr, r) => { const v = arr[Math.max(0, Math.min(arr.length, r) - 1)]; if (S.prcur) { const k = ARRK.get(arr), f = k && PRS[k]; if (f) return k === 'n' ? Math.ceil(v * f) : v * f; } return v; };
+    // Proficiência: cada magia de área cresce com o uso (skillTree.pf = {id: lançamentos que acertaram inimigo}); níveis e tamanho em skillnodes.js
+    const RADK = new Map(), pfUses = (id) => (typeof player !== 'undefined' && player && player.skillTree && player.skillTree.pf && player.skillTree.pf[id]) | 0;
+    const at = (arr, r) => { const own = RADK.get(arr), v = arr[Math.max(0, Math.min(arr.length, r) - 1)] * (own ? 1 + SN.pfArea(pfUses(own)) / 100 : 1); if (own) return Math.round(S.prcur ? v * PRS.rad : v); if (S.prcur) { const k = ARRK.get(arr), f = k && PRS[k]; if (f) return k === 'n' ? Math.ceil(v * f) : v * f; } return v; };
     const gameOn = () => typeof player !== 'undefined' && player && player.stats && player.equipment && player.stats.skills && typeof currentUser !== 'undefined' && currentUser && $('game-wrapper') && $('game-wrapper').style.display !== 'none';
     const lv = (k) => { const s = player.stats.skills[k]; return s ? Math.max(1, Math.floor(s.level) || 1) : 1; };
     const ex = (o) => o.x + (o.w || 30) / 2, ey = (o) => o.y + (o.h || 30) / 2, er = (o) => Math.max(10, Math.min(o.w || 30, o.h || 30) * 0.5);
@@ -37,7 +40,7 @@
     /* ============================ ESTADO ============================ */
     const S = {
         pl: null, frame: 0, bonus: {}, pass: {}, dmgPct: { combat: 0, ranged: 0, magic: 0 }, skd: { combat: 0, ranged: 0, magic: 0 }, cdr: 0, hpRegen: 0, mpRegen: 0,
-        buffs: [], barrier: null, invuln: 0, dash: null, counter: 0, counterQ: 0, Q: [], tok: 8, win: [], pj: [], zn: [], fx: [], marks: [], status: [], en: { src: null, len: -1, t: 0, list: [] },
+        buffs: [], barrier: null, invuln: 0, dash: null, counter: 0, counterQ: 0, Q: [], tok: 8, win: [], pj: [], zn: [], tag: null, marks: [], status: [], en: { src: null, len: -1, t: 0, list: [] },
         lvSig: '', free: { warrior: 0, archer: 0, mage: 0 }, rg: { hp: 0, mp: 0 }, inSkill: false, lastMsg: 0, extra: null, barSig: '', ui: { open: false, tab: 'warrior', sel: null, confirm: null }, tmp: []
     };
     let installed = false;
@@ -48,7 +51,7 @@
         S.pl = player; const r = SN.clean(player.skillTree, levelsNow(), Date.now()), st = r.tree;
         if (player.skillTree && typeof player.skillTree.ap === 'object') { st.ap = { hp: Math.max(0, +player.skillTree.ap.hp | 0), mp: Math.max(0, +player.skillTree.ap.mp | 0) }; }   // vida/mana já embutidas no maxHp/maxMp salvos
         else st.ap = { hp: 0, mp: 0 };
-        while (st.bar.length < BAR_N) st.bar.push(null); st.bar.length = BAR_N; player.skillTree = st; S.lvSig = ''; S.buffs.length = 0; S.barrier = null; S.invuln = 0; S.dash = null; S.Q.length = 0; S.pj.length = 0; S.zn.length = 0; S.fx.length = 0; S.marks.length = 0; S.status.length = 0; S.tok = 8; S.win.length = 0;
+        while (st.bar.length < BAR_N) st.bar.push(null); st.bar.length = BAR_N; player.skillTree = st; S.lvSig = ''; S.buffs.length = 0; S.barrier = null; S.invuln = 0; S.dash = null; S.Q.length = 0; S.pj.length = 0; S.zn.length = 0; S.marks.length = 0; S.status.length = 0; S.tok = 8; S.win.length = 0;
         { const pr = player.skillTree.pr; if (pr) { const ks = Object.keys(pr), lim = prTotal(); for (let i = lim; i < ks.length; i++) delete pr[ks[i]]; } }   // nunca mais Prestígios que pontos
         recompute(); S.free = freeAll(); S.baselined = true;
     }
@@ -80,7 +83,7 @@
         } else if (!player.skillTree.hint && totalFree() > 0) { player.skillTree.hint = true; say('Você tem pontos de habilidade! Pressione K.', '#ffe27a'); }
     }
     function adopt(raw) {   // estado vindo do servidor (depois de "ajustado")
-        if (!ensure() || !raw) return; const st = player.skillTree, r = SN.clean(raw, levelsNow(), Date.now()); r.tree.ap = st.ap; r.tree.cd = Object.assign({}, r.tree.cd, st.cd); while (r.tree.bar.length < BAR_N) r.tree.bar.push(null); player.skillTree = r.tree; recompute(); S.barSig = ''; S.free = freeAll(); renderAll();
+        if (!ensure() || !raw) return; const st = player.skillTree, r = SN.clean(raw, levelsNow(), Date.now()); r.tree.ap = st.ap; r.tree.cd = Object.assign({}, r.tree.cd, st.cd); for (const k of Object.keys(st.pf || {})) r.tree.pf[k] = Math.max(r.tree.pf[k] | 0, st.pf[k] | 0); while (r.tree.bar.length < BAR_N) r.tree.bar.push(null); player.skillTree = r.tree; recompute(); S.barSig = ''; S.free = freeAll(); renderAll();
     }
 
     /* ============================ DANO E ALVOS ============================ */
@@ -127,9 +130,14 @@
     function stun(o, fr) { o.attackCooldown = Math.max(o.attackCooldown || 0, fr); o._stun = S.frame + fr; if (S.status.indexOf(o) < 0) S.status.push(o); }
     function slow(o, fr, pct) { o._slow = S.frame + fr; o._slowp = pct; if (S.status.indexOf(o) < 0) S.status.push(o); }
 
+    function gainPf(id) {   // 1 ponto de proficiência por lançamento que acerta alguém
+        const st = player.skillTree; if (!st || !ACT[id] || !Array.isArray(ACT[id].rad)) return; const pf = st.pf || (st.pf = {}), a = pf[id] | 0; if (a >= SN.PF_MAX) return; pf[id] = a + 1; const l = SN.pfLevel(a + 1); if (l <= SN.pfLevel(a)) return;
+        say(NODES[id].name + ': proficiência ' + l + '! Área +' + SN.pfArea(a + 1) + '%.', '#ffe27a'); try { addFloatingText(player.x, player.y - 74, 'Proficiência ' + l + '!', '#ffe27a'); if (window.Sfx) Sfx.play('quest'); } catch (e) { }
+    }
+
     /* ---------- fila de golpes: limita relatórios/s e dano/s ao servidor ---------- */
     function hit(t, dmg, skill, mode, delay) {
-        if (!alive(t) || !(dmg > 0)) return; if (S.Q.length > 80) return;
+        if (!alive(t) || !(dmg > 0)) return; if (S.tag && !S.tag.done) { S.tag.done = 1; gainPf(S.tag.id); } if (S.Q.length > 80) return;
         S.Q.push({ t, dmg: capDmg(dmg, mode), sk: skill, mode: mode || '', due: S.frame + (delay || 0) });
     }
     function drain() {
@@ -165,20 +173,21 @@
     function setCd(id, sec) { const st = player.skillTree; if (!st.cd) st.cd = {}; st.cd[id] = Date.now() + Math.round(cdTime(sec) * 1000); try { saveDataLogic(); } catch (e) { } }
 
     /* ============================ EFEITOS VISUAIS (locais) ============================ */
-    const glows = Object.create(null);
-    function glowSprite(col) {
-        if (glows[col]) return glows[col]; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-        q.addColorStop(0, col); q.addColorStop(0.35, col); q.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = 0.9; g.fillStyle = q; g.beginPath(); g.arc(32, 32, 32, 0, TAU); g.fill();
-        // o gradiente acima usa a cor cheia no centro; para não "estourar" o tom, mistura com um núcleo claro
-        const q2 = g.createRadialGradient(32, 32, 0, 32, 32, 14); q2.addColorStop(0, 'rgba(255,255,255,.85)'); q2.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q2; g.globalAlpha = 1; g.beginPath(); g.arc(32, 32, 14, 0, TAU); g.fill();
-        return (glows[col] = c);
-    }
-    function fx(o) { if (S.fx.length > 90) S.fx.shift(); o.t = 0; try { if (S.pl === player) { if (o.k === 'arrow' && S.frame - (S._ra || -99) > 3) { S._ra = S.frame; rfx('arrow', '#d8c090', o.x, o.y0, o.x, o.y1); } else if (o.k === 'cone') rfx('cone', o.col, o.x, o.y, o.x + Math.cos(o.ang) * o.r, o.y + Math.sin(o.ang) * o.r, o.r); else if (o.k === 'beam') rfx('beam', o.col, o.x, o.y, o.x2, o.y2); } } catch (e) { } S.fx.push(o); return o; }
+    // tudo é desenhado em pixel por SpellFx (cenas em spells.js); os nomes curtos abaixo servem ao Guerreiro, ao Arqueiro e aos conjuntos
+    const play = (n, o) => { try { if (window.SpellFx) SpellFx.play(n, o); } catch (e) { console.error('SpellFx', n, e); } };
     const rfx = (k, c, x, y, tx, ty, r) => { try { if (window.RemoteFx) RemoteFx.out(k, c, x, y, tx === undefined ? x : tx, ty === undefined ? y : ty, r); } catch (e) { } };
-    const ring = (x, y, r0, r1, col, life, w, sq) => (rfx('ring', col, x, y, x, y, r1), fx)({ k: 'ring', x, y, r0, r1, col, max: life || 24, w: w || 4, sq: sq == null ? 0.58 : sq });
-    const flash = (x, y, r, col, life) => (rfx('flash', col, x, y, x, y, r), fx)({ k: 'flash', x, y, r, col, max: life || 14 });
-    function bolt(x0, y0, x1, y1, col, life) { const n = 7, pts = []; for (let i = 0; i <= n; i++) { const k = i / n, j = (i === 0 || i === n) ? 0 : (rnd() - 0.5) * 22; pts.push(x0 + (x1 - x0) * k + j, y0 + (y1 - y0) * k + (i === 0 || i === n ? 0 : (rnd() - 0.5) * 8)); } rfx('bolt', col, x0, y0, x1, y1); fx({ k: 'bolt', pts, col, max: life || 12 }); }
-    const slashFx = (x, y, ang, r, col, life) => (rfx('slash', col, x, y, x + Math.cos(ang) * r, y + Math.sin(ang) * r, r), fx)({ k: 'slash', x, y, ang, r, col, max: life || 12 });
+    const FMS = 1000 / 60;
+    function fx(o) {   // cone, feixe e flecha caindo
+        const ms = (o.max || 16) * FMS;
+        if (o.k === 'arrow') { if (S.frame - (S._ra || -99) > 3) { S._ra = S.frame; rfx('arrow', '#d8c090', o.x, o.y0, o.x, o.y1); } play('p_arrow', { x: o.x, y: o.y0, tx: o.x, ty: o.y1, c: o.col }); }
+        else if (o.k === 'cone') { const tx = o.x + Math.cos(o.ang) * o.r, ty = o.y + Math.sin(o.ang) * o.r; rfx('cone', o.col, o.x, o.y, tx, ty, o.r); play('p_cone', { x: o.x, y: o.y, tx, ty, r: o.r, w: o.half, c: o.col }); }
+        else if (o.k === 'beam') { rfx('beam', o.col, o.x, o.y, o.x2, o.y2); play('p_beam', { x: o.x, y: o.y, tx: o.x2, ty: o.y2, c: o.col, ms }); }
+        return o;
+    }
+    const ring = (x, y, r0, r1, col, life) => { rfx('ring', col, x, y, x, y, r1); play('p_ring', { x, y, r: r1, c: col, ms: (life || 24) * FMS * 1.2 }); };
+    const flash = (x, y, r, col, life) => { rfx('flash', col, x, y, x, y, r); play('p_flash', { x, y, r, c: col, ms: (life || 14) * FMS * 1.3 }); };
+    const bolt = (x0, y0, x1, y1, col, life) => { rfx('bolt', col, x0, y0, x1, y1); play('p_bolt', { x: x0, y: y0, tx: x1, ty: y1, c: col, ms: (life || 12) * FMS * 1.5 }); };
+    const slashFx = (x, y, ang, r, col, life) => { const tx = x + Math.cos(ang) * r, ty = y + Math.sin(ang) * r; rfx('slash', col, x, y, tx, ty, r); play('p_slash', { x, y, tx, ty, r, c: col, ms: (life || 12) * FMS * 1.6 }); };
     function sfx(n) { try { if (window.Sfx && Sfx.play) Sfx.play(n); } catch (e) { } }
     const burst = (x, y, col, n, sp) => { try { Art.burst(x, y, col, n, sp); if (S.pl === player && S.frame - (S._rb || -99) > 5) { S._rb = S.frame; rfx('burst', col, x, y, x, y, n); } } catch (e) { } };
     const puff = (x, y, col, n, rad, up) => { try { Art.puff(x, y, col, n, rad, up); } catch (e) { } };
@@ -187,28 +196,12 @@
 
     function drawFx(c) {
         const f = S.frame;
-        if (S.fx.length || S.pj.length || S.zn.length || S.buffs.length || S.barrier || S.marks.length || S.status.length || S.dash || S.extraDraw) {
+        if (S.pj.length || S.zn.length || S.buffs.length || S.barrier || S.marks.length || S.status.length || S.dash || S.extraDraw) {
             c.save();
-            for (let i = 0; i < S.fx.length; i++) {
-                const e = S.fx[i], p = e.t / e.max, a = 1 - p;
-                if (e.k === 'ring') { const r = e.r0 + (e.r1 - e.r0) * (1 - (1 - p) * (1 - p)); c.globalAlpha = a * 0.9; c.strokeStyle = e.col; c.lineWidth = e.w * a + 1; c.beginPath(); c.ellipse(e.x, e.y, r, r * e.sq, 0, 0, TAU); c.stroke(); c.globalAlpha = a * 0.18; c.fillStyle = e.col; c.fill(); }
-                else if (e.k === 'flash') { c.globalCompositeOperation = 'lighter'; c.globalAlpha = a; const r = e.r * (0.6 + p * 0.6); c.drawImage(glowSprite(e.col), e.x - r, e.y - r, r * 2, r * 2); c.globalCompositeOperation = 'source-over'; }
-                else if (e.k === 'bolt') { c.globalCompositeOperation = 'lighter'; c.lineJoin = 'round'; c.lineCap = 'round'; c.globalAlpha = a; c.strokeStyle = e.col; c.lineWidth = 6 * a + 1; c.beginPath(); c.moveTo(e.pts[0], e.pts[1]); for (let k = 2; k < e.pts.length; k += 2) c.lineTo(e.pts[k], e.pts[k + 1]); c.stroke(); c.strokeStyle = '#fff'; c.lineWidth = 2 * a + 0.6; c.stroke(); c.globalCompositeOperation = 'source-over'; }
-                else if (e.k === 'slash') { c.globalAlpha = a; const sw = 1.9; c.lineCap = 'round'; for (let k = 0; k < 3; k++) { c.strokeStyle = k === 0 ? e.col : k === 1 ? '#fff' : 'rgba(255,255,255,.4)'; c.lineWidth = k === 0 ? 9 * a + 2 : k === 1 ? 3 : 1.4; c.beginPath(); c.arc(e.x, e.y, e.r * (0.9 + p * 0.25) - k * 2, e.ang - sw / 2 + p * 0.5, e.ang + sw / 2 - 0.15 + p * 0.5); c.stroke(); } }
-                else if (e.k === 'arrow') { const y = e.y0 + (e.y1 - e.y0) * Math.min(1, p * 1.6); c.globalAlpha = p < 0.62 ? 0.95 : a * 2.4; c.strokeStyle = '#d8c090'; c.lineWidth = 2; c.beginPath(); c.moveTo(e.x, y - 16); c.lineTo(e.x, y); c.stroke(); c.fillStyle = '#e8eef4'; c.beginPath(); c.moveTo(e.x, y + 4); c.lineTo(e.x - 3, y - 3); c.lineTo(e.x + 3, y - 3); c.fill(); }
-                else if (e.k === 'beam') { c.globalCompositeOperation = 'lighter'; c.globalAlpha = a * 0.85; c.strokeStyle = e.col; c.lineWidth = e.w * a + 1; c.lineCap = 'round'; c.beginPath(); c.moveTo(e.x, e.y); c.lineTo(e.x2, e.y2); c.stroke(); c.strokeStyle = '#fff'; c.lineWidth = Math.max(1, e.w * a * 0.35); c.stroke(); c.globalCompositeOperation = 'source-over'; }
-                else if (e.k === 'cone') { c.globalAlpha = a * 0.55; c.fillStyle = e.col; c.beginPath(); c.moveTo(e.x, e.y); c.arc(e.x, e.y, e.r * (0.55 + p * 0.45), e.ang - e.half, e.ang + e.half); c.closePath(); c.fill(); }
-                e.t++;
-            }
-            for (let i = S.fx.length - 1; i >= 0; i--) if (S.fx[i].t >= S.fx[i].max) S.fx.splice(i, 1);
-            c.globalAlpha = 1;
             // projéteis
             for (let i = 0; i < S.pj.length; i++) {
-                const p = S.pj[i]; const n = p.tn; c.globalCompositeOperation = 'lighter';
-                for (let k = 0; k < n; k++) { const q = p.tr[((p.th - 1 - k) % 12 + 12) % 12]; if (!q) continue; const a = (1 - k / n) * 0.5, r = p.r * (1 - k / (n + 2)); c.globalAlpha = a; c.drawImage(glowSprite(p.col), q[0] - r * 1.6, q[1] - r * 1.6, r * 3.2, r * 3.2); }
-                c.globalAlpha = 1; const gr = p.r * 2.6; c.drawImage(glowSprite(p.col), p.x - gr, p.y - gr, gr * 2, gr * 2); c.globalCompositeOperation = 'source-over';
-                if (p.kind === 'arrow') { const a = Math.atan2(p.vy, p.vx); c.save(); c.translate(p.x, p.y); c.rotate(a); c.strokeStyle = p.col2 || '#d8c090'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(-14, 0); c.lineTo(5, 0); c.stroke(); c.fillStyle = '#eef3f8'; c.beginPath(); c.moveTo(11, 0); c.lineTo(3, -3.4); c.lineTo(3, 3.4); c.fill(); c.fillStyle = p.col; c.beginPath(); c.moveTo(-14, 0); c.lineTo(-18, -3); c.lineTo(-11, -1); c.lineTo(-11, 1); c.lineTo(-18, 3); c.fill(); c.restore(); }
-                else { c.fillStyle = '#fff'; c.beginPath(); c.arc(p.x, p.y, p.r * 0.5, 0, TAU); c.fill(); }
+                const p = S.pj[i], a = Math.atan2(p.vy, p.vx); if (p.kind === 'arrow') { SpellCast.arrow(c, p.x, p.y, a, p.col, 1); continue; }
+                const el = p.el || (p.el = SpellArt.elOf(p.col)); SpellArt.glow(c, el, p.x, p.y, p.r * 4.4, 0.55); SpellArt.proj(c, el, p.x, p.y, a, performance.now() / 1000, p.r / 5);
             }
             // marcas e status nos monstros
             for (let i = 0; i < S.marks.length; i++) { const o = S.marks[i]; if (!alive(o) || !(o._mk > f)) continue; const x = ex(o), y = o.y - 14 + Math.sin(f / 7) * 2, a = Math.min(1, (o._mk - f) / 30); c.globalAlpha = a; c.strokeStyle = '#ff4a4a'; c.lineWidth = 2.4; c.beginPath(); c.arc(x, y, 9, 0, TAU); c.stroke(); c.beginPath(); c.moveTo(x - 13, y); c.lineTo(x - 5, y); c.moveTo(x + 5, y); c.lineTo(x + 13, y); c.moveTo(x, y - 13); c.lineTo(x, y - 5); c.moveTo(x, y + 5); c.lineTo(x, y + 13); c.stroke(); c.fillStyle = '#ffe27a'; c.beginPath(); c.arc(x, y, 2.2, 0, TAU); c.fill(); }
@@ -216,8 +209,8 @@
             c.globalAlpha = 1;
             // jogador: barreira, buffs, esquiva
             const px = pcx(), py = pcy();
-            if (S.barrier) { const b = S.barrier, k = Math.max(0, b.hp / b.max), left = Math.min(1, (b.until - f) / 40), a = (0.35 + 0.25 * Math.sin(f / 6)) * left * (0.5 + k * 0.5); c.globalAlpha = a; c.fillStyle = b.col; c.beginPath(); c.ellipse(px, py - 18, 26, 34, 0, 0, TAU); c.fill(); c.globalAlpha = Math.min(1, a * 2.2); c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.ellipse(px, py - 18, 26, 34, 0, 0, TAU); c.stroke(); c.lineWidth = 1; c.beginPath(); c.ellipse(px, py - 18, 26, 12, 0, 0, TAU); c.stroke(); c.beginPath(); c.ellipse(px, py - 18, 12, 34, 0, 0, TAU); c.stroke(); }
-            for (const b of S.buffs) { if (!(b.until > f)) continue; if (b.id === 'grito' || b.id === 'furor' || b.id === 'fury') { const a = 0.35 + 0.2 * Math.sin(f / 5); c.globalCompositeOperation = 'lighter'; c.globalAlpha = a; c.drawImage(glowSprite(b.col), px - 30, py - 30, 60, 40); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 0.7; c.strokeStyle = b.col; c.lineWidth = 2; c.beginPath(); c.ellipse(px, py + 2, 18 + Math.sin(f / 8) * 2, 7, 0, 0, TAU); c.stroke(); } }
+            if (S.barrier) { const b = S.barrier, k = Math.max(0, b.hp / b.max), left = Math.min(1, (b.until - f) / 40); SpellArt.dome(c, SpellArt.elOf(b.col), px, py - 18, 60, 78, performance.now() / 1000, left * (0.45 + k * 0.45)); }
+            for (const b of S.buffs) { if (!(b.until > f)) continue; if (b.id === 'grito' || b.id === 'furor' || b.id === 'fury') { const a = 0.35 + 0.2 * Math.sin(f / 5); c.globalCompositeOperation = 'lighter'; c.globalAlpha = a; SpellArt.glow(c, SpellArt.elOf(b.col), px, py - 10, 32, a); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 0.7; c.strokeStyle = b.col; c.lineWidth = 2; c.beginPath(); c.ellipse(px, py + 2, 18 + Math.sin(f / 8) * 2, 7, 0, 0, TAU); c.stroke(); } }
             if (S.invuln > f) { c.globalAlpha = 0.55 + 0.25 * Math.sin(f / 3); c.strokeStyle = '#d8b8ff'; c.lineWidth = 2.4; c.beginPath(); c.ellipse(px, py - 16, 20, 30, 0, 0, TAU); c.stroke(); c.globalAlpha = 0.14; c.fillStyle = '#c8a0ff'; c.fill(); }
             if (S.extraDraw) { try { S.extraDraw(c, f); } catch (e) { } }
             c.restore();
@@ -227,9 +220,9 @@
     /* ---------- projéteis (reaproveitam o vetor; nada é alocado por quadro) ---------- */
     function shoot(o) {   // kind: 'orb'|'arrow'; tgt: homing; vx,vy: reto; pierce: quantos inimigos atravessa; onHit(p, t)
         if (S.pj.length >= 28) S.pj.shift();
-        const p = Object.assign({ x: player.x, y: player.y - 14, vx: 0, vy: 0, sp: 8, tgt: null, kind: 'orb', r: 6, col: '#ffb04a', life: 70, pierce: 1, hits: [], dmg: 0, sk: 'combat', mode: '', tr: [], th: 0, tn: 0, walls: true, dist: 0 }, o);
+        const p = Object.assign({ x: player.x, y: player.y - 14, vx: 0, vy: 0, sp: 8, tgt: null, kind: 'orb', r: 6, col: '#ffb04a', life: 70, pierce: 1, hits: [], dmg: 0, sk: 'combat', mode: '', walls: true, dist: 0 }, o);
         try { const tx = p.tgt ? ex(p.tgt) : p.x + (p.vx || 1) / (Math.hypot(p.vx, p.vy) || 1) * 320, ty = p.tgt ? ey(p.tgt) : p.y + (p.vy || 0) / (Math.hypot(p.vx, p.vy) || 1) * 320; rfx(p.kind === 'arrow' ? 'ranged' : 'magic', p.col, p.x, p.y, tx, ty); } catch (e) { }
-        S.pj.push(p); return p;
+        p.tag = S.tag; S.pj.push(p); return p;
     }
     function stepPj() {
         const cur = (gameMaps[currentMap] || {}).entities || [], en = enemies();
@@ -238,12 +231,12 @@
             if (p.tgt && alive(p.tgt)) { const dx = ex(p.tgt) - p.x, dy = ey(p.tgt) - p.y, d = Math.hypot(dx, dy) || 1; p.vx = dx / d * p.sp; p.vy = dy / d * p.sp; }
             else if (p.tgt) { p.tgt = null; if (!p.vx && !p.vy) { dead = true; } }
             const ox = p.x, oy = p.y; p.x += p.vx; p.y += p.vy; p.dist += Math.hypot(p.vx, p.vy);
-            if (S.frame % 2 === 0) { p.tr[p.th % 12] = p.tr[p.th % 12] || [0, 0]; p.tr[p.th % 12][0] = p.x; p.tr[p.th % 12][1] = p.y; p.th++; p.tn = Math.min(p.tn + 1, p.kind === 'arrow' ? 3 : 7); }
+            if (p.kind !== 'arrow' && window.SpellCast) SpellCast.trail(SpellArt.elOf(p.col), p.x, p.y, p.r);
             if (!dead && p.walls && window.LOS && !LOS.clear(ox, oy, p.x, p.y, cur)) { burst(p.x, p.y, p.col, 7, 0.9); if (p.onWall) p.onWall(p); if (!S.wallMsg || performance.now() - S.wallMsg > 1500) { S.wallMsg = performance.now(); say('A habilidade bateu na parede.', '#e67e22'); } dead = true; }
             if (!dead) {
                 for (let k = 0; k < en.length; k++) {
                     const t = en[k]; if (!alive(t) || p.hits.indexOf(t) >= 0) continue; if (p.tgt && t !== p.tgt) continue;
-                    if (Math.hypot(ex(t) - p.x, ey(t) - p.y) < er(t) * 0.7 + p.r + 4) { p.hits.push(t); if (p.onHit) p.onHit(p, t); if (--p.pierce <= 0) { dead = true; break; } }
+                    if (Math.hypot(ex(t) - p.x, ey(t) - p.y) < er(t) * 0.7 + p.r + 4) { p.hits.push(t); if (p.onHit) { const _t = S.tag; S.tag = p.tag; try { p.onHit(p, t); } finally { S.tag = _t; } } if (--p.pierce <= 0) { dead = true; break; } }
                 }
             }
             if (!dead && (p.life-- <= 0 || p.dist > (p.maxDist || 99999))) dead = true;
@@ -252,9 +245,9 @@
     }
 
     /* ---------- zonas com efeito repetido (chuva de flechas, tempestade...) ---------- */
-    function zone(o) { o.pr = S.prcur; if (S.zn.length >= 6) S.zn.shift(); o.next = S.frame + (o.first || 0); S.zn.push(o); return o; }
-    function stepZones() { for (let i = S.zn.length - 1; i >= 0; i--) { const z = S.zn[i]; if (S.frame >= z.next) { z.next += z.every; const _p = S.prcur; S.prcur = z.pr; try { z.fn(z); } finally { S.prcur = _p; } if (--z.left <= 0) S.zn.splice(i, 1); } } }
-
+    // o.ms: 'every' e 'first' em milissegundos (acompanha a cena mesmo com o jogo lento); sem ele, em quadros
+    function zone(o) { o.pr = S.prcur; o.tag = S.tag; if (S.zn.length >= 6) S.zn.shift(); o.next = (o.ms ? performance.now() : S.frame) + (o.first || 0); S.zn.push(o); return o; }
+    function stepZones() { for (let i = S.zn.length - 1; i >= 0; i--) { const z = S.zn[i]; if ((z.ms ? performance.now() : S.frame) >= z.next) { z.next += z.every; const _p = S.prcur, _t = S.tag; S.prcur = z.pr; S.tag = z.tag; try { z.fn(z); } finally { S.prcur = _p; S.tag = _t; } if (--z.left <= 0) S.zn.splice(i, 1); } } }
     /* ---------- investida / esquiva ---------- */
     const SKIPC = { ground_item: 1, fishing_spot: 1, farm_plot: 1, portal: 1, fire: 1, paint: 1, enemy: 1, npc: 1 };
     function blockedAt(x, y, cur) {
@@ -286,7 +279,7 @@
         return true;
     }
     const ACT = {};
-    const def = (id, o) => { ACT[id] = Object.assign({ id, ic: NODES[id].ic, cost: null }, o); for (const k of Object.keys(PRS)) if (Array.isArray(ACT[id][k])) ARRK.set(ACT[id][k], k); };
+    const def = (id, o) => { ACT[id] = Object.assign({ id, ic: NODES[id].ic, cost: null }, o); for (const k of Object.keys(PRS)) if (Array.isArray(ACT[id][k])) ARRK.set(ACT[id][k], k); if (Array.isArray(ACT[id].rad)) RADK.set(ACT[id].rad, id); };
     const dirToward = (o) => { const dx = ex(o) - player.x, dy = ey(o) - (player.y - 8), d = Math.hypot(dx, dy) || 1; return [dx / d, dy / d]; };
     const facingVec = () => { const fx = player.facing || { x: 0, y: 1 }; const d = Math.hypot(fx.x, fx.y) || 1; return [fx.x / d, fx.y / d]; };
 
@@ -332,8 +325,8 @@
         info: (r) => ['Raio: ' + at(ACT.w_terremoto.rad, r) + ' px · até 8 inimigos', 'Atordoa por ' + fnum(at(ACT.w_terremoto.st, r) / FR) + ' s'],
         run(r) {
             const R = at(ACT.w_terremoto.rad, r), l = aoe(player.x, player.y, R, 8, true); if (!l.length) return 'Nenhum inimigo ao alcance do Terremoto.'; const m = at(ACT.w_terremoto.mult, r), s = at(ACT.w_terremoto.st, r);
-            for (let i = 0; i < l.length; i++) { hit(l[i], sdmg('combat', m), 'combat', '', 6 + i); stun(l[i], s); burst(ex(l[i]), l[i].y + (l[i].h || 30), '#c89a5a', 8, 1.6); }
-            ring(player.x, player.y + 4, 10, R, '#c89a5a', 26, 8); ring(player.x, player.y + 4, 4, R * 0.7, '#ffe0a0', 20, 4); flash(player.x, player.y, 70, '#ffb04a', 16); burst(player.x, player.y, '#8d6a3a', 22, 2.2); callout('TERREMOTO!', '#e0b070'); sfx('thunder'); return true;
+            for (let i = 0; i < l.length; i++) { hit(l[i], sdmg('combat', m), 'combat', '', 6 + i); stun(l[i], s); }
+            play('quake', { x: player.x, y: player.y, r: R, c: '#c89a5a', net: true }); callout('TERREMOTO!', '#e0b070'); sfx('thunder'); return true;
         } });
 
     /* ----- Arqueiro ----- */
@@ -391,53 +384,96 @@
     /* ----- Mago ----- */
     const magicRange = 280;
     function splashAt(x, y, r, skip, mult, skill) { const l = aoe(x, y, r, 5, false); for (let i = 0; i < l.length; i++) if (l[i] !== skip) hit(l[i], mult, skill, '', 3 + i); }
-    def('m_fogo', { sk: 'magic', need: 'staff', col: '#ff7a3a', cd: [5, 4.5, 4], mult: [2.6, 3.1, 3.6], mp: [12, 12, 14], range: magicRange,
-        info: () => ['Alcance: ' + magicRange + ' px', 'Explode: 50% do dano nos vizinhos (raio 55)'],
+    const cast2 = (t, col) => play('cast', { x: player.x, y: player.y, tx: ex(t), ty: ey(t), c: col, net: true });
+    def('m_fogo', { sk: 'magic', need: 'staff', col: '#ff7a3a', cd: [5, 4.5, 4], mult: [2.6, 3.1, 3.6], mp: [12, 12, 14], rad: [55, 60, 65], range: magicRange,
+        info: (r) => ['Alcance: ' + magicRange + ' px', 'Explode: 50% do dano nos vizinhos (raio ' + at(ACT.m_fogo.rad, r) + ')'],
         run(r) {
             const t = pickTarget(magicRange, true); if (!t) return S.blocked ? 'Sem linha de visão: contorne a parede.' : 'Nenhum alvo ao alcance.';
-            face(ex(t), ey(t)); const dm = sdmg('magic', at(ACT.m_fogo.mult, r));
+            face(ex(t), ey(t)); const dm = sdmg('magic', at(ACT.m_fogo.mult, r)), R = at(ACT.m_fogo.rad, r);
             const p = shoot({ kind: 'orb', col: '#ff7a3a', r: 8, sp: 7.5, tgt: t, dmg: dm, sk: 'magic', maxDist: 600, life: 100 });
-            p.onHit = (pp, tt) => { hit(tt, pp.dmg, 'magic', '', 0); splashAt(ex(tt), ey(tt), 55, tt, pp.dmg * 0.5, 'magic'); ring(ex(tt), tt.y + (tt.h || 30), 6, 58, '#ff9a3a', 18, 5); flash(ex(tt), ey(tt), 56, '#ff7a3a', 16); burst(ex(tt), ey(tt), '#ffb04a', 16, 2.2); burst(ex(tt), ey(tt), '#ff5a2a', 10, 1.4); };
-            flash(player.x, player.y - 14, 26, '#ff9a4a', 8); callout('Bola de Fogo!', '#ff9a4a'); sfx('fire'); return true;
+            p.onHit = (pp, tt) => { hit(tt, pp.dmg, 'magic', '', 0); splashAt(ex(tt), ey(tt), R, tt, pp.dmg * 0.5, 'magic'); play('fireball', { x: ex(tt), y: ey(tt), r: R, c: '#ff7a3a', net: true }); };
+            cast2(t, '#ff7a3a'); callout('Bola de Fogo!', '#ff9a4a'); sfx('fire'); return true;
         } });
-    def('m_gelo', { sk: 'magic', need: 'staff', col: '#8fd8ff', cd: [6, 5.5, 5], mult: [1.8, 2.1, 2.4], mp: [10, 10, 12], slow: [4, 5, 6], range: magicRange,
-        info: (r) => ['Alcance: ' + magicRange + ' px', 'Lentidão de 50% por ' + at(ACT.m_gelo.slow, r) + ' s'],
+    def('m_gelo', { sk: 'magic', need: 'staff', col: '#8fd8ff', cd: [6, 5.5, 5], mult: [1.8, 2.1, 2.4], mp: [10, 10, 12], slow: [4, 5, 6], rad: [44, 50, 56], range: magicRange,
+        info: (r) => ['Alcance: ' + magicRange + ' px', 'Lentidão de 50% por ' + at(ACT.m_gelo.slow, r) + ' s (também nos vizinhos, raio ' + at(ACT.m_gelo.rad, r) + ')'],
         run(r) {
             const t = pickTarget(magicRange, true); if (!t) return S.blocked ? 'Sem linha de visão: contorne a parede.' : 'Nenhum alvo ao alcance.';
-            face(ex(t), ey(t)); const dm = sdmg('magic', at(ACT.m_gelo.mult, r)), sl = at(ACT.m_gelo.slow, r);
+            face(ex(t), ey(t)); const dm = sdmg('magic', at(ACT.m_gelo.mult, r)), sl = at(ACT.m_gelo.slow, r), R = at(ACT.m_gelo.rad, r);
             const p = shoot({ kind: 'orb', col: '#8fd8ff', r: 6, sp: 10, tgt: t, dmg: dm, sk: 'magic', maxDist: 600, life: 80 });
-            p.onHit = (pp, tt) => { hit(tt, pp.dmg, 'magic', '', 0); slow(tt, sl * FR, 0.5); ring(ex(tt), tt.y + (tt.h || 30), 6, 44, '#bff0ff', 20, 4); flash(ex(tt), ey(tt), 46, '#8fd8ff', 14); burst(ex(tt), ey(tt), '#dff6ff', 14, 2); };
-            flash(player.x, player.y - 14, 24, '#8fd8ff', 8); callout('Raio de Gelo!', '#8fd8ff'); sfx('enchant'); return true;
+            p.onHit = (pp, tt) => { hit(tt, pp.dmg, 'magic', '', 0); slow(tt, sl * FR, 0.5); const l = aoe(ex(tt), ey(tt), R, 5, false); for (let i = 0; i < l.length; i++) slow(l[i], sl * FR, 0.5); play('icehit', { x: ex(tt), y: ey(tt), r: R, c: '#8fd8ff', net: true }); };
+            cast2(t, '#8fd8ff'); callout('Raio de Gelo!', '#8fd8ff'); sfx('enchant'); return true;
         } });
     def('m_cura', { sk: 'magic', need: 'staff', col: '#6fe08a', cd: [10, 9, 8], pct: [20, 30, 45], mp: [16, 18, 24],
         info: (r) => ['Cura ' + at(ACT.m_cura.pct, r) + '% da vida máxima (+ dano mágico x8)', r >= 3 ? 'Cura Maior' : 'Cura Menor (no rank 3 vira Cura Maior)'],
         run(r) {
             if (player.stats.hp >= player.stats.maxHp) return 'Sua vida já está cheia.';
             heal(player.stats.maxHp * at(ACT.m_cura.pct, r) / 100 + (window.Stats ? Stats.spellDmg() * 8 : 0), '#6fe08a');
-            ring(player.x, player.y + 4, 6, 56, '#6fe08a', 24, 5); flash(player.x, player.y - 16, 54, '#6fe08a', 20); for (let i = 0; i < 10; i++) puff(player.x + (rnd() - 0.5) * 30, player.y - 6 - rnd() * 10, 'rgba(120,255,160,', 1, 4, 0.7);
+            play('heal', { x: player.x, y: player.y, c: '#6fe08a', net: true });
             callout(r >= 3 ? 'Cura Maior!' : 'Cura Menor!', '#6fe08a'); sfx('accept'); return true;
         } });
     def('m_nova', { sk: 'magic', need: 'staff', col: '#b080ff', cd: [14, 12, 11], mult: [2, 2.4, 2.8], mp: [25, 28, 30], rad: [125, 140, 155], st: 45,
         info: (r) => ['Raio: ' + at(ACT.m_nova.rad, r) + ' px · até 8 inimigos', 'Atordoa por ' + fnum(ACT.m_nova.st / FR) + ' s'],
         run(r) {
             const R = at(ACT.m_nova.rad, r), l = aoe(player.x, player.y, R, 8, true); if (!l.length) return 'Nenhum inimigo ao alcance da Nova.'; const m = at(ACT.m_nova.mult, r);
-            for (let i = 0; i < l.length; i++) { hit(l[i], sdmg('magic', m), 'magic', '', 4 + i); stun(l[i], ACT.m_nova.st); burst(ex(l[i]), ey(l[i]), '#d8b8ff', 8, 1.6); }
-            ring(player.x, player.y + 4, 8, R, '#b080ff', 26, 8); ring(player.x, player.y + 4, 4, R * 0.6, '#f0e0ff', 20, 4); flash(player.x, player.y - 12, 80, '#a070ff', 18); burst(player.x, player.y - 10, '#c8a0ff', 22, 2.2); callout('Nova Arcana!', '#c8a0ff'); sfx('enchant'); return true;
+            for (let i = 0; i < l.length; i++) { hit(l[i], sdmg('magic', m), 'magic', '', 4 + i); stun(l[i], ACT.m_nova.st); }
+            play('nova', { x: player.x, y: player.y, r: R, c: '#b080ff', net: true }); callout('Nova Arcana!', '#c8a0ff'); sfx('enchant'); return true;
         } });
     def('m_escudo', { sk: 'magic', need: 'staff', col: '#7fb8ff', cd: [22, 20, 18], pct: [25, 35, 45], mp: [20, 22, 25], dur: 12,
         info: (r) => ['Barreira de ' + at(ACT.m_escudo.pct, r) + '% da vida máxima (+ dano mágico x12)', 'Dura até ' + ACT.m_escudo.dur + ' s'],
-        run(r) { setBarrier(player.stats.maxHp * at(ACT.m_escudo.pct, r) / 100 + (window.Stats ? Stats.spellDmg() * 12 : 0) + 60, ACT.m_escudo.dur, '#7fb8ff'); ring(player.x, player.y + 4, 8, 58, '#9ad0ff', 22, 5); flash(player.x, player.y - 16, 56, '#7fb8ff', 18); callout('Escudo Arcano!', '#9ad0ff'); sfx('enchant'); return true; } });
+        run(r) { setBarrier(player.stats.maxHp * at(ACT.m_escudo.pct, r) / 100 + (window.Stats ? Stats.spellDmg() * 12 : 0) + 60, ACT.m_escudo.dur, '#7fb8ff'); play('shieldup', { x: player.x, y: player.y, c: '#7fb8ff', net: true }); callout('Escudo Arcano!', '#9ad0ff'); sfx('enchant'); return true; } });
     def('m_tempest', { sk: 'magic', need: 'staff', col: '#ffe86a', cd: [36, 32, 28], mult: [1.4, 1.6, 1.8], mp: [45, 50, 55], rad: [115, 130, 145], n: [8, 10, 12], range: 300,
         info: (r) => ['Raio: ' + at(ACT.m_tempest.rad, r) + ' px · ' + at(ACT.m_tempest.n, r) + ' raios', 'Cada raio atinge um inimigo da área'],
         run(r) {
             const t = pickTarget(ACT.m_tempest.range, true); if (!t) return S.blocked ? 'Sem linha de visão: contorne a parede.' : 'Nenhum alvo ao alcance.';
             face(ex(t), ey(t)); const cx = ex(t), cy = t.y + (t.h || 30) * 0.8, R = at(ACT.m_tempest.rad, r), m = at(ACT.m_tempest.mult, r); let k = 0;
-            ring(cx, cy, 12, R, '#ffe86a', 36, 4, 0.55); flash(cx, cy - 80, 70, '#6a7a98', 40); callout('Tempestade!', '#ffe86a'); sfx('thunder');
-            zone({ every: 22, left: at(ACT.m_tempest.n, r), first: 10, fn: () => {
-                const l = aoe(cx, cy, R, 8, false); if (!l.length) return; const o = l[(k++) % l.length]; bolt(ex(o) + (rnd() - 0.5) * 30, o.y - 150, ex(o), ey(o), '#ffe86a', 12); flash(ex(o), ey(o), 52, '#ffe86a', 12); burst(ex(o), ey(o), '#fff3a0', 10, 1.8);
-                hit(o, sdmg('magic', m), 'magic', '', 2); if (k % 3 === 0) sfx('thunder');
+            const n = at(ACT.m_tempest.n, r), T = 365; play('stormcloud', { x: cx, y: cy, tx: cx + (n * T + 500) / 20, ty: cy, r: R, c: '#ffe86a', net: true }); callout('Tempestade!', '#ffe86a'); sfx('thunder');
+            zone({ ms: 1, every: T, left: n, first: 300, fn: () => {
+                const l = aoe(cx, cy, R, 8, false), o = l.length ? l[(k++) % l.length] : null, a = rnd() * TAU, q = Math.sqrt(rnd()) * R, x = o ? ex(o) : cx + Math.cos(a) * q, y = o ? ey(o) : cy + Math.sin(a) * q * 0.6;
+                play('thunder', { x: cx, y: cy, tx: x, ty: y, r: 40, c: '#ffe86a', net: true }); if (o) hit(o, sdmg('magic', m), 'magic', '', 2); if (k % 3 === 0) sfx('thunder');
             } });
             return true;
+        } });
+
+    /* ----- Mago: magias supremas. Quebram o terreno (spellterrain.js), por isso só funcionam fora das cidades, das casas e do castelo ----- */
+    const CAST = () => window.SpellCast, wild = () => (window.SpellTerrain ? SpellTerrain.whyNot() : '');
+    const BREAKS = 'Quebra o terreno: só fora de cidades, casas e do castelo';
+    function aim(range, free) {   // alvo mais perto ou, sem alvo, um ponto à frente (dá para mirar no cenário)
+        const t = pickTarget(range, true); if (t) { face(ex(t), ey(t)); return { x: ex(t), y: t.y + (t.h || 30) * 0.8 }; }
+        const v = facingVec(), m = gameMaps[currentMap] || {}; return { x: Math.max(40, Math.min((m.width || 800) - 40, player.x + v[0] * free)), y: Math.max(40, Math.min((m.height || 600) - 40, player.y + v[1] * free)) };
+    }
+    const smite = (x, y, R, mult, st, sl) => { const l = aoe(x, y, R, 8, false); for (let i = 0; i < l.length; i++) { hit(l[i], sdmg('magic', mult), 'magic', '', i); if (st) stun(l[i], st); if (sl) slow(l[i], sl * FR, 0.6); } };
+    def('m_fissura', { sk: 'magic', need: 'staff', col: '#c89a5a', cd: [26, 24, 22], mult: [2.4, 2.8, 3.2], mp: [40, 45, 50], rad: [240, 260, 280], st: [50, 60, 70],
+        info: (r) => ['Fileira de rochas de ' + at(ACT.m_fissura.rad, r) + ' px · até 8 inimigos', 'Atordoa por ' + fnum(at(ACT.m_fissura.st, r) / FR) + ' s', BREAKS],
+        run(r) {
+            const no = wild(); if (no) return no; const L = at(ACT.m_fissura.rad, r), p = aim(L, L), dx = p.x - player.x, dy = p.y - player.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d, x0 = player.x, y0 = player.y, m = at(ACT.m_fissura.mult, r), st = at(ACT.m_fissura.st, r), done = new Set(), N = CAST().FIS_N; let i = 0;
+            play('fissure', { x: x0, y: y0, tx: x0 + ux * L, ty: y0 + uy * L, r: L, c: '#c89a5a', net: true }); callout('Fúria da Terra!', '#e0b070');
+            zone({ ms: 1, every: CAST().FIS_STEP, left: N, first: 20, fn: () => { const q = 34 + (L - 34) * (i++) / (N - 1), l = aoe(x0 + ux * q, y0 + uy * q, L * 0.17, 8, false).slice(); for (const o of l) { if (done.has(o) || done.size >= 8) continue; done.add(o); hit(o, sdmg('magic', m), 'magic', '', 1); stun(o, st); } } });
+            return true;
+        } });
+    def('m_tornado', { sk: 'magic', need: 'staff', col: '#a8f0d8', cd: [34, 31, 28], mult: [0.55, 0.65, 0.75], mp: [50, 55, 60], rad: [62, 70, 78], range: 280,
+        info: (r) => ['Raio: ' + at(ACT.m_tornado.rad, r) + ' px · anda até o alvo e gira por ' + fnum(CAST().TOR_MS / 1000) + ' s', 'Fere 9 vezes e prende quem for pego', BREAKS],
+        run(r) {
+            const no = wild(); if (no) return no; const p = aim(ACT.m_tornado.range, 240), R = at(ACT.m_tornado.rad, r), m = at(ACT.m_tornado.mult, r), x0 = player.x, y0 = player.y, dx = p.x - x0, dy = p.y - y0; let i = 0;
+            play('tornado', { x: x0, y: y0, tx: p.x, ty: p.y, r: R, c: '#a8f0d8', net: true }); callout('Tornado!', '#a8f0d8');
+            zone({ ms: 1, every: CAST().TOR_MS / 9, left: 9, first: 200, fn: () => { const k = 0.12 + (i++ + 0.5) / 9 * 0.98; smite(x0 + dx * k, y0 + dy * k, R * 1.15, m, 22, 1); } }); return true;
+        } });
+    def('m_meteoro', { sk: 'magic', need: 'staff', col: '#ff6a2a', cd: [48, 44, 40], mult: [3.2, 3.8, 4.4], mp: [70, 75, 80], rad: [110, 125, 140], st: 50, range: 320,
+        info: (r) => ['Raio: ' + at(ACT.m_meteoro.rad, r) + ' px · até 8 inimigos', 'Cai depois de 1 s, atordoa e deixa o chão em chamas por 3 s', BREAKS],
+        run(r) {
+            const no = wild(); if (no) return no; const p = aim(ACT.m_meteoro.range, 220), R = at(ACT.m_meteoro.rad, r), m = at(ACT.m_meteoro.mult, r); play('meteor', { x: player.x, y: player.y, tx: p.x, ty: p.y, r: R, c: '#ff6a2a', net: true }); callout('METEORO!', '#ff9a4a');
+            zone({ ms: 1, every: 1000, left: 4, first: CAST().METEOR_MS, n: 0, fn: (z) => { if (z.n++ === 0) smite(p.x, p.y, R, m, ACT.m_meteoro.st); else smite(p.x, p.y, R * 0.8, m * 0.12); } }); return true;
+        } });
+    def('m_glacial', { sk: 'magic', need: 'staff', col: '#8fd8ff', cd: [44, 41, 38], mult: [2.4, 2.8, 3.2], mp: [60, 65, 70], rad: [125, 140, 155], st: 60, range: 300,
+        info: (r) => ['Raio: ' + at(ACT.m_glacial.rad, r) + ' px · nevasca por ' + fnum(CAST().ICE_MS / 1000) + ' s e cristais gigantes no fim', 'Lentidão de 60% na área; os cristais atordoam', BREAKS],
+        run(r) {
+            const no = wild(); if (no) return no; const p = aim(ACT.m_glacial.range, 210), R = at(ACT.m_glacial.rad, r), m = at(ACT.m_glacial.mult, r); play('glacial', { x: player.x, y: player.y, tx: p.x, ty: p.y, r: R, c: '#8fd8ff', net: true }); callout('ERA GLACIAL!', '#bff0ff');
+            zone({ ms: 1, every: CAST().ICE_MS / 5, left: 6, first: 0, n: 0, fn: (z) => { if (z.n++ === 5) smite(p.x, p.y, R, m, ACT.m_glacial.st, 3); else smite(p.x, p.y, R, m * 0.14, 0, 2); } }); return true;
+        } });
+    def('m_colapso', { sk: 'magic', need: 'staff', col: '#9a5aff', cd: [60, 55, 50], mult: [3.6, 4.2, 4.8], mp: [80, 90, 100], rad: [120, 135, 150], range: 300,
+        info: (r) => ['Raio: ' + at(ACT.m_colapso.rad, r) + ' px · até 8 inimigos', 'Prende todos por ' + fnum(CAST().HOLE_MS / 1000) + ' s e então implode', BREAKS],
+        run(r) {
+            const no = wild(); if (no) return no; const p = aim(ACT.m_colapso.range, 210), R = at(ACT.m_colapso.rad, r), m = at(ACT.m_colapso.mult, r); play('collapse', { x: player.x, y: player.y, tx: p.x, ty: p.y, r: R, c: '#9a5aff', net: true }); callout('COLAPSO ARCANO!', '#d0a8ff');
+            zone({ ms: 1, every: CAST().HOLE_MS / 4, left: 5, first: 0, n: 0, fn: (z) => { if (z.n++ === 4) smite(p.x, p.y, R, m, 50); else smite(p.x, p.y, R, m * 0.08, 40); } }); return true;
         } });
 
     /* ============================ LANÇAR ============================ */
@@ -475,7 +511,7 @@
         S.prcur = prOn(id) ? 1 : 0;
         try {
             const why = reason(a, r); if (why) { say1(why); return false; }
-            const out = a.run(r); if (out !== true) { say1(out); return false; }
+            S.tag = { id, done: 0 }; let out; try { out = a.run(r); } finally { S.tag = null; } if (out !== true) { say1(out); return false; }
             const c = costOf(a, r, true); if (c.mp) mana(-Math.max(1, Math.round(c.mp))); if (c.ammo) spendAmmo(c.ammo);
             setCd(id, at(a.cd, r)); player.actionAnim = 15; try { player.attackCooldown = Math.max(player.attackCooldown || 0, 12); } catch (e) { } S.barSig = ''; if (S.prcur) { try { ring(player.x, player.y + 4, 8, 46, '#ffd24a', 16, 3); burst(player.x, player.y - 16, '#ffe27a', 8, 1.4); } catch (e) { } } return true;
         } finally { S.prcur = 0; }
@@ -604,7 +640,7 @@
         if (typeof W.resyncFromServer === 'function') { const o = W.resyncFromServer; W.resyncFromServer = async function () { const r = await o.apply(this, arguments); try { const me = await api('/me'); if (me && me.playerData && me.playerData.skillTree) adopt(me.playerData.skillTree); } catch (e) { } return r; }; }
     }
     function clearAll(death) {   // morte: some tudo (buffs, barreira, esquiva, efeitos); a recarga continua. Troca de mapa: só projéteis/zonas/efeitos do mapa
-        S.Q.length = 0; S.pj.length = 0; S.zn.length = 0; S.fx.length = 0; S.dash = null;
+        S.Q.length = 0; S.pj.length = 0; S.zn.length = 0; S.dash = null;
         if (death) { S.buffs.length = 0; S.barrier = null; S.invuln = 0; S.counter = 0; try { Stats.invalidate(); } catch (e) { } }
         if (S.extra && S.extra.clear) S.extra.clear(death);
     }
@@ -636,6 +672,7 @@
             capLines(n).forEach((l) => { h += '<div class="sk-ef' + (/^Estado: LIGADO/.test(l) ? ' on' : '') + '">' + esc(l) + '</div>'; });
         } else {
             const rr = Math.max(1, rank); actStats(n.id, rr).forEach((l) => { h += '<div class="sk-ef">' + esc(l) + '</div>'; });
+            if (ACT[n.id] && Array.isArray(ACT[n.id].rad)) { const u = pfUses(n.id), l = SN.pfLevel(u), nx = SN.PF_STEPS[l]; h += '<div class="sk-ef"><span class="a" style="color:#8fe0ff">Proficiência ' + l + '/' + SN.PF_STEPS.length + ':</span> área +' + SN.pfArea(u) + '%' + (nx ? ' · próximo nível em ' + (nx - u) + (nx - u > 1 ? ' usos' : ' uso') + ' que acertem um inimigo' : ' (máxima)') + '</div>'; }
             if (rank < n.max && rank > 0) { const nx = actStats(n.id, rank + 1).filter((l) => !/^Requer|^Custo/.test(l)); if (nx.length) h += '<div class="sk-ef nx"><span>Rank ' + (rank + 1) + ':</span> ' + esc(nx.slice(0, 3).join(' · ')) + '</div>'; }
         }
         if (n.req.length) { h += '<div class="sk-rq">' + n.req.map((q) => { const m = NODES[q[0]], ok = rankOf(q[0]) >= q[1]; return '<span class="' + (ok ? 'ok' : 'no') + '">' + (ok ? '✔' : '✖') + ' ' + esc(m.name) + (q[1] > 1 ? ' (rank ' + q[1] + ')' : '') + '</span>'; }).join('') + '</div>'; }
@@ -1025,8 +1062,8 @@
         open: openUI, close: closeUI, toggle: toggleUI, learn, reset, prestigeNode, unprestigeNode, prestigeReset, prOn, prFree, prTotal, cast, castId, points, toggleCap, capOn, capCost: () => ({ shot: wpn() && wpn().tool === 'ranged' ? shotMp(wpn()) : 0, vigor: vigorMp() }), costOf, cdOf, cdTime, primaryCap, learnedCaps, totalFree, ensure, adopt, recompute, validate, rankOf, learnedActives, ACT, resetCost,
         setSlot, clearSlot, removeAt, setCollapsed, isCollapsed: barCollapsed, resetBarPos, barRect: () => (bar ? bar.getBoundingClientRect() : null), swapSlots, openPicker: (i) => { const el = bar && bar.querySelector('.sk-s[data-i="' + i + '"]'); if (el) openPick(i, el); }, setEdit, isEdit: () => !!S.edit, bar: () => (ensure() ? player.skillTree.bar.slice() : []), isOpen: () => S.ui.open,
         aura: () => { try { if (S.pl !== player) return null; let f = null; for (const b of S.buffs) if (b.until > S.frame) { f = (b.id === 'grito' || b.id === 'furor' || b.id === 'fury') ? '#ff6a2a' : (f || '#f1c40f'); } const br = S.barrier && S.barrier.hp > 0 && S.barrier.until > S.frame ? S.barrier.col : null; const ok = (v) => /^#[0-9a-fA-F]{6}$/.test(v || '') ? v : null; return (ok(br) || f) ? { b: ok(br), f } : null; } catch (e) { return null; } },
-        state: () => ({ tree: ensure() ? JSON.parse(JSON.stringify(player.skillTree)) : null, frame: S.frame, buffs: S.buffs.map((b) => ({ id: b.id, left: b.until - S.frame })), barrier: S.barrier && { hp: S.barrier.hp, max: S.barrier.max }, invuln: S.invuln - S.frame, queue: S.Q.length, pj: S.pj.length, zones: S.zn.length, fx: S.fx.length, bonus: S.bonus, dmgPct: S.dmgPct, skd: S.skd, cdr: cdrNow(), tok: S.tok, caps: Object.assign({}, (player.skillTree && player.skillTree.tg) || {}) }),
-        api: { S, cdTime, hit, aoe, enemies, alive, pickTarget, sdmg, baseDmg, heal, mana, addBuff, setBarrier, ring, flash, bolt, slashFx, fx, burst, puff, face, stun, slow, shoot, zone, startDash, callout, sfx, ex, ey, er, los, lv, setCd, cdMs, fnum, esc, glowSprite, dirToward, facingVec, needOk, isPetRide, say1, canCastKeys, mimicLevel: null },
+        state: () => ({ tree: ensure() ? JSON.parse(JSON.stringify(player.skillTree)) : null, frame: S.frame, buffs: S.buffs.map((b) => ({ id: b.id, left: b.until - S.frame })), barrier: S.barrier && { hp: S.barrier.hp, max: S.barrier.max }, invuln: S.invuln - S.frame, queue: S.Q.length, pj: S.pj.length, zones: S.zn.length, fx: window.SpellFx ? SpellFx.count().tops + SpellFx.count().jobs : 0, bonus: S.bonus, dmgPct: S.dmgPct, skd: S.skd, cdr: cdrNow(), tok: S.tok, caps: Object.assign({}, (player.skillTree && player.skillTree.tg) || {}) }),
+        api: { S, cdTime, hit, aoe, enemies, alive, pickTarget, sdmg, baseDmg, heal, mana, addBuff, setBarrier, ring, flash, bolt, slashFx, fx, burst, puff, face, stun, slow, shoot, zone, startDash, callout, sfx, ex, ey, er, los, lv, setCd, cdMs, fnum, esc, dirToward, facingVec, needOk, isPetRide, say1, canCastKeys, mimicLevel: null },
         setExtra: (x) => { S.extra = x; S.barSig = ''; }, setExtraDraw: (f) => { S.extraDraw = f; }, clear
     };
 })();
