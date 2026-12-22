@@ -18,3 +18,15 @@ jobs:
       - run: npm i --no-save playwright
       - run: npx playwright install --with-deps chromium
       - run: node tests/smoke.js
+      # TEMPORÁRIO: roda os testes de cada recurso e guarda as fotos da raça draconiana (sai antes do merge)
+      - name: Testes dos recursos (temporário)
+        run: |
+          fail=0
+          for t in draconic spells royal castle cities biomes; do echo "::group::$t"; SHOTS=shots/$t node tests/$t.js || { echo "FALHOU $t"; fail=1; }; echo "::endgroup::"; done
+          exit $fail
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fotos
+          path: shots
+          if-no-files-found: ignore
