@@ -57,15 +57,16 @@
     /* minimapa: anel dourado piscando nos alvos deste mapa, ou seta na borda apontando para a saída do caminho */
     function drawMini(g, sx, sy) {
         const r = info(); if (!r) return;
-        const t = performance.now() / 1000, a = 0.55 + 0.45 * Math.sin(t * 5);
+        const big = window.Mobile && Mobile.on() ? 1.8 : 1;   // no celular a marca é maior
+        const t = performance.now() / 1000, a = (big > 1 ? 0.75 : 0.55) + (big > 1 ? 0.25 : 0.45) * Math.sin(t * 5);
         g.save(); g.globalAlpha = a; g.strokeStyle = '#ffd54a'; g.fillStyle = '#ffd54a'; g.lineWidth = 1.5;
         if (r.here) {
             const m = G()[curMap()]; let n = 0;
-            (m.entities || []).forEach((o) => { if (n > 12 || !o || !r.keys.includes(o.dbKey) || o.active === false) return; n++; g.beginPath(); g.arc((o.x + (o.w || 30) / 2) * sx, (o.y + (o.h || 30) / 2) * sy, 3.2, 0, Math.PI * 2); g.stroke(); });
+            (m.entities || []).forEach((o) => { if (n > 12 || !o || !r.keys.includes(o.dbKey) || o.active === false) return; n++; g.beginPath(); g.arc((o.x + (o.w || 30) / 2) * sx, (o.y + (o.h || 30) / 2) * sy, 3.2 * big, 0, Math.PI * 2); g.stroke(); });
         } else {
-            const x = Math.max(4, Math.min(g.canvas.width - 4, r.exit.x * sx)), y = Math.max(4, Math.min(g.canvas.height - 4, r.exit.y * sy));
+            const x = Math.max(4 * big, Math.min(g.canvas.width - 4 * big, r.exit.x * sx)), y = Math.max(4 * big, Math.min(g.canvas.height - 4 * big, r.exit.y * sy));
             const px = player.x * sx, py = player.y * sy, ang = Math.atan2(y - py, x - px);
-            g.translate(x, y); g.rotate(ang); g.beginPath(); g.moveTo(4, 0); g.lineTo(-4, -3.5); g.lineTo(-2, 0); g.lineTo(-4, 3.5); g.closePath(); g.fill();
+            g.translate(x, y); g.rotate(ang); g.scale(big, big); g.beginPath(); g.moveTo(4, 0); g.lineTo(-4, -3.5); g.lineTo(-2, 0); g.lineTo(-4, 3.5); g.closePath(); g.fill();
         }
         g.restore();
     }

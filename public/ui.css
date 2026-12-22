@@ -334,6 +334,7 @@ html.touch body.m-drawer #ui-panel { transform: none; visibility: visible; }
 html.touch #m-map { position: absolute; right: max(8px, env(safe-area-inset-right)); top: calc(max(6px, env(safe-area-inset-top)) + 92px); z-index: 84; padding: 0; border: 0; background: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; opacity: .88; touch-action: manipulation; }
 html.touch #m-map #minimapCanvas { width: 100px; height: 73px; image-rendering: pixelated; } html.touch #m-map.big { opacity: 1; z-index: 119; } html.touch #m-map.big #minimapCanvas { width: 220px; height: 160px; }
 #m-map-to { max-width: 150px; padding: 1px 6px; font: 700 .62rem/1.3 var(--sans); color: #ffd54a; background: rgba(10, 6, 2, .72); text-align: right; } #m-map-to:empty { display: none; }
+@media (max-height: 340px) { html.touch #m-map:not(.big) #minimapCanvas { width: 84px; height: 61px; } }
 html.touch body.m-drawer #m-map, html.touch body.bank-open #m-map { display: none; }
 html.touch .hud-header { padding: 4px 6px; } html.touch .hud-bar-container { height: 15px; } html.touch .hud-text { font-size: .62rem; line-height: 14px; }
 html.touch #tab-buttons-container { flex: none; } html.touch .tab-btn { padding: 6px 0 4px; min-height: 44px; font-size: .5rem; } html.touch .tab-btn svg.ic { width: 18px; height: 18px; }
