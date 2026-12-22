@@ -13,6 +13,8 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 ## Testes
 `npm test` roda o teste de fumaça (`tests/smoke.js`): sobe o servidor numa pasta temporária (com `database.json` e com SQLite), entra como admin e como jogador no navegador, salva, confere multiplayer, sessão única, mundo em cache, reinício do servidor e se as missões e passagens entre mapas apontam para coisas que existem. Precisa do Playwright: `npm i --no-save playwright && npx playwright install chromium`. O GitHub Actions roda o mesmo teste em todo PR e em todo push na `main`.
 
+`npm run test:spells` (`tests/spells.js`) confere as magias: cada cena desenha sem erro, cidades, casas e castelo ficam protegidos, árvore e minério voltam no tempo normal, o mapa não muda e outro jogador vê a magia.
+
 `npm run test:cities` (`tests/cities.js`) confere as cidades: tudo que o jogador usa é alcançável a pé, moradores nos lugares e rotas livres, nada do Dev se perde, rodar de novo não muda nada, cada casa e enfeite desenha sem erro e o mundo é gravado no servidor.
 
 ## Variáveis de ambiente
@@ -528,6 +530,14 @@ Armas e ativas nos níveis altos (melhor arma do nível):
 ### Simulador e testes
 
 `tools/sim_balance.js` reproduz as fórmulas e imprime as tabelas deste capítulo (`node tools/sim_balance.js [xp|hp|time|mobs]`). O teste de navegador do balanceamento cobre: faixa de dano fixa e XP por dano (guerreiro, arqueiro, mago), Defesa/Vitalidade só ao apanhar (fraco x forte), comida e poções, morte e renascimento, chefes, auditoria de todos os monstros (sem `undefined`/NaN/0), migração de conta antiga, relogin, conta nível 99 jogando limpo (ativa acima de 400 de dano e zero strikes no `security.log`) e celular 844x390.
+
+## Magias e terreno que quebra (`public/spells.js`, `spellart.js`, `spellfx.js`, `spellterrain.js`)
+
+- **Cenas** (`spells.js`): cada magia é uma cena em pixel (`SpellFx.play(nome, {x, y, tx, ty, r, c, net:true})`). Com `net:true` os outros jogadores veem a mesma cena. O tamanho desenhado é o raio de verdade da magia.
+- **Magias supremas do Mago**: Fúria da Terra, Tornado, Meteoro, Colapso Arcano e Era Glacial. Elas quebram o terreno, por isso não saem (nem gastam mana) em cidades, casas e no castelo (`SpellTerrain.whyNot()`). Sem inimigo por perto, vão para a frente do personagem. O Terremoto do Guerreiro continua valendo em todo lugar, mas só quebra o terreno onde é permitido.
+- **Terreno** (`spellterrain.js`): abre cratera ou rachadura, derruba árvores, quebra pedras, enfeites e casas. A colisão continua igual e nada é salvo no mapa: depois de alguns segundos o chão esmaece e as peças voltam ao lugar. Árvores e minérios voltam no mesmo tempo de quem corta ou minera (`NODE_RESPAWN_MS`).
+- **Recursos**: chance de 2% a 10% de cair 1 madeira ou minério (quanto mais raro, menor), no máximo 2 por magia e sem XP.
+- **Proficiência** (`skillTree.pf`): cada lançamento que acerta um inimigo conta 1 uso. São 10 níveis (de 10 a 700 usos), com +4% de área cada, até +40%. Vale para toda habilidade com `rad`. O servidor limpa o valor em `SkillNodes.clean`.
 
 ## Árvore de Habilidades (`public/skillnodes.js`, `skilltree.js`)
 - **Abrir**: tecla **K**, botão de estrela ao lado de Social/Diário (no celular, na fileira do topo) ou cartão na aba Perícias. Modal grande com abas Guerreiro / Arqueiro / Mago (★ marca a árvore da sua classe, mas qualquer um pode investir em qualquer árvore). Arraste para mover, roda/pinça para zoom, botões +, − e ajustar. Toque/clique num nó para ver descrição, rank atual e próximo, pré-requisitos e o botão Aprender.
