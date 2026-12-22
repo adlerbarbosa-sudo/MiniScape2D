@@ -1851,7 +1851,7 @@
         else if (view === 'back') rot = 0.34 + swing * (light ? 0.15 : 0.5);
         else if (view === 'side') rot = 0.72 + H.a * 0.45 + swing * (light ? 0.3 : 0.7);
         else rot = 0.3;
-        if (wp.tool === 'ranged') rot = rot * 0.3 - 0.04;   // arco fica quase na vertical
+        if (wp.tool === 'ranged') rot = _W.rest ? (view === 'side' ? 0.62 : 0.5) : rot * 0.3 - 0.04;   // arco fica quase na vertical (nas prévias, inclinado para fora: não cobre o rosto)
         ctx.rotate(rot);
         const wood = '#8b5a2b', woodL = '#b07a3f', mc = armorColor(wp, '#c9d1d8'), steel = wp.tool ? '#b9c2cc' : mc;
         const handle = (y0, y1, w) => { limb(ctx, 0, y0, 0, y1, w + 1.4, OUT); limb(ctx, 0, y0, 0, y1, w, wood); ctx.fillStyle = woodL; ctx.fillRect(-w / 2 + 0.3, y1, 0.9, y0 - y1); };
@@ -1882,7 +1882,7 @@
         _W.wp = wp; _W.sh = sh; _W.view = view; _W.anim = anim; _W.skin = L.skin || '#f1c27d'; _W.D = D;
         const o = _baseO; o.view = view; o.t = now; o.seed = 3; o.turn = turn || 0; o.lookX = turn || 0; o.mv = mv; o.ph = ph; o.atk = atk; o.sex = L.sex; o.race = L.race; o.hairStyle = L.hairStyle | 0; o.hair = L.hair; o.skin = L.skin; o.shirt = (body && body.robe) ? armorColor(body, L.shirt) : L.shirt; o.armorT = body ? gearTier(body) : null; o.armorCol = body ? armorColor(body, '#aab3bd') : null; o.pants = L.pants;
         o.armor = !!body && !body.robe; o.hat = hd ? (hd.hat === 'wizard' || hd.hat === 'hood' ? hd.hat : (helmKind(hd) === 'crown' ? 'crown' : 'helmet')) : null; o.hatStyle = hd ? helmKind(hd) : null; o.hatColor = armorColor(hd, '#b9c2cc'); o.beard = (L.sex !== 'f' && (L.beard === 1 || (L.beard === undefined && L.race === 'dwarf'))) ? shade(L.hair || '#5a3a1e', -0.08) : null;
-        const bow = !!(wp && wp.tool === 'ranged'); o.bow = bow; o.bt = bow ? 0.85 * (1 - 0.85 * (anim > 0 ? sin((anim / 15) * PI) : 0)) : 0; _W.shBack = !!(bow && sh); o.behind = (wp || sh) ? behindFn : null; o.onBack = (bow && sh) ? shieldOnBack : (sh ? onBackFn : null); o.cape = null; o.apron = null; o.robe = !!(body && body.robe); o.pack = null; o.belt = null; o.boots = null; o.hatColor = o.hatColor;
+        const bow = !!(wp && wp.tool === 'ranged'); o.bow = bow; o.bt = bow && !_W.rest ? 0.85 * (1 - 0.85 * (anim > 0 ? sin((anim / 15) * PI) : 0)) : 0; _W.shBack = !!(bow && sh); o.behind = (wp || sh) ? behindFn : null; o.onBack = (bow && sh) ? shieldOnBack : (sh ? onBackFn : null); o.cape = null; o.apron = null; o.robe = !!(body && body.robe); o.pack = null; o.belt = null; o.boots = null; o.hatColor = o.hatColor;
         _W.eq = equip; _W.now = now; o.under = (_W.shBack && view === 'front') || (body && body.mimic && root.Mimic && root.Mimic.under && view !== 'back') ? underFn : null;
         const info = human(ctx, o);
         if (view === 'front' && sh && !_W.shBack) { const H = info.handL; drawShieldFace(ctx, H.x + 1.2, H.y - 4.4, 6.6, 7.8, gearCol(sh, '#9aa3ad'), shieldKind(sh)); }
@@ -1933,8 +1933,41 @@
         ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc);
         ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(0, 0, 10 * D.sx, 3.6, 0, 0, TAU); ctx.fill();
         if (view === 'side' && opts.flip) ctx.scale(-1, 1);
-        renderPerson(ctx, view, opts.mv || 0, opts.ph || 0, opts.anim || 0, eq, L, t);
-        ctx.restore();
+        _W.rest = !!opts.rest;   // rest: arco abaixado (não cobre o rosto nas prévias)
+        try { renderPerson(ctx, view, opts.mv || 0, opts.ph || 0, opts.anim || 0, eq, L, t); } finally { _W.rest = false; ctx.restore(); }
+    }
+    /* RETRATO: o personagem grande dos menus (Mímicos, criação de personagem).
+       O sprite do mapa tem ~40 pixels de altura e vira blocos quando ampliado; aqui o mesmo personagem é desenhado com detalhe
+       (rosto, dobras, metal) numa tela do tamanho REAL do aparelho. No modo Pixel ele sai em pixel art fina: cada pixel de arte = até 2 px de tela.
+       PFIT: unidades do mundo acima dos pés (up) e para cada lado (half) que precisam caber: sem chapéu, com elmo (e o halo), com chapéu de mago, com asas. */
+    const PCELL = 2, _pt = {};
+    function fitCanvas(c) {   // resolução interna = tamanho na tela x densidade do aparelho (senão o navegador estica e borra)
+        const k = Math.max(1, Math.min(4, root.devicePixelRatio || 1)), w = Math.round(c.clientWidth * k), h = Math.round(c.clientHeight * k);
+        if (w > 0 && h > 0 && (c.width !== w || c.height !== h)) { c.width = w; c.height = h; }
+        return k;
+    }
+    const PFIT = { bare: { up: 52, half: 26 }, helm: { up: 60, half: 26 }, hat: { up: 74, half: 26 }, wings: { up: 74, half: 40 } };
+    function drawPortrait(c, look, view, opts) {
+        opts = opts || {}; const k = fitCanvas(c), g = c.getContext('2d'), W = c.width, H = c.height; if (!W || !H) return;
+        const px = !!(root.PX && root.PX.on && root.PX.on()), hd = opts.equip && opts.equip.head;
+        const D = dimsOf((look || _defLook).sex, (look || _defLook).race), bd = opts.equip && opts.equip.body, fit = bd && (bd.mfm === 'b_dragon' || bd.mfm === 'b_wings') ? PFIT.wings : !hd ? PFIT.bare : hd.hat === 'wizard' ? PFIT.hat : PFIT.helm;
+        const sc = Math.min(H * 0.93 / (fit.up * Math.max(1, D.sy)), W / 2 / (fit.half * Math.max(1, D.sx)));   // pixels de tela por unidade do mundo
+        const cell = px ? Math.max(1, Math.min(Math.round(PCELL * k), Math.round(sc / 1.8))) : 1, w = Math.ceil(W / cell), h = Math.ceil(H / cell), foot = Math.round(H * 0.93 / cell);   // prévia pequena: pixel mais fino, para o rosto continuar legível
+        const b = _pt.cv || (_pt.cv = document.createElement('canvas')), q = _pt.g || (_pt.g = b.getContext('2d', { willReadFrequently: true }));
+        if (b.width !== w || b.height !== h) { b.width = w; b.height = h; } else { q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, w, h); }
+        drawLook(q, Math.round(w / 2), foot, look, view, Object.assign({ rest: true }, opts, { scale: sc / cell }));
+        if (px) pixelize(q, w, h);
+        g.clearRect(0, 0, W, H); if (opts.back) opts.back(g, W, H, foot * cell);
+        g.imageSmoothingEnabled = false; g.drawImage(b, 0, 0, w * cell, h * cell);
+    }
+    function pixelize(q, w, h) {   // contorno firme (sem borda borrada), cor e brilho em degraus
+        const im = q.getImageData(0, 0, w, h), d = im.data;
+        for (let i = 0; i < d.length; i += 4) {
+            const a = d[i + 3]; if (!a) continue;
+            for (let n = 0; n < 3; n++) d[i + n] = Math.min(255, Math.round(d[i + n] / 15) * 15);
+            d[i + 3] = a > 150 ? 255 : a < 14 ? 0 : Math.round(a / 26) * 26;
+        }
+        q.putImageData(im, 0, 0);
     }
 
 
@@ -1943,6 +1976,6 @@
         const sp = speciesOf(o.dbKey, def), S0 = S[sp], ow = o.w || 30, oh = o.h || 30; if (NPCLOOK[sp]) return o.y + oh - Math.max(oh, 46) * 1.02;
         if (!S0) return o.y; const sc = ow / S0.w; return o.y + oh - (S0.h * (S0.bounds ? 1.12 : 1) + (S0.fly || 0)) * sc * 0.95;
     }
-    Object.assign(root.Art, { pstate: (k) => _pst[k] || null, creatureTop, hash, hex, shade, alpha, mix, ell, poly, rrect, limb, limb2, lg, rg, glow, tri, paint, OUT, PI, TAU, S, NPCLOOK, human, hat, prop, speciesOf, stepState, drawCreature, drawPlayer, drawLook, defaultLook, cleanLook, dimsOf, PAL, SKIN, HAIR_NAMES });
+    Object.assign(root.Art, { pstate: (k) => _pst[k] || null, creatureTop, hash, hex, shade, alpha, mix, ell, poly, rrect, limb, limb2, lg, rg, glow, tri, paint, OUT, PI, TAU, S, NPCLOOK, human, hat, prop, speciesOf, stepState, drawCreature, drawPlayer, drawLook, drawPortrait, defaultLook, cleanLook, dimsOf, PAL, SKIN, HAIR_NAMES });
 })(typeof window !== 'undefined' ? window : globalThis);
 
