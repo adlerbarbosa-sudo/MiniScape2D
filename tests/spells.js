@@ -34,7 +34,7 @@ function rules() {
 
         /* outro jogador vê */
         const at = await p2.evaluate(() => { window.__seen = []; const o = SpellFx.play; SpellFx.play = function (n, q) { if (q && q.remote) window.__seen.push(n); return o.apply(this, arguments); }; return [currentMap, player.x, player.y]; });
-        await page.evaluate(([m, x, y]) => { switchMap(m, x, y); player.destX = player.x; player.destY = player.y; }, at); await wait(1800);
+        await page.evaluate(([m, x, y]) => { switchMap(m, x, y); player.destX = player.x; player.destY = player.y; }, at); await p2.waitForFunction(() => otherPlayers.Admin && otherPlayers.Admin.map === currentMap, null, { timeout: 15000 }); await wait(1500);   // o vizinho precisa já ter visto o Admin
         for (const n of ['nova', 'heal']) { await page.evaluate((n) => SpellFx.play(n, { x: player.x, y: player.y, r: 120, c: '#b080ff', net: true }), n); await wait(500); }
         await p2.waitForFunction(() => window.__seen.includes('nova') && window.__seen.includes('heal'), null, { timeout: 5000 }).catch(() => { }); const seen = await p2.evaluate(() => window.__seen); ok(seen.includes('nova') && seen.includes('heal'), 'outro jogador vê as magias', seen); await p2.close();
 
