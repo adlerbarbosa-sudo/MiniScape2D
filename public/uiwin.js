@@ -51,7 +51,7 @@
         if (!win && !mustKeep(b)) { const x = document.createElement('button'); x.type = 'button'; x.className = 'w-x w-xs'; x.dataset.wx = '1'; x.setAttribute('aria-label', 'Fechar'); x.textContent = '×'; b.appendChild(x); }
     }
     function through(e) {   // o clique que fechou a janela vale também no mundo: o personagem já anda para lá
-        if (touch() || e.button !== 0) return; const c = $('gameCanvas'); if (!c || document.elementFromPoint(e.clientX, e.clientY) !== c) return;
+        if (touch() || e.button !== 0 || (window.MapEdit && MapEdit.on())) return; const c = $('gameCanvas'); if (!c || document.elementFromPoint(e.clientX, e.clientY) !== c) return;
         const o = { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, button: 0 }; c.dispatchEvent(new MouseEvent('mousedown', o)); c.dispatchEvent(new MouseEvent('mouseup', o));
     }
     function wireClose() {
@@ -80,7 +80,7 @@
         pop.addEventListener('click', (e) => { const b = e.target.closest('[data-em]'); if (b && Life.emote(b.dataset.em)) emoClose(); });
         document.addEventListener('mousedown', (e) => { if (emoOpen() && !pop.contains(e.target) && !e.target.closest('[data-m="emo"]')) emoClose(); });
         document.addEventListener('keydown', (e) => {
-            if (!inGame() || e.repeat || e.ctrlKey || e.metaKey || e.altKey || isOpen() || document.body.classList.contains('sk-open') || (typeof isDevBuildMode !== 'undefined' && isDevBuildMode) || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || '')) return;
+            if (!inGame() || e.repeat || e.ctrlKey || e.metaKey || e.altKey || isOpen() || document.body.classList.contains('sk-open') || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || '')) return;
             const k = e.key.toLowerCase(); if (k === 't') emoToggle(); else if (k === 'o') MENU[5][4](); else if (k === 'b') MENU[4][4]();
         });
     }

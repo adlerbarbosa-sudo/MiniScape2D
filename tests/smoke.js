@@ -89,6 +89,16 @@ async function run(label, extraEnv) {
             return bad;
         });
         ok(ex.length === 0, 'editor de mapa: move, edita, copia e apaga peças do próprio jogo' + (ex.length ? ' -> ' + ex.join('; ') : ''));
+        // com o Modo Construção ligado, fechar uma janela clicando fora não coloca peça no mapa
+        const bm = await pa2.evaluate(() => {
+            const was = isDevBuildMode, save = saveDataLogic; saveDataLogic = () => Promise.resolve(true); if (!was) toggleDevBuild();
+            try {
+                const n = gameMaps[currentMap].entities.length, ov = document.getElementById('custom-modal-overlay'), r = document.getElementById('gameCanvas').getBoundingClientRect(); Hub.open('daily');
+                ov.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: r.left + 20, clientY: r.top + r.height * 0.6 }));
+                return { open: UIWin.isOpen(), added: gameMaps[currentMap].entities.length - n };
+            } finally { if (!was) toggleDevBuild(); saveDataLogic = save; }
+        });
+        ok(!bm.open && bm.added === 0, 'editor: clicar fora da janela só fecha ' + JSON.stringify(bm));
 
         // jogador: entra, anda, troca de mapa, salva, sai e entra de novo
         const ctx = await browser.newContext(); const page = await ctx.newPage(); page.on('pageerror', (e) => errs.push(e.message));
