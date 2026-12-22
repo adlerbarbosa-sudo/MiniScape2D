@@ -232,7 +232,7 @@ try { balMigrated = balanceMigrate(); if (balMigrated.accounts || balMigrated.mo
 /* layout: em Pedralta os dois bancos ficavam no meio da praça, tampando a estrada do norte. Vão para o canto nordeste da praça, colados (viram um prédio de banco só).
    Só mexe se ainda estiverem exatamente na posição antiga, então um ajuste feito à mão pelo admin nunca é desfeito. */
 function layoutMigrate() {
-    const m = db.worldData && hasOwn(db.worldData, 'pedralta') ? db.worldData.pedralta : null; if (!m || !Array.isArray(m.entities)) return 0;
+    const m = db.worldData && hasOwn(db.worldData, 'pedralta') ? db.worldData.pedralta : null; if (!m || m.ed || !Array.isArray(m.entities)) return 0;
     const at = (x, y) => m.entities.find((o) => o && o.type === 'bank' && o.x === x && o.y === y);
     const a = at(830, 560), b = at(920, 560); if (!a || !b) return 0;
     a.x = 965; a.y = 530; b.x = 1045; b.y = 530; return 2;
@@ -243,7 +243,7 @@ const SMITH_KIT = { lumbridge: [[1400, 320], [['furnace', 1700, 380], ['anvil', 
 function smithKitMigrate() {
     let n = 0; if (!db.worldData) return 0;
     for (const mk of Object.keys(SMITH_KIT)) {
-        const m = hasOwn(db.worldData, mk) ? db.worldData[mk] : null; if (!m || !Array.isArray(m.entities)) continue;
+        const m = hasOwn(db.worldData, mk) ? db.worldData[mk] : null; if (!m || m.ed || !Array.isArray(m.entities)) continue;
         const [sp, list] = SMITH_KIT[mk], sm = m.entities.find((o) => o && o.type === 'house' && o.style === 'smithy' && o.x === sp[0] && o.y === sp[1]); if (!sm) continue;
         const k = (sm.w || 138) / 138, bot = sm.y + (sm.h || 108);
         for (const [t, x, y] of list) {

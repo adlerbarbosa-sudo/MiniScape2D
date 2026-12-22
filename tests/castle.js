@@ -43,7 +43,7 @@ function inPage() {   // roda no navegador
 }
 
 (async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-castelo-')), port = 3600 + Math.floor(Math.random() * 90);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-castelo-')), port = 3800 + Math.floor(Math.random() * 90);
     const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: Object.assign({}, process.env, { PORT: String(port), DATA_DIR: dir, ADMIN_PASSWORD: PW, REG_PER_IP_HOUR: '0' }), stdio: 'ignore' });
     const { chromium } = require('playwright'), browser = await chromium.launch();
     try {
