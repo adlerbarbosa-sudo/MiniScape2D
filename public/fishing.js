@@ -560,7 +560,8 @@
         const g = S.mg, m = ctx.getTransform(), sx = m.a * player.x + m.e, cw = ctx.canvas.width, side = S.tgt && S.tgt.x > player.x + 20 ? -1 : 1; if (side > 0 && sx > cw * 0.78) side = -1; else if (side < 0 && sx < cw * 0.22) side = 1;   // do lado oposto da linha, sem sair da tela
         const H = 84, W = 12, PW = 40, x0 = side > 0 ? player.x + 26 : player.x - 26 - PW, y0 = player.y - 72, bx = x0 + 13, by = y0 + 6, cx = x0 + 5, lx = bx + W + 3;
         const Y = (v) => by + H * (1 - v), rr = (x, y, w, h, r) => { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); };
-        ctx.save(); ctx.fillStyle = 'rgba(14,10,6,0.86)'; ctx.strokeStyle = '#c9a24a'; ctx.lineWidth = 1; rr(x0, y0, PW, H + 22, 5); ctx.fill(); ctx.stroke();
+        ctx.save(); const vz = ctx.canvas._z || 1; if (vz < 1) { ctx.translate(player.x, player.y); ctx.scale(1 / vz, 1 / vz); ctx.translate(-player.x, -player.y); }   // celular: a barra mantém o tamanho na tela mesmo com a câmera afastada
+        ctx.fillStyle = 'rgba(14,10,6,0.86)'; ctx.strokeStyle = '#c9a24a'; ctx.lineWidth = 1; rr(x0, y0, PW, H + 22, 5); ctx.fill(); ctx.stroke();
         // trilha principal + zona vermelha (tensão alta demais)
         ctx.fillStyle = '#26343f'; ctx.fillRect(bx, by, W, H); ctx.fillStyle = '#7b1c14'; ctx.fillRect(bx, by, W, H * 0.12); ctx.fillStyle = 'rgba(255,90,70,0.35)'; for (let i = 0; i < 3; i++) ctx.fillRect(bx, by + i * 3.6 + 1, W, 1.4);
         // zona verde (onde o peixe está)
@@ -575,7 +576,7 @@
         ctx.fillStyle = '#26343f'; ctx.fillRect(cx, by, 4, H); ctx.fillStyle = g.P > 0.66 ? '#6fe08a' : '#f1c40f'; ctx.fillRect(cx, by + H * (1 - g.P), 4, H * g.P);
         ctx.fillStyle = '#26343f'; ctx.fillRect(lx, by, 4, H); ctx.fillStyle = g.st > 0.6 ? '#ff4a3a' : '#ff9d3a'; ctx.fillRect(lx, by + H * (1 - g.st), 4, H * g.st);
         if (g.st > 0.45 && Math.sin(T * 24) > 0) { ctx.strokeStyle = '#ff4a3a'; ctx.lineWidth = 1.2; rr(x0, y0, PW, H + 22, 5); ctx.stroke(); }
-        ctx.font = 'bold 8px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; const below = g.pos < g.zc - g.zw / 2, above = g.pos > g.zc + g.zw / 2;
+        ctx.font = 'bold ' + 8 / (ctx.canvas._fk || 1) + 'px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; const below = g.pos < g.zc - g.zw / 2, above = g.pos > g.zc + g.zw / 2;
         ctx.fillStyle = g.ing ? '#6fe08a' : (below ? '#f1c40f' : '#ff8a6a'); ctx.fillText(g.ing ? 'ISSO!' : below ? '▲ SEGURE' : above ? '▼ SOLTE' : '', x0 + PW / 2, y0 + H + 17);
         ctx.restore();
     }

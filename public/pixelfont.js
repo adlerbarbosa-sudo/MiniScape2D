@@ -21,9 +21,11 @@
         }
         if (memo.size > 500) memo.clear(); memo.set(v, r); return r;
     }
+    // câmera afastada no celular: o canvas do jogo pede letras um pouco maiores (canvas._fk, definido em resizeCanvas)
+    const bigger = (v, k) => { const id = k + '|' + v; let r = memo.get(id); if (r === undefined) { r = String(v).replace(/(\d+(?:\.\d+)?)px/, (m, n) => Math.round(n * k) + 'px'); memo.set(id, r); } return r; };
     Object.defineProperty(P, 'font', {
         configurable: true, enumerable: d.enumerable, get: d.get,
-        set(v) { d.set.call(this, ready && root.PX && root.PX.on && root.PX.on() ? remap(v) : v); }
+        set(v) { let f = ready && root.PX && root.PX.on && root.PX.on() ? remap(v) : v; const k = this.canvas && this.canvas._fk; if (k > 1 && String(v).indexOf(FAM) < 0) f = bigger(f, k); d.set.call(this, f); }
     });
     // menus e janelas (HTML) também em pixel: classe px-ui no <html> segue o modo Pixel art (estilos em ui.css)
     function syncUi() { try { const on = !!(root.PX && root.PX.on && root.PX.on()); document.documentElement.classList.toggle('px-ui', on); } catch (e) { } }
