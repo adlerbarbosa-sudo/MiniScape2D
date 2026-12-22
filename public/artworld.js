@@ -493,6 +493,7 @@
         if (!isDeck(m, x0, y0)) return false;
         return FEET.some((f) => isWater(m, x1 + f[0], y1 + f[1]) && !isWater(m, x0 + f[0], y0 + f[1]));
     }
+    Object.assign(A, { hasDeck, isDeck, deckEdge, leavesDeck });
     function nearestLand(m, x, y) {   // ponto seco mais perto (anéis crescentes)
         for (let r = 16; r <= 480; r += 16) for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, px = x + cos(a) * r, py = y + sin(a) * r; if (px > 24 && py > 24 && px < (m.width || 800) - 24 && py < (m.height || 600) - 24 && !isWater(m, px, py) && !isWater(m, px, py + 6)) return { x: px, y: py }; }
         return null;
@@ -825,5 +826,5 @@
 
     function tickAll() { fxStep(); }
 
-    Object.assign(A, { _KIND: KIND, isWater, nearestLand, hasDeck, isDeck, deckEdge, leavesDeck, drawSubmerged, cam, paintsBaked, drawWaterAnim, drawBuilding: drawBuildingC, drawDecor: drawDecorC, hitboxFor, drawGround, drawPaint, paintAdjacency, drawTree: drawTreeC, drawStump, drawRock, drawGroundItem, drawStation, burst, poof, puff, fxDraw, tickAll, drawAmbient, B, D });
+    Object.assign(A, { _KIND: KIND, isWater, nearestLand, drawSubmerged, cam, paintsBaked, drawWaterAnim, drawBuilding: drawBuildingC, drawDecor: drawDecorC, hitboxFor, drawGround, drawPaint, paintAdjacency, drawTree: drawTreeC, drawStump, drawRock, drawGroundItem, drawStation, burst, poof, puff, fxDraw, tickAll, drawAmbient, B, D });
 })(typeof window !== 'undefined' ? window : globalThis);
