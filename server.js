@@ -707,7 +707,7 @@ function restoreWorld(file, what, who) {
     const now = db.worldData || {}, ids = Object.keys(w).filter((k) => what === 'tudo' || (hasOwn(now, k) && now[k].c9 > 0)); if (!ids.length) return { ok: false, error: 'Nenhuma cidade remodelada para voltar.' };
     const set = new Set(ids), next = what === 'tudo' ? {} : Object.assign({}, now);
     lastWorldBak = 0; backupWorld(db.worldData, 'antes de ' + who + ' voltar a cópia ' + file);
-    ids.forEach((k) => { next[k] = w[k]; if (now[k] && now[k].c9 > 0 && !(w[k].c9 > 0)) next[k].c9x = 1; });
+    ids.forEach((k) => { next[k] = w[k]; if (now[k] && (now[k].c9 > 0 || now[k].c9x) && !(w[k].c9 > 0)) next[k].c9x = 1; });
     if (what === 'cidades') Object.keys(next).forEach((k) => { if (set.has(k) || !hasOwn(w, k)) return; ((next[k] && next[k].entities) || []).forEach((o) => { if (!o || !set.has(o.destMap)) return; const p = (w[k].entities || []).find((q) => q && q.id === o.id && q.destMap === o.destMap); if (p) { o.destX = p.destX; o.destY = p.destY; } }); });
     db.worldData = next; worldStr = JSON.stringify(next); db.mapVersion = Math.max(Date.now(), db.mapVersion + 1); persistNow(); sec.slog('WORLD-RESTORE', who, '', file + ' (' + what + '): ' + ids.length + ' mapa(s)', true); return { ok: true, maps: ids.length };
 }
