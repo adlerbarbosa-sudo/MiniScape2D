@@ -60,7 +60,7 @@
     const q8 = (r, s) => max(s, round(r / s) * s);
 
     /* ============================ EXPLOSÃO ============================ */
-    const SHARD = { ice: 1, earth: 1, metal: 1, light: 2, storm: 2 };
+    const SHARD = { ice: 1, metal: 1, light: 2, storm: 2 };
     const BN = 14;
     function blastFrame(el, R, f, sd) {   // R em pixels da arte
         const S = R * 2 + 10, m = S / 2, p = (f + 0.6) / BN, grow = R * (1 - pow(1 - min(1, p * 1.25), 3)), sh = SHARD[el] || 0, spk = sh === 2 ? 5 : 8, ns = 5.2 / R;
@@ -89,7 +89,7 @@
                 if (back > 0.15 && back < 1) { const n = h2(floor((u + ph * L * 0.5) / 2), floor(v / 2), 3); if (abs(v) < R * (1.1 - back) && n > 0.7 + back * 0.2) return n > 0.93 ? 1 : 13; } return -1;
             }
             if (el === 'earth') {
-                const rr = R * (0.95 + 0.22 * sin(atan2(v, u) * 5 + ph * TAU)); if (d < rr) { const l = (X * -0.6 + Y * -0.8) / R; return l > 0.45 ? 1 : l > 0 ? 2 : l > -0.5 ? 3 : 4; }
+                const an = atan2(v, u) + ph * TAU, rr = R * (1 + 0.09 * sin(an * 3 + 1) + 0.07 * sin(an * 7)); if (d < rr) { if (S > 40 && h2(floor(d * cos(an) / 3 + 40), floor(d * sin(an) / 3 + 40), 4) > 0.83) return 4; const l = (X * -0.6 + Y * -0.8) / R; return l > 0.45 ? 1 : l > 0 ? 2 : l > -0.5 ? 3 : 4; }
                 if (back > 0 && back < 1 && abs(v) < R * (1 - back * 0.4)) { const n = h2(floor((u + ph * L) / 2), floor(v / 2), 9); if (n > 0.74 + back * 0.18) return n > 0.92 ? 3 : 14; } return -1;
             }
             if (el === 'wind') {   // três lâminas curvas
@@ -133,7 +133,7 @@
     const SRGB = {}; const soilRgb = (s) => SRGB[s] || (SRGB[s] = (SOIL[s] || SOIL.terra).map(rgb));
     const DV = 7;   // passos do "esmaecer": o desenho se desfaz pixel a pixel
     function cracksMask(R, sd) {   // rachaduras que saem do centro (guardadas por raio e semente)
-        const k = R + '|' + sd; if (cracksMask[k]) return cracksMask[k]; const S = R * 2 + 4, H = R + 6, M = new Uint8Array(S * H), n = 7 + (sd % 3);
+        const k = R + '|' + sd; if (cracksMask[k]) return cracksMask[k]; const S = R * 2 + 4, H = R + 6, M = new Uint8Array(S * H), n = 9 + (sd % 3);
         for (let i = 0; i < n; i++) { let a = i / n * TAU + h2(i, sd, 1) * 0.6, d = R * 0.12, x = S / 2 + cos(a) * d, y = S / 2 + sin(a) * d; const len = R * (0.65 + h2(i, sd, 2) * 0.35); let br = 0;
             const walk = (x, y, a, d, len, wd, dep) => { while (d < len) { const X = floor(x), Y = floor((y - S / 2) / 2 + H / 2); for (let q = 0; q < (d < len * 0.45 ? wd : 1); q++) if (X + q >= 0 && X + q < S && Y >= 0 && Y < H) { M[Y * S + X + q] = 2; if (Y + 1 < H && !M[(Y + 1) * S + X + q]) M[(Y + 1) * S + X + q] = 1; } a += (h2(floor(d * 3), i + dep * 31, sd) - 0.5) * 0.85; x += cos(a); y += sin(a); d++; if (dep < 2 && h2(floor(d), i, sd + 40 + dep) > 0.93 && br++ < 4) walk(x, y, a + (h2(floor(d), i, 8) > 0.5 ? 0.8 : -0.8), d, d + (len - d) * 0.6, 1, dep + 1); } };
             walk(x, y, a, d, len, 2, 0); }
@@ -206,13 +206,25 @@
         }), x, y, 1, a);
     }
 
+    palette('cloud', ['#ffffff', '#fff6b0', '#ffe04a', '#8a94ac', '#656f8a', '#474f6a', '#2c3148']);
+    const PUFF = [[-0.72, 0.34, 0.24], [-0.42, 0.02, 0.36], [-0.08, -0.22, 0.46], [0.3, -0.08, 0.4], [0.62, 0.22, 0.32], [0.82, 0.42, 0.18], [0.05, 0.34, 0.5], [-0.4, 0.4, 0.4], [0.45, 0.42, 0.4]];
+    function cloud(c, x, y, w, t, a) {   // nuvem carregada feita de bolas, clara em cima, escura embaixo, com clarões por dentro
+        const W = min(130, q8(w / U, 8)), H = round(W * 0.46), f = floor(t * 6) % 8, ph = f / 8 * TAU, lit = h2(f, 3, 9) > 0.62, lx = h2(f, 5, 2) * 1.4 - 0.7;
+        put(c, frame('n' + W + '|' + f, W, H, 'cloud', (px, py) => {
+            const u = (px + 0.5) / W * 2 - 1, v = ((py + 0.5) / H * 2 - 1), k = H / W; let top = 9, in_ = 0;
+            for (let i = 0; i < PUFF.length; i++) { const q = PUFF[i], r = q[2] * (1 + 0.06 * sin(ph + i * 1.9)), dx = u - q[0], dy = (v - q[1]) * k, d = hypot(dx, dy); if (d < r) { in_ = 1; top = min(top, (dy + dx * -0.35) / r + d / r * 0.25); } }
+            if (!in_ || v > 0.72 + 0.12 * sin(u * 13)) return -1; const n = vn(px * 0.16, py * 0.2, 4); if (lit && abs(u - lx) < 0.34 * (0.5 + n) && v > -0.2) return n > 0.62 ? 1 : n > 0.4 ? 2 : 3;
+            const z = top + (v + 1) * 0.42 + (n - 0.5) * 0.35; return z < -0.1 ? 3 : z < 0.36 ? 4 : z < 0.8 ? 5 : 6;
+        }), x, y, 1, a);
+    }
+
     /* ============================ CORTE ============================ */
     const SN = 6;
     function slash(c, el, x, y, r, ang, p) {
         if (!(p >= 0 && p < 1)) return; const R0 = q8(r / U, 4), R = min(48, R0), di = ((round(ang / TAU * DN) % DN) + DN) % DN, a = di / DN * TAU, f = floor(p * SN), pp = (f + 1) / SN, S = R * 2 + 4;
         put(c, frame('k' + el + R + '|' + di + '|' + f, S, S, el, (px, py) => {
-            const dx = px + 0.5 - S / 2, dy = py + 0.5 - S / 2, d = hypot(dx, dy); let q = atan2(dy, dx) - a; q = atan2(sin(q), cos(q)); const lead = -1.25 + pp * 2.7, tail = lead - 2.1 + pp * 0.7; if (q > lead || q < tail || q > 1.3 || q < -1.3) return -1;
-            const k = (q - tail) / max(0.01, lead - tail), th = R * 0.34 * sin(min(1, k) * Math.PI * 0.62) * sqrt(max(0, 1 - pow(q / 1.35, 2))) * (1.15 - pp * 0.6), e = R - d; if (e < 0 || e > th) return -1; const n = h2(px >> 1, py >> 1, f); if (pp > 0.6 && n < (pp - 0.6) * 1.5) return -1; return e < th * 0.3 ? 0 : e < th * 0.55 ? 1 : e < th * 0.8 ? 2 : 13;
+            const dx = px + 0.5 - S / 2, dy = py + 0.5 - S / 2, d = hypot(dx, dy); let q = atan2(dy, dx) - a; q = atan2(sin(q), cos(q)); const lead = -0.7 + min(1, pp * 1.7) * 2.1, tail = -1.35 + max(0, pp - 0.35) * 2.9; if (q > lead || q < tail || q > 1.3 || q < -1.3) return -1;
+            const k = (q - tail) / max(0.01, lead - tail), th = R * 0.34 * min(1, k * 1.5 + 0.12) * sqrt(max(0, 1 - pow(q / 1.35, 2))) * (1.15 - pp * 0.6), e = R - d; if (e < 0 || e > th) return -1; const n = h2(px >> 1, py >> 1, f); if (pp > 0.6 && n < (pp - 0.6) * 1.5) return -1; return e < th * 0.3 ? 0 : e < th * 0.55 ? 1 : e < th * 0.8 ? 2 : 13;
         }), x, y, R0 / R);
     }
 
@@ -238,5 +250,5 @@
         if (root.Quality && root.Quality.level === 0) return; let g = GL[el]; if (!g) { const S = 48; g = GL[el] = mkc(S, S); const k = g.getContext('2d'), P = palRgb(el), id = k.createImageData(S, S); for (let y = 0, i = 0; y < S; y++) for (let x = 0; x < S; x++, i += 4) { const d = hypot(x + 0.5 - S / 2, y + 0.5 - S / 2) / (S / 2); if (d >= 1) continue; const v = floor(pow(1 - d, 1.8) * 9) / 9, q = P[d < 0.25 ? 1 : d < 0.55 ? 2 : 3]; id.data[i] = q[0]; id.data[i + 1] = q[1]; id.data[i + 2] = q[2]; id.data[i + 3] = v * 235; } k.putImageData(id, 0, 0); }
         const o = c.globalCompositeOperation, ga = c.globalAlpha; c.globalCompositeOperation = 'lighter'; c.globalAlpha = ga * max(0, min(1, a)); c.drawImage(g, x - r, y - r, r * 2, r * 2); c.globalCompositeOperation = o; c.globalAlpha = ga;
     }
-    root.SpellArt = { U, PAL, SOIL, palette, elOf, blast, proj, wave, glyph, mark, embers, spike, tornado, hole, pillar, dome, slash, bolt, drawBolt, glow, h2, cacheInfo: () => ({ n: C.size, px: cpx }) };
+    root.SpellArt = { U, PAL, SOIL, palette, elOf, blast, proj, wave, glyph, mark, embers, spike, tornado, hole, pillar, dome, cloud, slash, bolt, drawBolt, glow, h2, cacheInfo: () => ({ n: C.size, px: cpx }) };
 })(typeof window !== 'undefined' ? window : globalThis);
