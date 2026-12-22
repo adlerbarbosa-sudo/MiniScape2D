@@ -329,6 +329,64 @@
     PX.mimicSeal = function (body, eye, gold) { const b = new PX.Buf(N, N); b.map(SEAL, 20, 22, { o: OUTC, b: body, e: eye, g: gold, k: '#1a1018', w: '#ffffff' }); return b.canvas(); };
 
     /* itens que icons.js manda para o saco genérico, mas têm desenho próprio aqui */
+    /* ---------- relíquias do tesouro real (royalitems.js): um desenho próprio para cada ---------- */
+    const REL = {};
+    REL.presa_kharzul = () => {   // espada: presa curva de dragão com guarda de asas
+        const r = R('#efe2bc'), out = [], inn = []; for (let i = 0; i <= 12; i++) { const k = i / 12, u = -6 + k * 26, bow = Math.sin(k * 2.2) * 4.2 - k * k * 6; out.push(u, bow - 3.9 * (1 - k * 0.94)); inn.unshift(u, bow + 3.7 * (1 - k * 0.94)); }
+        const mid = (u) => { const k = (u + 6) / 26; return Math.sin(k * 2.2) * 4.2 - k * k * 6; };
+        dpoly(out.concat(inn), (x, y) => { const v = vOf(x, y) - mid(uOf(x, y)); return v < -2 ? r[4] : v < -0.2 ? r[3] : v < 1.6 ? r[2] : r[1]; }); [-2, 3, 8].forEach((u) => dpoly([u, mid(u) + 0.4, u + 1, mid(u) + 0.4, u + 2.4, mid(u) + 3, u + 1.2, mid(u) + 3], '#8a5a4a'));
+        const k = R('#5a2438'); dpoly([-6, 0, -4, -6, -2, -11, -8, -9, -10, -4, -9, 0], byV('#7a2c48', -6)); dpoly([-6, 0, -4, 6, -2, 11, -8, 9, -10, 4, -9, 0], byV('#7a2c48', 6)); handle(-17, -8.6, '#3a2030'); [-10.6, -13.4].forEach((u) => dpoly([u, -1.5, u + 1, -1.5, u + 1, 1.5, u, 1.5], R(GOLD)[2]));
+        ell(ux(-7, 0), uy(-7, 0), 2.5, 2.5, ball('#ff4a2a', ux(-7, 0), uy(-7, 0), 2.5)); ell(ux(-18, 0), uy(-18, 0), 2.4, 2.4, ball(GOLD, ux(-18, 0), uy(-18, 0), 2.4)); dot(3, 27, k[3]);
+    };
+    REL.asa_kharzul = () => {   // manto: gola de garras e duas asas dobradas
+        const r = R('#7a2c48'), m = R('#4a1a30'); poly([11, 6, 21, 6, 24, 30, 8, 30], (x) => m[x < 13 ? 3 : x < 19 ? 2 : 1]); poly([14, 8, 18, 8, 18.6, 30, 13.4, 30], (x) => R('#2a1220')[x < 16 ? 3 : 2]);
+        poly([11, 5, 3, 7, 0.6, 15, 2, 29, 5.6, 25, 8, 30, 10.4, 24, 12, 13], (x, y) => (x + y < 16 ? r[4] : x < 7 ? r[3] : r[2])); poly([21, 5, 29, 7, 31.4, 15, 30, 29, 26.4, 25, 24, 30, 21.6, 24, 20, 13], (x) => (x > 27 ? r[0] : r[1]));
+        [[10, 6, 2.4, 27], [10, 6, 5.6, 25], [10, 6, 8.2, 28]].forEach((l) => seg(l[0], l[1], l[2], l[3], 1.2, m[1])); [[22, 6, 29.6, 27], [22, 6, 26.4, 25], [22, 6, 23.8, 28]].forEach((l) => seg(l[0], l[1], l[2], l[3], 1.2, m[0]));
+        poly([3, 8, 1, 2, 7, 6], '#efe2bc'); poly([29, 8, 31, 2, 25, 6], '#c8b890'); poly([9, 5, 16, 10, 23, 5, 20, 2.6, 12, 2.6], (x) => R('#3a2030')[x < 16 ? 3 : 1]); ell(16, 9.6, 2.7, 2.7, ball('#ff6a2a', 16, 9.6, 2.7)); box(12, 20, 8, 2, R(GOLD)[3]);
+    };
+    REL.coroa_aldric = () => {   // coroa partida ao meio, com luz roxa na rachadura
+        const r = R('#d8a634'), half = (dx, dy, p, a, b) => poly(p.map((v, i) => v + (i % 2 ? dy : dx)), (x) => r[x < 9 ? a : x < 20 ? 2 : b]);
+        half(-0.6, 1, [4, 27, 2, 9, 8, 16, 14.6, 5, 16, 12, 13.4, 17, 16.4, 21, 14, 27], 4, 1); half(1, -0.6, [17, 27, 19, 21, 16.4, 17, 18.6, 12, 17.4, 4, 23, 15, 30, 8, 28, 27], 3, 1);
+        path([16, 6, 17.4, 12, 15.2, 17, 17.8, 21.4, 15.6, 27], 1.7, '#c08aff'); dots([[16, 9], [16, 15], [17, 20], [16, 25]], '#f4e8ff'); box(4, 23, 9, 3, (x, y) => r[y < 24.5 ? 4 : 1]); box(20, 21, 8, 3, (x, y) => r[y < 22.5 ? 3 : 1]);
+        ell(8, 21, 2, 2, ball('#e0384a', 8, 21, 2)); ell(24.4, 18.6, 2, 2, ball('#3aa8e0', 24.4, 18.6, 2)); [[2, 9.6], [30, 7], [14, 5]].forEach((p) => ell(p[0], p[1], 1.6, 1.6, r[4])); dots([[12, 30], [19, 30], [21, 29]], r[3]);
+    };
+    REL.machado_hrimgar = () => {   // machado duplo de gelo
+        const c = '#8fd4f0', r = R(c); handle(-20, 17, '#5a4636'); [-16, -10, -4].forEach((u) => dpoly([u, -1.6, u + 1.6, -1.6, u + 1.6, 1.6, u, 1.6], '#cfe8f4'));
+        const bl = (s) => { dpoly([3, s, -4, s * 8, -2.4, s * 12.6, 3, s * 10.6, 7, s * 15, 11, s * 10.6, 16.6, s * 12, 17, s * 7, 12, s], (x, y) => { const v = Math.abs(vOf(x, y)); return v > 10.4 ? r[4] : v > 7.4 ? r[s < 0 ? 4 : 2] : v > 4 ? r[s < 0 ? 3 : 1] : r[s < 0 ? 2 : 0]; }); dpoly([5, s * 3, 9, s * 3, 7.4, s * 9], s < 0 ? '#ffffff' : r[3]); };
+        bl(-1); bl(1); dpoly([2.6, -2.2, 13, -2.2, 13, 2.2, 2.6, 2.2], byV('#5a7a90')); dpoly([13, -1.6, 21, 0, 13, 1.6], r[4]); ell(ux(8, 0), uy(8, 0), 1.9, 1.9, ball('#eaffff', ux(8, 0), uy(8, 0), 1.9)); star(27, 22, r[4]); star(5, 7, r[4]);
+    };
+    REL.cetro_sahrkal = () => {   // cetro com sol alado e faixas azuis
+        handle(-20, 7, GOLD); [-17, -12.4, -7.8, -3.2].forEach((u) => dpoly([u, -1.6, u + 2.2, -1.6, u + 2.2, 1.6, u, 1.6], (x, y) => R('#2a62b8')[vOf(x, y) < 0 ? 3 : 1])); const cx = ux(11.6, 0), cy = uy(11.6, 0), g = R(GOLD);
+        dpoly([4, -1, 6, -6, 5, -14, 10, -12.6, 12, -7, 9, -3], byV('#2a8ab8', -8)); dpoly([4, 1, 6, 6, 5, 14, 10, 12.6, 12, 7, 9, 3], byV('#2a8ab8', 8)); dpoly([5.4, -13, 7, -12.8, 9, -5, 7.4, -4.6], g[4]); dpoly([5.4, 13, 7, 12.8, 9, 5, 7.4, 4.6], g[2]);
+        for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; seg(cx, cy, cx + Math.cos(a) * 7.4, cy + Math.sin(a) * 7.4, 1.6, g[3]); } ell(cx, cy, 5.4, 5.4, ball('#ffb52a', cx, cy, 5.4)); ell(cx - 0.4, cy - 0.4, 2.4, 2.4, '#fff3b8'); ell(ux(-20.6, 0), uy(-20.6, 0), 2, 2, g[4]);
+    };
+    REL.arco_silvaluz = () => {   // arco de madeira viva: folhas, flores e corda de luar
+        const r = R('#6fae5a'), w = R('#b08a5a'), out = [], inn = []; for (let i = -12; i <= 12; i++) { const k = i / 12, u = k * 20, b = -11 + 13 * k * k + (Math.abs(k) > 0.7 ? -(Math.abs(k) - 0.7) * 22 : 0), t = 2.2 - Math.abs(k); out.push(u, b - t); inn.unshift(u, b + t); }
+        line(ux(-19, -4), uy(-19, -4), ux(19, -4), uy(19, -4), '#d8f4ff'); dpoly(out.concat(inn), (x, y) => { const k = uOf(x, y) / 20, m = vOf(x, y) - (-11 + 13 * k * k); return m < -0.7 ? w[4] : m < 0.6 ? w[3] : w[1]; }); dpoly([-3, -13.4, 3, -13.4, 3, -8.4, -3, -8.4], byV('#4a8a4a', -11));
+        [[-13, -9, 1], [-8, -13, 0], [8, -13, 1], [13, -9, 0], [-17, -3.4, 0], [17, -3.4, 1]].forEach((q) => { const x = ux(q[0], q[1]), y = uy(q[0], q[1]); ell(x, y, 2.3, 1.5, r[q[2] ? 4 : 3]); dot(x, y, r[1]); }); [[-10, -10.4], [10.6, -10.4]].forEach((q) => { const x = Math.round(ux(q[0], q[1])), y = Math.round(uy(q[0], q[1])); dots([[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]], '#ffd0ec'); dot(x, y, '#ffe27a'); }); star(24, 24, '#d8f4ff');
+    };
+    REL.escudo_baldur = () => {   // escudo vermelho com leão dourado e marcas de golpe
+        const e = R('#c0c8d2'), i = R('#b02a3c'), g = R(GOLD); poly(heater(0), (x, y) => (x + y < 22 ? e[4] : x < 16 ? e[3] : y > 22 ? e[0] : e[1])); poly(heater(2.4), (x, y) => (x < 16 ? (y < 12 ? i[3] : i[2]) : i[1]));
+        ell(16, 15, 7.4, 7.8, (x) => g[x < 13 ? 3 : x < 19 ? 2 : 1]); for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; ell(16 + Math.cos(a) * 7, 15 + Math.sin(a) * 7.4, 1.9, 1.9, g[k > 4 && k < 9 ? 4 : 1]); } ell(16, 15.6, 5, 5.4, g[4]); dots([[14, 14], [18, 14]], '#3a1a10'); box(14, 13, 1, 1, '#3a1a10'); poly([14.4, 16, 17.8, 16, 16, 18.4], '#5a2a18'); line(14, 19, 18, 19, '#8a4a20'); [[8, 10], [24, 10]].forEach((p) => ell(p[0], p[1], 1.2, 1.2, g[3]));
+        [[6, 20, 10, 25], [23, 6, 26, 11], [20, 24, 24, 20]].forEach((l) => { line(l[0], l[1], l[2], l[3], i[0]); line(l[0] + 1, l[1], l[2] + 1, l[3], e[3]); });
+    };
+    function relBook(c, page, seal) {   // livro grosso visto em três quartos, com cantoneiras e fecho
+        const r = R(c), g = R(GOLD); poly([4, 5, 22, 2, 28, 5, 28, 26, 10, 30, 4, 27], r[1]); poly([10, 28.6, 27, 24.8, 27, 27.4, 10, 30.6], page); poly([4, 5, 22, 2, 22.6, 23.6, 5, 27], (x, y) => (x + y < 15 ? r[4] : x < 7 ? r[0] : x + y < 34 ? r[2] : r[1])); poly([22, 2, 27.6, 5, 27.6, 25.6, 22.6, 23.6], (x) => (x < 24 ? r[0] : ((x | 0) % 2 ? page : mix(page, '#5a3a20', 0.35))));
+        [[7.4, 4.6], [19, 2.8], [7.6, 23], [19.2, 21]].forEach((p) => box(p[0], p[1], 3, 3, g[3])); seal(r, g);
+    }
+    REL.grimorio_zarthul = () => relBook('#7a34b0', '#efe0c0', (r, g) => {   // boca com dentes e olho
+        ell(14.4, 10.4, 4.6, 3.6, '#f6f0da'); ell(14.8, 10.4, 2, 2.6, '#e0384a'); box(14, 9, 1, 3, '#1a0a1c'); poly([8.4, 16, 20.4, 14, 19.6, 20, 14, 22.4, 9, 21], '#2a0a24'); [[9, 16], [12, 15.6], [15, 15], [18, 14.6]].forEach((p) => poly([p[0], p[1], p[0] + 2.6, p[1] - 0.4, p[0] + 1.4, p[1] + 3], '#fffbe8')); [[10.4, 21.4], [13.6, 22.2], [16.8, 21]].forEach((p) => poly([p[0], p[1], p[0] + 2.4, p[1] - 0.4, p[0] + 1.2, p[1] - 2.8], '#e6dcc0')); });
+    REL.tomo_eclipse = () => relBook('#3a2a44', '#6a4a5a', () => { for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; seg(14, 13.4, 14 + Math.cos(a) * 7.6, 13.4 + Math.sin(a) * 7.6, 1.3, i % 2 ? '#ff7a2a' : '#ffc04a'); } ell(14, 13.4, 5.4, 5.4, '#ff9a3a'); ell(14, 13.4, 4.4, 4.4, '#120812'); dots([[12, 11], [11, 12]], '#ffe0a0'); });
+    REL.codice_estrelas = () => relBook('#2a5ab8', '#eaf2ff', (r) => { ell(14, 13, 6.8, 7.2, '#142a66'); path([9.6, 16, 12, 10.6, 15.6, 13.6, 18.4, 9], 0.9, '#8ab8ff'); [[9.6, 16], [12, 10.6], [15.6, 13.6], [18.4, 9]].forEach((p, i) => { ell(p[0], p[1], 1.3, 1.3, i % 2 ? '#ffe27a' : '#ffffff'); }); dots([[11, 18], [16, 17], [14, 8], [18, 14]], '#9ac8ff'); star(25, 6, r[4]); });
+    REL.olho_serpente = () => {   // amuleto: serpente enrolada num olho verde
+        const g = R(GOLD), s = R('#3aa86a'); for (let i = 0; i <= 30; i++) { const a = i / 30 * Math.PI, x = 16 + Math.cos(a) * 12.4, y = 1.6 + Math.sin(a) * 9.4; if (i % 2) ell(x, y, 1.3, 1.3, g[x < 16 ? 3 : 2]); else dot(x, y, g[1]); }
+        ring(16, 20.6, 10.4, 9.8, 2.9, (x, y) => (((x | 0) + (y | 0)) % 3 === 0 ? s[1] : x + y < 34 ? s[4] : s[2])); ell(16, 20.6, 7.4, 6.8, '#f4ecc0'); ell(16, 20.6, 5.2, 6, ball('#4ae08a', 16, 20.6, 5.2, 6)); poly([16, 14.8, 17.7, 20.6, 16, 26.6, 14.3, 20.6], '#0c1a10'); dot(13, 18, '#ffffff'); dot(14, 17, '#ffffff'); poly([13, 9.6, 19, 9.6, 20, 13, 16, 15, 12, 13], s[3]); dots([[14, 11], [18, 11]], '#ffdf3a'); line(16, 14, 16, 16, '#e0384a');
+    };
+    REL.anel_fundador = () => {   // anel de sinete com torre
+        const r = R(GOLD); ring(16, 20.6, 10.8, 10.2, 3.8, (x, y) => { const k = (x - 16) + (y - 20.6); return k < -9 ? r[4] : k < 0 ? r[3] : k < 9 ? r[2] : r[1]; }); poly([7, 3.6, 25, 3.6, 27, 9, 23, 15.4, 9, 15.4, 5, 9], (x, y) => (x + y < 18 ? r[4] : x < 18 ? r[3] : r[1])); poly([9, 5.2, 23, 5.2, 24.6, 9, 21.6, 13.6, 10.4, 13.6, 7.4, 9], '#9a1a30');
+        box(13, 7, 6, 6, r[4]); [13, 15.4, 18].forEach((x) => box(x, 5.8, 1.4, 1.4, r[4])); box(15, 10, 2, 3, '#5a0e1c'); dots([[10, 7], [11, 6]], '#ff8a9a'); [[8, 24], [24, 24]].forEach((p) => ell(p[0], p[1], 1.3, 1.3, '#e0384a')); star(26, 3, r[4]);
+    };
+
     const WORDS = [   // itens em português (pacotes de mundo e os que o admin criar no Dev): palavra do nome -> desenho
         [/^capuz/, (c) => ['hood', c || LEATHER]], [/^cajado/, (c, g) => ['staff', g || c]], [/^(anel|amuleto) (do trovão|da tempestade|de cristal)/, (c, g, L) => [L[1] === 'n' ? 'ring' : 'amulet', '#5ac8ff']], [/^(anel|amuleto) (de cinzas|solar)/, (c, g, L) => [L[1] === 'n' ? 'ring' : 'amulet', '#ff7a2a']], [/^(anel|amuleto) abissal/, (c, g, L) => [L[1] === 'n' ? 'ring' : 'amulet', '#a05af0']],
         [/^osso/, () => ['bones', '#6a5a7a']], [/^lodo/, () => ['slime', '#5a5038']], [/^essência/, () => ['potion']], [/^presa/, () => ['tooth', '#8fa8b8']], [/^brasa/, () => ['ember']], [/^alma/, () => ['ecto']],
@@ -340,6 +398,7 @@
 
     PX.itemArt = function (it, pick) {
         if (it.petId || it.mountId) return petIcon(it);
+        if (it.relic && Object.prototype.hasOwnProperty.call(REL, it.relic)) { B = new PX.Buf(N, N); REL[it.relic](); B.outline(); const o = B.canvas(); B = null; return o; }
         let p = byName(it) || pick; if (p && typeof p[1] === 'string' && /^#[0-9a-f]{6}$/i.test(p[1]) && lum(p[1]) < 64) p = [p[0], mix(p[1], '#a8a0d0', 0.34)].concat(p.slice(2));   // material quase preto (obsidiana, arcano): clareia para não sumir na mochila
         const fn = p && D[p[0]]; if (!fn || p[0] === 'sack') return null;
         B = new PX.Buf(N, N); const a = p[0];

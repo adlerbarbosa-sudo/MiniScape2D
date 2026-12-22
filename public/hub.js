@@ -53,14 +53,14 @@
     function refresh() { if (open) render(true); }
 
     /* ============ janela ============ */
-    const TABS = [['daily', 'Diárias', 'sun'], ['story', 'História', 'book'], ['special', 'Especiais', 'star'], ['ach', 'Conquistas', 'trophy'], ['rank', 'Ranking', 'crown'], ['map', 'Mapa', 'map'], ['market', 'Mercado', 'coin'], ['emote', 'Emotes', 'smile']];
-    const SUB = { daily: 'Três tarefas novas por dia, com moedas e XP.', story: 'Capítulos da história principal e onde continuar.', special: 'Missões por tempo limitado, com prêmios exclusivos.', ach: 'Metas permanentes que dão moedas e títulos.', rank: 'Os melhores jogadores em cada perícia.', map: 'Todos os lugares do reino e o que existe em cada um.', market: 'Compre e venda itens com outros jogadores.', emote: 'Balões sobre a cabeça que todos por perto veem.' };
+    const TABS = [['daily', 'Diárias', 'sun'], ['story', 'História', 'book'], ['special', 'Especiais', 'star'], ['favor', 'Favor do Rei', 'castle'], ['ach', 'Conquistas', 'trophy'], ['rank', 'Ranking', 'crown'], ['map', 'Mapa', 'map'], ['market', 'Mercado', 'coin'], ['emote', 'Emotes', 'smile']];
+    const SUB = { daily: 'Três tarefas novas por dia, com moedas e XP.', story: 'Capítulos da história principal e onde continuar.', special: 'Missões por tempo limitado, com prêmios exclusivos.', favor: 'Os desafios mais difíceis do reino e o que o Rei dá a quem vence.', ach: 'Metas permanentes que dão moedas e títulos.', rank: 'Os melhores jogadores em cada perícia.', map: 'Todos os lugares do reino e o que existe em cada um.', market: 'Compre e venda itens com outros jogadores.', emote: 'Balões sobre a cabeça que todos por perto veem.' };
     let shown = '';   // aba desenhada por último: a rolagem só volta ao topo quando a aba muda
     function render(soft) {
         const box = $('custom-modal-box'); if (!box) return; const ov = $('custom-modal-overlay');
         if (soft && (ov.style.display === 'none' || !box.querySelector('#hub-box'))) { open = false; return; }
         const old = $('hub-body'), sc = old && shown === tab ? old.scrollTop : 0; shown = tab;
-        let body = ''; try { body = tab === 'daily' ? dailyHtml() : tab === 'story' ? storyHtml() : tab === 'special' ? specialHtml() : tab === 'ach' ? achHtml() : tab === 'market' ? marketHtml() : tab === 'rank' ? rankHtml() : tab === 'map' ? mapHtml() : emoteHtml(); } catch (e) { body = '<i>Erro ao montar esta aba.</i>'; console.error(e); }
+        let body = ''; try { body = tab === 'daily' ? dailyHtml() : tab === 'story' ? storyHtml() : tab === 'special' ? specialHtml() : tab === 'favor' ? (window.RoyalFavor ? RoyalFavor.html() : '') : tab === 'ach' ? achHtml() : tab === 'market' ? marketHtml() : tab === 'rank' ? rankHtml() : tab === 'map' ? mapHtml() : emoteHtml(); } catch (e) { body = '<i>Erro ao montar esta aba.</i>'; console.error(e); }
         const dot = { daily: claimable(), special: sqReady(), market: mailN };
         openModal(UIWin.frame({ id: 'hub-box', title: 'Diário do Aventureiro', icon: 'book', tabs: TABS.map((t) => [t[0], t[1], t[2], dot[t[0]] || 0]), cur: tab, attr: 't', sub: '<b>' + TABS.find((t) => t[0] === tab)[1] + '</b> ' + SUB[tab], bodyId: 'hub-body', bodyCls: tab === 'map' ? 'fill' : '', body }));
         const nb = $('custom-modal-box'); nb.dataset.social = '0'; nb.dataset.hub = '1'; const el = $('hub-body'); if (el) el.scrollTop = sc;
@@ -368,9 +368,10 @@
 
     /* ============ eventos ============ */
     function onClick(ev) {
-        const t = ev.target.closest('[data-t],[data-sub],[data-claim],[data-title],[data-em],[data-buy],[data-cancel],[data-sel],[data-list],[data-map],[data-wz],[data-close],[data-sqc]'); if (!t) return; const d = t.dataset;
+        const t = ev.target.closest('[data-t],[data-sub],[data-claim],[data-title],[data-em],[data-buy],[data-cancel],[data-sel],[data-list],[data-map],[data-wz],[data-close],[data-sqc],[data-rf]'); if (!t) return; const d = t.dataset;
         if (d.close) return closeHub();
         if (d.sqc) return sqClaim(d.sqc);
+        if (d.rf) return RoyalFavor.click(t);
         if (d.t) { tab = d.t; if (tab === 'market') { loadMarket(); claimMail(); } if (tab === 'rank') loadRank(); if (tab === 'special') loadSpecial(); return render(); }
         if (d.sub) { sub = d.sub; return render(); }
         if (d.claim != null) { Life.claim(+d.claim); return render(); }

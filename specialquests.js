@@ -58,6 +58,9 @@ module.exports = function createSQ(ctx) {
         }
         return cut;
     }
+    /* usado também pelas entregas dos favores do Rei (royalfavor.js) */
+    const pendingTake = (user) => { const tk = takes.get(user); return !!tk && Date.now() - tk.t < 10 * 60000; };
+    const addTake = (user, item, qty, need) => { takes.set(user, { item, qty, need, t: Date.now() }); };
     function view(q, user, admin) {   // o que cada um vê (o código só o admin)
         const prog = q.type === 'kill' ? progOf(q.id, user) : q.type === 'map' ? progOf(q.id, user) : q.type === 'deliver' ? Math.min(q.n, have(user, q.item)) : 0;
         const need = q.type === 'kill' || q.type === 'deliver' ? q.n : 1;
@@ -132,6 +135,6 @@ module.exports = function createSQ(ctx) {
         if (b.a === 'reset') { delete db.specialClaims[id]; delete db.specialProg[id]; markDirty(); giftLog({ t: new Date().toISOString(), kind: 'specialquest-reset', admin, quest: id, ip }); return { ok: true }; }
         return fail('Ação desconhecida.');
     }
-    return { list, adminList, claim, adminAct, onKill, onVisit, checkTake };
+    return { list, adminList, claim, adminAct, onKill, onVisit, checkTake, have, addTake, pendingTake };
 };
 module.exports.cleanSQ = cleanSQ;
