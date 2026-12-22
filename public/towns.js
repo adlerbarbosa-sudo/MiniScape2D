@@ -357,7 +357,7 @@
         if (o.type === 'decor' && o.kind === 'boulder') return o.x < 14 || o.y < 14 || o.x + o.w > W - 14 || o.y + o.h > H - 14;
         return o.type === 'tree' && (o.x < 24 || o.y < 72 || o.x + o.w > W - 24 || o.y + o.h > H - 24);
     }
-    const needs = (id, m) => !!(m && Array.isArray(m.entities) && (!(m.c9 >= VER) || (id === 'porto_aurora' && m.entities.some((o) => o && o.type === 'house' && typeof o.id === 'number' && o.pk && o.id < 1e6))));
+    const needs = (id, m) => !!(m && Array.isArray(m.entities) && !m.c9x && !(m.ed && m.c9) && (!(m.c9 >= VER) || (id === 'porto_aurora' && m.entities.some((o) => o && o.type === 'house' && typeof o.id === 'number' && o.pk && o.id < 1e6))));
 
     function rebuild(id, m, warn) {
         const D = H[id], W = m.width, HH = m.height, old = m.entities.filter(Boolean), keep = [], water = [], gone = [];
