@@ -74,6 +74,20 @@ async function run(label, extraEnv) {
             toggleDevBuild(); saveDataLogic = save; return bad;
         });
         ok(ed.length === 0, 'editor de mapa: prévia igual ao que é colocado' + (ed.length ? ' -> ' + ed.slice(0, 5).join('; ') : ''));
+        // o que o próprio jogo criou também se move, edita, copia e apaga; mapa editado fica fora dos ajustes automáticos
+        const ex = await pa2.evaluate(() => {
+            const bad = [], m = gameMaps[currentMap], E = () => m.entities, h = E().find((o) => o && o.type === 'house' && o.x > 60 && o.y > 60), f = E().find((o) => o && o.type === 'paint' && o.w > 80 && !String(o.id).startsWith('pkv_')), ed0 = m.ed, save = saveDataLogic; saveDataLogic = () => Promise.resolve(true);
+            try {
+                const at = (id) => E().find((o) => o.id === id), x = h.x, n = E().length; MapEdit.setMode('sel');
+                MapEdit.setSel([h]); MapEdit.change(h, { x: x + 12, name: 'Teste' }); if (at(h.id).x !== x + 12 || at(h.id).name !== 'Teste') bad.push('editar'); MapEdit.undo(); if (at(h.id).x !== x || at(h.id).name === 'Teste') bad.push('desfazer edição');
+                MapEdit.setSel([at(h.id)]); MapEdit.removeSel(); if (at(h.id) || E().length !== n - 1) bad.push('apagar'); MapEdit.undo(); if (!at(h.id) || E().length !== n) bad.push('desfazer apagar');
+                MapEdit.setSel([f]); MapEdit.removeSel(); if (at(f.id)) bad.push('apagar chão'); MapEdit.undo(); if (!at(f.id)) bad.push('desfazer chão');
+                MapEdit.setSel([at(h.id)]); MapEdit.copySel(); MapEdit.click({ x: 600, y: 600 }, false); const c = E()[E().length - 1]; if (E().length !== n + 1 || c.style !== h.style || c.id === h.id) bad.push('copiar'); MapEdit.undo(); if (E().length !== n) bad.push('desfazer cópia');
+                if (m.ed !== 1) bad.push('mapa sem a marca de editado'); if (window.Towns && Towns.needs('lumbridge', { entities: [], ed: 1, c9: 0.5 })) bad.push('cidade refaria um mapa editado');
+            } finally { saveDataLogic = save; if (!ed0) delete m.ed; MapEdit.setMode('put'); }
+            return bad;
+        });
+        ok(ex.length === 0, 'editor de mapa: move, edita, copia e apaga peças do próprio jogo' + (ex.length ? ' -> ' + ex.join('; ') : ''));
 
         // jogador: entra, anda, troca de mapa, salva, sai e entra de novo
         const ctx = await browser.newContext(); const page = await ctx.newPage(); page.on('pageerror', (e) => errs.push(e.message));

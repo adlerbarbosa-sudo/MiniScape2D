@@ -318,7 +318,7 @@
         if (o.type === 'house' && root.TownArt && TownArt.HOOK[o.style]) h += `<label>Plaquinha na parede</label><select id="me-sign" class="dev-select" style="margin-bottom:8px"><option value="">Nenhuma</option>${Object.keys(TownArt.ICON).map((k) => `<option value="${k}"${o.sign === k ? ' selected' : ''}>${SIGNS[k] || k}</option>`).join('')}</select>`;
         if (o.type === 'portal') h += `<label>Mapa de destino</label><select id="me-dest" class="dev-select" style="margin-bottom:8px">${Object.keys(gameMaps).map((k) => `<option value="${attr(k)}"${o.destMap === k ? ' selected' : ''}>${attr(gameMaps[k].name || k)}</option>`).join('')}</select><div class="dev-row" style="margin-bottom:8px">${num('dx', 'Chega em X', o.destX || 0)}${num('dy', 'Chega em Y', o.destY || 0)}</div>`;
         if (o.walk) h += '<label style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><input type="checkbox" id="me-walk" checked> Passeia pela cidade</label>';
-        openModal(h + '<div style="text-align:right"><button class="dev-save-btn" id="me-ok">Salvar</button></div>'); const q = { o, id: o.id };
+        openModal(h + '<div style="text-align:right"><button class="dev-save-btn" id="me-ok">Salvar</button><button class="dev-save-btn" style="background:#555" onclick="closeModal()">Cancelar</button></div>'); const q = { o, id: o.id };
         $('me-ok').onclick = () => {
             const t = find(q); if (!t) { closeModal(); return; } const n = (id, d) => { const v = parseFloat(($('me-' + id) || {}).value); return isFinite(v) ? Math.round(v) : d; }, ch = {}, m = map(), W = m.width || 800, H = m.height || 600;
             ch.w = Math.max(8, Math.min(f ? W : 2000, n('w', t.w || 30))); ch.h = Math.max(8, Math.min(f ? H : 2000, n('h', t.h || 30))); ch.x = Math.max(Math.round(f ? 0 : -ch.w / 2), Math.min(Math.round(f ? W - ch.w : W - ch.w / 2), n('x', t.x))); ch.y = Math.max(f ? 0 : -ch.h, Math.min(H - ch.h, n('y', t.y)));
@@ -350,7 +350,7 @@
 
     /* ---------- entrada ---------- */
     document.addEventListener('mousemove', (e) => {
-        ptr = e.target === canvas ? { clientX: e.clientX, clientY: e.clientY, pageX: e.pageX, pageY: e.pageY } : null;
+        ptr = e.target === canvas || drag ? { clientX: e.clientX, clientY: e.clientY, pageX: e.pageX, pageY: e.pageY } : null;
         touch = false; if (!stroke && !drag) return; if (!(e.buttons & 3) || !on()) { endStroke(); return; } if (!ptr) return; if (drag) { const p = pos(); dragTo(p); if (drag.kind === 'box') drag.end = p; } else strokeAt(pos());
     });
     document.addEventListener('mousedown', (e) => { shift = e.shiftKey; touch = false; }, true); document.addEventListener('touchstart', () => { shift = false; touch = true; ptr = null; }, { capture: true, passive: true }); window.addEventListener('keyup', (e) => { shift = e.shiftKey; }, true);
