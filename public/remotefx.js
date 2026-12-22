@@ -21,7 +21,7 @@
         get on() { return on; },
         set(v) { on = !!v; try { localStorage.setItem('ms_remote_fx', on ? '1' : '0'); } catch (e) { } if (!on) live.length = 0; },
         /* chamado quando o jogador lança: vai no próximo sync */
-        out(k, c, x, y, tx, ty, r) { if (out.length < 24) { const o = { k, c: /^#[0-9a-fA-F]{6}$/.test(c) ? c : '#1abc9c', x: Math.round(x), y: Math.round(y), tx: Math.round(tx), ty: Math.round(ty) }; if (r) o.r = Math.round(r); out.push(o); } },
+        out(k, c, x, y, tx, ty, r, n) { if (out.length < 24) { const o = { k, c: /^#[0-9a-fA-F]{6}$/.test(c) ? c : '#1abc9c', x: Math.round(x), y: Math.round(y), tx: Math.round(tx), ty: Math.round(ty) }; if (r) o.r = Math.round(r); if (n) o.n = n; out.push(o); } },
         take() { return out.splice(0, 14); },
         onSync(players) {
             try {
@@ -31,9 +31,10 @@
                     const fx = players[u] && players[u].fx; if (!Array.isArray(fx)) continue;
                     const first = !known[u]; known[u] = 1; const s = seen[u] || (seen[u] = Object.create(null));
                     for (const f of fx) {
-                        const id = f.t + '|' + f.k + '|' + f.tx + '|' + f.ty + '|' + f.x; if (s[id]) continue; s[id] = 1;
+                        const id = f.t + '|' + f.k + (f.n || '') + '|' + f.tx + '|' + f.ty + '|' + f.x; if (s[id]) continue; s[id] = 1;
                         if (first || !on || live.length >= 40) continue;   // na 1ª vez só marca como visto (evita repetir o que já passou)
                         if (f.k === 'xp') { try { if (Math.hypot(f.x - player.x, f.y - player.y) < 700 && f.r > 0) addFloatingText(f.x, f.y - 6, '+' + (window.fmtNum ? fmtNum(f.r) : f.r) + ' XP', '#f1c40f'); } catch (e) { } continue; }
+                        if (f.k === 'sp') { try { if (window.SpellFx && Math.hypot(f.x - player.x, f.y - player.y) < 900) SpellFx.play(f.n, { x: f.x, y: f.y, tx: f.tx, ty: f.ty, r: f.r, c: f.c, remote: true, by: u }); } catch (e) { } continue; }   // magia inteira num evento só
                         if (!/^(magic|ranged|ring|flash|slash|arrow|cone|bolt|beam|dmg|burst)$/.test(f.k)) continue;
                         if (f.k === 'dmg') { try { const ty = { '#dd3333': 'hit', '#ffe27a': 'crit', '#ff8a00': 'big', '#aaaaaa': 'miss' }[f.c] || 'hit'; if (Math.hypot(f.tx - player.x, f.ty - player.y) < 700) { Fx.dmg(floatingTexts, f.tx, f.ty, f.r || 0, ty); if (f.r > 0 && window.Art && Art.burst) Art.burst(f.tx, f.ty + 14, ty === 'hit' ? '#d33' : '#ffe27a', ty === 'hit' ? 5 : 10, ty === 'hit' ? 1 : 1.6); } } catch (e) { } continue; }
                         if (f.k === 'burst') { try { if (Math.hypot(f.tx - player.x, f.ty - player.y) < 700 && window.Art && Art.burst) Art.burst(f.tx, f.ty, f.c, Math.min(14, Math.max(4, f.r || 8)), 1.2); } catch (e) { } continue; }
