@@ -1984,6 +1984,7 @@
         function mobLevel(def) { return Balance.mobLevelOf(def); }
         function mobBehavior(def) { return (def && def.behavior) || ((def && def.hp > 0) ? 'neutral' : 'npc'); }
         function drawNameplate(ctx, o) {
+            if (o.shy && Math.hypot(player.x - o.x - (o.w || 30) / 2, player.y - o.y - (o.h || 44)) > o.shy) return;   // nome só de perto (fileira de guardas, quem está escondido)
             const def = npcDB[o.dbKey]; const _top0 = (window.Art && Art.creatureTop) ? Art.creatureTop(o, def) : o.y; if (def && def.showName === false) { if (o.type === 'npc' && window.Quests) Quests.drawMarker(ctx, o, _top0 - 6); return; }
             const beh = mobBehavior(def); const col = (def && def.nameColor) || BEH_COLOR[beh] || '#fff';
             const top = (window.Art && Art.creatureTop) ? Art.creatureTop(o, def) : o.y; const cx = o.x + (o.w || 30) / 2;
@@ -2009,10 +2010,11 @@
         const FLAT_DECOR = new Set(['flowers', 'bones', 'lily', 'mushrooms', 'lava', 'veggies']);
         const FLAT_TYPES = new Set(['farm_plot', 'rift_next', 'fishing_spot']);
         const FLAT_LOOKS = new Set(['down', 'up', 'exit']);   // portal com degraus no chão (edges.js): entrada e saída de masmorra
-        function isFlat(o) { return FLAT_TYPES.has(o.type) || (o.type === 'decor' && FLAT_DECOR.has(o.kind)) || (o.type === 'portal' && FLAT_LOOKS.has(o.look)); }
+        function isFlat(o) { return FLAT_TYPES.has(o.type) || (o.type === 'decor' && (FLAT_DECOR.has(o.kind) || (CATALOG.DECOR[o.kind] || {}).flat)) || (o.type === 'portal' && FLAT_LOOKS.has(o.look)); }
         function depthY(o) {
             const h = o.h || 30, base = o.y + h;
             if (isFlat(o)) return base - 1e6;
+            if (o.sit) return base + o.sit;   // sentado: na frente do assento, mesmo com os pés acima da base dele
             if (o.type === 'portal' && (o.look === 'door' || o.look === 'gate')) return base - 7.5;   // porta pintada na parede da torre: logo depois da torre, atrás de quem passa na frente
             if (o.type === 'decor' && (o.kind === 'torch' || (CATALOG.DECOR[o.kind] || {}).wall)) { const wy = torchWallY(o); if (wy !== null) return wy + 0.5; }   // tocha presa num muro: vem logo depois do muro, não pela ponta do cabo
             return base;
