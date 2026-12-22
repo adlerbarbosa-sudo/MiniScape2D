@@ -324,6 +324,7 @@ html.touch #custom-modal-overlay { background: rgba(6, 3, 1, .86); }
 html.touch #custom-modal-box { max-height: 92vh; max-height: 92dvh; overflow-y: auto; max-width: min(94vw, 720px); }
 html.touch #key-hints, html.touch #hover-hint, html.touch #chat-hint { display: none !important; }
 html.touch .mobile-btn { display: flex !important; }
+html.touch #m-ctl #mount-btn[style*="none"] { display: none !important; }   /* sem montaria: pets.js esconde o botão */
 
 /* gaveta: mochila, equipamento, perícias, loja, banco... */
 html.touch #ui-panel { position: fixed; top: 0; right: 0; bottom: 0; left: auto; height: auto; width: min(420px, 60vw) !important; min-width: 0; max-width: none; z-index: 110; padding: 6px; gap: 6px; border-radius: 14px 0 0 14px; overflow-y: auto; transform: translateX(104%); transition: transform .18s ease-out; padding-right: max(6px, env(safe-area-inset-right)); visibility: hidden; }
@@ -384,6 +385,18 @@ html.touch body.m-ingame.m-portrait #m-rotate { display: flex; }
 @media (max-height: 460px) {
     html.touch #custom-modal-box { padding: 12px; gap: 8px; }
     html.touch .tab-content h3 { margin: 0 0 6px; }
+    /* botões um pouco menores (nunca abaixo de 44 px, o mínimo confortável para o dedo) para sobrar mapa */
+    html.touch #m-ctl { gap: 10px; }
+    html.touch #m-ctl #mobile-action-btn { width: 68px; height: 68px; }
+    html.touch #m-ctl #mobile-atk-btn, html.touch #m-ctl #mount-btn { width: 52px; height: 52px; }
+    html.touch #m-ctl #m-run { width: 46px; height: 46px; }
+    html.touch .m-ib.big { width: 44px; height: 44px; }
+    /* entrada: título à esquerda e formulário à direita, para caber sem cortar */
+    html.touch #login-overlay { overflow-y: auto; }
+    html.touch .login-wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px); column-gap: 28px; align-items: center; width: min(760px, 94vw); margin: auto; padding: 6px 0; }
+    html.touch .login-logo { grid-column: 1; grid-row: 1; margin: 0; align-self: end; } html.touch .login-logo h1 { font-size: min(2.4rem, 5.4vw); }
+    html.touch .login-foot { grid-column: 1; grid-row: 2; align-self: start; margin: 8px 0 0; max-width: none; }
+    html.touch .login-box { grid-column: 2; grid-row: 1 / span 2; width: auto; max-width: none; padding: 16px 20px 14px; } html.touch .login-box::before, html.touch .login-box::after { display: none; }
 }
 
 html.touch #ui-panel { padding-top: 58px; }

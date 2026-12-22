@@ -8,7 +8,7 @@
     const NAMES = ['Baixo', 'Médio', 'Alto']; const touchDev = () => !!(window.Mobile && Mobile.on()); let level = touchDev() ? 1 : 2, auto = true;   // celular começa em Médio (o fps decide se desce)
     try { const v = localStorage.getItem('ms_quality'); if (v !== null && +v >= 0 && +v <= 2) { level = +v; auto = false; } } catch (e) { }
     /* telas grandes: renderScale limita os pixels desenhados (o navegador estica; o jogo continua em pixels CSS) */
-    const Quality = { get level() { return level; }, drops: () => [70, 150, 260][level], fxCap: () => [80, 200, 400][level], names: NAMES, renderScale: () => { const c = $('game-container'); const area = c ? c.clientWidth * c.clientHeight : 0; let sc = (touchDev() && level === 0 ? 0.75 : 1); if (area > 0) { const budget = [1.0e6, 1.9e6, 3.0e6][level]; if (area > budget) sc = Math.min(sc, Math.max(0.5, Math.sqrt(budget / area))); } return sc; }, set(v, manual) { level = Math.max(0, Math.min(2, v | 0)); if (manual) { auto = false; try { localStorage.setItem('ms_quality', String(level)); } catch (e) { } } if (window.Env) try { Env._resetDrops && Env._resetDrops(); } catch (e) { } try { if (window.resizeCanvasSoon) resizeCanvasSoon(); } catch (e) { } } };
+    const Quality = { get level() { return level; }, drops: () => [70, 150, 260][level], fxCap: () => [80, 200, 400][level], names: NAMES, renderScale: (px) => { const c = $('game-container'); const area = px || (c ? c.clientWidth * c.clientHeight : 0); let sc = (touchDev() && level === 0 ? 0.75 : 1); if (area > 0) { const budget = [1.0e6, 1.9e6, 3.0e6][level]; if (area > budget) sc = Math.min(sc, Math.max(0.5, Math.sqrt(budget / area))); } return sc; }, set(v, manual) { level = Math.max(0, Math.min(2, v | 0)); if (manual) { auto = false; try { localStorage.setItem('ms_quality', String(level)); } catch (e) { } } if (window.Env) try { Env._resetDrops && Env._resetDrops(); } catch (e) { } try { if (window.resizeCanvasSoon) resizeCanvasSoon(); } catch (e) { } } };
     window.Quality = Quality;
     /* mede o fps logo depois de entrar no jogo: abaixo de 40 passa para Médio; se ainda ficar abaixo de 26, para Baixo (só se o jogador nunca escolheu) */
     function watchFps() {
@@ -83,6 +83,12 @@
     const esc2 = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     function place() {
         const c = $('gameCanvas'); if (!c || !bar) return; const ch = $('chat-container'); bar.style.visibility = (ch && ch.classList.contains('open')) || modalOpen() ? 'hidden' : '';
+        if (touchDev()) {   // celular: no rodapé, entre o chat e os botões de ação, sem encostar em nenhum dos dois
+            const bw = bar.offsetWidth || 212, ctl = $('m-ctl'), cl = ctl && ctl.offsetWidth ? ctl.getBoundingClientRect().left : window.innerWidth, x = Math.max(bw / 2 + 6, Math.min(window.innerWidth / 2, cl - 8 - bw / 2));
+            bar.style.left = x + 'px'; bar.style.top = Math.max(8, window.innerHeight - 52) + 'px';
+            if (ch) ch.style.maxWidth = !ch.classList.contains('open') && bar.offsetWidth ? Math.max(120, Math.round(x - bw / 2 - 8 - ch.getBoundingClientRect().left)) + 'px' : '';
+            return;
+        }
         if (window.innerWidth <= 850) { if (ch) ch.style.maxWidth = ''; bar.style.left = window.innerWidth / 2 + 'px'; bar.style.top = Math.max(8, window.innerHeight - 56) + 'px'; return; }   // celular: fixa no rodapé da tela (a página rola)
         const r = c.getBoundingClientRect(); const w = bar.offsetWidth || 240; bar.style.left = Math.max(w / 2 + 6, Math.min(window.innerWidth - w / 2 - 6, r.left + r.width / 2)) + 'px'; bar.style.top = Math.max(8, Math.min(window.innerHeight - 56, r.bottom - 64)) + 'px';
         // o chat fechado não passa por baixo da barra rápida (canvas estreito: 1100 px de janela)
