@@ -84,7 +84,7 @@ async function run(label, extraEnv) {
                 MapEdit.setSel([at(h.id)]); MapEdit.removeSel(); if (at(h.id) || E().length !== n - 1) bad.push('apagar'); MapEdit.undo(); if (!at(h.id) || E().length !== n) bad.push('desfazer apagar');
                 MapEdit.setSel([f]); MapEdit.removeSel(); if (at(f.id)) bad.push('apagar chão'); MapEdit.undo(); if (!at(f.id)) bad.push('desfazer chão');
                 MapEdit.setSel([at(h.id)]); MapEdit.copySel(); MapEdit.click({ x: 600, y: 600 }, false); const c = E()[E().length - 1]; if (E().length !== n + 1 || c.style !== h.style || c.id === h.id) bad.push('copiar'); MapEdit.undo(); if (E().length !== n) bad.push('desfazer cópia');
-                if (m.ed !== 1) bad.push('mapa sem a marca de editado'); if (window.Towns && Towns.needs('lumbridge', { entities: [], ed: 1, c9: 0.5 })) bad.push('cidade refaria um mapa editado');
+                if (m.ed !== 1) bad.push('mapa sem a marca de editado'); if (window.Towns && Towns.needs('lumbridge', { entities: [], ed: 1, c9: 2 })) bad.push('cidade refaria um mapa editado');
             } finally { saveDataLogic = save; if (!ed0) delete m.ed; MapEdit.setMode('put'); }
             return bad;
         });
