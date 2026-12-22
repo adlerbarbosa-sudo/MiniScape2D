@@ -26,9 +26,9 @@
     const flame = (g, x, y, t, k, s) => { const q = sin(t * TAU + k) * 1.1 * s; g.beginPath(); g.moveTo(x - 2.4 * s, y); g.quadraticCurveTo(x - 2.6 * s, y - 4 * s, x + q * 0.6, y - 8.4 * s - q * 0.6); g.quadraticCurveTo(x + 2.8 * s, y - 4 * s, x + 2.4 * s, y); g.closePath(); g.fillStyle = '#ff9a2f'; g.fill(); ell(g, x, y - 2.2 * s, 1.3 * s, 2.5 * s, '#fff0a0', null); };
 
     /* ---------- paredes ---------- */
-    const WALL = '#b7ac9c', CAP = '#d8cfbf';
+    const WALL = '#b7ac9c', CAP0 = '#d8cfbf';
     add('castle_wall', 'Parede do Castelo', 74, 80, [0, 0.1, 1, 1], (g, t, o) => {
-        const [W, H] = real(g, o, 'castle_wall'), c = v(o, [WALL, '#9aa0ac', '#a98f74', '#c9708f', '#8f2233', '#35549b', '#2f6b4a', '#7a4a2a', '#d8c9a8']), cap = Math.min(20, H * 0.3), rich = o && o.v > 3;
+        const [W, H] = real(g, o, 'castle_wall'), c = v(o, [WALL, '#9aa0ac', '#a98f74', '#c9708f', '#8f2233', '#35549b', '#2f6b4a', '#7a4a2a', '#d8c9a8', '#565064']), cap = Math.min(20, H * 0.3), rich = o && o.v > 3 && o.v < 10, CAP = o && o.v === 10 ? '#6e687c' : CAP0;
         if (!rich) bricks(g, 0, cap, W, H - cap, c, 26, 13);
         else if (o.v === 8) { g.fillStyle = c; g.fillRect(0, cap, W, H - cap); for (let x = 4; x < W; x += 34) { rrect(g, x, cap + 10, 27, H - cap - 30, 1.5, shade(c, -0.14), shade(c, -0.5), 1.4); g.fillStyle = shade(c, 0.26); g.fillRect(x + 1.5, cap + 11.5, 24, 1.8); } }   // painéis de madeira
         else {   // papel de parede com ramagem, friso dourado e lambri embaixo
@@ -42,7 +42,7 @@
         g.fillStyle = 'rgba(70,56,40,0.25)'; for (let x = 40; x < W - 6; x += 52) g.fillRect(x, 3, 2, cap - 6);
     });
     add('castle_top', 'Topo de Parede do Castelo', 18, 74, [0, 0, 1, 1], (g, t, o) => {
-        const [W, H] = real(g, o, 'castle_top'), hz = W > H; g.fillStyle = shade(CAP, -0.05); g.fillRect(0, 0, W, H); g.fillStyle = shade(CAP, 0.22); if (hz) g.fillRect(0, 0, W, 3); else g.fillRect(0, 0, 3, H);
+        const [W, H] = real(g, o, 'castle_top'), hz = W > H, CAP = o && o.v === 2 ? '#6e687c' : CAP0; g.fillStyle = shade(CAP, -0.05); g.fillRect(0, 0, W, H); g.fillStyle = shade(CAP, 0.22); if (hz) g.fillRect(0, 0, W, 3); else g.fillRect(0, 0, 3, H);
         g.fillStyle = shade(CAP, -0.35); if (hz) g.fillRect(0, H - 3, W, 3); else g.fillRect(W - 3, 0, 3, H);
         g.fillStyle = 'rgba(70,56,40,0.25)'; if (hz) for (let x = 40; x < W - 6; x += 52) g.fillRect(x, 3, 2, H - 6); else for (let y = 40; y < H - 6; y += 52) g.fillRect(3, y, W - 6, 2);
     });
@@ -227,7 +227,7 @@
     add('pantry_shelf', 'Prateleira da Despensa', 78, 86, [0.02, 0.74, 0.98, 1], (g) => { shadow(g, 39, 84, 38, 3); wood(g, 1, 3, 76, 79, '#7a4a28', 2); [8, 32, 56].forEach((y, r) => { rrect(g, 5, y, 68, 22, 0.6, '#3a2212', OUT, 0.8); for (let i = 0; i < 6; i++) { const x = 11 + i * 11.4, k = Math.floor(hash(r * 7 + i * 3) * 4); if (k === 0) { ell(g, x, y + 15, 5, 6, ['#e8c04a', '#c85a3a', '#7ab84a'][r], OUT, 0.9); } else if (k === 1) { rrect(g, x - 4, y + 8, 8, 13, 2, 'rgba(200,232,244,0.95)', OUT, 0.9); g.fillStyle = ['#d8303a', '#e8a02a', '#6a3a8a'][r]; g.fillRect(x - 3, y + 13, 6, 7); rrect(g, x - 3.4, y + 6, 6.8, 3, 0.8, '#c8a060', OUT, 0.7); } else if (k === 2) { ell(g, x, y + 16, 5.4, 4.6, '#dca050', OUT, 0.9); } else { ell(g, x, y + 15, 4.6, 6, '#c8a878', OUT, 0.9); rrect(g, x - 2, y + 7, 4, 3, 1, '#8a6a40', OUT, 0.6); } } rrect(g, 3, y + 21, 72, 3, 0.6, '#a8703e', OUT, 0.8); }); });
     add('wine_rack', 'Adega de Vinhos', 70, 78, [0.02, 0.72, 0.98, 1], (g) => { shadow(g, 35, 76, 34, 3); wood(g, 1, 3, 68, 71, '#5a3420', 2); for (let r = 0; r < 4; r++) for (let q = 0; q < 4; q++) { const x = 11 + q * 16, y = 14 + r * 16.4; ell(g, x, y, 6.8, 6.8, '#24140c', OUT, 0.9); if (hash(r * 5 + q) > 0.16) { ell(g, x, y, 5, 5, ['#4a1424', '#1f4a2a', '#5a1a2e'][(r + q) % 3], OUT, 0.8); ell(g, x, y, 2.2, 2.2, '#d8b070', null); } } });
 
-    Object.entries({ castle_wall: 9, stained_glass: 3, tapestry: 4, royal_portrait: 3, throne: 3, royal_vase: 3, royal_bed: 3, vanity: 2, wardrobe: 3, plush: 3, royal_chair: 3, kitchen_counter: 2, armor_stand: 3, bunk_bed: 3 }).forEach((e) => { C.DECOR[e[0]].nv = e[1]; });   // modelos que a tecla R troca no editor
+    Object.entries({ castle_wall: 10, castle_top: 2, stained_glass: 3, tapestry: 4, royal_portrait: 3, throne: 3, royal_vase: 3, royal_bed: 3, vanity: 2, wardrobe: 3, plush: 3, royal_chair: 3, kitchen_counter: 2, armor_stand: 3, bunk_bed: 3 }).forEach((e) => { C.DECOR[e[0]].nv = e[1]; });   // modelos que a tecla R troca no editor
 
     /* estado de cada porta: 0 fechada … 6 aberta. O objeto do mapa não muda, então nada disso vai para o servidor */
     const DOORS = new WeakMap();
@@ -256,7 +256,9 @@
         '#e4dcc9': { v: 'paint_marble_royal', n: 'Mármore Real', ic: '🤍', k: 'royal' },
         '#8a4f2c': { v: 'paint_parquet', n: 'Parquê Nobre', ic: '🟫', k: 'parquet' },
         '#c98f7a': { v: 'paint_parquet_rose', n: 'Parquê Rosado', ic: '🟧', k: 'parquet' },
-        '#6f9fb0': { v: 'paint_mosaic', n: 'Mosaico Azul', ic: '🔷', k: 'mosaic' }
+        '#6f9fb0': { v: 'paint_mosaic', n: 'Mosaico Azul', ic: '🔷', k: 'mosaic' },
+        '#474352': { v: 'paint_slab_dark', n: 'Laje Escura', ic: '⬛', k: 'slab' },
+        '#2c2230': { v: 'paint_rug_black', n: 'Tapete Negro', ic: '⬛', k: 'rug', trim: 1 }
     };
     const pats = {};
     function floorPattern(ctx, col) {   // textura de 40x40 pixels de arte (80 px do mundo)
@@ -321,5 +323,5 @@
         }
     };
     if (root.Edges && root.Edges.LOOK) Object.assign(root.Edges.LOOK, LOOKS);
-    root.CastleArt = { NEW, FLOORS, LOOKS };
+    root.CastleArt = { NEW, FLOORS, LOOKS, kit: { add, v, crownIcon, wood, flame, shadow, label, GOLD, GOLDD } };   // kit: usado por vaultart.js
 })(typeof window !== 'undefined' ? window : globalThis);
