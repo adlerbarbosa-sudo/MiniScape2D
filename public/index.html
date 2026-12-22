@@ -190,6 +190,7 @@
     <script src="fendas.js"></script>
     <script src="packs.js"></script>
     <script src="packauto.js"></script>
+    <script src="towns.js"></script>
     <script src="hub.js"></script>
     <script src="engage.js"></script>
     <script src="engage_ui.js"></script>
@@ -208,6 +209,8 @@
     <script src="questnav.js"></script>
     <script src="story.js"></script>
     <script src="artworld.js"></script>
+    <script src="townart.js"></script>
+    <script src="townlife.js"></script>
     <script src="terrain.js"></script>
     <script src="petart.js"></script>
     <script src="pets.js"></script>
@@ -891,9 +894,9 @@
                     }
                 }
 
-                if(data.mapVersion > currentMapVersion) {
+                if(data.mapVersion > currentMapVersion && !window._worldHold) {   // _worldHold: pacotes/cidades mexendo no mundo agora; busca o mapa depois
                     currentMapVersion = data.mapVersion;
-                    if (!worldDirty) api('/map').then(m => { if (m && m.wtag) WorldCache.put(m.wtag, m); if(m.worldData) { gameMaps = m.worldData; if(!gameMaps[currentMap]) currentMap = 'lumbridge'; try { normalizeWorldItems(); } catch (e) {} } if(m.itemDB) itemDB = m.itemDB; if(m.npcDB) npcDB = m.npcDB; mergeCatalog(); try { ensurePlayerFree(); } catch (e) {} updateUI(); }).catch(() => {});
+                    if (!worldDirty) api('/map').then(m => { if (worldDirty || window._worldHold) { currentMapVersion = 0; return; } /* o mundo mudou aqui enquanto o mapa vinha: não troca o novo pelo antigo, pede de novo depois */ if (m && m.wtag) WorldCache.put(m.wtag, m); if(m.worldData) { gameMaps = m.worldData; if(!gameMaps[currentMap]) currentMap = 'lumbridge'; try { normalizeWorldItems(); } catch (e) {} } if(m.itemDB) itemDB = m.itemDB; if(m.npcDB) npcDB = m.npcDB; mergeCatalog(); try { ensurePlayerFree(); } catch (e) {} updateUI(); }).catch(() => {});
                 }
             } catch(e) {}
             isSyncing = false;
@@ -2010,7 +2013,7 @@
            sprite e a sombra são desenhados). O que é rente ao chão (escada de masmorra, flores, ossos, poça de lava, canteiro, cardume...) vai
            para uma faixa abaixo de tudo, mantendo a ordem entre si: quem pisa ou passa ao lado aparece sempre por cima. */
         const FEET_DY = 8;
-        const FLAT_DECOR = new Set(['flowers', 'bones', 'lily', 'mushrooms', 'lava']);
+        const FLAT_DECOR = new Set(['flowers', 'bones', 'lily', 'mushrooms', 'lava', 'veggies']);
         const FLAT_TYPES = new Set(['farm_plot', 'rift_next', 'fishing_spot']);
         const FLAT_LOOKS = new Set(['down', 'up']);   // portal com degraus no chão (edges.js): entrada e saída de masmorra
         function isFlat(o) { return FLAT_TYPES.has(o.type) || (o.type === 'decor' && FLAT_DECOR.has(o.kind)) || (o.type === 'portal' && FLAT_LOOKS.has(o.look)); }

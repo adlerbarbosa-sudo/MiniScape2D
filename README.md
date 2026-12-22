@@ -13,6 +13,8 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 ## Testes
 `npm test` roda o teste de fumaça (`tests/smoke.js`): sobe o servidor numa pasta temporária (com `database.json` e com SQLite), entra como admin e como jogador no navegador, salva, confere multiplayer, sessão única, mundo em cache, reinício do servidor e se as missões e passagens entre mapas apontam para coisas que existem. Precisa do Playwright: `npm i --no-save playwright && npx playwright install chromium`. O GitHub Actions roda o mesmo teste em todo PR e em todo push na `main`.
 
+`npm run test:cities` (`tests/cities.js`) confere as cidades: tudo que o jogador usa é alcançável a pé, moradores nos lugares e rotas livres, nada do Dev se perde, rodar de novo não muda nada, cada casa e enfeite desenha sem erro e o mundo é gravado no servidor.
+
 ## Variáveis de ambiente
 | Nome | Para quê |
 |---|---|
@@ -623,3 +625,11 @@ Botão **Jornada** (ou tecla `N`): recompensa diária com sequência de 7 dias, 
 - **Grade no editor (Dev)**: chão (`paint_*`) fica preso a uma grade de 40 px; tamanhos em múltiplos de 40 (campos W/H têm passo 40); arrastar o mouse pinta várias células de uma vez; a pré-visualização mostra a grade. Salva uma vez ao soltar o mouse.
 - **Altura x base**: o que ocupa o chão é só a BASE. Construções, decoração, árvores, minérios e bigorna usam `getHitbox` (parte de baixo); os pés das construções (`foot` em `catalog.js`) ficaram mais rasos e as entradas de masmorra (`edges.js`) só bloqueiam a metade de baixo. Na casa, móveis altos têm `bf` em `FURN` (fração de baixo que ocupa o chão): a estante e outros encostam a base na parede e o desenho sobe sobre ela; colocação, limites e sobreposição usam a base (`footOf`/`fpOf`).
 - Celeiro: o telhado estava vazado; agora tem a empena de tábuas com acabamento. Taverna: a placa fica presa à parede, abaixo do beiral.
+
+## Cidades (remodelagem de 2026-12)
+- **`public/towns.js`**: a planta das 13 cidades (`H`), escrita com peças simples: `T.street` (rua), `T.plaza`, `T.row` (fileira de casas de frente para a rua), `T.bank`, `T.fountain`, `T.stall`, `T.bunting`, `T.npc`... Roda uma vez por cidade, quando o **admin entra**, depois dos pacotes embutidos (`packauto.js`), e salva no servidor; se o servidor recusar, tudo volta como estava. A marca é `mapa.c9 = VER`: para refazer as cidades num mundo já salvo, aumente `VER`.
+- O que o Dev colocou à mão fica (se cair em cima de uma casa ou rua nova, vai para o lugar livre mais perto). Passagens, água, píeres, canteiros e portas de casa de jogador são preservados.
+- **`public/townart.js`**: chafariz de duas bacias, 6 barracas de feira (`o.v`: 1 frutas, 2 peixe, 3 pão e queijo, 4 tecidos, 5 flores, 6 poções), plaquinhas penduradas (`o.sign`: `caneca`, `pao`, `espada`, `livro`, `cama`...) e enfeites novos do Dev (banco, floreira, varal, bandeirolas, mural, espantalho, boneco de neve...).
+- **`public/townlife.js`**: moradores que passeiam (`npc.walk = "x,y;x,y"`, pontos dos pés), pombos nos chafarizes e borboletas. Só na tela; não passa pelo servidor.
+- **Partes vivas das casas** (`artworld.js` + `pixelbuild.js`): a casa fica em cache e só fumaça, luz das janelas, bandeiras, placas, sino, cata-vento e pás do moinho são redesenhados. Cor da casa: `o.v`.
+- **`window._worldHold`**: enquanto pacotes e cidades mexem no mundo, a sincronização não troca os mapas por uma cópia antiga do servidor (antes uma parte da atualização podia se perder no login do admin).
