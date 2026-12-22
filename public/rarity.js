@@ -19,7 +19,7 @@
     function base(name, it) {
         if (it.fishId && root.Fishing && Fishing.BYID && Fishing.BYID[it.fishId]) return clamp(Fishing.BYID[it.fishId].rar);
         const pm = root.Pets && (it.petId ? Pets.PETS[it.petId] : it.mountId ? Pets.MOUNTS[it.mountId] : null); if (pm) return clamp(pm[1]);
-        if (it.mimic || it.mimicSkin) return 3;
+        if (it.mimic || it.mimicSkin) return 3; if (it.relic) return 4;
         if (has(BY_NAME, name)) return BY_NAME[name];
         if (it.type === 'equipment') {
             let r = null; try { r = root.Econ && Econ.reqOf ? Econ.reqOf(it, typeof itemDB !== 'undefined' ? itemDB : null) : it.req; } catch (e) { }

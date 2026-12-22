@@ -11,7 +11,7 @@
     function init(tab, bar) {
         if (built || !tab || !bar) return; built = true;
         const btn = document.createElement('button'); btn.className = 'dev-sub-btn'; btn.id = 'btn-dev-sq'; btn.textContent = 'Eventos'; btn.style.color = '#c58bff'; btn.style.fontWeight = 'bold';
-        btn.onclick = function () { openDevSub('dev-sq', btn); load(); }; bar.appendChild(btn);
+        btn.onclick = function () { openDevSub('dev-sq', btn); load(); if (window.RoyalAdmin) RoyalAdmin.load(); }; bar.appendChild(btn);
         const box = document.createElement('div'); box.id = 'dev-sq'; box.className = 'dev-sub-content';
         box.innerHTML = `<h3 style="color:#c58bff;margin-top:0;border-bottom:1px solid #333;padding-bottom:5px">Eventos</h3>
 <p style="font-size:.72rem;color:#bdc3c7;margin:4px 0">Ligue ou desligue os eventos do jogo. Desligado, o evento some para os jogadores (o servidor também recusa). Novos eventos entram aqui.</p>
@@ -20,7 +20,7 @@
 <p style="font-size:.72rem;color:#bdc3c7;margin:4px 0">Crie missões com recompensa exclusiva (inclusive peças e aparências Mímicas). Os jogadores veem as ativas no Diário (tecla J, aba Especiais) e resgatam 1 vez; o prêmio vai pelo correio. Objetivo e resgate são conferidos no servidor.</p>
 <button id="sq-new" class="dev-save-btn" style="background:#8e44ad">+ Nova missão especial</button>
 <div id="sq-status" style="font-size:.75rem;margin:4px 0"></div><div id="sq-list" style="font-size:.74rem"></div>`;
-        tab.appendChild(box);
+        tab.appendChild(box); if (window.RoyalAdmin) RoyalAdmin.init(box);
         $('sq-new').onclick = () => form(null);
         loadEv(); $('ev-list').addEventListener('click', (e) => { const b = e.target.closest('[data-ev]'); if (b) setEv(b.dataset.ev, b.dataset.on === '1'); });
         $('sq-list').addEventListener('click', onList);
