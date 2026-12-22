@@ -192,11 +192,11 @@
         T.plaza(110, 760, 1580, 130); T.plaza(845, 880, 110, 130);
         T.row(236, 120, 840, 250, [{ s: 'c', v: 1 }, { s: 'h', v: 2 }, { s: 'c', v: 3 }]); T.row(236, 960, 1690, 250, [{ s: 'c', v: 2, sign: 'tesoura' }, { s: 'h', v: 1 }, { s: 'c', v: 0 }]);
         T.row(561, 95, 290, 575, [{ s: 'c', v: 0, npc: ['priest_npc', 'Irmã Maris'] }]); T.row(561, 375, 840, 575, [{ bank: 1 }, { s: 't', v: 2, sign: 'peixe' }], {}); T.row(561, 955, 1405, 575, [{ s: 'v', v: 2, npc: ['barkeep_npc', 'Taverneiro Zeca'] }]); T.row(561, 1492, 1715, 575, [{ s: 't', v: 1, sign: 'cama' }]);
-        T.stall(2, 440, 850, ['mor_peixe', null]); T.stall(2, 230, 850, ['merchant_base', 'Mercador de Redes']); T.stall(1, 1010, 850, ['mor_rede', null]); T.house('f', 1200, 850, { npc: ['smith_npc', 'Ferreiro Naval Bruno', 50], pots: false });
+        T.stall(2, 440, 850, ['mor_peixe', null]); T.stall(2, 120, 850, ['merchant_base', 'Mercador de Redes']); T.stall(1, 1010, 850, ['mor_rede', null]); T.house('f', 1200, 850, { npc: ['smith_npc', 'Ferreiro Naval Bruno', 50], pots: false });
         T.fountain(705, 865, 140); T.d('noticeboard', 760, 745);
         ['crates', 'barrel', 'netrack', 'crates', 'barrel'].forEach((k, i) => T.try(k, 130 + i * 24 + (i > 1 ? 1330 : 0) + i * 40, 880, { onPath: true })); T.d('bench', 785, 882); T.d('flagpole', 965, 745, { v: 2 }); T.d('flagpole', 700, 745, { v: 2 });
         T.npc('guard_npc', 985, 790, 'Capitão do Porto'); T.npc('fisher_npc', 420, 885, 'Pescadora Nalu'); T.npc('fisher_npc', 1140, 885, 'Mestre Pescador Osvaldo'); T.npc('guide_npc', 850, 700, 'Guia do Porto');
-        T.npc('mor_maru', 250, 884, null, [[590, 884]]); T.npc('mor_clara', 1000, 290, null, [[1650, 290], [1450, 290], [1450, 620], [1000, 620], [1450, 620], [1450, 290]]);
+        T.npc('mor_maru', 450, 890, null, [[600, 890]]); T.npc('mor_clara', 1000, 290, null, [[1650, 290], [1450, 290], [1450, 620], [1000, 620], [1450, 620], [1450, 290]]);
         T.lamps(290); T.verge(['flowerbed', 'bench', 'planter', 'barrel'], 250); T.green(12, () => 2, { b: 8, f: 22, more: [['palm', 16], ['boulder', 5]] });
     } };
 
@@ -329,9 +329,9 @@
     } };
 
     /* Estaleiro de Porto dos Mares: cais de madeira, oficina naval e o bairro dos marinheiros */
-    H.porto_aurora = { keep: [[0, 0, 595, 1400]], build(T) {
+    H.porto_aurora = { keep: [[0, 0, 595, 1400]], pier: [0, 655, 905, 120], build(T) {   // pier: o píer de madeira do cais, que leva à saída oeste (fica por cima da água)
         const b = T.b; T.fill = ['barrel', 'crates', 'netrack', 'woodpile']; T.pathKind = STONE;
-        T.ground_('#8a8478', 600, 0, 1400, 1400); T.street(650, 100, 650, 1300, 100, PIER); T.street(900, 0, 900, 1330, 100); T.street(480, 715, 1900, 715, 100); T.street(690, 380, 1900, 380, 80); T.street(690, 1050, 1900, 1050, 80); T.street(1480, 380, 1480, 1050, 70);
+        T.ground_('#8a8478', 600, 0, 1400, 1400); T.street(650, 100, 650, 1300, 100, PIER); T.street(900, 0, 900, 1330, 100); T.street(690, 715, 1900, 715, 100); T.street(690, 380, 1900, 380, 80); T.street(690, 1050, 1900, 1050, 80); T.street(1480, 380, 1480, 1050, 70);
         T.plaza(940, 740, 510, 245); T.fountain(1185, 945, 150);
         T.row(326, 960, 1900, 340, [{ s: 'p', v: 1 }, { s: 't', v: 2, sign: 'cama' }, { s: 'c', v: 3 }]); T.row(651, 960, 1435, 665, [{ s: 'v', v: 1, npc: ['mor_bento', 'Taverneiro Bento'] }, { bank: 1 }]); T.row(651, 1530, 1900, 665, [{ s: 't', v: 1, sign: 'espada' }]); T.row(996, 1530, 1900, 1010, [{ s: 'f', npc: ['mor_estaleiro', null, -120] }], {});
         T.row(1310, 1000, 1900, 1325, [{ s: 'c', v: 1 }, { s: 'c', v: 2 }, { s: 'p', v: 3 }], {}); T.street(700, 1340, 1900, 1340, 36); T.house('i', 1590, 326, { v: 0, to: 340 }); T.stall(2, 950, 880, ['mor_peixe', null, 78]); T.stall(1, 1282, 880, ['mor_rede', null, 78]); T.bunting(845, 745, 221, 2); T.bunting(1245, 745, 221, 2);
@@ -368,6 +368,7 @@
             if (!gen || o.type === 'portal' || o.type === 'house_door' || o.type === 'rift_gate') { keep.push(o); continue; }
             if (o.type === 'paint' && o.color === '#3498db') { water.push(o); continue; }
             if (!live && (D.keep || []).some((r) => (o.type === 'paint' ? o.x >= r[0] && o.y >= r[1] - 30 && o.x + o.w <= r[0] + r[2] + 5 && o.y + o.h <= r[1] + r[3] : inR(cx, cy, r)))) { (o.type === 'paint' ? water : keep).push(o); continue; }
+            if (o.type === 'paint' && D.pier && o.x >= D.pier[0] && o.y >= D.pier[1] && o.x + o.w <= D.pier[0] + D.pier[2] && o.y + o.h <= D.pier[1] + D.pier[3]) { water.push(o); continue; }
             if (o.type === 'fishing_spot' || isBorder(o, W, HH)) { keep.push(o); continue; }
             gone.push(o);
         }
