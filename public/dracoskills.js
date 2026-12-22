@@ -112,10 +112,10 @@
     const P = (id) => ST.ACT[id];
 
     /* ----- Punho do Dragão ----- */
-    def('d_rajada', { sk: 'combat', need: 'claw', col: '#ffb45a', mp: [8, 9, 10], cd: [6, 5.5, 5], mult: [0.8, 0.9, 1], n: [4, 5, 6], range: 90,
-        info: (r) => [at(P('d_rajada').n, r) + ' golpes seguidos no inimigo mais perto', 'O último golpe acerta em cheio (crítico garantido)'],
+    def('d_rajada', { sk: 'combat', need: 'claw', col: '#ffb45a', mp: [8, 9, 10], cd: [6, 5.5, 5], mult: [0.8, 0.9, 1], n: [4, 5, 6], range: 130,
+        info: (r) => [at(P('d_rajada').n, r) + ' golpes seguidos no inimigo mais perto (salta até ele)', 'O último golpe acerta em cheio (crítico garantido)'],
         run(r) {
-            const t = pickTarget(90, true); if (!t) return NO(); face(ex(t), ey(t)); const n = at(P('d_rajada').n, r), m = at(P('d_rajada').mult, r); let k = 0;
+            const t = pickTarget(130, true); if (!t) return NO(); face(ex(t), ey(t)); const v = A.dirToward(t), gap = Math.hypot(ex(t) - px(), ey(t) - py()) - er(t) - 24; if (gap > 8) startDash(v[0], v[1], gap, 14, '#ffb45a'); const n = at(P('d_rajada').n, r), m = at(P('d_rajada').mult, r); let k = 0;
             zone({ every: 6, left: n, first: 0, fn: () => { if (!alive(t)) return; k++; player.actionAnim = 12; play('d_garra', { tx: ex(t) + (rnd() - 0.5) * 12, ty: ey(t) + (rnd() - 0.5) * 12, r: k >= n ? 62 : 40 }); D.sound('garra'); hit(t, sdmg('combat', m), 'combat', k >= n ? 'crit' : '', 1); if (k >= n) { stun(t, 30); SF.F.shake(2.5, 140); } } }); callout('Rajada de Garras!', '#ffb45a'); return true;
         } });
     def('d_rasante', { sk: 'combat', need: 'claw', col: '#ff8a3a', mp: [12, 13, 14], cd: [11, 10, 9], mult: [1.3, 1.6, 1.9], len: [180, 215, 250], inv: 0.5,

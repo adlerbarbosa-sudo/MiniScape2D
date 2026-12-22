@@ -64,7 +64,7 @@
  .cg-views{max-width:260px}
  .cg-title{font-size:1.15rem;margin-bottom:6px}
 }`;
-    let built = false, st = null, opts = null, raf = 0, view = 'front', busy = false;
+    let built = false, st = null, opts = null, raf = 0, view = 'front', busy = false, dr = null;
 
     function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
     function build() {
@@ -127,7 +127,7 @@
         $('cg-cloth').querySelectorAll('i').forEach(s => s.classList.toggle('on', s.dataset.c === st.shirt));
         $('cg-r-beard').style.display = st.sex === 'm' ? '' : 'none'; $('cg-beard').textContent = 'Barba: ' + (st.beard ? 'sim' : 'não'); $('cg-beard').classList.toggle('on', !!st.beard);
     }
-    function lookOf() { return { sex: st.sex, race: st.race, hairStyle: st.hairStyle, hair: st.hair, skin: st.skin, shirt: st.shirt, pants: st.pants, beard: st.sex === 'm' && st.beard ? 1 : 0 }; }
+    function lookOf() { return { ...(dr ? { dr } : {}), sex: st.sex, race: st.race, hairStyle: st.hairStyle, hair: st.hair, skin: st.skin, shirt: st.shirt, pants: st.pants, beard: st.sex === 'm' && st.beard ? 1 : 0 }; }
     function setErr(t) { $('cg-err').textContent = t || ''; }
     async function confirm() {
         if (busy || !st) return; setErr('');
@@ -155,7 +155,7 @@
     function open(o) {
         build(); opts = o || {}; busy = false; view = 'front';
         const src = Art.cleanLook(o.look) || Art.defaultLook();
-        const isEdit = opts.mode === 'edit';
+        const isEdit = opts.mode === 'edit'; dr = isEdit && src.dr ? src.dr : null;   // escamas do draconiano: continuam ao mudar a aparência
         st = { sex: src.sex, race: src.race, hairStyle: src.hairStyle, hair: src.hair, skin: src.skin, shirt: src.shirt, pants: src.pants, beard: src.beard ? 1 : 0, cls: o.cls || 'warrior' };
         if (!isEdit && !o.look) { st.skin = Art.PAL.skin.human[1]; }
         $('cg-title').textContent = isEdit ? 'Mudar aparência' : 'Crie seu aventureiro';
