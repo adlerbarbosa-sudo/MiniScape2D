@@ -12,6 +12,20 @@
     if (!isTouch) return;
     document.documentElement.classList.add('touch');
 
+    /* ---------- câmera: a altura do mundo visível é (quase) a mesma em qualquer aparelho ----------
+       Sem isto 1 pixel do mundo = 1 pixel CSS, e um celular deitado (300 a 400 px de altura) mostrava só um pedacinho do mapa. */
+    const VIEW = { perto: 430, media: 540, longe: 680 }; let view = 'longe';   // padrão: mostra o máximo do mapa
+    try { const v = localStorage.getItem('ms_view'); if (VIEW[v]) view = v; } catch (e) { }
+    Mobile.viewZoom = (h) => Math.max(0.45, Math.min(1, h / VIEW[view]));
+    Mobile.view = () => view;
+    Mobile.setView = (v) => { if (!VIEW[v]) return; view = v; try { localStorage.setItem('ms_view', v); } catch (e) { } if (window.resizeCanvas) resizeCanvas(); };
+    function viewOption() {   // Menu > Gráficos
+        const p = $('qual-panel'); if (!p) return setTimeout(viewOption, 1500); if ($('view-sel')) return;
+        const row = document.createElement('label'); row.className = 'aud-row';
+        row.innerHTML = '<span>Distância</span><select id="view-sel" style="flex:1"><option value="perto">Perto</option><option value="media">Média</option><option value="longe">Longe (mostra mais mapa)</option></select>';
+        p.insertBefore(row, p.querySelector('div')); const s = $('view-sel'); s.value = view; s.addEventListener('change', () => Mobile.setView(s.value));
+    }
+
     const DEAD = 14, RADIUS = 52, TAP_MS = 320, TAP_PX = 12, LONG_MS = 550;
     let ready = false, drawerOpen = false, autoOpened = false, joyT = null, rightT = null, canvas = null, gc = null;
 
@@ -59,7 +73,7 @@
         run.addEventListener('click', (e) => { e.preventDefault(); if (window.Stats) Stats.setRun(!Stats.isRunToggled()); });
         ctl.insertBefore(run, atk || act);
         const rst = document.createElement('style'); rst.textContent = 'html.touch #m-ctl #m-run{width:50px;height:50px;flex:none;margin-bottom:6px!important;background:linear-gradient(#4a3a24,#2a1d10);color:#e8c469;font-size:.52rem}html.touch #m-ctl #m-run.on{background:linear-gradient(#f0cf7c,#b98a2e);color:#2b1a05}'; document.head.appendChild(rst);
-        const at = $('action-text'); if (at) gc.appendChild(at);
+        const note = document.createElement('div'); note.id = 'm-note'; gc.appendChild(note); const at = $('action-text'); if (at) note.appendChild(at);
         // joystick (só aparece enquanto o dedo está na tela)
         const joy = document.createElement('div'); joy.id = 'm-joy'; joy.innerHTML = '<i></i>'; gc.appendChild(joy);
 
@@ -82,7 +96,19 @@
 
     /* ---------- toque no mundo: joystick na metade esquerda, tap-para-interagir nas duas ---------- */
     const fake = (t, button) => ({ type: 'touchstart', button: button || 0, which: (button || 0) === 2 ? 3 : 1, target: canvas, touches: [{ clientX: t.clientX, clientY: t.clientY, pageX: t.pageX, pageY: t.pageY }], preventDefault() { } });
-    function worldTap(t) { try { onCanvasMouseDown(fake(t, 0)); } catch (e) { console.error(e); } }
+    /* dedo não é mouse: um toque que passa raspando num alvo conta como toque nele (a folga é medida na tela, não no mundo) */
+    function snap(t) {
+        const m = typeof gameMaps !== 'undefined' && gameMaps[currentMap]; if (!m || isDevBuildMode || (window.Tilt && Tilt.on())) return t;
+        const p = getCoords(fake(t, 0)), z = canvas._z || 1; let best = null, bd = 1;
+        for (const o of m.entities || []) {
+            if (!o || !o.active || !o.type || /^(paint|decor|house|house_wall|unknown)$/.test(o.type)) continue;
+            const x = Math.max(o.x + 1, Math.min(o.x + (o.w || 30) - 1, p.x)), y = Math.max(o.y + 1, Math.min(o.y + (o.h || 30) - 1, p.y)), d = Math.hypot(x - p.x, y - p.y) * z;
+            if (d < 1.5) return t;   // acertou em cheio
+            const k = d / (/^(enemy|npc|ground_item)$/.test(o.type) ? 18 : 10); if (k < bd) { bd = k; best = { x, y }; }
+        }
+        return best ? { clientX: t.clientX + (best.x - p.x) * z, clientY: t.clientY + (best.y - p.y) * z, pageX: t.pageX, pageY: t.pageY } : t;
+    }
+    function worldTap(t) { try { onCanvasMouseDown(fake(snap(t), 0)); } catch (e) { console.error(e); } }
     function joyEl() { return $('m-joy'); }
     function joyShow(on) { const j = joyEl(); if (j) j.classList.toggle('on', !!on); }
     function joyDraw() {
@@ -111,7 +137,7 @@
                 } else if (!rightT && !left) {
                     rightT = { id: t.identifier, sx: t.clientX, sy: t.clientY, t };
                     worldTap(t);
-                    rightT.timer = setTimeout(() => { if (rightT) { try { player.destX = player.x; player.destY = player.y; onCanvasMouseDown(fake(rightT.t, 2)); } catch (er) { } rightT.timer = 0; } }, LONG_MS);   // segurar = menu (botão direito)
+                    rightT.timer = setTimeout(() => { if (rightT) { try { player.destX = player.x; player.destY = player.y; onCanvasMouseDown(fake(snap(rightT.t), 2)); } catch (er) { } rightT.timer = 0; } }, LONG_MS);   // segurar = menu (botão direito)
                 }
             }
         }, opt);
@@ -148,8 +174,15 @@
         set('mh-hp', Math.max(0, Math.min(100, s.hp / s.maxHp * 100)).toFixed(0) + '%'); set('mh-hpt', s.hp + '/' + s.maxHp);
         set('mh-mp', Math.max(0, Math.min(100, s.mp / s.maxMp * 100)).toFixed(0) + '%'); set('mh-mpt', s.mp + '/' + s.maxMp);
         const top = $('m-top'); ['.soc-btn', '.hub-btn'].forEach((sel) => { const hb = document.querySelector(sel); if (hb && top && hb.parentNode !== top) top.insertBefore(hb, $('m-menu')); });
+        // avisos (ação, chefe de mundo, invasão): uma pilha só, no vão entre a missão e os botões do topo; em tela muito estreita, abaixo deles
+        const note = $('m-note'), hud = $('m-hud'), qt = $('quest-tracker'); if (!note || !top || !hud) return;
+        ['action-text', 'wb-hud', 'inv-hud', 'wb-ann'].forEach((id) => { const e = $(id); if (e && e.parentNode !== note) note.appendChild(e); });
+        if (!top.offsetWidth) return;
+        const right = (e) => (e && e.offsetWidth ? e.getBoundingClientRect().right : 0), a = Math.max(right(hud), right(qt)) + 8, w = top.getBoundingClientRect().left - 8 - a, fit = w > 150;
+        const pos = { left: fit ? Math.round(a + w / 2) + 'px' : '50%', width: fit ? Math.round(w) + 'px' : '46vw', top: fit ? '' : '100px' };
+        for (const k in pos) if (note.style[k] !== pos[k]) note.style[k] = pos[k];
     }
-    function init() { if (build()) { setInterval(tick, 250); tick(); window.addEventListener('orientationchange', () => setTimeout(tick, 120)); window.addEventListener('resize', tick); if (window.matchMedia) { try { matchMedia('(orientation: portrait)').addEventListener('change', tick); } catch (e) { } } } }
+    function init() { if (build()) { setTimeout(viewOption, 1600); setInterval(tick, 250); tick(); window.addEventListener('orientationchange', () => setTimeout(tick, 120)); window.addEventListener('resize', tick); if (window.matchMedia) { try { matchMedia('(orientation: portrait)').addEventListener('change', tick); } catch (e) { } } } }
     Mobile.setDrawer = setDrawer; Mobile.drawer = () => drawerOpen; Mobile.autoOpened = () => autoOpened; Mobile.fullscreen = goFullscreen;
     if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', () => window.addEventListener('load', init)); else window.addEventListener('load', init);
 })();
