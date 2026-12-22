@@ -696,7 +696,7 @@ function vetCatalog(raw, what, extra) {
 /* cópia especial antes da primeira remodelagem das cidades (public/towns.js, marca m.c9): fica fora do rodízio das 20 e nunca é apagada. Lança erro se não gravar. */
 const BAK_RE = /^(world|cidades|biomas)-[\dTZ\-]+\.json$/;
 function keepBeforeCities(old, next) {
-    if (!old || !Object.keys(next).some((k) => next[k] && next[k].c9 > 0 && hasOwn(old, k) && !(old[k].c9 > 0) && !old[k].c9x)) return;
+    if (!old || !Object.keys(next).some((k) => next[k] && next[k].c9 > 0 && hasOwn(old, k) && next[k].c9 > (old[k].c9 || 0) && !old[k].c9x)) return;
     const dir = path.join(DATA_DIR, 'backups'); fs.mkdirSync(dir, { recursive: true });
     const f = path.join(dir, 'cidades-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json'); fs.writeFileSync(f + '.tmp', JSON.stringify({ worldData: old, itemDB: db.itemDB, npcDB: db.npcDB, why: 'antes das cidades novas' }), 'utf8'); fs.renameSync(f + '.tmp', f);
     console.log('[mundo] cópia antes das cidades novas: ' + f);
@@ -712,6 +712,15 @@ function listWorldBackups() {
     const dir = path.join(DATA_DIR, 'backups'); let fl = []; try { fl = fs.readdirSync(dir).filter((f) => BAK_RE.test(f)); } catch (_) { }
     return fl.map((f) => { const st = fs.statSync(path.join(dir, f)); return { file: f, at: st.mtimeMs, size: st.size, cities: f.startsWith('cidades-'), biomes: f.startsWith('biomas-') }; }).sort((a, b) => b.at - a.at);
 }
+/* mapas das cidades como eram antes da versão 1 (cópia mais recente de cada um que ainda não tinha a marca c9): public/towns.js refaz a partir deles */
+function cityBases() {
+    const out = {}, dir = path.join(DATA_DIR, 'backups'), now = db.worldData || {}, want = new Set(Object.keys(now).filter((k) => now[k] && now[k].c9 > 0));
+    for (const f of listWorldBackups().filter((x) => x.cities)) {
+        if (!want.size) break; let w = null; try { w = JSON.parse(fs.readFileSync(path.join(dir, f.file), 'utf8')).worldData; } catch (_) { } if (!w) continue;
+        for (const k of [...want]) if (hasOwn(w, k) && w[k] && Array.isArray(w[k].entities) && !(w[k].c9 > 0)) { out[k] = w[k]; want.delete(k); }
+    }
+    return out;
+}
 /* volta para uma cópia: what = 'cidades' (só os mapas remodelados e as portas que levam a eles) ou 'tudo'. O que volta ganha c9x: não é remodelado de novo. */
 function restoreWorld(file, what, who) {
     if (typeof file !== 'string' || !BAK_RE.test(file) || (what !== 'cidades' && what !== 'tudo')) return { ok: false, error: 'Cópia inválida.' };
@@ -719,7 +728,7 @@ function restoreWorld(file, what, who) {
     const now = db.worldData || {}, ids = Object.keys(w).filter((k) => what === 'tudo' || (hasOwn(now, k) && now[k].c9 > 0)); if (!ids.length) return { ok: false, error: 'Nenhuma cidade remodelada para voltar.' };
     const set = new Set(ids), next = what === 'tudo' ? {} : Object.assign({}, now);
     lastWorldBak = 0; backupWorld(db.worldData, 'antes de ' + who + ' voltar a cópia ' + file);
-    ids.forEach((k) => { next[k] = w[k]; if (now[k] && (now[k].c9 > 0 || now[k].c9x) && !(w[k].c9 > 0)) next[k].c9x = 1; if (now[k] && (now[k].c10 || now[k].c10x) && !w[k].c10) next[k].c10x = 1; });
+    ids.forEach((k) => { next[k] = w[k]; if (now[k] && ((now[k].c9 || 0) > (w[k].c9 || 0) || now[k].c9x) && !(w[k].c9 >= 2)) next[k].c9x = 1; if (now[k] && (now[k].c10 || now[k].c10x) && !w[k].c10) next[k].c10x = 1; });
     if (what === 'cidades') Object.keys(next).forEach((k) => { if (set.has(k) || !hasOwn(w, k)) return; ((next[k] && next[k].entities) || []).forEach((o) => { if (!o || !set.has(o.destMap)) return; const p = (w[k].entities || []).find((q) => q && q.id === o.id && q.destMap === o.destMap); if (p) { o.destX = p.destX; o.destY = p.destY; } }); });
     db.worldData = next; worldStr = JSON.stringify(next); db.mapVersion = Math.max(Date.now(), db.mapVersion + 1); persistNow(); sec.slog('WORLD-RESTORE', who, '', file + ' (' + what + '): ' + ids.length + ' mapa(s)', true); return { ok: true, maps: ids.length };
 }
@@ -1174,6 +1183,7 @@ app.post('/api/royal', auth, userLimit('royala', 40, 60000), (req, res) => { con
 app.get('/api/admin/royal', auth, adminOnly, userLimit('royadm', 60, 60000), (req, res) => res.json(royal.adminList()));
 app.post('/api/admin/royal', auth, adminOnly, userLimit('royadma', 90, 60000), (req, res) => { const r = royal.adminAct(req.user, req.body, SEC_IP(req)); if (r && r.ok && !['draft', 'reroll'].includes(req.body && req.body.a)) persistNow(); res.json(r); });
 app.get('/api/admin/worldbackups', auth, adminOnly, userLimit('wbak', 30, 60000), (req, res) => res.json({ ok: true, list: listWorldBackups() }));
+app.get('/api/admin/worldbackups/cities', auth, adminOnly, userLimit('wbakc', 6, 60000), (req, res) => res.json({ ok: true, maps: cityBases() }));
 app.post('/api/admin/worldbackups', auth, adminOnly, userLimit('wbakr', 6, 60000), (req, res) => { const b = req.body || {}; res.json(restoreWorld(b.file, b.what, req.user)); });
 app.get('/api/admin/events', auth, adminOnly, userLimit('evadm', 60, 60000), (req, res) => res.json({ ok: true, toggles: db.toggles }));
 app.post('/api/admin/events', auth, adminOnly, userLimit('evadm', 60, 60000), (req, res) => {
