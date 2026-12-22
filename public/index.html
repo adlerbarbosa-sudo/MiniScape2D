@@ -40,6 +40,11 @@
 <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.500A8 8 0 0 1 9.500 4a8 8 0 1 0 10.500 10.500z"/></symbol>
 <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.900 4.900l2.100 2.100M17 17l2.100 2.100M19.100 4.900L17 7M7 17l-2.100 2.100"/></symbol>
 <symbol id="i-sunrise" viewBox="0 0 24 24"><path d="M5 18a7 7 0 0 1 14 0M2 18h20M12 5v4M4.500 9.500l2 2M19.500 9.500l-2 2"/></symbol>
+<symbol id="i-gift" viewBox="0 0 24 24"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13"/><path d="M12 7C9 7 7 6 7 4.500S10 2.500 12 7c2-4.500 5-4 5-2.500S15 7 12 7"/></symbol>
+<symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 9c-1-1.500-5.500-1.500-5.500.8 0 2.600 5.500 1.400 5.500 4.200 0 2.400-5 2.500-6 .7M12 6v12"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.500"/><path d="M2.500 20a6.500 6.500 0 0 1 13 0"/><path d="M15.500 4.800a3.500 3.500 0 0 1 0 6.400M18 14.500a6.500 6.500 0 0 1 3.500 5.500"/></symbol>
+<symbol id="i-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14c1.500 3 6.500 3 8 0M9 9v.5M15 9v.5"/></symbol>
+<symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 4h10v6a5 5 0 0 1-10 0z"/><path d="M7 6H4c0 4 1.500 5.500 3.500 5.500M17 6h3c0 4-1.500 5.500-3.500 5.500M12 15v4M8 20h8"/></symbol>
 <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 5h12l-2 4 2 4H5"/></symbol>
 </defs></svg>
 
@@ -61,8 +66,7 @@
         </div>
     </div>
 
-    <!-- MANTIDO MÁXIMO DE 1900PX -->
-    <div id="game-wrapper" style="display: none; width: 100%; height: 100%; max-width: 1900px; gap: 15px;">
+    <div id="game-wrapper" style="display: none; width: 100%; height: 100%; gap: 15px;">
         <div id="custom-modal-overlay"><div id="custom-modal-box"></div></div>
         <div id="tooltip"></div>
         <div id="osrs-menu"></div>
@@ -163,6 +167,7 @@
 
     <!-- SCRIPT GIGANTE E UNIFICADO DO JOGO -->
     <script src="dialog.js"></script>
+    <script src="uiwin.js"></script>
     <script src="balance.js"></script>
     <script src="econ.js"></script>
     <script src="labels.js"></script>
@@ -412,9 +417,9 @@
             if (window.Stats) html += Stats.tipHtml(item); tooltip.innerHTML = html; tooltip.style.display = 'block'; placeTip(); 
         }
         function placeTip() {   // a dica nunca sai da tela: perto da borda direita/inferior ela abre para a esquerda/para cima do cursor
-            const w = tooltip.offsetWidth, h = tooltip.offsetHeight, vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+            const w = tooltip.offsetWidth * UIWin.z(), h = tooltip.offsetHeight * UIWin.z(), vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
             let x = mouseX + 15, y = mouseY + 15; if (x + w > vw - 8) x = Math.max(8, mouseX - w - 15); if (y + h > vh - 8) y = Math.max(8, mouseY - h - 15);
-            tooltip.style.left = x + 'px'; tooltip.style.top = y + 'px';
+            const k = UIWin.z(); tooltip.style.left = x / k + 'px'; tooltip.style.top = y / k + 'px';
         }
         function hideTooltip() { tooltip.style.display = 'none'; }
         
@@ -785,12 +790,12 @@
         // --- SISTEMAS DE RENDER E SYNC ---
         // O tamanho do canvas só muda aqui (eventos de resize/rotação/qualidade, com debounce) e nunca dentro do quadro: redimensionar limpa o canvas e
         // realoca a textura da GPU, o que no celular (barra de endereço encolhendo, teclado, rotação) aparecia como piscada.
-        // No celular a câmera se afasta conforme a altura da tela (Mobile.viewZoom < 1): cabem mais pixels do mundo que pixels CSS; no desktop é sempre 1.
+        // No celular a câmera se afasta conforme a altura da tela (Mobile.viewZoom < 1): cabem mais pixels do mundo que pixels CSS; no desktop ela se aproxima em telas grandes (UIWin.viewZoom >= 1).
         // Coordenadas do jogo = pixels CSS / zoom (canvas._lw x canvas._lh); o bitmap pode ter menos pixels (escala de render < 1 em Gráficos: Baixo no celular).
         function resizeCanvas() {
             const container = document.getElementById('game-container'); if (!container) return;
             const bw = container.clientWidth, bh = container.clientHeight; if (!(bw > 0 && bh > 0)) return;
-            const z = (window.Mobile && Mobile.viewZoom) ? Mobile.viewZoom(bh) : 1, cw = Math.round(bw / z), ch = Math.round(bh / z);
+            const z = (window.Mobile && Mobile.viewZoom) ? Mobile.viewZoom(bh) : UIWin.viewZoom(bw, bh), cw = Math.round(bw / z), ch = Math.round(bh / z);
             const rs = (window.Quality && Quality.renderScale) ? Quality.renderScale(cw * ch) : 1;
             const w = Math.max(1, Math.round(cw * rs)), h = Math.max(1, Math.round(ch * rs));
             canvas._lw = cw; canvas._lh = ch; canvas._z = z; canvas._fk = z < 1 ? Math.min(1.5, Math.pow(1 / z, 0.6)) : 1;   // _fk: nomes e números crescem um pouco para continuarem legíveis de longe (pixelfont.js)
@@ -1195,15 +1200,15 @@
                 Object.keys(player.equipment || {}).forEach(sl => { const el = document.getElementById(`eq-${sl}`); if(el && player.equipment[sl]) { el.innerHTML = Icons.html(player.equipment[sl].name); el.style.boxShadow = (player.equipment[sl].rar && window.Reforja && Reforja.RAR[player.equipment[sl].rar]) ? 'inset 0 0 0 2px ' + Reforja.RAR[player.equipment[sl].rar].c : ''; if (sl === 'ammo' && player.equipment.ammo) document.getElementById('ammo-qty').innerText = player.equipment.ammo.qty ? fmtQty(player.equipment.ammo.qty) : ''; el.parentElement.onmouseenter = () => showTooltip(player.equipment[sl]); el.parentElement.onmouseleave = () => hideTooltip(); } else if(el) { el.innerText = ''; if (sl === 'ammo') document.getElementById('ammo-qty').innerText = ''; el.parentElement.onmouseenter = null; } }); { const _R = playerDefRating(); document.getElementById('def-stats').innerText = `Defesa: ${Math.round(_R)} (reduz ${Math.round(Balance.dmgReduction(_R, Balance.combatLevel(player.stats.skills)) * 100)}% do dano de monstros do seu nível)`; }
                 const sL = document.getElementById('skills-list'); sL.innerHTML = ''; let tL = 0; Object.keys(player.stats.skills || {}).forEach(k => { const s = player.stats.skills[k], pr = Balance.progress(s); tL += s.level; const tip = pr.level >= Balance.MAX_LEVEL ? `Nível máximo. XP total: ${fmtNum(pr.total)}` : `Faltam ${fmtNum(Math.max(0, pr.next - pr.total))} XP para o nível ${pr.level + 1} (${Math.floor(pr.pct)}%)`; sL.innerHTML += `<div class="skill-line" title="${esc(tip)}" style="background:linear-gradient(90deg,rgba(241,196,15,.22) ${pr.pct.toFixed(1)}%,transparent ${pr.pct.toFixed(1)}%)"><span>${esc(Labels.skill(k, s.name))}: Nv ${Number(s.level) || 0}</span> <span style="color:#aaa;">${fmtNum(pr.total)} / ${fmtNum(pr.next)} XP</span></div>`; }); document.getElementById('text-xp').innerText = `Nível Geral: ${tL} · Combate ${Balance.combatLevel(player.stats.skills)}`;
                 if (window.Bank) Bank.render();
-                const mL = document.getElementById('spellbook-list'); if (mL) { mL.onclick = (ev) => { const c = ev.target.closest('[data-spell]'); if(c) setActiveSpell(c.dataset.spell); }; mL.innerHTML = ''; spellbookDB.forEach(sp => { let rT = Object.keys(sp.req).map(k => `${sp.req[k]}x ${itemDB[k]?Icons.html(k,16):'?'}`).join(' '); let iA = player.stats.skills.magic.level >= sp.lvl; let sC = player.activeSpell === sp.id ? 'spell-card spell-active' : 'spell-card'; mL.innerHTML += `<div class="${sC}" data-spell="${esc(sp.id)}" style="opacity:${iA?1:0.5}"><div><strong>${sp.name}</strong> <span style="font-size:0.7rem; color:${sp.color}">Dano: ${(() => { const _w = player.equipment && player.equipment.weapon, _r = Balance.playerDmgRange(player.stats.skills.magic.level, sp.dmg + ((_w && _w.tool === 'magic' && _w.bonusDmg) || 0) + (window.Stats ? Stats.spellDmg() : 0), 'magic'); return _r.lo + '-' + _r.hi; })()}</span><br><span class="spell-runes">Requer: Nv ${sp.lvl} | ${rT}</span></div>${player.activeSpell === sp.id ? '⭐' : ''}</div>`; }); }
+                const mL = document.getElementById('spellbook-list'); if (mL) { mL.onclick = (ev) => { const c = ev.target.closest('[data-spell]'); if(c) setActiveSpell(c.dataset.spell); }; mL.innerHTML = ''; spellbookDB.forEach(sp => { let rT = Object.keys(sp.req).map(k => `${sp.req[k]}x ${itemDB[k]?Icons.html(k,16):'?'}`).join(' '); let iA = player.stats.skills.magic.level >= sp.lvl; let sC = player.activeSpell === sp.id ? 'spell-card spell-active' : 'spell-card'; mL.innerHTML += `<div class="${sC}${iA ? '' : ' lock'}" data-spell="${esc(sp.id)}" style="--c:${sp.color}"><span class="sp-ic">${Icons.html(Object.keys(sp.req)[0], 34)}</span><div class="sp-tx"><strong>${sp.name}</strong><span class="sp-dm">Dano: ${(() => { const _w = player.equipment && player.equipment.weapon, _r = Balance.playerDmgRange(player.stats.skills.magic.level, sp.dmg + ((_w && _w.tool === 'magic' && _w.bonusDmg) || 0) + (window.Stats ? Stats.spellDmg() : 0), 'magic'); return _r.lo + '-' + _r.hi; })()}</span><span class="spell-runes">${rT}</span></div><span class="sp-st">${player.activeSpell === sp.id ? 'Em uso' : iA ? 'Usar' : 'Nível ' + sp.lvl}</span></div>`; }); }
                 if (window.renderCraftBook) renderCraftBook();
                 if (window.ItemSel) ItemSel.render();
             } catch(e) { }
         }
 
         // --- SISTEMAS DE DEV E IMPORTAÇÃO BLINDADA ---
-        function openModal(htmlContent) { const overlay = document.getElementById('custom-modal-overlay'); const box = document.getElementById('custom-modal-box'); box.innerHTML = window.TT ? TT(htmlContent) : htmlContent; box.dataset.social = ''; box.dataset.trade = ''; overlay.style.display = 'flex'; }
-        function closeModal() { document.getElementById('custom-modal-overlay').style.display = 'none'; const _b = document.getElementById('custom-modal-box'); if (_b) { _b.dataset.social = ''; _b.dataset.trade = ''; } }
+        function openModal(htmlContent) { const overlay = document.getElementById('custom-modal-overlay'); const box = document.getElementById('custom-modal-box'); box.innerHTML = window.TT ? TT(htmlContent) : htmlContent; box.dataset.social = ''; box.dataset.trade = ''; box.onclick = null; box._esc = null; overlay.style.display = 'flex'; UIWin.opened(); }
+        function closeModal() { document.getElementById('custom-modal-overlay').style.display = 'none'; const _b = document.getElementById('custom-modal-box'); if (_b) { _b.dataset.social = ''; _b.dataset.trade = ''; _b._esc = null; } document.dispatchEvent(new Event('modalclose')); }
         function openDevSub(tabId, btn) { document.querySelectorAll('.dev-sub-content').forEach(e=>e.classList.remove('active')); document.querySelectorAll('.dev-sub-btn').forEach(e=>e.classList.remove('active')); const t = document.getElementById(tabId); if(t) t.classList.add('active'); if(btn) btn.classList.add('active'); if(tabId==='dev-map') buildDevEntityList(); if(tabId==='dev-items') populateDevItems(); if(tabId==='dev-npcs') populateDevNPCs(); if(tabId==='dev-map-manager') loadDevMapManager(); if(tabId==='dev-import') document.getElementById('dev-import-code').value = ''; if(tabId==='dev-players') loadDevPlayers(); }
 
         async function loadDevPlayers() {
@@ -1585,7 +1590,7 @@
                         addMenuOption("Andar aqui", () => { rangedTarget = null; player.destX = pos.x; player.destY = pos.y; player.isPerformingAction = false; player.pendingAutoAction = null; }); 
                         addMenuOption("Cancelar", () => {});
                         
-                        osrsMenu.style.left = pos.pageX + 'px'; osrsMenu.style.top = pos.pageY + 'px'; osrsMenu.style.display = 'block';
+                        osrsMenu.style.display = 'block'; { const k = UIWin.z(), mx = window.innerWidth - osrsMenu.offsetWidth * k - 6, my = window.innerHeight - osrsMenu.offsetHeight * k - 6; osrsMenu.style.left = Math.max(4, Math.min(pos.pageX, mx)) / k + 'px'; osrsMenu.style.top = Math.max(4, Math.min(pos.pageY, my)) / k + 'px'; }
                     } catch(err) { console.error("Erro no ContextMenu:", err); }
                 }
                 return;

@@ -150,7 +150,7 @@
     const fmtLeft = (ms) => { const d = Math.floor(ms / 86400000), h = Math.floor(ms % 86400000 / 3600000); return d > 0 ? d + 'd ' + h + 'h' : h + 'h ' + Math.floor(ms % 3600000 / 60000) + 'min'; };
     async function refresh() { try { const r = await api('/engage', { a: 'rstate' }); if (r && r.ok) { st = r; selLvl = Math.max(1, Math.min(selLvl, r.maxLvl)); } } catch (e) { } }
     async function openPanel() {
-        if (run) return; css(); if (!ui) { ui = document.createElement('div'); ui.id = 'rift-ui'; document.body.appendChild(ui); ui.addEventListener('click', onClick); }
+        if (run) return; css(); if (!ui) { ui = document.createElement('div'); ui.id = 'rift-ui'; document.body.appendChild(ui); ui.addEventListener('click', onClick); ui.addEventListener('mousedown', (e) => { if (e.target === ui && e.button === 0) { ui.style.display = 'none'; UIWin.through(e); } }); }
         ui.style.display = 'flex'; ui.innerHTML = '<div class="rf"><div class="rb">Abrindo a Fenda…</div></div>'; await refresh(); render();
     }
     function closePanel() { if (ui) ui.style.display = 'none'; }
@@ -189,7 +189,7 @@
         else if (d.claim) { try { const r = await api('/engage', { a: 'rclaim', w: d.claim }); if (r && r.ok) { st = r.state || st; render('Prêmio enviado ao seu correio!'); } else render((r && r.error) || 'Não foi possível resgatar.'); } catch (er) { render('Sem conexão.'); } }
     }
     function resultPanel(r, res, cleared) {
-        css(); if (!ui) { ui = document.createElement('div'); ui.id = 'rift-ui'; document.body.appendChild(ui); ui.addEventListener('click', onClick); }
+        css(); if (!ui) { ui = document.createElement('div'); ui.id = 'rift-ui'; document.body.appendChild(ui); ui.addEventListener('click', onClick); ui.addEventListener('mousedown', (e) => { if (e.target === ui && e.button === 0) { ui.style.display = 'none'; UIWin.through(e); } }); }
         let b;
         if (!res || !res.ok) b = '<p>A corrida terminou, mas o servidor não confirmou o resultado' + (res && res.error ? ' (' + esc(res.error) + ')' : '') + '.</p>';
         else {

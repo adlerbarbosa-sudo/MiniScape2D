@@ -104,7 +104,7 @@
             `<div style="font-size:.7rem;opacity:.75">${p.ench ? 'O encantamento será perdido e só uma parte dos materiais volta.' : 'Só uma parte dos materiais volta (menos que o custo de fabricação).'}</div>` +
             `<div style="display:flex;gap:8px"><button type="button" id="rc-no" style="flex:1;padding:9px;border-radius:999px;background:#2b2118;color:#ddd;border:1px solid #6a4c22;cursor:pointer;min-height:44px">Cancelar</button><button type="button" id="rc-ok" class="btn-craft" style="flex:1.4;margin-top:0;min-height:44px">Desmanchar</button></div>`;
         const draw = () => {
-            openModal(html()); const box = $('custom-modal-box'); box.dataset.social = '0'; box.dataset.hub = ''; box.dataset.trade = ''; box.dataset.inv2 = ''; box.dataset.rc = '1'; box.style.cssText = '';
+            openModal(html()); const box = $('custom-modal-box'); box.dataset.social = '0'; box.dataset.hub = ''; box.dataset.trade = ''; box.dataset.inv2 = ''; box.dataset.rc = '1'; box.style.cssText = ''; box._esc = bye;
             box.querySelectorAll('.qty-b').forEach((b) => { b.style.cssText += ';border-radius:10px;background:#3a291a;color:#e8c469;border:1px solid #6a4c22;cursor:pointer'; });
             const re = (nk) => { k = Math.max(1, Math.min(p.maxBatches, nk)); p = preview(item, k); if (!p.ok) { bye(); say(p.why); return; } draw(); };
             if ($('rc-m')) { $('rc-m').onclick = () => re(k - 1); $('rc-p').onclick = () => re(k + 1); $('rc-x').onclick = () => re(p.maxBatches); }

@@ -82,14 +82,18 @@
     }
     const esc2 = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     function place() {
-        const c = $('gameCanvas'); if (!c || !bar) return; const ch = $('chat-container'); bar.style.visibility = (ch && ch.classList.contains('open')) || modalOpen() ? 'hidden' : '';
+        const c = $('gameCanvas'); if (!c || !bar) return; const ch = $('chat-container'); bar.style.visibility = (touchDev() && ch && ch.classList.contains('open')) || modalOpen() ? 'hidden' : '';
         if (touchDev()) {   // celular: no rodapé, entre o chat e os botões de ação, sem encostar em nenhum dos dois
             const bw = bar.offsetWidth || 212, ctl = $('m-ctl'), cl = ctl && ctl.offsetWidth ? ctl.getBoundingClientRect().left : window.innerWidth, x = Math.max(bw / 2 + 6, Math.min(window.innerWidth / 2, cl - 8 - bw / 2));
             bar.style.left = x + 'px'; bar.style.top = Math.max(8, window.innerHeight - 52) + 'px';
             if (ch) ch.style.maxWidth = !ch.classList.contains('open') && bar.offsetWidth ? Math.max(120, Math.round(x - bw / 2 - 8 - ch.getBoundingClientRect().left)) + 'px' : '';
             return;
         }
-        if (window.innerWidth <= 850) { if (ch) ch.style.maxWidth = ''; bar.style.left = window.innerWidth / 2 + 'px'; bar.style.top = Math.max(8, window.innerHeight - 56) + 'px'; return; }   // celular: fixa no rodapé da tela (a página rola)
+        if (window.innerWidth <= 850 && !$('hud-dock')) { if (ch) ch.style.maxWidth = ''; bar.style.left = window.innerWidth / 2 + 'px'; bar.style.top = Math.max(8, window.innerHeight - 56) + 'px'; return; }   // celular: fixa no rodapé da tela (a página rola)
+        const dk = $('hud-dock');
+        if (dk && bar.parentNode && bar.parentNode.parentNode === dk) {   // computador: a barra mora na base da HUD (uiwin.js); aqui só se limita o chat para não passar por baixo dela
+            bar.style.left = bar.style.top = ''; if (ch) { const z = UIWin.z(); ch.style.maxWidth = Math.max(200, Math.round((dk.getBoundingClientRect().left - ch.getBoundingClientRect().left) / z - 10)) + 'px'; } return;
+        }
         const r = c.getBoundingClientRect(); const w = bar.offsetWidth || 240; bar.style.left = Math.max(w / 2 + 6, Math.min(window.innerWidth - w / 2 - 6, r.left + r.width / 2)) + 'px'; bar.style.top = Math.max(8, Math.min(window.innerHeight - 56, r.bottom - 64)) + 'px';
         // o chat fechado não passa por baixo da barra rápida (canvas estreito: 1100 px de janela)
         if (ch) { const cr = ch.getBoundingClientRect(), opened = ch.classList.contains('open'), qbL = (parseFloat(bar.style.left) || 0) - w / 2; ch.style.maxWidth = !opened && qbL > cr.left ? Math.max(170, Math.round(qbL - cr.left - 8)) + 'px' : ''; }

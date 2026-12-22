@@ -15,8 +15,7 @@
         const s = document.createElement('style'); s.textContent = `
         .hub-btn{position:fixed;z-index:60;padding:4px 12px;font:700 .78rem serif;color:#f0e2bd;background:linear-gradient(#5a3d1e,#3a2410);border:2px solid #c9a24a;border-radius:8px;cursor:pointer}
         .hub-btn i{position:absolute;top:-7px;right:-7px;min-width:16px;height:16px;border-radius:8px;background:#d6301f;color:#fff;font:700 .62rem sans-serif;line-height:16px;text-align:center;font-style:normal;border:1px solid #fff5}
-        #hub-box{width:100%;max-height:88vh;max-height:88dvh;overflow:auto;color:#f0e2bd;font-family:sans-serif}
-        #hub-box h3{margin:0 0 6px;font-family:serif;color:#e8c469}
+        #hub-box{color:#f0e2bd;font-family:sans-serif}
         .hub-tabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}.hub-tabs b{cursor:pointer;padding:4px 9px;border-radius:6px;background:#2a1b0e;border:1px solid #6a4c22;font-size:.76rem;font-weight:600}.hub-tabs b.on{background:#7a5626;border-color:#e8c469;color:#fff}
         .hub-row{display:flex;align-items:center;gap:8px;padding:6px 8px;margin:4px 0;border-radius:8px;background:rgba(255,255,255,.05);border:1px solid rgba(232,196,105,.18);font-size:.8rem}.hub-row.done{border-color:#4caf6a;background:rgba(76,175,106,.12)}.hub-row.lock{opacity:.55}
         .hub-row .g{flex:1;min-width:0}.hub-row small{opacity:.75;display:block}.hub-bar{height:6px;border-radius:3px;background:#0006;margin-top:4px;overflow:hidden}.hub-bar i{display:block;height:100%;background:linear-gradient(#6fd28a,#3b9a58)}
@@ -24,8 +23,8 @@
         .hub-in{padding:4px 7px;border-radius:6px;border:1px solid #6a4c22;background:#1c1208;color:#f0e2bd;font-size:.8rem;width:100%;box-sizing:border-box}
         .hub-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px}.hub-cell{padding:6px;border-radius:8px;background:rgba(255,255,255,.05);border:1px solid rgba(232,196,105,.18);text-align:center;font-size:.72rem;cursor:pointer}.hub-cell.on{border-color:#e8c469;background:rgba(232,196,105,.16)}
         .hub-map{display:grid;gap:6px;margin:6px 0}.hub-tile{position:relative;border-radius:8px;border:2px solid #6a4c22;overflow:hidden;cursor:pointer;background:#1c1208;min-height:70px}.hub-tile.cur{border-color:#e8c469;box-shadow:0 0 8px #e8c46988}.hub-tile.sel{border-color:#7bd68f}.hub-tile canvas{width:100%;display:block}.hub-tile span{position:absolute;left:0;right:0;bottom:0;background:#000a;font-size:.68rem;text-align:center;padding:1px 2px}
-        #wm-view{position:relative;overflow:auto;height:clamp(190px,56dvh,600px);border-radius:10px;border:1px solid #6a4c22;background:radial-gradient(ellipse at 50% 40%,#2b2112,#150e07);cursor:grab;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}#wm-view.drag{cursor:grabbing;user-select:none}
-        @media(max-height:460px){.wm-hint{display:none}#wm-view{height:max(150px,44dvh)}}
+        #wm-view{position:relative;overflow:auto;flex:1 1 auto;min-height:130px;border-radius:10px;border:1px solid #6a4c22;background:radial-gradient(ellipse at 50% 40%,#2b2112,#150e07);cursor:grab;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}#wm-view.drag{cursor:grabbing;user-select:none}
+        @media(max-height:460px){.wm-hint{display:none}}
         #wm-world{position:relative}.wm-lines{position:absolute;left:0;top:0;pointer-events:none}.wm-lines line{stroke:rgba(232,196,105,.32);stroke-width:2;stroke-dasharray:5 4}
         .wm-tile{position:absolute!important;min-height:0!important;margin:0}.wm-tile img{width:100%;height:100%;object-fit:cover;display:block;-webkit-user-drag:none}.wm-tile span{line-height:1.1;max-height:2.3em;overflow:hidden;display:block;padding:1px 3px 2px!important}
         .wm-you{position:absolute;right:3px;top:3px;width:9px;height:9px;border-radius:50%;background:#ffe27a;box-shadow:0 0 0 2px #0008,0 0 8px #ffe27a}.wm-bar{display:flex;gap:6px;align-items:center;margin-bottom:5px}.wm-bar .hb{min-width:38px;min-height:30px}
@@ -50,18 +49,21 @@
         const n = claimable() + (mailN || 0), b = btn.querySelector('i'); b.style.display = n ? '' : 'none'; b.textContent = n;
     }
     function closeHub() { open = false; try { closeModal(); } catch (e) { } }
-    function openHub(t) { if (!ready()) return; if (t) tab = t; open = true; render(); }
+    function openHub(t) { if (!ready()) return; if (t) tab = t; open = true; render(); if (tab === 'market') { loadMarket(); claimMail(); } }
     function refresh() { if (open) render(true); }
 
     /* ============ janela ============ */
-    const TABS = [['daily', 'Diárias'], ['story', 'História'], ['special', 'Especiais'], ['ach', 'Conquistas'], ['market', 'Mercado'], ['rank', 'Ranking'], ['map', 'Mapa'], ['emote', 'Emotes']];
+    const TABS = [['daily', 'Diárias', 'sun'], ['story', 'História', 'book'], ['special', 'Especiais', 'star'], ['ach', 'Conquistas', 'trophy'], ['rank', 'Ranking', 'crown'], ['map', 'Mapa', 'map'], ['market', 'Mercado', 'coin'], ['emote', 'Emotes', 'smile']];
+    const SUB = { daily: 'Três tarefas novas por dia, com moedas e XP.', story: 'Capítulos da história principal e onde continuar.', special: 'Missões por tempo limitado, com prêmios exclusivos.', ach: 'Metas permanentes que dão moedas e títulos.', rank: 'Os melhores jogadores em cada perícia.', map: 'Todos os lugares do reino e o que existe em cada um.', market: 'Compre e venda itens com outros jogadores.', emote: 'Balões sobre a cabeça que todos por perto veem.' };
+    let shown = '';   // aba desenhada por último: a rolagem só volta ao topo quando a aba muda
     function render(soft) {
         const box = $('custom-modal-box'); if (!box) return; const ov = $('custom-modal-overlay');
         if (soft && (ov.style.display === 'none' || !box.querySelector('#hub-box'))) { open = false; return; }
-        const sc = box.querySelector('#hub-box') ? box.querySelector('#hub-box').scrollTop : 0;
+        const old = $('hub-body'), sc = old && shown === tab ? old.scrollTop : 0; shown = tab;
         let body = ''; try { body = tab === 'daily' ? dailyHtml() : tab === 'story' ? storyHtml() : tab === 'special' ? specialHtml() : tab === 'ach' ? achHtml() : tab === 'market' ? marketHtml() : tab === 'rank' ? rankHtml() : tab === 'map' ? mapHtml() : emoteHtml(); } catch (e) { body = '<i>Erro ao montar esta aba.</i>'; console.error(e); }
-        openModal(`<div id="hub-box"><h3>Diário do Aventureiro</h3><div class="hub-tabs">${TABS.map((t) => `<b data-t="${t[0]}" class="${tab === t[0] ? 'on' : ''}">${t[1]}${t[0] === 'daily' && claimable() ? ' •' : t[0] === 'special' && sqReady() ? ' •' : t[0] === 'market' && mailN ? ' •' : ''}</b>`).join('')}</div><div id="hub-body">${body}</div><div style="text-align:right;margin-top:8px"><button class="hb" data-close="1">Fechar (Esc)</button></div></div>`);
-        const nb = $('custom-modal-box'); nb.dataset.social = '0'; nb.dataset.hub = '1'; nb.style.width = tab === 'map' ? 'min(96vw, 1040px)' : 'min(94vw, 680px)'; nb.style.maxWidth = 'none'; nb.style.boxSizing = 'border-box'; nb.style.padding = '16px'; const el = nb.querySelector('#hub-box'); if (el && soft) el.scrollTop = sc;
+        const dot = { daily: claimable(), special: sqReady(), market: mailN };
+        openModal(UIWin.frame({ id: 'hub-box', title: 'Diário do Aventureiro', icon: 'book', tabs: TABS.map((t) => [t[0], t[1], t[2], dot[t[0]] || 0]), cur: tab, attr: 't', sub: '<b>' + TABS.find((t) => t[0] === tab)[1] + '</b> ' + SUB[tab], bodyId: 'hub-body', bodyCls: tab === 'map' ? 'fill' : '', body }));
+        const nb = $('custom-modal-box'); nb.dataset.social = '0'; nb.dataset.hub = '1'; const el = $('hub-body'); if (el) el.scrollTop = sc;
         nb.onclick = onClick; afterRender();
     }
     function bar(c, n) { return `<div class="hub-bar"><i style="width:${Math.min(100, Math.round(c / n * 100))}%"></i></div>`; }
@@ -401,7 +403,7 @@
         try { if (!background.sq || n - background.sq > 60000) { background.sq = n; loadSpecial(); } } catch (e) { }
         try { if (player.mkt) await finishPending(); await claimMail(); if (!mkData || open) { /* nada */ } } catch (e) { }
     }
-    function wire() { const om = window.openModal; if (typeof om === 'function') window.openModal = function () { const b = $('custom-modal-box'); if (b) { b.style.width = ''; b.style.maxWidth = ''; b.style.boxSizing = ''; b.style.padding = ''; } return om.apply(this, arguments); }; mkBtn(); setInterval(() => { try { tick(); background(); } catch (e) { } }, 1000); }
+    function wire() { const om = window.openModal; if (typeof om === 'function') window.openModal = function () { const b = $('custom-modal-box'); if (b) { b.style.width = ''; b.style.maxWidth = ''; b.style.boxSizing = ''; b.style.padding = ''; } return om.apply(this, arguments); }; mkBtn(); document.addEventListener('modalclose', () => { open = false; }); setInterval(() => { try { tick(); background(); } catch (e) { } }, 1000); }
     window.addEventListener('load', wire);
     window.Hub = { WM_POS, open: openHub, refresh, tick, claimMail, loadMarket };
 })();

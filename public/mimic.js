@@ -599,7 +599,7 @@
     function aura(g, W, H) { const r = g.createRadialGradient(W / 2, H * 0.58, 6, W / 2, H * 0.58, W * 0.7); r.addColorStop(0, 'rgba(130,85,200,.34)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, W, H); }
     /* personagem grande ao lado da janela: mostra você com as peças Mímicas da aba (formas/aparências na hora) por cima do que já veste */
     function bigPreview(w, t, eq, look) {
-        let c0, el = $('mm-big'); const host = w.parentNode; const hw = host ? host.clientWidth : 0, bw = Math.min(300, Math.floor((hw - Math.min(460, hw - 24)) / 2) - 18), narrow = bw < 150 || document.documentElement.classList.contains('touch');   // celular: a janela ocupa a tela toda, então a prévia grande vai dentro dela (.mm-solo)
+        let c0, el = $('mm-big'); const host = w.parentNode; const hw = host ? host.clientWidth / UIWin.z() : 0, bw = Math.min(300, Math.floor((hw - Math.min(460, hw - 24)) / 2) - 18), narrow = bw < 150 || document.documentElement.classList.contains('touch');   // celular: a janela ocupa a tela toda, então a prévia grande vai dentro dela (.mm-solo)
         w.classList.toggle('mm-solo', narrow);
         if (!el) { el = document.createElement('div'); el.id = 'mm-big'; el.innerHTML = '<canvas width="300" height="420"></canvas><div class="mm-bv"></div>'; host.appendChild(el);
             el.addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) { S.ui.bigView = b.dataset.v; el._v = null; } }); }

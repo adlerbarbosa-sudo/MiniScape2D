@@ -1,6 +1,7 @@
 'use strict';
 /* Teste de fumaça do MiniScape 2D: sobe o servidor numa pasta de dados temporária e confere o básico de ponta a ponta.
    Uso: node tests/smoke.js            (precisa do pacote "playwright" e do Chromium: npm i --no-save playwright && npx playwright install chromium)
+   Só uma parte: node tests/smoke.js json | sqlite
    Roda duas vezes: com database.json e com STORAGE=sqlite (Node 22.5+). Sai com código 1 se algo falhar. */
 const { spawn } = require('child_process');
 const fs = require('fs'), os = require('os'), path = require('path');
@@ -106,6 +107,25 @@ async function run(label, extraEnv) {
         });
         ok(br.bridge && !br.key && !br.click && br.exit, 'ponte: a pé não cai na água e sai pela ponta ' + JSON.stringify(br)); ok(br.fly === true, 'ponte: voando passa por cima da água');
 
+        // janelas: tamanho fixo entre abas, cabem na tela, clique fora fecha e manda andar; rodapé da árvore não pisca
+        const old = page.viewportSize(), rect = () => page.evaluate(() => { const r = document.getElementById('custom-modal-box').getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); });
+        for (const [w, h] of [[1100, 640], [2560, 1300]]) {
+            await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(300);
+            const rs = []; for (const t of ['daily', 'special', 'ach', 'map', 'emote']) { await page.evaluate((x) => Hub.open(x), t); rs.push(await rect()); }
+            ok(new Set(rs.map(String)).size === 1 && rs[0][0] >= 0 && rs[0][1] >= 0 && rs[0][2] <= w && rs[0][3] <= h, 'janela do Diário fixa e inteira na tela em ' + w + 'x' + h + ' ' + rs[0]);
+            await page.evaluate(() => { currentMap = 'lumbridge'; player.x = player.destX = 700; player.y = player.destY = 500; });
+            await page.mouse.click(rs[0][0] - 25, Math.round(h * 0.6));
+            const cl = await page.evaluate(() => ({ open: UIWin.isOpen(), walk: player.destX !== 700 || player.destY !== 500 })); ok(!cl.open && cl.walk, 'clicar fora fecha a janela e anda ' + JSON.stringify(cl));
+            await page.evaluate(() => SkillTree.open()); await page.waitForTimeout(400);
+            const tr = await page.evaluate(() => new Promise((res) => {
+                let n = 0; const mo = new MutationObserver((m) => { n += m.length; }); mo.observe(document.getElementById('sk-ft'), { childList: true, subtree: true });
+                const v = document.getElementById('sk-view').getBoundingClientRect(), out = [...document.querySelectorAll('#sk-world .sk-n')].filter((e) => { const r = e.getBoundingClientRect(); return r.top < v.top - 1 || r.bottom > v.bottom + 1 || r.left < v.left - 1 || r.right > v.right + 1; }).length;
+                setTimeout(() => { mo.disconnect(); res({ out, n }); }, 2000);
+            }));
+            ok(tr.out === 0 && tr.n === 0, 'árvore inteira visível e rodapé parado ' + JSON.stringify(tr)); await page.keyboard.press('Escape');
+        }
+        await page.setViewportSize(old);
+
         // multiplayer: os dois no mesmo mapa se enxergam
         for (const p of [paRef, page]) await p.evaluate(() => { currentMap = 'lumbridge'; player.x = 700; player.y = 500; player.destX = 700; player.destY = 500; });
         await page.waitForTimeout(2500);
@@ -164,10 +184,11 @@ function unitTests() {
 }
 
 (async () => {
+    const only = process.argv[2];   // 'json' ou 'sqlite' roda só uma das partes
     unitTests();
-    await run('banco JSON');
+    if (only !== 'sqlite') await run('banco JSON');
     const [maj, min] = process.versions.node.split('.').map(Number);
-    if (maj > 22 || (maj === 22 && min >= 5)) await run('banco SQLite', { STORAGE: 'sqlite' }); else console.log('\n(SQLite pulado: precisa de Node 22.5+)');
+    if (only === 'json') { /* só JSON */ } else if (maj > 22 || (maj === 22 && min >= 5)) await run('banco SQLite', { STORAGE: 'sqlite' }); else console.log('\n(SQLite pulado: precisa de Node 22.5+)');
     console.log(failed ? '\n' + failed + ' verificação(ões) falharam' : '\nTudo certo');
     process.exit(failed ? 1 : 0);
 })();
