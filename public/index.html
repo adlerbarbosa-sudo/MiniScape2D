@@ -218,6 +218,8 @@
     <script src="castleart.js"></script>
     <script src="spellfx.js"></script>
     <script src="draconic.js"></script>
+    <script src="vaultart.js"></script>
+    <script src="vault.js"></script>
     <script src="castles.js"></script>
     <script src="townlife.js"></script>
     <script src="terrain.js"></script>
@@ -2026,7 +2028,7 @@
             const h = o.h || 30, base = o.y + h;
             if (isFlat(o)) return base - 1e6;
             if (o.sit) return base + o.sit;   // sentado: na frente do assento, mesmo com os pés acima da base dele
-            if (o.type === 'portal' && (o.look === 'door' || o.look === 'gate')) return base - 7.5;   // porta pintada na parede da torre: logo depois da torre, atrás de quem passa na frente
+            if (o.type === 'portal' && (o.look === 'door' || o.look === 'gate' || o.look === 'vault' || o.look === 'cellar')) return base - 7.5;   // porta pintada na parede da torre: logo depois da torre, atrás de quem passa na frente
             if (o.type === 'decor' && (o.kind === 'torch' || (CATALOG.DECOR[o.kind] || {}).wall)) { const wy = torchWallY(o); if (wy !== null) return wy + 0.5; }   // tocha presa num muro: vem logo depois do muro, não pela ponta do cabo
             return base;
         }
