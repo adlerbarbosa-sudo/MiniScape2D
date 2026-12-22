@@ -453,6 +453,47 @@
         _wg.map = m; _wg.key = key; _wg.any = any; _wg.cols = cols; _wg.rows = rows; _wg.g = g; return _wg;
     }
     function isWater(m, x, y) { if (!m) return false; const w = waterGrid(m); if (!w.any) return false; const cx = Math.floor(x / WCELL), cy = Math.floor(y / WCELL); if (cx < 0 || cy < 0 || cx >= w.cols || cy >= w.rows) return false; return w.g[cy * w.cols + cx] === 1; }
+    /* PONTES E PÍERES: chão pintado (pedra, terra, tábua...) com água dos dois lados, a até DECK_MAX de distância um do outro.
+       Sai do próprio desenho do mapa: ponte nova feita no editor já vale, sem marcar nada. */
+    const DECK_MAX = 300, _dg = { g: null, d: null, any: false };
+    function deckGrid(m) {
+        const w = waterGrid(m); if (_dg.g === w.g && _dg.d) return _dg;
+        const { cols, rows, g } = w, d = new Uint8Array(cols * rows), lim = DECK_MAX / WCELL; _dg.g = g; _dg.d = d; _dg.any = false;
+        if (!w.any) return _dg;
+        const painted = new Uint8Array(cols * rows);
+        for (const o of m.entities || []) {
+            if (!o || o.type !== 'paint') continue;
+            const x0 = max(0, Math.floor(o.x / WCELL)), x1 = min(cols - 1, Math.floor((o.x + (o.w || 40) - 1) / WCELL)), y0 = max(0, Math.floor(o.y / WCELL)), y1 = min(rows - 1, Math.floor((o.y + (o.h || 40) - 1) / WCELL));
+            for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) painted[y * cols + x] = 1;
+        }
+        const scan = (n, len, at) => {   // em cada linha/coluna: trecho seco e todo pintado entre duas células de água
+            for (let a = 0; a < n; a++) { let last = -1; for (let b = 0; b < len; b++) { const i = at(a, b); if (g[i]) { if (last >= 0 && b - last > 1 && b - last - 1 <= lim) { for (let k = last + 1; k < b; k++) d[at(a, k)] = 1; _dg.any = true; } last = b; } else if (!painted[i]) last = -1; } }
+        };
+        scan(rows, cols, (a, b) => a * cols + b); scan(cols, rows, (a, b) => b * cols + a);
+        // cercado de água por todos os lados é ilha, não ponte: solta (senão quem subisse nela não saía mais)
+        if (_dg.any) {
+            const seen = new Uint8Array(cols * rows); _dg.any = false;
+            for (let s = 0; s < d.length; s++) {
+                if (!d[s] || seen[s]) continue; const part = [s]; let land = false; seen[s] = 1;
+                for (let q = 0; q < part.length; q++) {
+                    const c = part[q], x = c % cols, y = (c / cols) | 0; if (!x || !y || x === cols - 1 || y === rows - 1) land = true;
+                    for (const j of [x ? c - 1 : -1, x < cols - 1 ? c + 1 : -1, y ? c - cols : -1, y < rows - 1 ? c + cols : -1]) { if (j < 0) continue; if (d[j]) { if (!seen[j]) { seen[j] = 1; part.push(j); } } else if (!g[j]) land = true; }
+                }
+                if (land) _dg.any = true; else for (const c of part) d[c] = 0;
+            }
+        }
+        return _dg;
+    }
+    const hasDeck = (m) => !!m && deckGrid(m).any;
+    function isDeck(m, x, y) { if (!hasDeck(m)) return false; const cx = Math.floor(x / WCELL), cy = Math.floor(y / WCELL); return cx >= 0 && cy >= 0 && cx < _wg.cols && cy < _wg.rows && _dg.d[cy * _wg.cols + cx] === 1; }
+    const FEET = [[0, 0], [-9, 0], [9, 0], [0, -6], [0, 12]];   // corpo do personagem em volta de (x, y): os pés ficam um pouco abaixo
+    const deckEdge = (m, x, y) => FEET.some((f) => isWater(m, x + f[0], y + f[1]));
+    /* o passo (x0,y0) -> (x1,y1) derruba quem está na ponte? Só a borda segura: entrar na ponte e sair pelas pontas é livre */
+    function leavesDeck(m, x0, y0, x1, y1) {
+        if (!isDeck(m, x0, y0)) return false;
+        return FEET.some((f) => isWater(m, x1 + f[0], y1 + f[1]) && !isWater(m, x0 + f[0], y0 + f[1]));
+    }
+    Object.assign(A, { hasDeck, isDeck, deckEdge, leavesDeck });
     function nearestLand(m, x, y) {   // ponto seco mais perto (anéis crescentes)
         for (let r = 16; r <= 480; r += 16) for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, px = x + cos(a) * r, py = y + sin(a) * r; if (px > 24 && py > 24 && px < (m.width || 800) - 24 && py < (m.height || 600) - 24 && !isWater(m, px, py) && !isWater(m, px, py + 6)) return { x: px, y: py }; }
         return null;
