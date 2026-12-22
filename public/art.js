@@ -1936,13 +1936,33 @@
         renderPerson(ctx, view, opts.mv || 0, opts.ph || 0, opts.anim || 0, eq, L, t);
         ctx.restore();
     }
-
+    /* RETRATO: o personagem nos menus (Mímicos, criação de personagem). É o MESMO boneco em pixel do mapa, sem redesenho,
+       mostrado de uma distância boa: cada pixel do sprite ocupa um número inteiro de pixels da tela (nítido, sem borrar)
+       e no máximo PMAX px, para não virar um monte de blocos.
+       PFIT: unidades do mundo acima dos pés (up) e para cada lado (half) que precisam caber: sem chapéu, com elmo (e o halo), com chapéu de mago, com asas. */
+    const PMAX = 5, ART_U = 2;   // ART_U: unidades do mundo por pixel do sprite (PX)
+    const PFIT = { bare: { up: 54, half: 26 }, helm: { up: 62, half: 26 }, hat: { up: 74, half: 26 }, wings: { up: 74, half: 40 } };
+    function fitCanvas(c) {   // resolução interna = tamanho na tela x densidade do aparelho (senão o navegador estica e borra)
+        const k = Math.max(1, Math.min(4, root.devicePixelRatio || 1)), w = Math.round(c.clientWidth * k), h = Math.round(c.clientHeight * k);
+        if (w > 0 && h > 0 && (c.width !== w || c.height !== h)) { c.width = w; c.height = h; }
+        return k;
+    }
+    function drawPortrait(c, look, view, opts) {
+        opts = opts || {}; const k = fitCanvas(c), g = c.getContext('2d'), W = c.width, H = c.height; if (!W || !H) return;
+        const hd = opts.equip && opts.equip.head, bd = opts.equip && opts.equip.body;
+        const fit = bd && (bd.mfm === 'b_dragon' || bd.mfm === 'b_wings') ? PFIT.wings : !hd ? PFIT.bare : hd.hat === 'wizard' ? PFIT.hat : PFIT.helm;
+        let sc = Math.min(H * 0.92 / fit.up, W / 2 / fit.half, PMAX * k / ART_U);   // pixels de tela por unidade do mundo
+        if (root.PX && root.PX.on && root.PX.on()) sc = Math.max(1, Math.floor(sc * ART_U)) / ART_U;
+        g.clearRect(0, 0, W, H); if (opts.back) opts.back(g, W, H);
+        const foot = Math.round(Math.min(H * 0.92, H / 2 + fit.up * sc * 0.56));   // sobrou espaço: centraliza na altura
+        root.Art.drawLook(g, Math.round(W / 2), foot, look, view, Object.assign({}, opts, { scale: sc }));
+    }
 
     root.Art = root.Art || {};
     function creatureTop(o, def) {   // y (mundo) do topo do desenho da criatura, para colocar nome/barra de vida
         const sp = speciesOf(o.dbKey, def), S0 = S[sp], ow = o.w || 30, oh = o.h || 30; if (NPCLOOK[sp]) return o.y + oh - Math.max(oh, 46) * 1.02;
         if (!S0) return o.y; const sc = ow / S0.w; return o.y + oh - (S0.h * (S0.bounds ? 1.12 : 1) + (S0.fly || 0)) * sc * 0.95;
     }
-    Object.assign(root.Art, { pstate: (k) => _pst[k] || null, creatureTop, hash, hex, shade, alpha, mix, ell, poly, rrect, limb, limb2, lg, rg, glow, tri, paint, OUT, PI, TAU, S, NPCLOOK, human, hat, prop, speciesOf, stepState, drawCreature, drawPlayer, drawLook, defaultLook, cleanLook, dimsOf, PAL, SKIN, HAIR_NAMES });
+    Object.assign(root.Art, { pstate: (k) => _pst[k] || null, creatureTop, hash, hex, shade, alpha, mix, ell, poly, rrect, limb, limb2, lg, rg, glow, tri, paint, OUT, PI, TAU, S, NPCLOOK, human, hat, prop, speciesOf, stepState, drawCreature, drawPlayer, drawLook, drawPortrait, defaultLook, cleanLook, dimsOf, PAL, SKIN, HAIR_NAMES });
 })(typeof window !== 'undefined' ? window : globalThis);
 
