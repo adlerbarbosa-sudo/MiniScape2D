@@ -61,7 +61,7 @@
         if (!s.invite) invSeen = {};
         if (s.ginvite && !invSeen['g:' + s.ginvite.from]) { invSeen['g:' + s.ginvite.from] = Date.now(); showGuildInvite(s.ginvite); }
         renderTradeUI();
-        const m = $('custom-modal-box'), ov = $('custom-modal-overlay'); if (m && ov && ov.style.display !== 'none' && m.dataset.social === '1' && !s.trade && m.querySelector('#soc-leave, [data-inv], #soc-gnew, #soc-gleave') && !(document.activeElement && /^soc-g(name|inv-name)$/.test(document.activeElement.id))) renderSocialModal();
+        const m = $('custom-modal-box'), ov = $('custom-modal-overlay'); if (m && ov && ov.style.display !== 'none' && m.dataset.social === '1' && !s.trade && m.querySelector('#soc-box') && !(document.activeElement && /^soc-g(name|inv-name)$/.test(document.activeElement.id))) renderSocialModal();
     }
     let invSeen = {}, trQty = '1'; const N = (n) => (window.fmtNum ? fmtNum(n) : n);
 
@@ -156,7 +156,7 @@
     function place() {
         const c = document.getElementById('gameCanvas'); const r = c ? c.getBoundingClientRect() : { right: window.innerWidth - 20, top: 10 };
         if (btn) { btn.style.left = Math.max(8, r.right - 118) + 'px'; btn.style.top = (r.top + 66) + 'px'; }
-        if (hud) { hud.style.left = Math.max(8, (r.left || 0) + 10) + 'px'; hud.style.top = (r.top + 96) + 'px'; }
+        if (hud) { const z = UIWin.z(), q = document.getElementById('quest-tracker'), qb = UIWin.desk() && q && q.offsetWidth ? q.getBoundingClientRect().bottom + 8 : r.top + 96; hud.style.left = Math.max(8, (r.left || 0) + 10) / z + 'px'; hud.style.top = qb / z + 'px'; }   // no computador: logo abaixo da missão
     }
     function mkUi() {
         if (btn) return;
@@ -187,24 +187,28 @@
         const out = []; try { Object.keys(otherPlayers).forEach((u) => { const o = otherPlayers[u]; if (o && o.map === currentMap) out.push({ u, d: Math.round(Math.hypot((o.x || 0) - player.x, (o.y || 0) - player.y)) }); }); } catch (e) { }
         return out.sort((a, b) => a.d - b.d);
     }
+    let socTab = '';
     function renderSocialModal() {
-        const p = S.party, me = window.currentUser; const lead = p && p.leader === me;
-        let h = `<h3 style="margin:0 0 6px">Social</h3><h4 style="margin:6px 0 2px">Grupo</h4>`;
-        if (p) {
-            h += p.members.map((m) => `<div style="margin:2px 0">${m.u === p.leader ? '★ ' : ''}<b>${esc(m.u)}</b> <small>${m.on ? 'HP ' + m.hp + '/' + m.maxHp : 'offline'}</small>${lead && m.u !== me ? ` <button class="soc-b" data-kick="${esc(m.u)}">Expulsar</button>` : ''}</div>`).join('') + `<button class="soc-b" id="soc-leave">Sair do grupo</button><div style="font-size:.74rem;opacity:.8">Converse só com o grupo: <b>/g mensagem</b></div>`;
-        } else h += `<div style="font-size:.8rem;opacity:.85">Você não está em um grupo. Convide alguém abaixo.</div>`;
-        const gl = S.guild;
-        h += `<h4 style="margin:10px 0 2px">Guilda</h4>`;
-        if (gl) {
-            const pc = gl.next ? Math.max(0, Math.min(100, Math.round((gl.xp - gl.base) / (gl.next - gl.base) * 100))) : 100;
-            h += `<div style="color:#6ec6ff"><b>${esc(gl.name)}</b> <small>nível ${gl.lvl} · +${gl.bonus}% XP de combate</small></div><div class="soc-hud-bar" style="height:6px;background:#000a;border-radius:4px;overflow:hidden;margin:3px 0"><div style="width:${pc}%;height:100%;background:linear-gradient(#6ec6ff,#2f7fc0)"></div></div>` + gl.members.map((m) => `<div style="margin:2px 0;opacity:${m.on ? 1 : .5}">${m.u === gl.leader ? '★ ' : ''}${esc(m.u)} <small>${m.on ? 'online' : 'offline'}</small>${gl.leader === me && m.u !== me ? ` <button class="soc-b" data-gkick="${esc(m.u)}">Expulsar</button>` : ''}</div>`).join('') + `${gl.leader === me ? `<div style="margin:6px 0"><input id="soc-ginv-name" maxlength="20" placeholder="Nome do jogador (online)" style="width:55%;font:inherit"> <button class="soc-b" id="soc-ginv-btn">Convidar para a guilda</button></div>` : ''}<button class="soc-b" id="soc-gleave">Sair da guilda</button><div style="font-size:.74rem;opacity:.8">Chat da guilda: <b>/gd mensagem</b>. Cada golpe seu rende XP à guilda.</div>`;
-        } else h += `<div style="font-size:.8rem;opacity:.85">Sem guilda.</div><input id="soc-gname" maxlength="16" placeholder="Nome da guilda" style="width:60%;font:inherit"> <button class="soc-b" id="soc-gnew">Criar</button>`;
-        const list = nearby();
-        h += `<h4 style="margin:10px 0 2px">Jogadores por perto</h4>` + (list.length ? list.map((o) => `<div style="margin:2px 0"><b>${esc(o.u)}</b> <small>(${o.d}px)</small> <button class="soc-b" data-inv="${esc(o.u)}" ${p && !lead ? 'disabled' : ''}>Convidar</button>${gl && gl.leader === me ? `<button class="soc-b" data-ginv="${esc(o.u)}">Guilda</button>` : ''}<button class="soc-b" data-trade="${esc(o.u)}" ${o.d > 300 ? 'disabled' : ''}>Trocar</button></div>`).join('') : `<div style="font-size:.8rem;opacity:.8">Ninguém neste mapa agora.</div>`);
-        h += `<div style="text-align:right;margin-top:8px"><button class="soc-b" onclick="closeModal()">Fechar</button></div>`;
-        openModal(h); const b = $('custom-modal-box'); if (!b) return; b.dataset.social = '1';
+        const p = S.party, me = window.currentUser, gl = S.guild; const lead = p && p.leader === me; if (!socTab) socTab = p ? 'party' : 'near';
+        const row = (l, r, off) => `<div class="hub-row"${off ? ' style="opacity:.55"' : ''}><div class="g">${l}</div><div>${r}</div></div>`; let h = '';
+        if (socTab === 'party') {
+            if (p) h += p.members.map((m) => row(`${m.u === p.leader ? '★ ' : ''}<b>${esc(m.u)}</b><small>${m.on ? 'Vida ' + m.hp + '/' + m.maxHp : 'offline'}</small>`, lead && m.u !== me ? `<button class="soc-b" data-kick="${esc(m.u)}">Expulsar</button>` : '', !m.on)).join('') + `<p>Converse só com o grupo no chat: <b>/g mensagem</b></p><button class="soc-b" id="soc-leave">Sair do grupo</button>`;
+            else h += '<p>Você não está em um grupo. Convide alguém na aba <b>Por perto</b>.</p>';
+        } else if (socTab === 'guild') {
+            if (gl) {
+                const pc = gl.next ? Math.max(0, Math.min(100, Math.round((gl.xp - gl.base) / (gl.next - gl.base) * 100))) : 100;
+                h += `<div class="hub-row"><div class="g"><b style="color:#6ec6ff">${esc(gl.name)}</b><small>nível ${gl.lvl} · +${gl.bonus}% XP de combate · cada golpe seu rende XP à guilda</small><div class="hub-bar"><i style="width:${pc}%;background:linear-gradient(#6ec6ff,#2f7fc0)"></i></div></div></div>` + gl.members.map((m) => row(`${m.u === gl.leader ? '★ ' : ''}<b>${esc(m.u)}</b><small>${m.on ? 'online' : 'offline'}</small>`, gl.leader === me && m.u !== me ? `<button class="soc-b" data-gkick="${esc(m.u)}">Expulsar</button>` : '', !m.on)).join('') + (gl.leader === me ? `<div class="soc-form"><input class="hub-in" id="soc-ginv-name" maxlength="20" placeholder="Nome do jogador (online)"><button class="soc-b" id="soc-ginv-btn">Convidar para a guilda</button></div>` : '') + '<p>Chat da guilda: <b>/gd mensagem</b></p><button class="soc-b" id="soc-gleave">Sair da guilda</button>';
+            } else h += '<p>Você não tem guilda. Crie a sua ou espere um convite.</p><div class="soc-form"><input class="hub-in" id="soc-gname" maxlength="16" placeholder="Nome da guilda"><button class="soc-b" id="soc-gnew">Criar guilda</button></div>';
+        } else {
+            const list = nearby();
+            h += list.length ? list.map((o) => row(`<b>${esc(o.u)}</b><small>${o.d > 300 ? 'chegue mais perto para trocar' : 'ao seu lado'}</small>`, `<button class="soc-b" data-inv="${esc(o.u)}" ${p && !lead ? 'disabled' : ''}>Convidar para o grupo</button>${gl && gl.leader === me ? `<button class="soc-b" data-ginv="${esc(o.u)}">Guilda</button>` : ''}<button class="soc-b" data-trade="${esc(o.u)}" ${o.d > 300 ? 'disabled' : ''}>Trocar</button>`)).join('') : '<p>Ninguém neste mapa agora.</p>';
+        }
+        const SUB = { near: '<b>Por perto</b> Jogadores neste mapa: convide ou troque itens.', party: '<b>Grupo</b> Jogue junto e divida a XP.', guild: '<b>Guilda</b> Um time fixo, com bônus de XP.' }, old = document.getElementById('soc-body'), sc = old ? old.scrollTop : 0;
+        openModal(UIWin.frame({ id: 'soc-box', title: 'Social', icon: 'users', tabs: [['near', 'Por perto', 'user'], ['party', 'Grupo', 'users', p ? String(p.members.length) : 0], ['guild', 'Guilda', 'flag']], cur: socTab, attr: 'st', sub: SUB[socTab], body: h, bodyId: 'soc-body' }));
+        const b = $('custom-modal-box'); if (!b) return; b.dataset.social = '1'; document.getElementById('soc-body').scrollTop = sc;
         b.onclick = async (ev) => {
             const t = ev.target.closest('button'); if (!t) return;
+            if (t.dataset.st) { socTab = t.dataset.st; document.getElementById('soc-body').scrollTop = 0; return renderSocialModal(); }
             if (t.dataset.inv) { const r = await socialCall('party_invite', { to: t.dataset.inv }); if (r && r.ok) note('Convite enviado a ' + t.dataset.inv + '.'); }
             else if (t.dataset.trade) { const r = await socialCall('trade_request', { to: t.dataset.trade }); if (r && r.ok) { closeModal(); note('Pedido de troca enviado.'); } }
             else if (t.dataset.kick) await socialCall('party_kick', { to: t.dataset.kick });
