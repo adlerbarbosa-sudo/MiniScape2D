@@ -570,7 +570,7 @@ html.px-ui { --serif: 'PixelifySans', 'Palatino Linotype', Georgia, serif; --san
 html.px-ui body, html.px-ui body *:not(code):not(pre):not(.mono) { font-family: 'PixelifySans', 'Trebuchet MS', sans-serif !important; }
 html.px-ui body *, html.px-ui body *::before, html.px-ui body *::after { border-radius: 0 !important; }
 html.px-ui body { font-size: 15px; -webkit-font-smoothing: none; }
-html.px-ui img.ic-item { image-rendering: pixelated; }
+html.px-ui img.ic-item { image-rendering: auto; }
 /* molduras: borda dupla em degrau (ouro + preto) no lugar da sombra suave */
 html.px-ui #game-container, html.px-ui #ui-panel {
     border: none !important; box-shadow: 0 0 0 4px #c79a3a, 0 0 0 8px #1b1109, 4px 4px 0 8px #1b1109, 0 14px 0 6px rgba(0, 0, 0, .45) !important; }

@@ -258,9 +258,10 @@
         return ['sack'];
     }
     const cache = Object.create(null);
-    /* ---------- modo Pixel art: o mesmo desenho vira um ícone de 32x32 pixels (cores em degraus, sem meio-tom) ampliado sem suavizar ---------- */
+    /* ---------- modo Pixel art: os itens são desenhados direto numa grade de 32x32 (pixelicon.js) e ampliados 2x exatos.
+       O que não tem desenho próprio lá (habilidades, item criado no Dev, pets) passa por pixelate(): o desenho liso vira 32x32 com cores em degraus ---------- */
     const pxOn = () => !!(window.PX && PX.on && PX.on());
-    const ART = 24;
+    const ART = 32;   // metade exata de SZ: cada pixel da arte vira 2x2, todos do mesmo tamanho
     function pixelate(cv) {
         const t = document.createElement('canvas'); t.width = t.height = ART; const tg = t.getContext('2d', { willReadFrequently: true });
         tg.imageSmoothingEnabled = true; tg.imageSmoothingQuality = 'high'; tg.drawImage(cv, 0, 0, ART, ART);
@@ -282,11 +283,24 @@
         const c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height); c.imageSmoothingEnabled = false; c.drawImage(t, 0, 0, cv.width, cv.height);
         return cv;
     }
+    const keyOf = (name) => { const d = typeof itemDB !== 'undefined' && itemDB[name]; return name + '|' + ((d && d.icon) || '') + (d && d.mimic && window.Mimic ? '|' + Mimic.iconKey(name) : '') + (pxOn() ? '|px' : ''); };   // Mímicos: a aparência/estágio faz parte da chave
+    /* selo de Mímico no modo Pixel: a aura vira um contorno aceso de 1 pixel em volta do item (em vez de uma mancha atrás dele) */
+    function mimicPx(cv, it) {
+        const o = document.createElement('canvas'); o.width = o.height = SZ; const og = o.getContext('2d', { willReadFrequently: true }); Mimic.iconOverlay(og, SZ, it);
+        const at = (x, y) => { const d = og.getImageData(x, y, 1, 1).data; return '#' + [d[0], d[1], d[2]].map((v) => v.toString(16).padStart(2, '0')).join(''); }, seal = PX.mimicSeal(shade(at(32, 6), -0.15), at(43, 45), at(49, 50));
+        const q = og.getImageData(32, 6, 1, 1).data, aura = 'rgb(' + [0, 1, 2].map((k) => Math.min(255, q[k] + 40)).join(',') + ')';
+        const im = og.getImageData(0, 0, SZ, SZ); for (let i = 3; i < im.data.length; i += 4) if (im.data[i] < 200) im.data[i] = 0; og.putImageData(im, 0, 0); og.clearRect(34, 36, 30, 28); pixelate(o); og.imageSmoothingEnabled = false; og.drawImage(seal, 0, 0, SZ, SZ);
+        const m = document.createElement('canvas'); m.width = m.height = SZ; const mg = m.getContext('2d'); mg.drawImage(cv, 0, 0); mg.globalCompositeOperation = 'source-in'; mg.fillStyle = aura; mg.fillRect(0, 0, SZ, SZ);
+        const c = cv.getContext('2d'); c.globalCompositeOperation = 'destination-over'; [[2, 0], [-2, 0], [0, 2], [0, -2]].forEach((d) => c.drawImage(m, d[0], d[1])); c.globalCompositeOperation = 'source-over'; c.drawImage(o, 0, 0);
+    }
     function canvas(name) {
-        const key = name + '|' + ((typeof itemDB !== 'undefined' && itemDB[name] && itemDB[name].icon) || '') + ((typeof itemDB !== 'undefined' && itemDB[name] && itemDB[name].mimic && window.Mimic) ? '|' + Mimic.iconKey(name) : '') + (pxOn() ? '|px' : '');   // Mímicos: a aparência/estágio faz parte da chave
+        const key = keyOf(name);
         if (cache[key]) return cache[key];
         const it = (typeof itemDB !== 'undefined' && itemDB[name]) || { name, icon: '' };
         const cv = document.createElement('canvas'); cv.width = cv.height = SZ; g = cv.getContext('2d');
+        if (pxOn() && PX.itemArt) {   // modo Pixel: arte própria em 32x32
+            try { const a = PX.itemArt(it, pick(it)); if (a) { g.imageSmoothingEnabled = false; g.drawImage(a, 0, 0, SZ, SZ); if (it.mimic && window.Mimic) mimicPx(cv, it); cache[key] = cv; return cv; } } catch (e) { console.error(e); g.clearRect(0, 0, SZ, SZ); }
+        }
         if ((it.petId || it.mountId) && window.PetIcon) { const pc = window.PetIcon(it, SZ); if (pc) { g.drawImage(pc, 0, 0); if (pxOn()) pixelate(cv); cache[key] = cv; return cv; } }   // pets e selas (pets.js)
         try {
             const p = pick(it), fn = p[0];
@@ -307,7 +321,9 @@
         cache[key] = cv; return cv;
     }
     const urls = Object.create(null);
-    function url(name) { const key = name + '|' + ((typeof itemDB !== 'undefined' && itemDB[name] && itemDB[name].icon) || '') + ((typeof itemDB !== 'undefined' && itemDB[name] && itemDB[name].mimic && window.Mimic) ? '|' + Mimic.iconKey(name) : '') + (pxOn() ? '|px' : ''); return urls[key] || (urls[key] = canvas(name).toDataURL()); }
+    // no modo Pixel a imagem da interface sai em 4x (128): o navegador só reduz, e cada pixel da arte fica do mesmo tamanho em qualquer tela
+    function big(cv) { if (!pxOn()) return cv; const b = document.createElement('canvas'); b.width = b.height = SZ * 2; const c = b.getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(cv, 0, 0, SZ * 2, SZ * 2); return b; }
+    function url(name) { const key = keyOf(name); return urls[key] || (urls[key] = big(canvas(name)).toDataURL()); }
     function html(name, px) { return '<img class="ic-item" alt="" draggable="false" src="' + url(name) + '"' + (px ? ' style="width:' + px + 'px;height:' + px + 'px"' : '') + '>'; }
 
     /* ---------- ícones das HABILIDADES (árvores de habilidades e barra de habilidades: skilltree.js / setskills.js) ---------- */
@@ -381,6 +397,6 @@
         if (pxOn()) pixelate(cv);
         skc[key] = cv; return cv;
     }
-    const skillUrl = (key) => { const k = key + (pxOn() ? '|px' : ''); return sku[k] || (sku[k] = skillCanvas(key).toDataURL()); };
+    const skillUrl = (key) => { const k = key + (pxOn() ? '|px' : ''); return sku[k] || (sku[k] = big(skillCanvas(key)).toDataURL()); };
     window.Icons = { canvas, url, html, pick, SZ, skill: skillCanvas, skillUrl, SKILL_KEYS: Object.keys(SKD) };
 })();

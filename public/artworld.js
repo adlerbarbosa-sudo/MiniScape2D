@@ -627,11 +627,15 @@
         if (!depleted) { [[-6, -14, 4.6], [5, -9, 5.4], [1, -20, 3.6], [-9, -5, 3.4]].forEach((p, i) => { ell(ctx, p[0], p[1], p[2], p[2] * 0.8, rg(ctx, p[0] - 1, p[1] - 1, 0.5, p[2], [[0, ore[1]], [1, ore[0]]]), OUT, 0.8); const tw = (sin(t * 3 + i * 2 + o.x) + 1) / 2; if (tw > 0.85) { ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.fillRect(p[0] - 0.6, p[1] - 3, 1.2, 6); ctx.fillRect(p[0] - 3, p[1] - 0.6, 6, 1.2); } }); }
         ctx.restore();
     }
+    /* item no chão: luz fraca na cor da raridade (rarity.js), sombra e o ícone boiando de leve; o que acabou de cair dá um pulinho (o id nasce do relógio: newEntId) */
     function drawGroundItem(ctx, o, t, icon) {
-        const ow = o.w || 20, oh = o.h || 20, cx = o.x + ow / 2, cy = o.y + oh / 2 + sin(t * 3 + o.x) * 1.6;
-        ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(cx, o.y + oh / 2 + 8, 7, 2.4, 0, 0, TAU); ctx.fill();
-        glow(ctx, cx, cy, 15, '#ffe27a', 0.35 + 0.15 * sin(t * 4 + o.y));
-        if (window.Icons && o.item) { try { ctx.drawImage(Icons.canvas(o.item), cx - 13, cy - 14, 26, 26); } catch (e) { } } else { ctx.font = '16px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText(icon, cx, cy); ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic'; }
+        const ow = o.w || 20, oh = o.h || 20, cx = o.x + ow / 2, fy = o.y + oh / 2 + 9, R = root.Rarity, r = R && o.item ? R.of(o.item) : 0, seed = (o.x * 0.7 + o.y * 1.3) % 6.28;
+        const age = typeof o.id === 'number' && o.id > 1e14 ? (Date.now() - o.id / 100) / 420 : 9, hop = age >= 0 && age < 1 ? sin(age * PI) * 18 + (age > 0.75 ? sin((age - 0.75) * 4 * PI) * 3 : 0) : 0;
+        const cy = fy - 13 + sin(t * 2.4 + seed) * 1.2 - hop, S = 28;
+        if (R) R.glow(ctx, r, cx, fy - 1, t, seed);
+        ctx.fillStyle = 'rgba(0,0,0,0.34)'; ctx.beginPath(); ctx.ellipse(cx, fy, 9 - hop * 0.2, 3 - hop * 0.06, 0, 0, TAU); ctx.fill();
+        if (window.Icons && o.item) { try { ctx.drawImage(Icons.canvas(o.item), cx - S / 2, cy - S / 2, S, S); } catch (e) { } } else { ctx.font = '16px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText(icon, cx, cy); ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic'; }
+        if (R) R.sparks(ctx, r, cx, fy, t, seed);
     }
     function drawStation(ctx, o, t) {   // fornalha, bigorna, banco, fogueira, pesca, portal
         const ow = o.w || 30, oh = o.h || 30, x = o.x, y = o.y;
