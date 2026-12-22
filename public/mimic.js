@@ -310,7 +310,7 @@
         const si = setInfo(p.cls), bt = bonusText(p.cls, si.base);
         h += `<div class="tt-stat" style="color:${C.gold}">${esc(C.name)} (${si.n}/${si.T} equipadas)${si.full ? ' ✔ completo' : ''}: ${esc(bt)}${si.full ? '' : ' (completo)'}</div>`;
         { const sk = skinOf(it.name), st = stageOf(s.lvl); h += `<div class="tt-stat" style="color:#c58bff">Estágio ${st + 1}/4 · ${STAGE_NAME[st]} · Aparência ${esc(SK[sk].n)}</div>`; }
-        h += '<div class="tt-stat" style="color:#9a8fb0">Item pessoal: não pode ser trocado, vendido nem desmanchado. Evolui com o portador (painel dos Mímicos: tecla N).</div>';
+        h += '<div class="tt-stat" style="color:#9a8fb0">Item pessoal: não pode ser trocado, vendido nem desmanchado. Evolui com o portador ' + TT('(painel dos Mímicos: tecla N)') + '.</div>';
         return h;
     }
     const bonusText = (cls, b) => ORDER.filter((k) => b[k] > 0).map((k) => KEYLBL(cls, k) + ' ' + FMT[k](b[k])).join(', ');

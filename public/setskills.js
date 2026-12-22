@@ -67,7 +67,7 @@
     }
     const levelFor = (a) => (a && a.avg) || 0;
     const setOfItem = (it) => { if (!it) return null; if (window.Mimic && Mimic.is(it)) { const p = Mimic.PIECES[it.name]; return p ? 'mimic_' + p.cls : null; } try { const s = window.Gear && Gear.setOf(it); return s && K[s] && Math.min(4, gearSetCount(s)) >= 3 ? s : null; } catch (e) { return null; } };
-    const line = (id) => { const k = K[id]; if (!k) return ''; const a = activeSet(), v = id.indexOf('mimic_') === 0 && a && a.id === id ? a.avg : (id.indexOf('mimic_') === 0 ? 1 : 0); return 'Habilidade do Set: ' + k.name + ' — ' + k.desc(v) + ' Custo ' + (k.mp ? k.mp + ' de mana' : 'nenhum') + '. Recarga ' + k.cd(v) + ' s' + (window.Stats && Stats.cdrPct && Stats.cdrPct() > 0 ? ' (' + A.fnum(A.cdTime(k.cd(v))) + ' s com a sua redução)' : '') + ' (tecla Z).'; };
+    const line = (id) => { const k = K[id]; if (!k) return ''; const a = activeSet(), v = id.indexOf('mimic_') === 0 && a && a.id === id ? a.avg : (id.indexOf('mimic_') === 0 ? 1 : 0); return 'Habilidade do Set: ' + k.name + ' — ' + k.desc(v) + ' Custo ' + (k.mp ? k.mp + ' de mana' : 'nenhum') + '. Recarga ' + k.cd(v) + ' s' + (window.Stats && Stats.cdrPct && Stats.cdrPct() > 0 ? ' (' + A.fnum(A.cdTime(k.cd(v))) + ' s com a sua redução)' : '') + TT(' (tecla Z).'); };
 
     /* ---------- lançar ---------- */
     function cdLeft() { const a = activeSet(); return a ? A.cdMs(a.id) / 1000 : 0; }
@@ -95,7 +95,7 @@
         const w = $('mimic-win'); if (!w || !w.classList.contains('on')) return; const body = w.querySelector('.mm-body'); if (!body || body.querySelector('.ss-box')) return;
         let tab = 'guerreiro'; try { tab = (Mimic._S && Mimic._S.ui.tab) || tab; } catch (e) { } const id = 'mimic_' + tab; if (!K[id]) return; const si = Mimic.setInfo(tab), v = si.full ? si.avg : 1;
         const d = document.createElement('div'); d.className = 'mm-box ss-box'; d.style.borderColor = K[id].col;
-        d.innerHTML = '<div class="mm-sec">Habilidade do Set</div><div style="display:flex;gap:8px;align-items:center"><img src="' + Icons.skillUrl(K[id].ic) + '" alt="" width="36" height="36" style="filter:' + (si.full ? 'drop-shadow(0 0 6px ' + K[id].col + ')' : 'grayscale(1) opacity(.6)') + '"><div><b style="color:' + K[id].col + '">' + esc(K[id].name) + '</b><div style="font-size:.74rem;opacity:.9">' + esc(K[id].desc(v)) + ' Custo ' + K[id].mp + ' de mana. Recarga ' + K[id].cd(v) + ' s.</div><div style="font-size:.7rem;color:' + (si.full ? '#9ad39a' : '#e8a070') + '">' + (si.full ? 'Ativa (tecla Z).' : 'Equipe as ' + si.T + ' peças (' + si.n + '/' + si.T + ').') + '</div></div></div>';
+        d.innerHTML = '<div class="mm-sec">Habilidade do Set</div><div style="display:flex;gap:8px;align-items:center"><img src="' + Icons.skillUrl(K[id].ic) + '" alt="" width="36" height="36" style="filter:' + (si.full ? 'drop-shadow(0 0 6px ' + K[id].col + ')' : 'grayscale(1) opacity(.6)') + '"><div><b style="color:' + K[id].col + '">' + esc(K[id].name) + '</b><div style="font-size:.74rem;opacity:.9">' + esc(K[id].desc(v)) + ' Custo ' + K[id].mp + ' de mana. Recarga ' + K[id].cd(v) + ' s.</div><div style="font-size:.7rem;color:' + (si.full ? '#9ad39a' : '#e8a070') + '">' + (si.full ? TT('Ativa (tecla Z).') : 'Equipe as ' + si.T + ' peças (' + si.n + '/' + si.T + ').') + '</div></div></div>';
         body.insertBefore(d, body.firstChild);
     }
     setInterval(() => { try { injectMimic(); } catch (e) { } }, 350);

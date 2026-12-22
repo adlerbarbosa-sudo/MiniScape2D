@@ -195,6 +195,8 @@
     <script src="invasao.js"></script>
     <script src="prestige.js"></script>
     <script src="mobile.js"></script>
+    <script src="touchtext.js"></script>
+    <script src="mobilemap.js"></script>
     <script src="qol.js"></script>
     <script src="bank.js"></script>
     <script src="inv2.js"></script>
@@ -1145,7 +1147,7 @@
         }
         function closeMenus() { isBankOpen = false; if (window.Bank) Bank.close(); isNPCOpen = false; activeNPCShop = null; document.getElementById('btn-npc').style.display='none'; }
         function openTab(tP) { document.querySelectorAll('.tab-content').forEach(e=>e.classList.remove('active-tab')); document.querySelectorAll('.tab-btn').forEach(e=>e.classList.remove('active-btn')); const tb = document.getElementById(`tab-${tP}`); if(tb) tb.classList.add('active-tab'); const bt = document.getElementById(`btn-${tP}`); if(bt) bt.classList.add('active-btn'); if (tP === 'npc' && window.Bank) Bank.close(); isNPCOpen = (tP === 'npc'); if (['craft', 'mag', 'inv', 'eq', 'sk'].includes(tP)) { updateUI(); } }
-        function setActionText(t, c="#2ecc71") { const el = document.getElementById('action-text'); el.innerText = t; el.style.color = c; setTimeout(() => { if(el.innerText === t) el.innerText = ""; }, 3000); }
+        function setActionText(t, c="#2ecc71") { const el = document.getElementById('action-text'); if (window.TT) t = TT(t); el.innerText = t; el.style.color = c; setTimeout(() => { if(el.innerText === t) el.innerText = ""; }, 3000); }
         function addFloatingText(x, y, t, c) { floatingTexts.push({ x: x, y: y, text: t, color: c, life: 50 }); }
         // "+50 Coins" com o ícone do item; pegadas seguidas do mesmo item somam
         function addPickupText(item, qty) {
@@ -1213,7 +1215,7 @@
         }
 
         // --- SISTEMAS DE DEV E IMPORTAÇÃO BLINDADA ---
-        function openModal(htmlContent) { const overlay = document.getElementById('custom-modal-overlay'); const box = document.getElementById('custom-modal-box'); box.innerHTML = htmlContent; box.dataset.social = ''; box.dataset.trade = ''; overlay.style.display = 'flex'; }
+        function openModal(htmlContent) { const overlay = document.getElementById('custom-modal-overlay'); const box = document.getElementById('custom-modal-box'); box.innerHTML = window.TT ? TT(htmlContent) : htmlContent; box.dataset.social = ''; box.dataset.trade = ''; overlay.style.display = 'flex'; }
         function closeModal() { document.getElementById('custom-modal-overlay').style.display = 'none'; const _b = document.getElementById('custom-modal-box'); if (_b) { _b.dataset.social = ''; _b.dataset.trade = ''; } }
         function openDevSub(tabId, btn) { document.querySelectorAll('.dev-sub-content').forEach(e=>e.classList.remove('active')); document.querySelectorAll('.dev-sub-btn').forEach(e=>e.classList.remove('active')); const t = document.getElementById(tabId); if(t) t.classList.add('active'); if(btn) btn.classList.add('active'); if(tabId==='dev-map') buildDevEntityList(); if(tabId==='dev-items') populateDevItems(); if(tabId==='dev-npcs') populateDevNPCs(); if(tabId==='dev-map-manager') loadDevMapManager(); if(tabId==='dev-import') document.getElementById('dev-import-code').value = ''; if(tabId==='dev-players') loadDevPlayers(); }
 
