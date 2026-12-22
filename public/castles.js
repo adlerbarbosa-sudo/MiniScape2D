@@ -90,8 +90,8 @@
         d('stained_glass', 1365, 599, 3); d('wardrobe', 1290, 652, 1); d('royal_bed', 1448, 742, 2); d('candelabra', 1370, 690); d('fireplace', 1580, 650); d('treasure_chest', 1610, 875); d('armor_stand', 1625, 760, 2); d('royal_vase', 1275, 885, 1);
         /* sala da guarda */
         d('bunk_bed', 1290, 1070, 1); d('bunk_bed', 1385, 1070, 1); d('weapon_rack', 1500, 1050); d('weapon_rack', 1605, 1050); d('tapestry', 1452, 999, 1); d('tavtable', 1470, 1290); d('armor_stand', 1630, 1180, 1); d('armor_stand', 1630, 1290, 1); d('barrel', 1625, 1390); d('crates', 1560, 1390); d('candelabra', 1275, 1395); npc('npc_capitao', 1440, 1160); npc('guarda_real', 1560, 1250);
-        E.push({ id: 'k_' + C.id + '_b', type: 'portal', look: 'exit', name: 'Sair do Castelo', x: 780, y: 1360, w: 120, h: 56, active: true, destMap: town, destX: landing[0], destY: landing[1] });
-        return { id: C.id, name: C.name, width: W, height: H, color: '#4a4550', gridX: null, gridY: null, env: 'castle', indoor: 1, k1: VER, spawn: { x: CX, y: 1310 }, entities: ground.concat(E) };
+        E.push({ id: 'k_' + C.id + '_b', type: 'portal', look: 'exit', name: 'Sair do Castelo', x: 780, y: 1300, w: 120, h: 116, active: true, destMap: town, destX: landing[0], destY: landing[1] });
+        return { id: C.id, name: C.name, width: W, height: H, color: '#4a4550', gridX: null, gridY: null, env: 'castle', indoor: 1, k1: VER, spawn: { x: CX, y: 1260 }, entities: ground.concat(E) };
     }
 
     /* ============================ PORTA NA CIDADE ============================ */
@@ -111,7 +111,7 @@
             const m = maps[t], h = castleOf(m), C = CASTLES[t]; if (!h || m.k1 >= VER) return; const g = gateOf(h);
             if (!maps[C.id]) maps[C.id] = build(i, C, t, [g[0], g[1] + 45]);
             else { const q = (maps[C.id].entities || []).find((o) => o && o.id === 'k_' + C.id + '_b'); if (q) { q.destX = g[0]; q.destY = g[1] + 45; } }   // a cidade voltou de uma cópia antiga, mas o interior já existe: só acerta a saída
-            if (!m.entities.some((o) => o && o.id === 'k_' + C.id + '_a')) m.entities.push({ id: 'k_' + C.id + '_a', type: 'portal', look: 'gate', name: C.name, x: g[0] - GATE[0] / 2, y: g[1] + 8 - GATE[1], w: GATE[0], h: GATE[1], active: true, destMap: C.id, destX: CX, destY: 1310, gx: g[0], gy: g[1] });
+            if (!m.entities.some((o) => o && o.id === 'k_' + C.id + '_a')) m.entities.push({ id: 'k_' + C.id + '_a', type: 'portal', look: 'gate', name: C.name, x: g[0] - GATE[0] / 2, y: g[1] + 8 - GATE[1], w: GATE[0], h: GATE[1], active: true, destMap: C.id, destX: CX, destY: 1260, gx: g[0], gy: g[1] });
             m.k1 = VER; n++;
         }); return n;
     }
