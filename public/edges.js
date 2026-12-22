@@ -322,6 +322,23 @@
         const ex = m.entities.filter((o) => o && o.type === 'portal'); ex.forEach((p) => { [[-44, -6], [p.w + 22, -6]].forEach((d) => { m.entities.push({ id: nid('tc'), type: 'decor', kind: 'torch', name: 'Tocha', x: R(p.x + d[0]), y: R(p.y + d[1]), w: 22, h: 50, active: true }); }); });
         flag(m, 'torches');
     }
+    /* correções de posição, uma vez por mapa (depois o que o admin mexer manda):
+       tochas das paredes da direita/de baixo ficavam fora do mapa; chefes, monstros e NPCs nascidos dentro de prédio ou objeto vão para o lugar livre mais perto, de preferência na frente.
+       Só muda a posição, nunca apaga; o que o admin colocou no editor (id de data, > 1e12) não é tocado. */
+    function fixSpots(m) {
+        if (!m || !Array.isArray(m.entities) || hasFlag(m, 'spots1')) return; const W = m.width || 800, H = m.height || 600;
+        m.entities.forEach((o) => { if (o && o.type === 'decor' && o.kind === 'torch' && !(o.id > 1e12)) { const w = o.w || 22, h = o.h || 50; if (o.x + w > W) o.x = W - 28 - w - 2; if (o.y + h > H) o.y = H - h - 4; } });
+        const hb = m.entities.filter((o) => o && o.active !== false && (o.type === 'house' || o.type === 'tree' || o.type === 'decor' || /^rock/.test(o.type || ''))).map((o) => getHitbox(o)).filter(Boolean);
+        const free = (x, y) => x > 24 && y > 24 && x < W - 24 && y < H - 12 && !hb.some((b) => x - 14 < b.x + b.w && x + 14 > b.x && y - 10 < b.y + b.h && y + 6 > b.y);
+        m.entities.forEach((o) => {
+            if (!o || (o.type !== 'enemy' && o.type !== 'npc') || o.id > 1e12) return; const w = o.w || 30, h = o.h || 30, fx = o.x + w / 2, fy = o.y + h - 3;
+            if (!hb.some((b) => fx - 4 < b.x + b.w && fx + 4 > b.x && fy - 3 < b.y + b.h && fy + 3 > b.y)) return;
+            let to = null; for (let d = 10; d <= 200 && !to; d += 10) if (free(fx, fy + d)) to = [fx, fy + d];
+            for (let r = 20; r <= 400 && !to; r += 20) for (let i = 0; i < 16 && !to; i++) { const x = fx + Math.cos(i / 16 * 6.283) * r, y = fy + Math.sin(i / 16 * 6.283) * r; if (free(x, y)) to = [x, y]; }
+            if (to) { o.x = R(to[0] - w / 2); o.y = R(to[1] + 3 - h); delete o.homeX; delete o.homeY; }
+        });
+        flag(m, 'spots1');
+    }
     function migrate(maps) {
         if (!maps || typeof maps !== 'object') return { edges: 0 };
         installArt(); let n = 0;
@@ -331,6 +348,7 @@
             EDGE_LINKS.forEach((L) => { if (!maps[L.A.m] || !maps[L.B.m]) return; const a = applySide(maps, L, L.A, L.B), b = applySide(maps, L, L.B, L.A); if (a && b) n++; });
             DUNGEONS.forEach((D) => { try { dressDungeon(maps, D); } catch (e) { console.error('[edges] dungeon', D.id, e); } });
             DUNGEON_MAPS.forEach((id) => { if (maps[id]) { if (!maps[id].env) { maps[id].env = id === 'ruinas' || id === 'mina_abandonada' ? 'dim' : 'dark'; mark(); } addTorches(maps[id]); } });
+            Object.keys(maps).forEach((id) => fixSpots(maps[id]));
         } catch (e) { console.error('[edges] migrate', e); }
         return { edges: n };
     }

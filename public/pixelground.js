@@ -74,7 +74,7 @@
     function post(c) {
         const W = c.width, H = c.height; if (!W || !H) return c;
         const w = Math.ceil(W / U), hh = Math.ceil(H / U), s = canvas(w, hh), g = s.getContext('2d');
-        g.imageSmoothingEnabled = true; try { g.imageSmoothingQuality = 'medium'; } catch (e) { }
+        g.imageSmoothingEnabled = true; try { g.imageSmoothingQuality = 'low'; } catch (e) { }   // redução exata de 2 para 1 (média de 4 pixels): o resultado não depende do tamanho do bloco, então prévia, remendo e bloco inteiro saem iguais
         g.drawImage(c, 0, 0, w * U, hh * U, 0, 0, w, hh);
         const id = g.getImageData(0, 0, w, hh), d = id.data, Q = 12;
         for (let i = 0; i < d.length; i += 4) { d[i] = Math.round(d[i] / Q) * Q; d[i + 1] = Math.round(d[i + 1] / Q) * Q; d[i + 2] = Math.round(d[i + 2] / Q) * Q; d[i + 3] = d[i + 3] < 128 ? 0 : 255; }
