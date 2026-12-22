@@ -181,6 +181,7 @@
     <script src="art.js"></script>
     <script src="chargen.js"></script>
     <script src="icons.js"></script>
+    <script src="rarity.js"></script>
 <script src="fx.js"></script>
     <script src="life.js"></script>
     <script src="fishing.js"></script>
@@ -212,6 +213,7 @@
     <script src="pets.js"></script>
     <script src="mimic.js"></script>
     <script src="pixel.js"></script>
+    <script src="pixelicon.js"></script>
     <script src="pixelfont.js"></script>
     <script src="pixelhum.js"></script>
     <script src="pixelmob.js"></script>
@@ -798,13 +800,15 @@
         // --- SISTEMAS DE RENDER E SYNC ---
         // O tamanho do canvas só muda aqui (eventos de resize/rotação/qualidade, com debounce) e nunca dentro do quadro: redimensionar limpa o canvas e
         // realoca a textura da GPU, o que no celular (barra de endereço encolhendo, teclado, rotação) aparecia como piscada.
-        // Coordenadas do jogo = pixels CSS (canvas._lw x canvas._lh); o bitmap pode ter menos pixels (escala de render < 1 em Gráficos: Baixo no celular).
+        // No celular a câmera se afasta conforme a altura da tela (Mobile.viewZoom < 1): cabem mais pixels do mundo que pixels CSS; no desktop é sempre 1.
+        // Coordenadas do jogo = pixels CSS / zoom (canvas._lw x canvas._lh); o bitmap pode ter menos pixels (escala de render < 1 em Gráficos: Baixo no celular).
         function resizeCanvas() {
             const container = document.getElementById('game-container'); if (!container) return;
-            const cw = container.clientWidth, ch = container.clientHeight; if (!(cw > 0 && ch > 0)) return;
-            const rs = (window.Quality && Quality.renderScale) ? Quality.renderScale() : 1;
+            const bw = container.clientWidth, bh = container.clientHeight; if (!(bw > 0 && bh > 0)) return;
+            const z = (window.Mobile && Mobile.viewZoom) ? Mobile.viewZoom(bh) : 1, cw = Math.round(bw / z), ch = Math.round(bh / z);
+            const rs = (window.Quality && Quality.renderScale) ? Quality.renderScale(cw * ch) : 1;
             const w = Math.max(1, Math.round(cw * rs)), h = Math.max(1, Math.round(ch * rs));
-            canvas._lw = cw; canvas._lh = ch;
+            canvas._lw = cw; canvas._lh = ch; canvas._z = z; canvas._fk = z < 1 ? Math.min(1.5, Math.pow(1 / z, 0.6)) : 1;   // _fk: nomes e números crescem um pouco para continuarem legíveis de longe (pixelfont.js)
             if (canvas.width !== w) canvas.width = w; if (canvas.height !== h) canvas.height = h;
         }
         let _rzT = 0; function resizeCanvasSoon() { clearTimeout(_rzT); _rzT = setTimeout(resizeCanvas, 140); }
@@ -1402,6 +1406,10 @@
                 let dx = cEnemy.x + (cEnemy.w||30)/2 - player.x; let dy = cEnemy.y + (cEnemy.h||30)/2 - player.y; 
                 if(Math.abs(dx) > Math.abs(dy)) { player.facing.x = dx>0?1:-1; player.facing.y = 0; } else { player.facing.x = 0; player.facing.y = dy>0?1:-1; }
                 tryInteract(cEnemy);
+            } else if (window.Mobile && Mobile.on()) {   // celular: o botão Atacar vai até o inimigo mais próximo à vista (sem isso era preciso acertar o bicho com o dedo)
+                let far = null, fd = 280;
+                for (const o of cur) { if (o && o.active && o.type === 'enemy') { const d = Math.hypot(player.x - (o.x + (o.w||30)/2), player.y - (o.y + (o.h||30)/2)); if (d < fd && (!window.LOS || LOS.playerTo(o, cur))) { fd = d; far = o; } } }
+                if (far) setPendingAction(far); else setActionText('Nenhum inimigo por perto.', '#f1c40f');
             }
         }
 
