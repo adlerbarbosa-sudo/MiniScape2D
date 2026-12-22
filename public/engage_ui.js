@@ -51,10 +51,9 @@
         if ($('eng-css')) return; const s = document.createElement('style'); s.id = 'eng-css'; s.textContent = `
         .eng-btn{position:fixed;z-index:60;padding:4px 12px;font:700 .78rem serif;color:#f0e2bd;background:linear-gradient(#2f5a3a,#1c3a24);border:2px solid #7bd68f;border-radius:8px;cursor:pointer;display:none}
         .eng-btn i{position:absolute;top:-7px;right:-7px;min-width:16px;height:16px;border-radius:8px;background:#d6301f;color:#fff;font:700 .62rem sans-serif;line-height:16px;text-align:center;font-style:normal;border:1px solid #fff5}
-        #eng-box{width:100%;max-height:88vh;max-height:88dvh;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#8a6a2c #1c1208;padding-right:4px;box-sizing:border-box;color:#f0e2bd;font-family:sans-serif}#eng-box h3{margin:0 0 6px;font-family:serif;color:#e8c469}#eng-box h4{margin:10px 0 4px;color:#e8c469;font-family:serif;font-size:.9rem}
-        #eng-box::-webkit-scrollbar{width:8px}#eng-box::-webkit-scrollbar-track{background:#1c1208;border-radius:4px}#eng-box::-webkit-scrollbar-thumb{background:#8a6a2c;border-radius:4px}
+        #eng-box{color:#f0e2bd;font-family:sans-serif}#eng-box h4{margin:12px 0 4px;color:#e8c469;font-family:serif;font-size:.95rem}#eng-box h4:first-child{margin-top:0}
         .hb.go:disabled{background:linear-gradient(#3a2c1c,#2a1f12);border-color:#6a4c22;color:#a89870;opacity:.75}
-        .eng-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:6px 0}.eng-day{min-width:0;min-height:74px;padding:5px 2px;border-radius:6px;background:#ffffff0d;border:1px solid #e8c46933;text-align:center;font-size:.58rem;line-height:1.25;overflow:hidden;overflow-wrap:anywhere}.eng-day.big{border-color:#e8c469}.eng-day small{display:block;opacity:.85;font-size:.54rem}.eng-day.on{border-color:#7bd68f;background:#3f9a5833}.eng-day.past{opacity:.5}.eng-day b{display:block;font-size:.7rem;color:#e8c469;margin-bottom:2px}`;
+        .eng-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:6px 0}.eng-day{min-width:0;min-height:96px;padding:7px 4px;border-radius:6px;background:#ffffff0d;border:1px solid #e8c46933;text-align:center;font-size:.72rem;line-height:1.3;overflow:hidden}.eng-day.big{border-color:#e8c469}.eng-day small{display:block;opacity:.9;font-size:.7rem;margin-top:2px}html.touch .eng-day{overflow-wrap:anywhere;min-height:74px;padding:5px 2px}html.touch .eng-day small{font-size:.56rem}.eng-day.on{border-color:#7bd68f;background:#3f9a5833}.eng-day.past{opacity:.5}.eng-day b{display:block;font-size:.7rem;color:#e8c469;margin-bottom:2px}`;
         document.head.appendChild(s);
     }
     function place() {   // abaixo do botão Diário (Diário, Social e a estrela da árvore ocupam a linha de cima)
@@ -79,7 +78,8 @@
         if (open && !$('eng-box')) open = false; if (open && Date.now() - lastFetch > 30000) refresh(true);
     }
     const bar = (p, n) => '<div class="hub-bar"><i style="width:' + Math.max(0, Math.min(100, n ? p / n * 100 : 0)) + '%"></i></div>';
-    const TABS = [['today', 'Hoje'], ['codex', 'Códice'], ['mastery', 'Maestria'], ['colossus', 'Colosso']];
+    const TABS = [['today', 'Hoje', 'gift'], ['codex', 'Códice', 'book'], ['mastery', 'Maestria', 'star'], ['colossus', 'Colosso', 'sword']];
+    const SUB = { today: 'Recompensa por entrar todo dia e missões do dia e da semana.', codex: 'Tudo o que você já visitou e derrotou, com prêmios por marco.', mastery: 'O que vem depois do nível 99.', colossus: 'Placar semanal de dano nos chefes.' };
 
     function viewToday() {
         const d = S.daily, ev = (S.events || []).map((e) => '<div class="hub-row done"><div class="g"><b>' + esc(e.name) + '</b><small>' + esc(e.desc) + '</small></div></div>').join('');
@@ -118,15 +118,16 @@
         h += '<h4>Semana passada</h4><div class="hub-row"><div class="g">' + (prev.mine > 0 ? 'Seu dano: <b>' + fn(prev.mine) + '</b>' : 'Você não participou.') + '</div><button class="hb go" data-e="lclaim" ' + (prev.mine > 0 && !prev.claimed ? '' : 'disabled') + '>' + (prev.claimed ? 'Recebida' : 'Receber') + '</button></div>';
         return h;
     }
+    let shown = '';
     function render() {
         if (!open) return; const body = !S ? '<div class="hub-row lock"><div class="g">Carregando…</div></div>' : tab === 'codex' ? viewCodex() : tab === 'mastery' ? viewMastery() : tab === 'colossus' ? viewColossus() : viewToday();
-        const keep = ($('eng-box') || {}).scrollTop || 0;
-        openModal('<div id="eng-box"><h3>Jornada</h3><div class="hub-tabs">' + TABS.map((t) => '<b data-et="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</b>').join('') + '</div><div>' + body + '</div><div style="text-align:right;margin-top:8px"><button class="hb" data-eclose="1">Fechar (Esc)</button></div></div>');
-        const b = $('eng-box'); if (b) b.scrollTop = keep;
+        const old = $('eng-body'), keep = old && shown === tab ? old.scrollTop : 0; shown = tab;
+        openModal(UIWin.frame({ id: 'eng-box', title: 'Jornada', icon: 'gift', tabs: TABS, cur: tab, attr: 'et', sub: '<b>' + TABS.find((t) => t[0] === tab)[1] + '</b> ' + SUB[tab], body, bodyId: 'eng-body' }));
+        const b = $('eng-body'); if (b) b.scrollTop = keep;
     }
     async function refresh(force) { await load(force); render(); }
     function close() { open = false; try { closeModal(); } catch (e) { } }
-    async function openUI(t) { if (!ready() || !online()) return; if (t) tab = t; open = true; render(); await load(true); render(); }
+    async function openUI(t) { if (!ready() || !online()) return; if (t) tab = t; open = true; render(); await load(true); if ($('eng-box')) render(); }
     async function onClick(ev) {
         const t = ev.target.closest('[data-e],[data-et],[data-eclose]'); if (!t || !open) return; const d = t.dataset;
         if (d.eclose) return close(); if (d.et) { tab = d.et; return render(); }
@@ -143,13 +144,14 @@
             await load(true);
         } finally { busy = false; render(); }
     }
+    document.addEventListener('modalclose', () => { open = false; });
     function init() {
-        css(); registerStats(); btn = document.createElement('button'); btn.className = 'eng-btn'; btn.innerHTML = 'Jornada<i style="display:none"></i>'; btn.title = 'Jornada: diárias, missões, Códice e Maestria (N)';
+        css(); registerStats(); btn = document.createElement('button'); btn.className = 'eng-btn'; btn.innerHTML = 'Jornada<i style="display:none"></i>'; btn.title = 'Jornada: diárias, missões, Códice e Maestria (L)';
         btn.onclick = () => openUI(); document.body.appendChild(btn); window.addEventListener('resize', place);
         document.addEventListener('click', onClick);
         document.addEventListener('keydown', (e) => {
             if (!ready() || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || '')) return; const k = e.key.toLowerCase();
-            if (k === 'n') { open ? close() : openUI('today'); } else if (k === 'escape' && open) close();
+            if (k === 'l') { open ? close() : openUI('today'); } else if (k === 'escape' && open) close();
         });
         setInterval(tick, 1000);
     }

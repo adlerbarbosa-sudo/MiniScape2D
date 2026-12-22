@@ -48,7 +48,7 @@
             `<div id="qty-err" style="min-height:1em;font-size:.72rem;color:#ff8a7a;text-align:center">${why && why[1] <= max ? 'Máximo limitado por ' + esc(why[0]) + '.' : ''}</div>` +
             (o.note ? `<div style="font-size:.7rem;opacity:.7;text-align:center">${esc(o.note)}</div>` : '') +
             `<div style="display:flex;gap:8px"><button type="button" id="qty-cancel" style="flex:1;padding:9px;border-radius:999px;background:#2b2118;color:#ddd;border:1px solid #6a4c22;cursor:pointer;min-height:44px">Cancelar</button><button type="button" id="qty-ok" class="btn-craft" style="flex:1.4;margin-top:0;min-height:44px">${esc(o.okLabel || 'Comprar')}</button></div>`);
-        const box = $('custom-modal-box'); box.dataset.social = '0'; box.dataset.hub = ''; box.dataset.trade = ''; box.dataset.inv2 = ''; box.dataset.qty = '1'; box.style.cssText = '';
+        const box = $('custom-modal-box'); box.dataset.social = '0'; box.dataset.hub = ''; box.dataset.trade = ''; box.dataset.inv2 = ''; box.dataset.qty = '1'; box.style.cssText = ''; box._esc = () => close('cancel');
         box.querySelectorAll('.qty-b').forEach((b) => { b.style.cssText += ';border-radius:10px;background:#3a291a;color:#e8c469;border:1px solid #6a4c22;cursor:pointer'; });
         const inp = $('qty-in'), tot = $('qty-total'), err = $('qty-err'), okb = $('qty-ok'), sub = $('qty-sub');
         let q = Math.max(1, Math.min(max, Math.floor(o.start) || 1)), armT = 0;

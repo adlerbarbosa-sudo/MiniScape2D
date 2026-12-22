@@ -643,7 +643,7 @@
     }
 
     /* ============================ INTERFACE: janela da árvore ============================ */
-    const TX = 132, TY = 86, PAD = 70;
+    const TX = 132, PAD = 70; let TY = 86, NS = 1;   // TY e NS (escala do nó) são calculados em spread()
     const nodeXY = (n) => [PAD + n.tier * TX, PAD + n.lane * TY];
     const V = { x: 0, y: 0, k: 1, drag: null, pts: new Map(), pinch: null, moved: false, cw: 600, ch: 400 };
     let ov = null, svg = null, world = null, tipEl = null;
@@ -654,19 +654,21 @@
             '<div class="sk-main"><div class="sk-view" id="sk-view"><svg id="sk-svg" xmlns="http://www.w3.org/2000/svg"><defs></defs><g id="sk-world"></g></svg><div class="sk-zoom"><button type="button" data-a="zin" aria-label="Aproximar">+</button><button type="button" data-a="zout" aria-label="Afastar">−</button><button type="button" data-a="fit" aria-label="Ajustar">⤢</button></div><div class="sk-hint" id="sk-hint">Arraste para mover · roda ou pinça para zoom</div></div>' +
             '<div class="sk-side" id="sk-side"></div></div><div class="sk-ft" id="sk-ft"><div id="sk-ft-l"></div><div class="sk-strip" id="sk-strip"></div><div id="sk-ft-r"></div></div><div class="sk-cf" id="sk-cf"></div></div><div id="sk-tip"></div>';
         document.body.appendChild(ov); svg = $('sk-svg'); world = $('sk-world'); tipEl = $('sk-tip');
-        ov.addEventListener('click', onClick); bindSlots($('sk-strip'), 'tree'); ov.addEventListener('mousedown', (e) => { if (e.target === ov) closeUI(); });
+        ov.addEventListener('click', onClick); bindSlots($('sk-strip'), 'tree'); ov.addEventListener('mousedown', (e) => { if (e.target === ov) { closeUI(); UIWin.through(e); } });
         const view = $('sk-view');
         view.addEventListener('pointerdown', onPD); view.addEventListener('pointermove', onPM); view.addEventListener('pointerup', onPU); view.addEventListener('pointercancel', onPU);
-        view.addEventListener('wheel', (e) => { e.preventDefault(); const r = view.getBoundingClientRect(); zoomAt(e.clientX - r.left, e.clientY - r.top, e.deltaY < 0 ? 1.12 : 1 / 1.12); }, { passive: false });
+        view.addEventListener('wheel', (e) => { e.preventDefault(); const r = view.getBoundingClientRect(), z = UIWin.z(); zoomAt((e.clientX - r.left) / z, (e.clientY - r.top) / z, e.deltaY < 0 ? 1.12 : 1 / 1.12); }, { passive: false });
         view.addEventListener('mouseover', onHover); view.addEventListener('mouseout', () => { tipEl.classList.remove('on'); });
-        window.addEventListener('resize', () => { if (S.ui.open) { measure(); fitView(); } });
+        window.addEventListener('resize', () => { if (S.ui.open) requestAnimationFrame(() => { measure(); renderTree(); }); });
     }
-    function measure() { const v = $('sk-view'); if (!v) return; const r = v.getBoundingClientRect(); V.cw = Math.max(100, r.width); V.ch = Math.max(100, r.height); }
+    function measure() { const v = $('sk-view'); if (!v) return; V.cw = Math.max(100, v.clientWidth); V.ch = Math.max(100, v.clientHeight); spread(); }
+    /* a árvore ocupa a altura toda da janela: as fileiras se afastam e os nós crescem junto */
+    function spread() { TY = 86; NS = 1; if (isTouch()) return; const b = bounds(), k = V.cw / (b.x1 - b.x0); TY = Math.max(86, Math.min(118, (V.ch / k - 112) / 5)); NS = Math.min(1.28, TY / 86); }
     function bounds() {
         let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; SN.ORDER[S.ui.tab].forEach((id) => { const p = nodeXY(NODES[id]); x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); });
-        return { x0: x0 - 52, y0: y0 - 50, x1: x1 + 104, y1: y1 + 50 };
+        return { x0: x0 - (isTouch() ? 52 : 66), y0: y0 - (isTouch() ? 50 : 46), x1: x1 + 104, y1: y1 + (isTouch() ? 50 : 66) };
     }
-    function fitView() { const b = bounds(), w = b.x1 - b.x0, h = b.y1 - b.y0; const k = Math.min(V.cw / w, V.ch / h, 1.25); V.k = k; V.x = (V.cw - w * k) / 2 - b.x0 * k; V.y = (V.ch - h * k) / 2 - b.y0 * k; applyView(); }
+    function fitView() { const b = bounds(), w = b.x1 - b.x0, h = b.y1 - b.y0; const k = Math.min(V.cw / w, V.ch / h, 1.6); V.k = k; V.x = (V.cw - w * k) / 2 - b.x0 * k; V.y = (V.ch - h * k) / 2 - b.y0 * k; applyView(); }
     function applyView() { if (world) world.setAttribute('transform', 'translate(' + V.x.toFixed(1) + ',' + V.y.toFixed(1) + ') scale(' + V.k.toFixed(3) + ')'); }
     function zoomAt(cx, cy, f) { const k = Math.max(0.35, Math.min(2.2, V.k * f)); f = k / V.k; V.x = cx - (cx - V.x) * f; V.y = cy - (cy - V.y) * f; V.k = k; applyView(); }
     function onPD(e) {
@@ -676,7 +678,7 @@
         V.downNode = e.target.closest && e.target.closest('.sk-n') ? e.target.closest('.sk-n').dataset.id : null;
     }
     function onPM(e) {
-        const p = V.pts.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+        const p = V.pts.get(e.pointerId); if (!p) return; const z = UIWin.z(), dx = (e.clientX - p.x) / z, dy = (e.clientY - p.y) / z; p.x = e.clientX; p.y = e.clientY;
         if (V.pts.size === 2 && V.pinch) { const a = [...V.pts.values()], d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), r = $('sk-view').getBoundingClientRect(); zoomAt((a[0].x + a[1].x) / 2 - r.left, (a[0].y + a[1].y) / 2 - r.top, (V.pinch.k * d / V.pinch.d) / V.k); return; }
         if (Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 6) V.moved = true; if (V.moved && V.pts.size === 1) { V.x += dx; V.y += dy; applyView(); $('sk-view').classList.add('drag'); }
     }
@@ -687,7 +689,7 @@
     function onHover(e) {
         if (window.Mobile && Mobile.on && Mobile.on()) return; const nd = e.target.closest && e.target.closest('.sk-n'); if (!nd || V.pts.size) { tipEl.classList.remove('on'); return; }
         const n = NODES[nd.dataset.id]; if (!n) return; tipEl.innerHTML = nodeHtml(n, true); tipEl.classList.add('on');
-        const r = nd.getBoundingClientRect(), tw = tipEl.offsetWidth, th = tipEl.offsetHeight; let x = r.right + 10, y = r.top - 6; if (x + tw > window.innerWidth - 8) x = r.left - tw - 10; if (y + th > window.innerHeight - 8) y = window.innerHeight - th - 8; tipEl.style.left = Math.max(8, x) + 'px'; tipEl.style.top = Math.max(8, y) + 'px';
+        const r = nd.getBoundingClientRect(), z = UIWin.z(), tw = tipEl.offsetWidth * z, th = tipEl.offsetHeight * z; let x = r.right + 10, y = r.top - 6; if (x + tw > window.innerWidth - 8) x = r.left - tw - 10; if (y + th > window.innerHeight - 8) y = window.innerHeight - th - 8; tipEl.style.left = Math.max(8, x) / z + 'px'; tipEl.style.top = Math.max(8, y) / z + 'px';
     }
     function nodeState(n) {
         const r = rankOf(n.id), pt = points(n.tree), ranks = player.skillTree.pts[n.tree];
@@ -706,8 +708,8 @@
         ids.forEach((id) => {
             const n = NODES[id], p = nodeXY(n), st = nodeState(n), r = rankOf(id), isA = n.kind === 'a', isC = n.kind === 'c', sel = S.ui.sel === id;
             const shape = isC ? '<circle class="rg" r="36"/><circle class="rg2" r="31"/><circle class="core" r="27" fill="url(#skg-' + (st === 'on' || st === 'max' ? tree : st === 'avail' || st === 'soft' ? 'av' : 'off') + ')"/>' : isA ? '<polygon class="rg" points="0,-31 27,-15.5 27,15.5 0,31 -27,15.5 -27,-15.5"/><polygon class="core" points="0,-26 22.5,-13 22.5,13 0,26 -22.5,13 -22.5,-13" fill="url(#skg-' + (st === 'on' || st === 'max' ? tree : st === 'avail' || st === 'soft' ? 'av' : 'off') + ')"/>' : '<circle class="rg" r="27"/><circle class="core" r="22.5" fill="url(#skg-' + (st === 'on' || st === 'max' ? tree : st === 'avail' || st === 'soft' ? 'av' : 'off') + ')"/>';
-            h += '<g class="sk-n st-' + st + (isA ? ' act' : '') + (isC ? ' cap' + (capOn(id) ? ' tgon' : '') : '') + (sel ? ' sel' : '') + '" data-id="' + id + '" transform="translate(' + p[0] + ',' + p[1] + ')" style="--c:' + T.color + ';--c2:' + T.color2 + '">' + shape + '<image href="' + Icons.skillUrl(n.ic) + '" x="' + (isC ? -21 : -17) + '" y="' + (isC ? -21 : -17) + '" width="' + (isC ? 42 : 34) + '" height="' + (isC ? 42 : 34) + '"/>' +
-                '<g class="bd" transform="translate(19,19)"><circle r="9.5"/><text y="3.6" text-anchor="middle">' + r + '/' + n.max + '</text></g>' + (st === 'max' ? '<text class="mx" y="-34" text-anchor="middle" style="' + (prOn(id) ? 'fill:#ffd24a;font-size:19px' : '') + '">' + (prOn(id) ? '✦' : '★') + '</text>' : '') + '<text class="nm" y="' + (isC ? 52 : isA ? 47 : 43) + '" text-anchor="middle">' + esc(n.name) + '</text></g>';
+            h += '<g class="sk-n st-' + st + (isA ? ' act' : '') + (isC ? ' cap' + (capOn(id) ? ' tgon' : '') : '') + (sel ? ' sel' : '') + '" data-id="' + id + '" transform="translate(' + p[0] + ',' + p[1] + ')" style="--c:' + T.color + ';--c2:' + T.color2 + '"><g transform="scale(' + NS.toFixed(2) + ')">' + shape + '<image href="' + Icons.skillUrl(n.ic) + '" x="' + (isC ? -21 : -17) + '" y="' + (isC ? -21 : -17) + '" width="' + (isC ? 42 : 34) + '" height="' + (isC ? 42 : 34) + '"/>' +
+                '<g class="bd" transform="translate(19,19)"><circle r="9.5"/><text y="3.6" text-anchor="middle">' + r + '/' + n.max + '</text></g></g>' + (st === 'max' ? '<text class="mx" y="' + (-34 * NS).toFixed(0) + '" text-anchor="middle" style="' + (prOn(id) ? 'fill:#ffd24a;font-size:19px' : '') + '">' + (prOn(id) ? '✦' : '★') + '</text>' : '') + '<text class="nm" y="' + ((isC ? 38 : isA ? 32 : 29) * NS + 14).toFixed(0) + '" text-anchor="middle">' + esc(n.name) + '</text></g>';
         });
         world.innerHTML = h; if (!keepView) fitView(); else applyView();
     }
@@ -719,7 +721,8 @@
     function resetCost(tree) { const pt = points(tree), rs = (player.skillTree.rs && player.skillTree.rs[tree]) | 0; return rs < 1 ? 0 : Math.max(250, 250 * pt.spent); }
     function renderFoot() {
         const f = $('sk-ft-l'), f2 = $('sk-ft-r'); if (!f || !f2) return; const tree = S.ui.tab, T = TREES[tree], pt = points(tree), cost = resetCost(tree), coins = getInvCount('Coins');
-        f.innerHTML = '<div class="sk-pts"><b>Pontos de ' + esc(T.name) + ': <span class="' + (pt.free > 0 ? 'hot' : '') + '">' + pt.free + '</span> disponíveis / ' + pt.total + ' totais</b><small>' + esc(T.skillName) + ' nível ' + pt.lvl + ' · 1 ponto a cada 2 níveis (' + pt.spent + ' gastos)</small></div>'; f2.innerHTML = '<button type="button" class="sk-b rs" data-a="reset"' + (pt.spent < 1 ? ' disabled' : '') + ' title="' + (cost ? 'Custa ' + cost + ' moedas' : 'A primeira vez desta árvore é grátis') + '">Redistribuir' + (pt.spent > 0 ? ' <small>' + (cost ? fmtNum(cost) + ' 🪙' : 'grátis') + '</small>' : '') + '</button>';
+        const sig = [tree, pt.free, pt.total, pt.lvl, pt.spent, cost].join('|'); if (f._sig === sig) { f.dataset.coins = coins; return renderStrip(false); } f._sig = sig;   // só redesenha quando muda: refazer a cada 100 ms fazia o botão Prestígio piscar e a barra pular
+        f.innerHTML = '<div class="sk-pts"><b>Pontos de ' + esc(T.name) + ': <span class="' + (pt.free > 0 ? 'hot' : '') + '">' + pt.free + '</span> disponíveis / ' + pt.total + ' totais</b><small>' + esc(T.skillName) + ' nível ' + pt.lvl + ' · 1 ponto a cada 2 níveis (' + pt.spent + ' gastos)</small></div>'; f2.innerHTML = '<button type="button" class="sk-b rs" data-a="reset"' + (pt.spent < 1 ? ' disabled' : '') + ' title="' + (cost ? 'Custa ' + cost + ' moedas' : 'A primeira vez desta árvore é grátis') + '">Redistribuir' + (pt.spent > 0 ? ' <small>' + (cost ? fmtNum(cost) + ' 🪙' : 'grátis') + '</small>' : '') + '</button><button type="button" class="sk-b pr" data-a="prwin">✦ Prestígio</button>';
         f.dataset.coins = coins; renderStrip(false);
     }
     function barSlotsHtml(id) {
@@ -729,7 +732,7 @@
         return h + '</div>';
     }
     function renderSide() {
-        const s = $('sk-side'); if (!s) return; const id = S.ui.sel; if (!id || !NODES[id] || NODES[id].tree !== S.ui.tab) { const T = TREES[S.ui.tab]; s.innerHTML = '<div class="sk-ih"><img class="sk-big" src="' + Icons.skillUrl(S.ui.tab === 'warrior' ? 'sword' : S.ui.tab === 'archer' ? 'bow' : 'wand') + '" alt=""><div><b class="sk-nm">' + esc(T.name) + '</b><div class="sk-tg">' + esc(T.blurb) + '</div></div></div><p class="sk-d">Toque num nó para ver os detalhes e gastar pontos. <b>Hexágonos</b> são habilidades <b>ativas</b> (vão para a barra); <b>círculos</b> são <b>passivas</b>; o <b>grande círculo dourado</b> no fim da árvore é o <b>poder final</b>, que você liga e desliga.</p><p class="sk-d">Os pontos desta árvore vêm do nível de <b>' + esc(T.skillName) + '</b>: 1 ponto a cada 2 níveis.</p>' + (player.cls === S.ui.tab || (!player.cls && S.ui.tab === 'warrior') ? '<p class="sk-d rec">★ Árvore recomendada para a sua classe.</p>' : ''); return; }
+        const s = $('sk-side'); if (!s) return; const id = S.ui.sel; if (!id || !NODES[id] || NODES[id].tree !== S.ui.tab) { const T = TREES[S.ui.tab]; s.innerHTML = '<div class="sk-ih"><img class="sk-big" src="' + Icons.skillUrl(S.ui.tab === 'warrior' ? 'sword' : S.ui.tab === 'archer' ? 'bow' : 'wand') + '" alt=""><div><b class="sk-nm">' + esc(T.name) + '</b><div class="sk-tg">' + esc(T.blurb) + '</div></div></div><p class="sk-d">Toque num nó para ver os detalhes e gastar pontos. <b>Hexágonos</b> são habilidades <b>ativas</b> (vão para a barra); <b>círculos</b> são <b>passivas</b>; o <b>grande círculo dourado</b> no fim da árvore é o <b>poder final</b>, que você liga e desliga.</p>' + (isTouch() ? '' : '<p class="sk-d">Arraste a árvore para mover e use a roda do mouse para aproximar.</p>') + '<p class="sk-d">Os pontos desta árvore vêm do nível de <b>' + esc(T.skillName) + '</b>: 1 ponto a cada 2 níveis.</p>' + (player.cls === S.ui.tab || (!player.cls && S.ui.tab === 'warrior') ? '<p class="sk-d rec">★ Árvore recomendada para a sua classe.</p>' : ''); return; }
         const n = NODES[id], r = rankOf(id), pt = points(n.tree), why = SN.canLearn(player.skillTree.pts[n.tree], id, pt.free);
         let h = nodeHtml(n, false); h += '<div class="sk-act">';
         if (r >= n.max) h += '<button type="button" class="sk-b go" disabled>Rank máximo</button>';
@@ -752,7 +755,7 @@
     function select(id) { S.ui.sel = id; renderTree(true); renderSide(); }
     function onClick(e) {
         const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
-        if (a === 'close') closeUI(); else if (a === 'tab') { S.ui.tab = b.dataset.t; S.ui.sel = null; try { localStorage.setItem('ms_sk_tab', S.ui.tab); } catch (er) { } renderAll(); fitView(); }
+        if (a === 'prwin') { if (window.Prestige) Prestige.open(); } else if (a === 'close') closeUI(); else if (a === 'tab') { S.ui.tab = b.dataset.t; S.ui.sel = null; try { localStorage.setItem('ms_sk_tab', S.ui.tab); } catch (er) { } renderAll(); fitView(); }
         else if (a === 'zin') zoomAt(V.cw / 2, V.ch / 2, 1.25); else if (a === 'zout') zoomAt(V.cw / 2, V.ch / 2, 1 / 1.25); else if (a === 'fit') fitView();
         else if (a === 'learn') { const r = learn(S.ui.sel); if (!r.ok) say(r.msg, '#e67e22'); }
         else if (a === 'unprest') { const r = unprestigeNode(S.ui.sel); say(r.msg, r.ok ? '#ffd24a' : '#e67e22'); renderAll(); }
@@ -764,7 +767,7 @@
     function openUI(tab) {
         if (!ensure()) return; buildUI(); S.ui.open = true;
         let t = tab; if (!t) { try { t = localStorage.getItem('ms_sk_tab'); } catch (e) { } } if (!TREES[t]) t = (TREES[player.cls] ? player.cls : 'warrior'); S.ui.tab = t; S.ui.confirm = null;
-        try { releaseKeys(); } catch (e) { } ov.classList.add('on'); document.body.classList.add('sk-open'); measure(); renderAll(); requestAnimationFrame(() => { measure(); fitView(); });
+        try { releaseKeys(); } catch (e) { } ov.classList.add('on'); document.body.classList.add('sk-open'); measure(); renderAll(); requestAnimationFrame(() => { measure(); renderTree(); });
     }
     function closeUI() { S.ui.open = false; if (ov) ov.classList.remove('on'); document.body.classList.remove('sk-open'); if (tipEl) tipEl.classList.remove('on'); S.ui.confirm = null; }
     const toggleUI = () => (S.ui.open ? closeUI() : openUI());
@@ -893,9 +896,9 @@
         ids.forEach((id) => { const n = NODES[id], a = ACT[id], r = rankOf(id), c = costOf(a, r), at_ = st.bar.indexOf(id); h += '<button type="button" class="sk-pr' + (at_ === i ? ' on' : '') + '" data-id="' + id + '" style="--c:' + a.col + '"><img src="' + Icons.skillUrl(n.ic) + '" alt=""><span><b>' + esc(n.name) + '</b><small>rank ' + r + ' · ' + (c.mp ? 'mana ' + fnum(c.mp) + (c.ammo ? ' + ' + c.ammo + ' flecha(s)' : '') + ' · ' : c.ammo ? c.ammo + ' flecha(s) · ' : '') + 'recarga ' + fnum(cdOf(a, r)) + ' s</small></span>' + (at_ >= 0 ? '<em>' + keyLabel(at_) + '</em>' : '') + '</button>'; });
         if (cur) h += '<button type="button" class="sk-pr rm" data-id="">Esvaziar o slot ' + keyLabel(i) + '</button>';
         pick._i = i; pick.innerHTML = h; pick.classList.add('on');
-        const r = el.getBoundingClientRect(), pw = Math.min(260, window.innerWidth - 16), up = r.top - 16, dn = window.innerHeight - r.bottom - 16, above = up >= Math.min(dn, 260) || up >= dn;
-        pick.style.width = pw + 'px'; pick.style.maxHeight = Math.max(110, Math.min(300, above ? up : dn)) + 'px'; const ph = Math.min(pick.scrollHeight, parseFloat(pick.style.maxHeight));
-        const x = Math.max(8, Math.min(window.innerWidth - pw - 8, r.left + r.width / 2 - pw / 2)), y = above ? r.top - ph - 10 : r.bottom + 10; pick.style.left = x + 'px'; pick.style.top = Math.max(8, Math.min(window.innerHeight - ph - 8, y)) + 'px'; pick._ot = DR.pt === 'touch' ? performance.now() : 0;
+        const r = el.getBoundingClientRect(), z = UIWin.z(), pw = Math.min(260 * z, window.innerWidth - 16), up = r.top - 16, dn = window.innerHeight - r.bottom - 16, above = up >= Math.min(dn, 260) || up >= dn;
+        pick.style.width = pw / z + 'px'; pick.style.maxHeight = Math.max(110, Math.min(300, (above ? up : dn) / z)) + 'px'; const ph = Math.min(pick.scrollHeight, parseFloat(pick.style.maxHeight)) * z;
+        const x = Math.max(8, Math.min(window.innerWidth - pw - 8, r.left + r.width / 2 - pw / 2)), y = above ? r.top - ph - 10 : r.bottom + 10; pick.style.left = x / z + 'px'; pick.style.top = Math.max(8, Math.min(window.innerHeight - ph - 8, y)) / z + 'px'; pick._ot = DR.pt === 'touch' ? performance.now() : 0;
     }
     function onPickClick(e) {
         if (performance.now() - (pick._ot || 0) < 350) return;   // o clique do mesmo toque que abriu o seletor
@@ -910,8 +913,8 @@
     const hasPos = () => typeof UIS.x === 'number' && typeof UIS.y === 'number';
     function setCollapsed(v) { UIS.c = v ? 1 : 0; saveUiState(); S.barSig = ''; try { renderBar(); place(); } catch (e) { } }
     function resetBarPos() { delete UIS.x; delete UIS.y; saveUiState(); if (bar) { bar.classList.remove('mv'); bar.style.left = ''; bar.style.top = ''; } place(); say('Posição da barra restaurada.', '#9ad3ff'); }
-    function clampBar(l, t) { const w = bar.offsetWidth || 60, h = bar.offsetHeight || 40, vw = window.innerWidth, vh = window.innerHeight; return { l: Math.max(0, Math.min(vw - w, l)), t: Math.max(0, Math.min(vh - h, t)), fw: Math.max(1, vw - w), fh: Math.max(1, vh - h) }; }
-    function applyPos() { if (!bar) return false; if (!hasPos()) { bar.classList.remove('mv'); return false; } const w = Math.max(1, window.innerWidth - (bar.offsetWidth || 60)), h = Math.max(1, window.innerHeight - (bar.offsetHeight || 40)); const c = clampBar(UIS.x * w, UIS.y * h); bar.classList.add('mv'); bar.style.left = c.l + 'px'; bar.style.top = c.t + 'px'; return true; }
+    function clampBar(l, t) { const w = bar.offsetWidth || 60, h = bar.offsetHeight || 40, vw = window.innerWidth / UIWin.z(), vh = window.innerHeight / UIWin.z(); return { l: Math.max(0, Math.min(vw - w, l)), t: Math.max(0, Math.min(vh - h, t)), fw: Math.max(1, vw - w), fh: Math.max(1, vh - h) }; }
+    function applyPos() { if (!bar) return false; if (!hasPos()) { bar.classList.remove('mv'); return false; } const z = UIWin.z(), w = Math.max(1, window.innerWidth / z - (bar.offsetWidth || 60)), h = Math.max(1, window.innerHeight / z - (bar.offsetHeight || 40)); const c = clampBar(UIS.x * w, UIS.y * h); bar.classList.add('mv'); bar.style.left = c.l + 'px'; bar.style.top = c.t + 'px'; return true; }
     function bigPanelOpen() {   // modais, banco, janelas e gaveta do celular ficam por cima da barra: ela some enquanto estiverem abertos
         if (document.body.classList.contains('m-drawer')) return true;
         for (const id of ['custom-modal-overlay', 'bank-win', 'mimic-win', 'pets-win', 'stats-panel', 'cg-overlay', 'sk-ov']) { const el = $(id); if (el && el.offsetWidth > 0 && getComputedStyle(el).display !== 'none') return true; }
@@ -920,10 +923,10 @@
     function bindMove() {
         bar.addEventListener('pointerdown', (e) => {
             const g = e.target.closest('.sk-gr'); if (!g || (e.button !== undefined && e.button !== 0)) return; e.preventDefault();
-            const r = bar.getBoundingClientRect(); MV = { dx: e.clientX - r.left, dy: e.clientY - r.top, id: e.pointerId, moved: false }; try { g.setPointerCapture(e.pointerId); } catch (er) { } bar.classList.add('moving');
+            const r = bar.getBoundingClientRect(); MV = { dx: e.clientX - r.left, dy: e.clientY - r.top, x0: e.clientX, y0: e.clientY, id: e.pointerId, moved: false }; try { g.setPointerCapture(e.pointerId); } catch (er) { } bar.classList.add('moving');
         });
         document.addEventListener('pointermove', (e) => {
-            if (!MV) return; const c = clampBar(e.clientX - MV.dx, e.clientY - MV.dy); MV.moved = true; bar.classList.add('mv'); bar.style.left = c.l + 'px'; bar.style.top = c.t + 'px'; e.preventDefault();
+            if (!MV || (!MV.moved && Math.hypot(e.clientX - MV.x0, e.clientY - MV.y0) < 4)) return; const z = UIWin.z(), c = clampBar((e.clientX - MV.dx) / z, (e.clientY - MV.dy) / z); MV.moved = true; bar.classList.add('mv'); bar.style.left = c.l + 'px'; bar.style.top = c.t + 'px'; e.preventDefault();
         }, { passive: false });
         const end = () => { if (!MV) return; const m = MV; MV = null; bar.classList.remove('moving'); if (m.moved) { const c = clampBar(parseFloat(bar.style.left) || 0, parseFloat(bar.style.top) || 0); UIS.x = c.l / c.fw; UIS.y = c.t / c.fh; saveUiState(); } };
         document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
@@ -978,9 +981,10 @@
     }
     function place() {
         if (!bar) return; const q = $('qb'), c = $('gameCanvas'); const touch = !!(window.Mobile && Mobile.on && Mobile.on());
-        const chat = $('chat-container'), hide = (chat && chat.classList.contains('open')) || S.ui.open || bigPanelOpen(); bar.style.visibility = hide ? 'hidden' : '';
+        const chat = $('chat-container'), hide = (touch && chat && chat.classList.contains('open')) || S.ui.open || bigPanelOpen(); bar.style.visibility = hide ? 'hidden' : '';
         if (MV) { /* arrastando */ }
         else if (applyPos()) { /* posição escolhida pelo jogador */ }
+        else if (!touch && bar.closest('#hud-dock')) bar.style.left = bar.style.top = '';   // lugar padrão: base da HUD (uiwin.js)
         else if (!touch) {
             if (q && q.style.display !== 'none' && q.offsetWidth) { const r = q.getBoundingClientRect(); bar.style.left = (r.left + r.width / 2) + 'px'; bar.style.top = Math.max(8, r.top - (bar.offsetHeight || 44) - 6) + 'px'; }
             else if (c) { const r = c.getBoundingClientRect(); bar.style.left = (r.left + r.width / 2) + 'px'; bar.style.top = Math.max(8, r.bottom - 120) + 'px'; }

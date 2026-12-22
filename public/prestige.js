@@ -27,10 +27,10 @@
     }
     function render() {
         if (!ok()) return; const keys = Object.keys(player.stats.skills).filter((k) => k !== 'hp');
-        let h = '<h3 style="margin:0 0 4px;color:#ffd24a">✦ Prestígio</h3><div style="font-size:.78rem;opacity:.85;margin-bottom:6px">No nível 99 você pode recomeçar a perícia: ela volta ao nível 1, ganha uma estrela (+10% de XP nessa perícia, até 5 estrelas) e, se tiver árvore de habilidades, os pontos dela são zerados. Cada estrela também dá <b>1 ponto de Prestígio</b>: gaste na árvore (K) numa habilidade com rank máximo (✦ Prestigiar) para dobrar os efeitos e gastar menos mana. Dá para remover e usar o ponto em outra habilidade. ' + (window.SkillTree && SkillTree.prTotal ? '<br><b style="color:#ffd24a">Pontos de Prestígio: ' + SkillTree.prFree() + ' livres de ' + SkillTree.prTotal() + '</b>' : '') + '</div><div style="max-height:46vh;overflow:auto">';
-        keys.forEach((k) => { const s = player.stats.skills[k], st = stars(k); h += `<div style="display:flex;align-items:center;gap:6px;margin:3px 0;padding:3px 6px;background:#0004;border:1px solid #6a4a1a;border-radius:6px"><b style="flex:1">${esc(nm(k))}</b><small>nv ${s.level}</small><span style="color:#ffd24a;min-width:64px;text-align:right">${'✦'.repeat(st)}${'<span style="opacity:.25">✦</span>'.repeat(MAXS - st)}</span><button class="soc-b" data-pk="${esc(k)}" ${can(k) ? '' : 'disabled'}>Prestigiar</button></div>`; });
-        h += '</div><div style="text-align:right;margin-top:8px"><button class="soc-b" onclick="closeModal()">Fechar</button></div>';
-        openModal(h); const b = $('custom-modal-box'); if (!b) return; b.dataset.social = '1';
+        const pts = window.SkillTree && SkillTree.prTotal ? '<b style="color:#ffd24a">Pontos de Prestígio: ' + SkillTree.prFree() + ' livres de ' + SkillTree.prTotal() + '</b>' : '';
+        const rows = keys.map((k) => { const s = player.stats.skills[k], st = stars(k); return `<div class="pr-row"><div><b>${esc(nm(k))}</b><small>nível ${s.level}</small></div><span class="pr-st">${'✦'.repeat(st)}<i>${'✦'.repeat(MAXS - st)}</i></span><button class="soc-b" data-pk="${esc(k)}" ${can(k) ? '' : 'disabled'}>Prestigiar</button></div>`; }).join('');
+        openModal(UIWin.frame({ id: 'pr-box', title: 'Prestígio', icon: 'crown', sub: pts, body: '<p class="pr-tx">No nível 99 a perícia pode recomeçar do nível 1 e ganhar uma estrela: <b>+10% de XP</b> nela para sempre, até 5 estrelas. Se ela tiver árvore de habilidades, os pontos da árvore são zerados.</p><p class="pr-tx">Cada estrela também dá <b>1 ponto de Prestígio</b>. Na árvore, use o ponto numa habilidade com rank máximo para dobrar os efeitos e gastar menos mana. Dá para remover e usar em outra.</p><div class="pr-grid">' + rows + '</div>' }));
+        const b = $('custom-modal-box'); if (!b) return; b.dataset.social = '1';
         b.onclick = (ev) => { const t = ev.target.closest('button[data-pk]'); if (!t || t.disabled) return; const k = t.dataset.pk; confirmBox(k); };
     }
     function confirmBox(k) {
@@ -39,10 +39,9 @@
         const b = $('custom-modal-box'); if (b) b.dataset.social = '1';
         $('pr-yes').onclick = async () => { closeModal(); await doPrestige(k); }; $('pr-no').onclick = () => { closeModal(); render(); };
     }
-    function inject() {   // botão "Prestígio" no painel de perícias e na árvore de habilidades
+    function inject() {   // botão "Prestígio" no painel de perícias (o da árvore é fixo, em skilltree.js)
         try {
             const sl = $('skills-list'); if (sl && !$('pr-open')) { const b = document.createElement('button'); b.id = 'pr-open'; b.className = 'soc-b'; b.textContent = '✦ Prestígio'; b.style.cssText = 'margin:4px 0;color:#ffd24a;border-color:#ffd24a'; b.onclick = render; sl.parentNode.insertBefore(b, sl); }
-            const ft = $('sk-ft-r'); if (ft && !$('pr-open2')) { const b = document.createElement('button'); b.id = 'pr-open2'; b.type = 'button'; b.className = 'sk-b'; b.textContent = '✦ Prestígio'; b.style.cssText = 'color:#ffd24a;border-color:#ffd24a'; b.onclick = render; ft.appendChild(b); }
         } catch (e) { }
     }
     setInterval(inject, 1500);

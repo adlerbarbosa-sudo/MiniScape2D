@@ -29,7 +29,7 @@
     // cor do pincel; null = tira o piso (volta o terreno do mapa)
     const colOf = (v) => (PAINT[v] ? PAINT[v] : v === 'paint_custom' ? (HEX.test(($('spawn-color') || {}).value || '') ? $('spawn-color').value.toLowerCase() : '#8a8478') : HEX.test(v.slice(6)) ? v.slice(6) : null);
     const putting = () => mode === 'put';
-    const modalOpen = () => { const m = $('custom-modal-overlay'); return !!m && getComputedStyle(m).display !== 'none'; };
+    const modalOpen = () => { if (document.body.classList.contains('sk-open') || document.querySelector('#emo-pop.on')) return true; const m = $('custom-modal-overlay'); return !!m && getComputedStyle(m).display !== 'none'; };
 
     /* ---------- tamanho: campos L/A; vazios = tamanho natural da peça ---------- */
     function size(val) {

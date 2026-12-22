@@ -52,7 +52,7 @@
             `<div id="inv2-err" style="min-height:1em;font-size:.75rem;color:#ff8a7a"></div>` +
             `<div style="display:flex;gap:8px"><button type="button" id="inv2-half" class="dev-btn" style="flex:1;padding:7px;border-radius:8px;background:#3a291a;color:#e8c469;border:1px solid #6a4c22;cursor:pointer">Metade</button><button type="button" id="inv2-all" class="dev-btn" style="flex:1;padding:7px;border-radius:8px;background:#3a291a;color:#e8c469;border:1px solid #6a4c22;cursor:pointer">Tudo</button></div>` +
             `<div style="display:flex;gap:8px"><button type="button" id="inv2-cancel" class="dev-btn" style="flex:1;padding:9px;border-radius:999px;background:#2b2118;color:#ddd;border:1px solid #6a4c22;cursor:pointer">Cancelar</button><button type="button" id="inv2-ok" class="btn-craft" style="flex:1;margin-top:0">Jogar fora</button></div>`);
-        const box = $('custom-modal-box'); box.dataset.social = '0'; box.dataset.hub = ''; box.dataset.trade = ''; box.dataset.inv2 = '1'; box.style.cssText = '';
+        const box = $('custom-modal-box'); box.dataset.social = '0'; box.dataset.hub = ''; box.dataset.trade = ''; box.dataset.inv2 = '1'; box.style.cssText = ''; box._esc = () => bye();
         const inp = $('inv2-q'), err = $('inv2-err');
         const curMax = () => (player.inventory.indexOf(item) < 0 ? 0 : item.stackable ? Math.max(1, Math.floor(item.qty) || 1) : 1);
         const bye = () => { document.removeEventListener('keydown', onKey, true); box.dataset.inv2 = ''; closeModal(); };
