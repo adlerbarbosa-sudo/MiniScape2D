@@ -237,6 +237,8 @@
     <script src="skillnodes.js"></script>
     <script src="skilltree.js"></script>
     <script src="setskills.js"></script>
+    <script src="spellart.js"></script>
+    <script src="spellterrain.js"></script>
     <script src="sqadmin.js"></script>
     <script src="devinv.js"></script>
     <script src="gift.js"></script>
@@ -1777,6 +1779,11 @@
             return !(cx && cy);
         }
 
+        const NODE_RESPAWN_MS = 10000;
+        function depleteNode(o) {   // árvore/minério esgotado (machado, picareta ou magia forte): some e volta sempre no mesmo tempo
+            o.active = false; saveDataLogic(); setTimeout(() => { o.active = true; if (o.maxHp !== undefined) o.hp = o.maxHp; saveDataLogic(); }, NODE_RESPAWN_MS);
+        }
+
         function update() {
             try {
                 let curM = gameMaps[currentMap]; if(!curM) return; let cur = curM.entities || []; let mapW = curM.width || 800; let mapH = curM.height || 600;
@@ -1880,7 +1887,7 @@
                         else if (player.actionType === 'smelt_iron') { if (getInvCount('Iron Ore') > 0) { removeInvItem('Iron Ore', 1); if (addInvItem('Iron Bar', 1)) addXP('smithing', 25); } player.isPerformingAction = false; }
                         else if (player.actionType === 'cook') { const raw = (window.Progress ? Progress.cookable() : player.inventory.find(i => itemDB[i.name] && itemDB[i.name].cooksInto)); if (raw) { const def = itemDB[raw.name]; removeInvItem(raw.name, 1); const _cout = (window.Fishing && Fishing.cookOut(def)) || def.cooksInto; if (!addInvItem(_cout, 1)) { addInvItem(raw.name, 1); setActionText('Mochila cheia!', '#e74c3c'); player.isPerformingAction = false; } else addXP('cooking', def.cookXp || 10); try { if (window.Engage && Engage.prog) Engage.prog('cook', 1); } catch (e) { } addFloatingText(player.x, player.y - 20, "Cozinhou!", "#f1c40f"); Art.burst(obj.x + (obj.w||30)/2, obj.y + 4, '#ffb03a', 6, 0.8); } if (!(window.Progress ? Progress.cookable() : player.inventory.find(i => itemDB[i.name] && itemDB[i.name].cooksInto))) { player.isPerformingAction = false; setActionText("Nada mais para cozinhar.", "#bdc3c7"); } }
 
-                        if(obj.hp !== undefined && obj.hp <= 0) { obj.active = false; player.isPerformingAction = false; player.actionToolItem = null; addFloatingText(obj.x, obj.y, "Vazio", "#bdc3c7"); saveDataLogic(); setTimeout(() => { obj.active = true; obj.hp = obj.maxHp; saveDataLogic(); }, 10000); } 
+                        if(obj.hp !== undefined && obj.hp <= 0) { player.isPerformingAction = false; player.actionToolItem = null; addFloatingText(obj.x, obj.y, "Vazio", "#bdc3c7"); depleteNode(obj); } 
                         else if (player.isPerformingAction) { player.actionTimer = player.actionDelay; } 
                         updateUI();
                     }
@@ -1967,6 +1974,7 @@
 
         function renderEntity(ctx, o, isHologram = false) {
             const T = performance.now() / 1000; const t = o.type;
+            if (!isHologram && window.SpellTerrain && SpellTerrain.draw(ctx, o, T)) return;   // quebrado por magia ou se remontando
             if (t === 'paint') { if (o.room && window.World2) World2.drawRoom(ctx, o, T); else Art.drawPaint(ctx, o, T); }
             else if (t === 'house_wall') { /* invisível: a sala é desenhada pelo World2 */ }
             else if (t === 'house') Art.drawBuilding(ctx, o, T);
@@ -2071,6 +2079,7 @@
                 }
 
                 if (currentMap === 'casa') { for (let i = 0; i < cur.length; i++) { const o = cur[i]; if (o && o.room) renderEntity(g, o, false); } for (let i = 0; i < cur.length; i++) { const o = cur[i]; if (o && o.hf && o.type === 'paint' && !o.room) renderEntity(g, o, false); } }
+                if (window.SpellTerrain) SpellTerrain.ground(g, VW);   // crateras e marcas das magias
                 if (isDevBuildMode && window.MapEdit) MapEdit.drawGround(g, VW);
                 };
                 if (TL) Tilt.ground(ctx, _ground); else _ground(ctx);   // a sala da casa é desenhada ao vivo (fogo, luz) por cima do cache do chão
@@ -2105,6 +2114,7 @@
                 
                 renderQueue.push({ type: 'player', op: player, px: renderPX || player.x, py: renderPY || player.y, name: currentUser || 'Player', isMain: true, sortY: (renderPY || player.y) + FEET_DY });
                 if (window.Pets) Pets.queue(renderQueue, VW);   // pets seguidores entram na ordenação por y
+                if (window.SpellTerrain) { SpellTerrain.tick(); SpellTerrain.queue(renderQueue); }   // árvores tombando e lascas
                 renderQueue.sort((a, b) => a.sortY - b.sortY);
                 
                 renderQueue.forEach(item => {
