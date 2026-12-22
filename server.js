@@ -27,6 +27,7 @@ const SKILLNODES = require('./public/skillnodes.js');
 const createSQ = require('./specialquests');
 const createEngageSrv = require('./engagesrv');   // engajamento: recompensa diária, missões, Códice, maestria, eventos (engagesrv.js + public/engage.js)
 const { cleanSQ } = createSQ;
+const createRoyal = require('./royalfavor');      // favores do Rei: provas, relíquias e acesso ao porão (royalfavor.js + public/royalfavor.js)
 
 const scrypt = util.promisify(crypto.scrypt);
 const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -101,7 +102,7 @@ function emptyDB() {
         users: Object.create(null), worldData: null, itemDB: null, npcDB: null,
         chat: [{ sender: 'Sistema', msg: 'O reino está aberto. Boa aventura!', color: '#2ecc71' }], chatVer: 1,
         mapVersion: Date.now(), sessions: Object.create(null),
-        mobDeaths: Object.create(null), specialQuests: Object.create(null), specialClaims: Object.create(null), specialProg: Object.create(null), engage: createEngageSrv.cleanDB(null), toggles: { fenda: false, especiais: true, pixel: true }
+        mobDeaths: Object.create(null), specialQuests: Object.create(null), specialClaims: Object.create(null), specialProg: Object.create(null), engage: createEngageSrv.cleanDB(null), royal: createRoyal.cleanDB(null), toggles: { fenda: false, especiais: true, pixel: true }
     };
 }
 function normalizeDB(d) {
@@ -139,6 +140,7 @@ function normalizeDB(d) {
     out.guilds = Object.create(null);   // guildas (social.js): só nome, líder, membros e XP
     if (d.guilds && typeof d.guilds === 'object') for (const id of Object.keys(d.guilds).slice(0, 2000)) { const g = d.guilds[id]; if (!g || typeof g !== 'object' || typeof g.name !== 'string' || !Array.isArray(g.members)) continue; const ms = g.members.filter((m) => typeof m === 'string' && hasOwn(out.users, m)).slice(0, 20); if (!ms.length) continue; out.guilds[String(id).slice(0, 40)] = { name: g.name.slice(0, 16), leader: ms.includes(g.leader) ? g.leader : ms[0], members: ms, xp: Math.max(0, Math.min(2e9, Math.floor(Number(g.xp) || 0))), t: Number(g.t) || 0 }; }
     out.engage = createEngageSrv.cleanDB(d.engage);   // estado de engajamento por conta (diária, missões, Códice, placar)
+    out.royal = createRoyal.cleanDB(d.royal);   // favores do Rei: desafios, andamento e o que cada jogador já ganhou
     if (out.worldData) healWorld(out.worldData);
     if (Number.isFinite(d.mapVersion)) out.mapVersion = d.mapVersion;
     if (d.sessions && typeof d.sessions === 'object') {
@@ -443,6 +445,9 @@ const lastChat = Object.create(null);        // user -> timestamp
 const social = createSocial({ db, activePlayers, markDirty });
 const extras = createExtras({ db, activePlayers, markDirty, knownItem: (n) => sec.knownItem(n), stackable: (n) => sec.stackable(n) });
 const sq = createSQ({ getDB: () => db, extras, sec, markDirty, giftLog: (o) => giftLog(o) });   // missões especiais do admin (specialquests.js)
+const royal = createRoyal({ getDB: () => db, extras, sec, sq, markDirty, activePlayers, giftLog: (o) => giftLog(o), persist: () => persistNow(), isAdmin: (u) => hasOwn(db.users, u) && db.users[u].role === 'admin', respawnMs: (boss) => (boss ? BOSS_RESPAWN_MS : MOB_RESPAWN_MS),
+    herald: (msg) => { db.chat.push({ sender: 'Arauto Real', msg: String(msg).slice(0, 200), color: '#ffd24a' }); while (db.chat.length > 50) db.chat.shift(); db.chatVer++; markDirty(); } });
+try { const RY = require('./public/royalitems').ITEMS; if (db.itemDB && typeof db.itemDB === 'object') { let ch = false; for (const k of Object.keys(RY)) if (!hasOwn(db.itemDB, k)) { db.itemDB[k] = RY[k]; ch = true; } if (ch) { dbStr = JSON.stringify([db.itemDB, db.npcDB]); markDirty(); } } } catch (e) { console.error('[relíquias]', e.message); }
 eng = createEngageSrv({ getDB: () => db, extras, sec, markDirty, activePlayers });
 try { const RI = require('./public/riftitems.js'); if (db.itemDB && typeof db.itemDB === 'object') { let ch = false; for (const k of Object.keys(RI)) if (!hasOwn(db.itemDB, k)) { db.itemDB[k] = RI[k]; ch = true; } if (ch) { dbStr = JSON.stringify([db.itemDB, db.npcDB]); markDirty(); } } } catch (e) { console.error('[rift-items]', e); }   // itens das Fendas entram no catálogo do servidor (o correio só entrega itens conhecidos)
 function chatFor(user) { return db.chat.filter(c => social.chatVisible(user, c)).map(c => { if (!c.party && !c.guild) return c; const { sender, msg, color } = c; return { sender, msg, color }; }); }
@@ -869,6 +874,7 @@ function doSync(user, b, ip) {
     let map = (typeof b.map === 'string' && MAP_RE.test(b.map) && !RESERVED.has(b.map.toLowerCase())) ? b.map : 'lumbridge';
     if (!/^casa_/.test(map) && db.worldData && !hasOwn(db.worldData, map)) map = hasOwn(db.worldData, 'lumbridge') ? 'lumbridge' : (Object.keys(db.worldData)[0] || map);   // mapa inexistente nunca cria estado novo
     if (/^casa_/.test(map) && sec.STRICT() && !houseMapAllowed(user, map)) { sec.slog('HOUSE-DENY', user, ip, 'sync em ' + map + ' sem convite'); map = 'lumbridge'; }
+    let deny = false; if (!royal.canEnter(user, map)) { deny = true; sec.slog('ROYAL-DENY', user, ip, 'porão sem favor do Rei'); map = db.worldData && hasOwn(db.worldData, 'castelo_real') ? 'castelo_real' : 'lumbridge'; }
     const prev = activePlayers[user];
     const eq = (b.equipment !== undefined && b.equipment && typeof b.equipment === 'object' && JSON.stringify(b.equipment).length < 6000) ? sec.cleanSyncEquip(b.equipment) : (prev ? prev.equipment : ((hasOwn(db.users, user) && db.users[user].playerData && db.users[user].playerData.equipment && typeof db.users[user].playerData.equipment === 'object') ? sec.cleanSyncEquip(db.users[user].playerData.equipment) : null));   // sem estado (servidor reiniciou): usa o equipamento salvo
     try { if (eq) require('./mimicnames').syncVisual(eq, hasOwn(db.users, user) ? db.users[user].playerData : null); } catch (e) { }   // estágio/aparência dos Mímicos vistos pelos outros vêm do estado salvo
@@ -900,7 +906,7 @@ function doSync(user, b, ip) {
         } else if (prev) activePlayers[user].fxAt = prev.fxAt;
         activePlayers[user].fx = fx.slice(-24);
     } catch (e) { }
-    try { if (!/^casa_/.test(map)) { sq.onVisit(user, map); eng.onVisit(user, map); } } catch (e) { }
+    try { if (!/^casa_/.test(map)) { sq.onVisit(user, map); eng.onVisit(user, map); royal.onVisit(user, map); } } catch (e) { }
     try { if (eng.isLegend(user) && !activePlayers[user].title) activePlayers[user].title = 'Lenda da Semana'; } catch (e) { }
     try { if (Array.isArray(b.drel)) for (const s of b.drel.slice(0, 20)) if (typeof s === 'string' && groundDrops[map] && groundDrops[map][s] && groundDrops[map][s].by === user) delete groundDrops[map][s]; pubDrops(user, map, b.drops); pubDep(user, map, b.dep); } catch (e) { }
     const host = electHost(map); const isHost = host === user;
@@ -930,7 +936,7 @@ function doSync(user, b, ip) {
                 if (dmg === 0 && sm.aggro && sm.aggro !== user && activePlayers[sm.aggro] && activePlayers[sm.aggro].map === map) continue;   // "vi você" (dano 0) não rouba o alvo de outro jogador
                 const hp0 = sm.hp; sm.hp -= dmg; sm.aggro = user;   // o monstro foca em quem bateu por último
                 if (dmg > 0 && id === '424242') { try { eng.onBossDamage(user, Math.min(dmg, Math.max(0, hp0))); } catch (e) { } }   // placar semanal do Colosso (dano que o servidor aceitou)
-                if (sm.hp <= 0) { sm.hp = 0; sm.isDead = true; sm.deadTime = now; sm.aggro = null; noteDeath(map, id, now); killed.push(id); try { const spc = mobSpecies(map, id); sq.onKill(user, spc, map, id); eng.onKill(user, spc, map, id); } catch (e) { } }
+                if (sm.hp <= 0) { sm.hp = 0; sm.isDead = true; sm.deadTime = now; sm.aggro = null; noteDeath(map, id, now); killed.push(id); try { const spc = mobSpecies(map, id); sq.onKill(user, spc, map, id); eng.onKill(user, spc, map, id); royal.onKill(user, spc); } catch (e) { } }
             }
         }
     }
@@ -962,6 +968,7 @@ function doSync(user, b, ip) {
     for (const u of Object.keys(activePlayers)) if (u !== user && activePlayers[u].map === map) players[u] = activePlayers[u];
     const out = { t: now, ver: CLIENT_VER, drops: dropsView(user, map), dmine: dropsMine(user, map), dep: depView(user, map), toggles: db.toggles, boss: extras.bossInfo(), players, mapVersion: db.mapVersion, serverMobs: serverMobs[map], isHost, chatVer: db.chatVer, social: social.view(user) };
     if (b.chatVer !== db.chatVer) out.chat = chatFor(user);
+    out.rv = royal.sig(user); if (deny) out.deny = 1;   // favores do Rei: o cliente pede o estado quando a assinatura muda
     if (killed.length) out.kills = killed;
     const lk = sec.lockedUntil(user); if (lk) out.lock = lk;
     { const ir = invRev(hasOwn(db.users, user) ? db.users[user] : null); if (ir) out.irev = ir; }   // o admin mexeu no inventário: o cliente recarrega mochila/banco/equipamento do servidor   // salvamento suspenso: o cliente deve avisar o jogador
@@ -1155,6 +1162,11 @@ app.post('/api/engage', auth, userLimit('engage', 90, 60000), (req, res) => { co
 /* missões especiais: jogadores listam e resgatam; só o admin cria/edita (specialquests.js) */
 app.get('/api/specialquest/list', auth, userLimit('sqlist', 60, 60000), (req, res) => res.json({ ok: true, quests: (db.toggles && db.toggles.especiais === false) ? [] : sq.list(req.user) }));
 app.post('/api/specialquest/claim', auth, userLimit('sqclaim', 20, 60000), (req, res) => { if (db.toggles && db.toggles.especiais === false) return res.json({ ok: false, error: 'Evento desativado.' }); const r = sq.claim(req.user, req.body, SEC_IP(req)); if (r && r.ok) persistNow(); res.json(r); });
+/* favores do Rei (royalfavor.js) */
+app.get('/api/royal', auth, userLimit('royal', 120, 60000), (req, res) => res.json(royal.state(req.user)));
+app.post('/api/royal', auth, userLimit('royala', 40, 60000), (req, res) => { const r = royal.act(req.user, req.body, SEC_IP(req)); if (r && r.ok) persistNow(); res.json(r); });
+app.get('/api/admin/royal', auth, adminOnly, userLimit('royadm', 60, 60000), (req, res) => res.json(royal.adminList()));
+app.post('/api/admin/royal', auth, adminOnly, userLimit('royadma', 90, 60000), (req, res) => { const r = royal.adminAct(req.user, req.body, SEC_IP(req)); if (r && r.ok && !['draft', 'reroll'].includes(req.body && req.body.a)) persistNow(); res.json(r); });
 app.get('/api/admin/worldbackups', auth, adminOnly, userLimit('wbak', 30, 60000), (req, res) => res.json({ ok: true, list: listWorldBackups() }));
 app.post('/api/admin/worldbackups', auth, adminOnly, userLimit('wbakr', 6, 60000), (req, res) => { const b = req.body || {}; res.json(restoreWorld(b.file, b.what, req.user)); });
 app.get('/api/admin/events', auth, adminOnly, userLimit('evadm', 60, 60000), (req, res) => res.json({ ok: true, toggles: db.toggles }));
