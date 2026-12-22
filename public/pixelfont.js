@@ -5,7 +5,9 @@
     if (typeof CanvasRenderingContext2D === 'undefined' || typeof FontFace === 'undefined') return;
     const FAM = 'PixelifySans';
     let ready = false;
-    try { const ff = new FontFace(FAM, 'url(fonts/PixelifySans.ttf)', { weight: '400 700' }); ff.load().then((f) => { document.fonts.add(f); ready = true; }).catch(() => { }); } catch (e) { }
+    // as fontes vêm do @font-face de ui.css (a Pixelify e, por cima, os números e letras legíveis de PixelLegivel); aqui só se garante que carregaram antes de usar no canvas
+    const need = () => { try { Promise.all(['400', '700'].map((w) => document.fonts.load(w + ' 16px ' + FAM, 'a0'))).then((r) => { ready = r.every((x) => x.length > 0); }).catch(() => { }); } catch (e) { } };
+    need(); window.addEventListener('load', () => { if (!ready) need(); });
     const P = CanvasRenderingContext2D.prototype, d = Object.getOwnPropertyDescriptor(P, 'font');
     if (!d || !d.set) return;
     const memo = new Map();

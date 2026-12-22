@@ -156,7 +156,7 @@
                 cats[c].forEach((k) => {
                     const f = FURN[k], lock = f.need && kills(f.need) < 1, st = stockOf(k);
                     if (ed.tab === 'loja') body += '<button class="he-i" data-buy="' + k + '" ' + (lock || (f.c > coins) ? 'disabled' : '') + '>' + (st ? '<span class="n">' + st + '</span>' : '') + '<b>' + esc(f.n) + '</b><small>' + (lock ? esc(f.needTxt) : (f.c > 0 ? f.c + ' moedas' : 'grátis')) + (f.use ? ' · ' + esc(f.use) : '') + '</small></button>';
-                    else body += '<button class="he-i" data-hold="' + k + '"><span class="n">' + st + '</span><b>' + esc(f.n) + '</b><small>Clique e mova o mouse</small></button>';
+                    else body += '<button class="he-i" data-hold="' + k + '"><span class="n">' + st + '</span><b>' + esc(f.n) + '</b><small>' + TT('Clique e mova o mouse') + '</small></button>';
                 });
                 body += '</div>';
             });
@@ -166,7 +166,7 @@
             const gl = h.guests || [];
             body = '<div class="he-c">Visitantes autorizados</div>' + (gl.length ? gl.map((g, i) => '<div class="he-r"><span>' + esc(g) + '</span><button data-gd="' + i + '">Remover</button></div>').join('') : '<p style="opacity:.75">Só você entra. Convide jogadores pelo nome.</p>') + '<div style="display:flex;gap:4px;margin-top:6px"><input id="gst-name" maxlength="20" placeholder="Nome do jogador" style="flex:1;background:#1c130b;color:#f0e2bd;border:1px solid #6a4a22;border-radius:6px;padding:4px 6px"><button class="he-i" style="padding:4px 10px" data-ga="1">Convidar</button></div>';
         }
-        const sel = ed.held ? '<b>' + esc(heldName()) + '</b> — clique para colocar · <b>R</b> gira · <b>Esc</b> cancela' : 'Escolha um móvel ou clique numa peça da casa para mover.';
+        const sel = ed.held ? '<b>' + esc(heldName()) + '</b> — ' + TT('clique para colocar · <b>R</b> gira · <b>Esc</b> cancela') : TT('Escolha um móvel ou clique numa peça da casa para mover.');
         ed.el.innerHTML = '<div class="he-h"><b>🏠 Decorar</b><span style="opacity:.8">' + h.items.length + '/' + HOUSE_MAX + ' · ' + coins + ' 🪙</span><button class="he-x" data-close="1">✕</button></div><div class="he-t">' + tabs.map((t) => '<button data-tab="' + t[0] + '" class="' + (ed.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>').join('') + '</div><div class="he-b">' + body + '</div><div class="he-f"><span style="flex:1">' + sel + '</span>' + (ed.held ? '<button data-rot="1">↻ Girar</button><button class="ok" data-place="1">✓ Colocar</button><button data-cancel="1">✕</button>' : '') + '</div>';
     }
     function buy(k) {

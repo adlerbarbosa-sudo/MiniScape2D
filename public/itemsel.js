@@ -67,7 +67,7 @@
                 const sub = [q, inf, p ? '' : 'sem uso direto'].filter(Boolean).join(' · ');
                 bar.innerHTML = `<div class="isel-top"><span class="isel-ic">${ic}</span><div class="isel-tx"><b>${esc(c.item.name)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div></div>` +
                     `<div class="isel-btns">${p ? `<button type="button" class="isel-go" data-a="${c.slot ? 'unequip' : bk ? 'deposit' : 'use'}">${esc(p.label)}</button>` : ''}${c.slot || bk || !rcy ? '' : '<button type="button" class="isel-rc" data-a="recycle">Desmanchar</button>'}${c.slot || bk ? '' : '<button type="button" class="isel-drop" data-a="drop">Jogar fora</button>'}<button type="button" class="isel-x" data-a="cancel">Cancelar</button></div>` +
-                    (p && !c.slot ? '<div class="isel-hint">Dica: clique duplo ' + (bk ? 'deposita' : 'usa direto') + '.</div>' : '');
+                    (p && !c.slot ? '<div class="isel-hint">Dica: ' + TT('clique duplo ') + (bk ? 'deposita' : 'usa direto') + '.</div>' : '');
             }
             bar.style.display = '';
         } catch (e) { }
@@ -123,7 +123,7 @@
     function panel() {
         const host = $('tab-cfg'); if (!host || $('isel-panel')) return;
         const d = document.createElement('div'); d.id = 'isel-panel'; d.className = 'book-page'; d.style.margin = '10px 0';
-        d.innerHTML = `<h3 style="margin:0 0 6px">Mochila</h3><label class="aud-row" style="cursor:pointer"><input type="checkbox" id="cfg-confirm" ${enabled ? 'checked' : ''}><span style="width:auto">Confirmar uso de itens</span></label><div style="font-size:.7rem;opacity:.75">Ligado: um clique só seleciona; use pelo botão ou com clique duplo. Desligado: um clique usa direto.</div>`;
+        d.innerHTML = `<h3 style="margin:0 0 6px">Mochila</h3><label class="aud-row" style="cursor:pointer"><input type="checkbox" id="cfg-confirm" ${enabled ? 'checked' : ''}><span style="width:auto">Confirmar uso de itens</span></label><div style="font-size:.7rem;opacity:.75">${TT('Ligado: um clique só seleciona; use pelo botão ou com clique duplo. Desligado: um clique usa direto.')}</div>`;
         const first = host.querySelector('button'); if (first && first.nextSibling) host.insertBefore(d, first.nextSibling); else host.appendChild(d);
         $('cfg-confirm').addEventListener('change', (e) => set(e.target.checked));
     }

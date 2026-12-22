@@ -130,7 +130,7 @@
         g.innerHTML = h; g.scrollTop = sc;
         $('bk-c').textContent = player.bank.length + '/' + BANK_SLOTS;
         const f = $('bk-f');
-        if (!sel) f.innerHTML = '<span class="bk-hint">Arraste itens da mochila até aqui, ou selecione na mochila e use <b>Depositar</b>. Clique num item do banco para retirar.</span>';
+        if (!sel) f.innerHTML = '<span class="bk-hint">Arraste itens da mochila até aqui, ou selecione na mochila e use <b>Depositar</b>. ' + TT('Clique') + ' num item do banco para retirar.</span>';
         else {
             let ic = ''; try { ic = Icons.html(sel.name, 32); } catch (e) { } const m = qtyOf(sel);
             f.innerHTML = `<div class="bk-fi"><span class="bk-fic">${ic}</span><div class="bk-ft"><b>${esc(sel.name)}</b><small>${m > 1 ? '×' + fmt(m) : ''}${sel.ench ? ' Encantado +' + sel.ench : ''}</small></div></div><div class="bk-fb">` +
