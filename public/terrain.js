@@ -123,18 +123,20 @@
 
     /* desenha todas as manchas que tocam o bloco [ox,oy,w,h] (g já está com translate(-ox,-oy)) */
     function terrainTile(g, cur, ox, oy, w, h, patFn, MW, MH) {
-        const x0 = ox - PAD, y0 = oy - PAD, W = w + PAD * 2, H = h + PAD * 2, by = {}, customs = [];
+        const x0 = ox - PAD, y0 = oy - PAD, W = w + PAD * 2, H = h + PAD * 2, by = {}, customs = [], over = [], waters = [];
         const m = 2 * Math.max(STYLE.water.R, STYLE.dirt.R) * S + 6;
         for (const o of cur) {
             if (!o || o.type !== 'paint') continue; let kind = PAINT_KIND[o.color];
-            if (!kind) { if (typeof o.color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(o.color)) continue; kind = 'c:' + o.color.toLowerCase(); if (customs.indexOf(kind) < 0) customs.push(kind); }
+            if (!kind) { if (typeof o.color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(o.color)) continue; kind = 'c:' + o.color.toLowerCase();
+                // cor livre colocada DEPOIS da água e por cima dela (convés, píer) fica sobre a água, como já vale para a colisão (waterGrid); antes sumia por baixo
+                if (waters.some((q) => o.x < q.x + (q.w || 40) && o.x + (o.w || 40) > q.x && o.y < q.y + (q.h || 40) && o.y + (o.h || 40) > q.y)) { kind = '^' + kind; if (over.indexOf(kind) < 0) over.push(kind); } else if (customs.indexOf(kind) < 0) customs.push(kind); } else if (kind === 'water') waters.push(o);
             let rx = o.x, ry = o.y, rw = o.w || 40, rh = o.h || 40;
             if (MW && MH) { const E = 240; if (rx <= 2) { rw += E + rx; rx = -E; } if (ry <= 2) { rh += E + ry; ry = -E; } if (rx + rw >= MW - 2) rw = MW + E - rx; if (ry + rh >= MH - 2) rh = MH + E - ry; }   // pintura que chega à borda do mapa segue para fora (sem faixa vazia na beirada)
             if (rx > x0 + W + m || rx + rw < x0 - m || ry > y0 + H + m || ry + rh < y0 - m) continue;
             (by[kind] = by[kind] || []).push({ x: rx, y: ry, w: rw, h: rh });
         }
-        const order = ['grass'].concat(customs, ['water', 'dirt', 'stone']);
-        for (const kind of order) if (by[kind]) layer(g, kind, by[kind], x0, y0, W, H, patFn);
+        const order = ['grass'].concat(customs, ['water'], over, ['dirt', 'stone']);
+        for (const kind of order) if (by[kind]) layer(g, kind.charAt(0) === '^' ? kind.slice(1) : kind, by[kind], x0, y0, W, H, patFn);
     }
     A.terrainTile = terrainTile; A.terrainKind = PAINT_KIND;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -358,7 +358,7 @@
     document.addEventListener('mousemove', (e) => {
         const h = $('hover-hint'); if (!h) return;
         try {
-            if ($('login-overlay').style.display !== 'none' || e.target !== $('gameCanvas')) { h.classList.remove('show'); return; }
+            if ($('login-overlay').style.display !== 'none' || e.target !== $('gameCanvas') || isDevBuildMode) { $('gameCanvas').style.cursor = 'default'; h.classList.remove('show'); return; }
             const m = gameMaps[currentMap]; if (!m) return; const x = lastWorldX, y = lastWorldY; let best = null;
             for (const o of m.entities || []) {
                 if (!o || o.active === false || o.type === 'paint') continue;
