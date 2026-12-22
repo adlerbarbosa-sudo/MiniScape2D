@@ -10,7 +10,7 @@
 (function () {
     'use strict';
     const M2 = window.Maps2, CA = window.CastleArt; if (!M2 || !CA) return;
-    const VER = 2, W = 3360, H = 2800, CX = 1680, ENTRY = 2610, GATE = [96, 124];
+    const V = window.Vault, VER = V ? 3 : 2, W = 3360, H = 2800, CX = 1680, ENTRY = 2610, GATE = [96, 124];
     /* cidade -> interior */
     const CASTLES = { vila_real: { id: 'castelo_real', name: 'Castelo Real' } };
 
@@ -30,6 +30,7 @@
         ['npc_cozinheira', 'Cozinheira Zilda', 'cook', '#c8604a', '#8d5524', 46, 'Cuidado com a panela quente! Tem banquete quase toda noite e nunca sobra nada.'],
         ['npc_aia', 'Aia Leonor', 'maid', '#5a6a9a', '#e0ac7a', 46, 'Eu cuido da princesa desde pequena. Fale baixinho, por favor.']
     ];
+    if (V) FOLK.push.apply(FOLK, V.FOLK);
     const NPCS = {};
     FOLK.forEach((f) => { NPCS[f[0]] = { name: f[1], group: 'npc', species: f[2], behavior: 'npc', w: 30, h: f[5], hp: 0, maxHit: 0, xp: 0, c1: f[3], c2: f[4], lootStr: '', dialog: f[6], shopStr: '' }; });
     function mergeFolk() { if (typeof npcDB === 'undefined') return; Object.keys(NPCS).forEach((k) => { if (!npcDB[k] || !npcDB[k].species) npcDB[k] = Object.assign({}, NPCS[k]); }); }
@@ -172,7 +173,8 @@
         [2790, 2890, 3170, 3270].forEach((x, i) => { d('straw_dummy', x, 2620); guard(x, 2670 + i % 2 * 6, { name: 'Guarda em Treino' }); }); [2780, 3280].forEach((x) => d('weapon_rack', x, 2758)); d('barrel', 2880, 2760); d('barrel', 3180, 2760);
 
         E.push({ id: 'k_' + C.id + '_b', type: 'portal', look: 'exit', name: 'Sair do Castelo', x: CX - 60, y: H - 140, w: 120, h: 116, active: true, destMap: town, destX: landing[0], destY: landing[1] });
-        return { id: C.id, name: C.name, width: W, height: H, color: '#4a4550', gridX: null, gridY: null, env: 'castle', indoor: 1, k1: VER, spawn: { x: CX, y: ENTRY }, entities: ground.concat(E) };
+        const M = { id: C.id, name: C.name, width: W, height: H, color: '#4a4550', gridX: null, gridY: null, env: 'castle', indoor: 1, k1: VER, spawn: { x: CX, y: ENTRY }, entities: ground.concat(E) };
+        if (V) V.patch(M, base); return M;
     }
 
     /* castelo de uma versão anterior: entra o desenho novo e o que o Dev colocou à mão fica, no lugar livre mais próximo.
@@ -199,15 +201,17 @@
     }
     /* maps: mundo; devolve quantas mudanças fez */
     function apply(maps) {
-        mergeFolk(); let n = follow(maps);
+        mergeFolk(); let n = follow(maps); const base = (i) => 600000 + (400 + i) * 5000;
         Object.keys(CASTLES).forEach((t, i) => {
             const m = maps[t], h = castleOf(m), C = CASTLES[t]; if (!m) return; const g = h && gateOf(h), land = g && [g[0], g[1] + 45], in0 = maps[C.id];
             const exit = in0 && (in0.entities || []).find((o) => o && o.id === 'k_' + C.id + '_b'), door = m.entities.find((o) => o && o.id === 'k_' + C.id + '_a');
+            if (V && in0 && in0.k1 >= VER) n += V.late(maps, base(i));
+            if (V && in0 && in0.k1 === 2) { V.patch(in0, base(i)); V.maps(maps, base(i), C.id); in0.k1 = VER; m.k1 = VER; n++; return; }   // o castelo grande já existe: só ganha a sala do tesouro e o porão, sem mexer no resto
             if (in0 && !(in0.k1 >= VER)) {   // interior antigo: entra o castelo novo, e a porta passa a levar ao salão novo
-                maps[C.id] = upgrade(in0, build(i, C, t, exit ? [exit.destX, exit.destY] : land || [m.width / 2, m.height / 2]), i); if (door) { door.destX = CX; door.destY = ENTRY; } m.k1 = VER; n++; return;
+                maps[C.id] = upgrade(in0, build(i, C, t, exit ? [exit.destX, exit.destY] : land || [m.width / 2, m.height / 2]), i); if (door) { door.destX = CX; door.destY = ENTRY; } if (V) V.maps(maps, base(i), C.id); m.k1 = VER; n++; return;
             }
             if (!h || m.k1 >= VER) return;
-            if (!in0) maps[C.id] = build(i, C, t, land); else if (exit) { exit.destX = land[0]; exit.destY = land[1]; }   // a cidade voltou de uma cópia antiga, mas o interior já existe: só acerta a saída
+            if (!in0) { maps[C.id] = build(i, C, t, land); if (V) V.maps(maps, base(i), C.id); } else if (exit) { exit.destX = land[0]; exit.destY = land[1]; }   // a cidade voltou de uma cópia antiga, mas o interior já existe: só acerta a saída
             if (!door) m.entities.push({ id: 'k_' + C.id + '_a', type: 'portal', look: 'gate', name: C.name, x: g[0] - GATE[0] / 2, y: g[1] + 8 - GATE[1], w: GATE[0], h: GATE[1], active: true, destMap: C.id, destX: CX, destY: ENTRY, gx: g[0], gy: g[1] });
             m.k1 = VER; n++;
         }); return n;
@@ -215,7 +219,7 @@
     let running = false;
     async function run() {
         if (running || typeof userRole === 'undefined' || userRole !== 'admin' || typeof gameMaps === 'undefined') return null; running = true;
-        const ids = []; Object.keys(CASTLES).forEach((t) => ids.push(t, CASTLES[t].id)); const snap = {}; ids.forEach((id) => { snap[id] = gameMaps[id] && JSON.stringify(gameMaps[id]); });
+        const ids = []; Object.keys(CASTLES).forEach((t) => ids.push(t, CASTLES[t].id)); if (V) ids.push(V.T.id, V.P.id); const snap = {}; ids.forEach((id) => { snap[id] = gameMaps[id] && JSON.stringify(gameMaps[id]); });
         const back = () => ids.forEach((id) => { if (snap[id]) gameMaps[id] = JSON.parse(snap[id]); else delete gameMaps[id]; });
         try {
             let n = 0; try { n = apply(gameMaps); } catch (e) { back(); throw e; } if (!n) return 0;
@@ -238,10 +242,10 @@
     }
     /* legenda do quadro mais próximo: nome e uma frase, para quem para na frente dele (vale para toque e mouse) */
     function caption(g) {
-        const m = typeof gameMaps !== 'undefined' && gameMaps[currentMap]; if (!m || !m.indoor || typeof player === 'undefined' || !player) return; let b = null, bd = 1e9;
-        for (const o of m.entities) { if (!o || !o.info || o.active === false) continue; const dx = Math.abs(player.x - o.x - o.w / 2), dy = player.y - o.y - o.h; if (dx > 70 || dy < -10 || dy > 110) continue; if (dx + dy * 0.2 < bd) { bd = dx + dy * 0.2; b = o; } }
-        if (!b) return; g.save(); g.textAlign = 'center'; g.font = 'bold 12px "Palatino Linotype", Georgia, serif'; const w1 = g.measureText(b.name).width; g.font = '11px "Palatino Linotype", Georgia, serif'; const w = Math.max(w1, g.measureText(b.info).width) + 20, cx = b.x + b.w / 2, x = Math.max(4, Math.min((m.width || 800) - w - 4, cx - w / 2)), y = b.y - 40;
-        g.fillStyle = 'rgba(28,17,8,0.92)'; g.fillRect(x, y, w, 35); g.strokeStyle = '#c9a24a'; g.lineWidth = 1.5; g.strokeRect(x + 1.5, y + 1.5, w - 3, 32); g.fillStyle = '#ffd98a'; g.font = 'bold 12px "Palatino Linotype", Georgia, serif'; g.fillText(b.name, x + w / 2, y + 14); g.fillStyle = '#f0e2bd'; g.font = '11px "Palatino Linotype", Georgia, serif'; g.fillText(b.info, x + w / 2, y + 28); g.restore();
+        const m = typeof gameMaps !== 'undefined' && gameMaps[currentMap]; if (!m || !m.indoor || typeof player === 'undefined' || !player) return; let b = null, bd = 1e9, txt = '';
+        for (const o of m.entities) { if (!o || o.active === false) continue; const info = o.info || (o.relic && V && !window.RoyalFavor && V.RELICS[o.relic] && V.RELICS[o.relic][3]); if (!info) continue; const dx = Math.abs(player.x - o.x - o.w / 2), dy = player.y - o.y - o.h; if (dx > 70 || dy < -10 || dy > 110) continue; if (dx + dy * 0.2 < bd) { bd = dx + dy * 0.2; b = o; txt = info; } }
+        if (!b) return; g.save(); g.textAlign = 'center'; g.font = 'bold 12px "Palatino Linotype", Georgia, serif'; const w1 = g.measureText(b.name).width; g.font = '11px "Palatino Linotype", Georgia, serif'; const w = Math.max(w1, g.measureText(txt).width) + 20, cx = b.x + b.w / 2, x = Math.max(4, Math.min((m.width || 800) - w - 4, cx - w / 2)), y = b.y - 40;
+        g.fillStyle = 'rgba(28,17,8,0.92)'; g.fillRect(x, y, w, 35); g.strokeStyle = '#c9a24a'; g.lineWidth = 1.5; g.strokeRect(x + 1.5, y + 1.5, w - 3, 32); g.fillStyle = '#ffd98a'; g.font = 'bold 12px "Palatino Linotype", Georgia, serif'; g.fillText(b.name, x + w / 2, y + 14); g.fillStyle = '#f0e2bd'; g.font = '11px "Palatino Linotype", Georgia, serif'; g.fillText(txt, x + w / 2, y + 28); g.restore();
     }
     if (window.Art && Art.fxDraw) { const of = Art.fxDraw; Art.fxDraw = function (g) { const r = of.apply(this, arguments); try { caption(g); } catch (e) { } return r; }; }
     setInterval(() => { try { watch(); } catch (e) { } }, 3000);
