@@ -183,6 +183,11 @@ svg.ic.fill { fill: currentColor; stroke: none; }
 #dev-entity-list { max-height: 190px; overflow-y: auto; background: #0d0805; border: 1px solid rgba(232, 196, 105, .3); padding: 6px; border-radius: 10px; scrollbar-width: thin; }
 .dev-ent-cat { color: var(--gold-1); font-size: .7rem; border-bottom: 1px solid rgba(232, 196, 105, .2); margin-top: 6px; padding-bottom: 2px; text-transform: uppercase; font-weight: 700; letter-spacing: 1px; font-family: var(--serif); }
 .dev-ent-item { padding: 6px 8px; font-size: .8rem; cursor: pointer; color: var(--text); border-radius: 7px; display: flex; align-items: center; gap: 8px; }
+.dev-ent-cell { width: 40px; height: 40px; padding: 0; gap: 0; justify-content: center; font-size: 1.5rem; background: #111; border: 1px solid #3d2e24; } .dev-ent-cell.selected { box-shadow: 0 0 0 2px var(--gold-1); }
+/* barra do modo construção (mapedit.js) */
+#mapedit-bar { position: absolute; left: 0; right: 0; bottom: 74px; margin: 0 auto; width: max-content; z-index: 90; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; max-width: calc(100% - 24px); padding: 6px 8px; border-radius: 10px; background: rgba(20, 12, 4, .86); border: 1px solid var(--gold-1); color: var(--gold-3); font: 600 .78rem var(--sans); }
+#mapedit-bar .n { padding: 0 4px; } #mapedit-bar button { padding: 5px 9px; border-radius: 7px; border: 1px solid #6a4c22; background: #2a1b0e; color: #f0e2bd; font: inherit; cursor: pointer; }
+#mapedit-bar button:hover { background: #4a3016; } #mapedit-bar button.on { background: #8f2118; border-color: #e0584a; color: #fff; } #mapedit-bar button:disabled { opacity: .45; cursor: default; }
 .dev-ent-item:hover { background: #2c1e12; color: var(--gold-2); } .dev-ent-item.selected { background: linear-gradient(#7a5426, #4a3018); font-weight: 700; color: #fff; }
 .map-tile-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; background: #0d0805; padding: 3px; border: 1px solid rgba(232, 196, 105, .3); border-radius: 10px; }
 .map-tile { aspect-ratio: 1; background: #1c130b; color: var(--muted); font-size: .6rem; display: flex; align-items: center; justify-content: center; cursor: pointer; text-align: center; word-break: break-all; border-radius: 6px; }

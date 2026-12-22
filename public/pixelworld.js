@@ -119,13 +119,15 @@
         if (tk === 'normal') { const v = Math.floor(hid((o.id || 1) * 1.37) * 3); if (v === 1) return 'pine'; if (v === 2) return 'birch'; }
         return tk;
     }
+    // o desenho sai do mesmo número que é a chave do cache: a árvore não muda de detalhe conforme qual foi desenhada primeiro
+    const variant = (id) => { const n = Number(id); return ((isFinite(n) ? Math.floor(n) : Math.floor(hid(id) * 997)) % 997) || 1; };
     function wind(t, x) {   // vento: brisa leve sempre; chuva/tempestade balança mais
         let k = 1; try { if (root.Env && Env.rainLevel) k += Env.rainLevel() * 1.6; } catch (e) { }
         return sin(t * 1.1 + x * 0.04) * k + sin(t * 2.7 + x * 0.11) * 0.35 * k;
     }
     function drawTree(ctx, o, t) {
         if (!PX.on()) return orig.drawTree.apply(this, arguments);
-        const ow = o.w || 76, oh = o.h || 96, kind = kindOf(o), sp = PX.cached('tree|' + kind + '|' + ((o.id || 1) % 997), () => buildTree(kind, o.id || 1));
+        const ow = o.w || 76, oh = o.h || 96, kind = kindOf(o), vr = variant(o.id), sp = PX.cached('tree|' + kind + '|' + vr, () => buildTree(kind, vr));
         const sx = ow / 76, sy = oh / 96, s = U * 1.04 * sx, cx = o.x + ow / 2, by = o.y + oh;
         if (!o._ns && hiQ()) { ctx.fillStyle = 'rgba(0,0,0,0.26)'; ctx.beginPath(); ctx.ellipse(cx + 6 * sx, by - 1, 30 * sx, 7 * sx, 0, 0, TAU); ctx.fill(); }
         const sw = kind === 'dead' ? 0 : rnd(wind(t, cx) * 0.75) * U * sx;
@@ -242,7 +244,7 @@
         const g = [o]; let grow = true;
         while (grow) { grow = false; for (const e of es) if (e && g.indexOf(e) < 0 && g.some((q) => near(e, q))) { g.push(e); grow = true; } }
         if (g.length === 1) return { x: o.x, w: o.w || 80 };
-        const lead = g.reduce((a, b) => (b.x < a.x || (b.x === a.x && String(b.id) < String(a.id)) ? b : a));
+        const lead = o._ghost ? o : g.reduce((a, b) => (b.x < a.x || (b.x === a.x && String(b.id) < String(a.id)) ? b : a));
         if (lead !== o) return null;
         const x0 = Math.min.apply(null, g.map((e) => e.x)), x1 = Math.max.apply(null, g.map((e) => e.x + (e.w || 80)));
         return { x: x0, w: x1 - x0 };

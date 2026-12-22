@@ -149,7 +149,7 @@
                     <div style="display:flex;flex-wrap:wrap;gap:6px"><button class="dev-save-btn" onclick="importDevCode(true)" style="background:#2c7a9b;font-size:.9rem">Pré-visualizar</button><button class="dev-save-btn" onclick="importDevCode()" style="background:#8e44ad; font-size: 1rem;">Injetar pacote</button><button class="dev-save-btn" id="dev-import-undo" onclick="undoDevPack()" style="background:#7f4a2a;font-size:.8rem">Desfazer último</button><button class="dev-save-btn" onclick="document.getElementById('dev-import-code').value=Packs.sample()" style="background:#444;font-size:.8rem">Modelo</button><label class="dev-save-btn" style="background:#2c6a4a;font-size:.8rem;cursor:pointer;display:inline-block">Abrir arquivo .json<input type="file" accept=".json,.txt,application/json,text/plain" style="display:none" onchange="Packs.readFile(this)"></label></div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px"><button class="dev-save-btn" onclick="auditDevMaps(false)" style="background:#2c6a8a;font-size:.8rem">Auditar conexões</button><button class="dev-save-btn" onclick="auditDevMaps(true)" style="background:#a0622a;font-size:.8rem">Ligar mapas soltos</button><button class="dev-save-btn" onclick="PackAuto.run(true).then(function(r){var o=document.getElementById('dev-import-report');if(o){o.style.color='#2ecc71';o.textContent=r&&r.done&&r.done.length?'Pacotes reaplicados: '+r.done.join(', '):'Nada aplicado (veja o console).';}})" style="background:#6a4a8a;font-size:.8rem">Reaplicar pacotes embutidos</button></div><div id="dev-import-report" style="margin-top:8px;font-size:.74rem;line-height:1.4;max-height:220px;overflow:auto"></div>
                 </div>
                 
-                <div id="dev-map" class="dev-sub-content active"><div class="dev-row" style="margin-bottom: 5px;"><input type="text" id="dev-search" class="dev-input" placeholder="Buscar entidade..." oninput="filterDevEntities(this.value)" style="flex: 1; border-color: #5d4037;"><button class="dev-save-btn" style="width: auto; margin:0; background:#3d2e24;" onclick="toggleDevView()" title="Alternar Vista">Vista</button></div><div id="dev-entity-list"></div><div class="dev-row" style="margin-top: 8px;"><input type="number" id="spawn-w" class="dev-input" placeholder="Largura (W)"><input type="number" id="spawn-h" class="dev-input" placeholder="Altura (H)"></div><div class="dev-form-group" style="margin-top: 5px;"><input type="text" id="spawn-img" class="dev-input" placeholder="URL Imagem PNG (Opcional)"></div><button onclick="toggleDevBuild()" id="btn-build-mode" style="width: 100%; padding: 10px; background: #e67e22; color: white; border: none; font-weight: bold; cursor: pointer; margin-top:5px; border-radius:4px;">Modo Construção: OFF</button><p style="font-size: 0.7rem; color: #f1c40f; margin-top:10px;">ESQUERDO: Colocar | DIREITO: <b>Apagar</b></p></div>
+                <div id="dev-map" class="dev-sub-content active"><div class="dev-row" style="margin-bottom: 5px;"><input type="text" id="dev-search" class="dev-input" placeholder="Buscar entidade..." oninput="filterDevEntities(this.value)" style="flex: 1; border-color: #5d4037;"><button class="dev-save-btn" style="width: auto; margin:0; background:#3d2e24;" onclick="toggleDevView()" title="Alternar Vista">Vista</button></div><div id="dev-entity-list"></div><div class="dev-row" style="margin-top: 8px;"><input type="number" id="spawn-w" class="dev-input" placeholder="Largura (W)"><input type="number" id="spawn-h" class="dev-input" placeholder="Altura (H)"></div><button onclick="toggleDevBuild()" id="btn-build-mode" style="width: 100%; padding: 10px; background: #e67e22; color: white; border: none; font-weight: bold; cursor: pointer; margin-top:5px; border-radius:4px;">Modo Construção: OFF</button><p style="font-size: 0.7rem; color: #f1c40f; margin-top:10px;line-height:1.45">Esquerdo: colocar. Direito: <b>apagar</b> (com um chão escolhido, apaga só o chão).<br>R: trocar modelo. X: borracha. Ctrl+Z: desfazer. Esc: sair.</p></div>
                 <div id="dev-map-manager" class="dev-sub-content"><div class="dev-form-group" style="background:#1a1511; padding:10px; border:1px solid #3d2e24; margin-bottom:10px; border-radius:4px;"><label style="color:#2ecc71; margin-bottom:5px;">Editar mapa atual: <span id="cur-map-id-disp"></span></label><div class="dev-row"><input type="text" id="cur-map-name" class="dev-input" placeholder="Nome"><input type="color" id="cur-map-color" class="dev-input" style="padding:0; height:28px;"></div><div class="dev-row" style="margin-top:5px;"><input type="number" id="cur-map-w" class="dev-input" placeholder="Larg (W)"><input type="number" id="cur-map-h" class="dev-input" placeholder="Alt (H)"></div><button class="dev-save-btn" onclick="saveCurrentMapSettings()">Salvar Alterações</button></div><p style="font-size:0.7rem; color:#bdc3c7;">Conecte seus mapas clicando na grade.</p><div id="map-grid-ui" class="map-tile-grid"></div><div class="dev-form-group" style="background:#1a1511; padding:10px; border:1px solid #3d2e24; margin-top:10px; border-radius:4px;"><label style="color:#f1c40f;">Mundo Medieval (catálogo novo)</label><button class="dev-save-btn" style="background:#8e44ad;" onclick="installCatalogWorld()">Instalar mapas novos (5 mapas)</button><a href="catalogo.html" target="_blank" style="display:block; margin-top:6px; color:#3498db; font-size:0.8rem;">Abrir catálogo de monstros e construções</a></div><div class="dev-form-group" style="margin-top:10px; padding-top: 10px; border-top: 1px solid #444;"><label style="color:#f39c12;">Criar Novo Mapa Solto:</label><div class="dev-row"><input type="text" id="dm-id" class="dev-input" placeholder="ID (floresta)"><input type="text" id="dm-name" class="dev-input" placeholder="Nome Exibição"></div><div class="dev-row" style="display:flex;gap:5px;margin:5px 0;"><input type="number" id="dm-w" class="dev-input" placeholder="Largura" value="800"><input type="number" id="dm-h" class="dev-input" placeholder="Altura" value="600"><input type="color" id="dm-color" value="#4a6b2d" style="width:44px;height:30px;"></div><button class="dev-save-btn" onclick="createNewMap()">Criar Mapa Base</button></div></div>
                 <div id="dev-items" class="dev-sub-content"><div class="dev-form-group"><label>Editar/Criar:</label><select id="dev-item-select" class="dev-select" onchange="loadDevItemForm()"><option value="NEW">-- CRIAR NOVO ITEM --</option></select></div><div class="dev-form-group"><label>Nome (ID Único):</label><input type="text" id="di-name" class="dev-input"></div><div class="dev-row"><div class="dev-form-group" style="flex:1"><label>Ícone:</label><input type="text" id="di-icon" class="dev-input"></div><div class="dev-form-group" style="flex:1"><label>Peso (kg):</label><input type="number" step="0.1" id="di-weight" class="dev-input"></div></div><div class="dev-form-group"><label>Tipo:</label><select id="di-type" class="dev-select" onchange="toggleItemFields()"><option value="resource">Recurso/Material</option><option value="equipment">Equipamento</option><option value="consumable">Consumível</option><option value="tool">Ferramenta</option></select></div><div class="dev-form-group"><label>Stackable:</label><select id="di-stack" class="dev-select"><option value="true">Sim</option><option value="false">Não</option></select></div><div id="di-eq-fields" style="display:none; padding:5px; border:1px solid #3d2e24; background:#111; margin-bottom:5px;"><div class="dev-row"><select id="di-slot" class="dev-select" style="flex:1"><option value="weapon">Arma</option><option value="shield">Escudo</option><option value="head">Cabeça</option><option value="body">Tronco</option><option value="ammo">Munição</option></select><select id="di-tool" class="dev-select" style="flex:1"><option value="">Melee</option><option value="magic">Magia</option><option value="ranged">Arco</option><option value="pickaxe">Picareta</option><option value="axe">Machado</option><option value="net">Rede</option></select></div><div class="dev-row"><div class="dev-form-group"><label>Dano:</label><input type="number" id="di-dmg" class="dev-input" value="0"></div><div class="dev-form-group"><label>Defesa:</label><input type="number" id="di-def" class="dev-input" value="0"></div></div></div><div id="di-cons-fields" style="display:none; padding:5px; border:1px solid #3d2e24; background:#111; margin-bottom:5px;"><div class="dev-form-group"><label>Cura HP:</label><input type="number" id="di-heal" class="dev-input" value="0"></div></div><div class="dev-form-group"><label>Receita Crafting:</label><input type="text" id="di-recipe" class="dev-input" placeholder="Logs,1|Copper Ore,1"></div><div class="dev-form-group"><label>Quantidade Criada na Receita:</label><input type="number" id="di-craftqty" class="dev-input" value="1"></div><div class="dev-form-group"><label>Descrição Tooltip:</label><input type="text" id="di-desc" class="dev-input"></div><button class="dev-save-btn" onclick="saveDevItem()">Salvar/Atualizar Item</button></div>
                 <div id="dev-npcs" class="dev-sub-content"><div class="dev-form-group"><label>Editar/Criar NPC/Monstro:</label><select id="dev-npc-select" class="dev-select" onchange="loadDevNPCForm()"><option value="NEW">-- CRIAR NOVO --</option></select></div><div class="dev-form-group"><label>ID Único:</label><input type="text" id="dn-id" class="dev-input"></div><div class="dev-form-group"><label>Nome:</label><input type="text" id="dn-name" class="dev-input"></div><div class="dev-row"><div class="dev-form-group" style="flex:1"><label>HP base (0 = NPC):</label><input type="number" id="dn-hp" class="dev-input" value="10" min="0" oninput="devNpcPreview()"></div><div class="dev-form-group" style="flex:1"><label>HP por nível:</label><input type="number" id="dn-hplvl" class="dev-input" value="10" min="0" oninput="devNpcPreview()"></div><div class="dev-form-group" style="flex:1"><label>Grupo:</label><select id="dn-group" class="dev-select" onchange="devNpcGroupChanged()"><option value="">Comum</option><option value="chefe">Chefe</option></select></div></div>
@@ -389,33 +389,18 @@
 
         // --- GHOSTING E TOOLTIP BLINDADO NO MOUSE ---
         let mouseX = 0, mouseY = 0;
-        let lastWorldX = 0, lastWorldY = 0;
+        let lastWorldX = 0, lastWorldY = 0;   // usado pela dica do que está sob o cursor (ui.js)
 
-        /* --- pintura do chão em GRADE: peças presas a uma grade de 40 px, tamanhos em múltiplos de 40 (1x1, 2x1, 2x2...). Arrastar o mouse pinta várias de uma vez. --- */
-        const PAINT_GRID = 40, PAINT_COLOR = { paint_dirt: '#5c4033', paint_stone: '#7f8c8d', paint_grass: '#27ae60', paint_water: '#3498db' };
-        let _dragPaint = null, _dragKey = '', _dragDirty = false;
+        /* --- pintura do chão em GRADE: peças presas a uma grade de 40 px, tamanhos em múltiplos de 40 (1x1, 2x1, 2x2...). Arrastar o mouse pinta várias de uma vez (mapedit.js). --- */
+        const PAINT_GRID = 40;
         function paintRectAt(cW, cH, wx, wy, m) {
             const G = PAINT_GRID, gw = Math.max(1, Math.round((cW || G) / G)), gh = Math.max(1, Math.round((cH || G) / G)), w = gw * G, h = gh * G, mw = (m && m.width) || 800, mh = (m && m.height) || 600;
             let x = Math.round((wx - w / 2) / G) * G, y = Math.round((wy - h / 2) / G) * G;
             x = Math.max(0, Math.min(Math.floor((mw - w) / G) * G, x)); y = Math.max(0, Math.min(Math.floor((mh - h) / G) * G, y)); return { x, y, w, h };
         }
-        function devPlacePaint(val, pos) {
-            const m = gameMaps[currentMap]; if (!m || !PAINT_COLOR[val]) return;
-            const r = paintRectAt(parseInt(document.getElementById('spawn-w').value) || PAINT_GRID, parseInt(document.getElementById('spawn-h').value) || PAINT_GRID, pos.x, pos.y, m), col = PAINT_COLOR[val], key = val + r.x + ',' + r.y + ',' + r.w + ',' + r.h;
-            if (key === _dragKey) return; _dragKey = key;
-            const cur = m.entities || (m.entities = []);
-            if (cur.some(o => o && o.type === 'paint' && o.color === col && o.x <= r.x && o.y <= r.y && o.x + (o.w || 40) >= r.x + r.w && o.y + (o.h || 40) >= r.y + r.h)) return;   // já tem essa mancha aí
-            cur.push({ id: newEntId(), type: 'paint', name: 'Chão', color: col, x: r.x, y: r.y, w: r.w, h: r.h, active: true }); _dragDirty = true;
-        }
-        function endPaintDrag() { if (_dragDirty) { _dragDirty = false; try { saveDataLogic(false, true); } catch (e) { } } _dragPaint = null; _dragKey = ''; }
-        document.addEventListener('mouseup', endPaintDrag); document.addEventListener('touchend', endPaintDrag);
         document.addEventListener('mousemove', (e) => { 
             mouseX = e.pageX; mouseY = e.pageY;
-            if(document.getElementById('login-overlay').style.display === 'none') {
-                const pos = getCoords(e);
-                lastWorldX = pos.x; lastWorldY = pos.y;
-                if (_dragPaint && isDevBuildMode && (e.buttons & 1)) devPlacePaint(_dragPaint, pos);
-            }
+            if (document.getElementById('login-overlay').style.display === 'none') { const pos = getCoords(e); lastWorldX = pos.x; lastWorldY = pos.y; }
             if (tooltip.style.display === 'block') placeTip(); 
         });
 
@@ -1296,10 +1281,10 @@
             else if (val.startsWith('e_') && npcDB[val.substring(2)]) { const n = npcDB[val.substring(2)]; w = n.w || 30; h = n.h || 30; }
             else if (val === 'tree' || val.startsWith('tree_')) { w = TREE_W; h = TREE_H; } else if (val === 'house') { w = Math.round(104 * SCALE_BUILD); h = Math.round(96 * SCALE_BUILD); } else if (val.startsWith('rock_')) { w = 38; h = 38; } else if (val === 'farm_plot') { w = 56; h = 46; } else if (val === 'cauldron') { w = 44; h = 44; } else if (val === 'enchant_table') { w = 54; h = 46; }
             else if (val === 'furnace') { w = 48; h = 72; } else if (val === 'anvil') { w = 46; h = 39; } else if (val === 'bank') { w = 80; h = 48; } else if (val === 'fishing_spot') { w = 46; h = 46; }
-            else if (val.startsWith('paint_')) { w = 40; h = 40; } else if (val === 'portal') { w = 60; h = 60; }
+            else if (val.startsWith('paint_')) { w = 40; h = 40; } else if (val === 'portal') { w = 60; h = 60; } else if (val === 'house_door') { w = 44; h = 44; } else if (val.startsWith('i_')) { w = 20; h = 20; }
             return w ? { w, h } : null;
         }
-        function setDevObj(val, el) { selectedDevEntity = val; { const _pw = document.getElementById('spawn-w'), _ph = document.getElementById('spawn-h'), _gr = String(val).startsWith('paint_'); if (_pw && _ph) { _pw.step = _ph.step = _gr ? 40 : 1; _pw.min = _ph.min = _gr ? 40 : 0; _pw.title = _ph.title = _gr ? 'Chão: múltiplos de 40 (grade). Arraste o mouse para pintar várias.' : ''; } } { const d = devDefaultSize(val); if (d) { const a = document.getElementById('spawn-w'), b = document.getElementById('spawn-h'); if (a) a.value = d.w; if (b) b.value = d.h; } } document.querySelectorAll('.dev-ent-item').forEach(e => e.classList.remove('selected')); el.classList.add('selected'); }
+        function setDevObj(val, el) { selectedDevEntity = val; if (window.MapEdit) MapEdit.selected(); { const _pw = document.getElementById('spawn-w'), _ph = document.getElementById('spawn-h'), _gr = String(val).startsWith('paint_'); if (_pw && _ph) { _pw.step = _ph.step = _gr ? 40 : 1; _pw.min = _ph.min = _gr ? 40 : 0; _pw.title = _ph.title = _gr ? 'Chão: múltiplos de 40 (grade). Arraste o mouse para pintar várias.' : ''; } } { const d = devDefaultSize(val); if (d) { const a = document.getElementById('spawn-w'), b = document.getElementById('spawn-h'); if (a) a.value = d.w; if (b) b.value = d.h; } } document.querySelectorAll('.dev-ent-item').forEach(e => e.classList.remove('selected')); el.classList.add('selected'); }
         function toggleDevView() { devViewMode = devViewMode === 'list' ? 'grid' : 'list'; buildDevEntityList(); let search = document.getElementById('dev-search'); if(search) filterDevEntities(search.value); }
         
         function buildDevEntityList() { 
@@ -1315,7 +1300,7 @@
                 { cat: '🧙 NPCs', items: Object.keys(npcDB).filter(k => npcDB[k].group === 'npc' || !(npcDB[k].hp > 0)).map(k => ({ v: 'e_'+k, n: npcDB[k].name, ic: '🧙' })) }, 
                 { cat: '📦 Itens', items: Object.keys(itemDB).map(k => ({ v: 'i_'+k, n: itemDB[k].name, ic: itemDB[k].icon })) } 
             ]; 
-            if(devViewMode === 'list') { cont.style.display = 'block'; list.forEach(g => { html += `<div class="dev-ent-cat">${g.cat}</div>`; g.items.forEach(i => { let sel = selectedDevEntity === i.v ? 'selected' : ''; html += `<div class="dev-ent-item ${sel}" data-name="${i.n}" onclick="setDevObj('${i.v}', this)">${i.ic} <span style="margin-left:8px;">${i.n}</span></div>`; }); }); } else { cont.style.display = 'flex'; cont.style.flexWrap = 'wrap'; cont.style.gap = '5px'; list.forEach(g => { g.items.forEach(i => { let sel = selectedDevEntity === i.v ? 'selected' : ''; let border = selectedDevEntity === i.v ? 'border: 2px solid #e74c3c;' : 'border: 1px solid #3d2e24;'; html += `<div class="dev-ent-item ${sel}" style="width:40px; height:40px; display:flex; align-items:center; justify-content:center; background:#111; ${border} font-size:1.5rem; cursor:pointer;" data-name="${i.n}" title="${i.n}" onclick="setDevObj('${i.v}', this)">${i.ic}</div>`; }); }); } cont.innerHTML = html; 
+            if(devViewMode === 'list') { cont.style.display = 'block'; list.forEach(g => { html += `<div class="dev-ent-cat">${g.cat}</div>`; g.items.forEach(i => { let sel = selectedDevEntity === i.v ? 'selected' : ''; html += `<div class="dev-ent-item ${sel}" data-name="${i.n}" onclick="setDevObj('${i.v}', this)">${i.ic} <span style="margin-left:8px;">${i.n}</span></div>`; }); }); } else { cont.style.display = 'flex'; cont.style.flexWrap = 'wrap'; cont.style.gap = '5px'; list.forEach(g => { g.items.forEach(i => { let sel = selectedDevEntity === i.v ? 'selected' : ''; html += `<div class="dev-ent-item dev-ent-cell ${sel}" data-name="${i.n}" title="${i.n}" onclick="setDevObj('${i.v}', this)">${i.ic}</div>`; }); }); } cont.innerHTML = html; 
         }
 
         function toggleItemFields(){ let t = document.getElementById('di-type').value; document.getElementById('di-eq-fields').style.display = t==='equipment'?'block':'none'; document.getElementById('di-cons-fields').style.display = t==='consumable'?'block':'none'; }
@@ -1330,7 +1315,7 @@
         function devNpcPreview(){ const el=document.getElementById('dn-preview'); if(!el) return; const f=devNpcForm(); if(!(f.hpBase>0)){ el.textContent='HP 0 = personagem sem vida (NPC). Sem combate.'; return; } const hp=Balance.mobHp({hpBase:f.hpBase,hpLvl:f.hpLvl,level:f.level,group:f.group}); const hr=devNpcResolve(f), d={hit:hr.hit,hitLvl:hr.hitLvl,level:f.level}; Balance.admDamage(d); const dm=d.dmin+'-'+d.dmax+(hr.table?' (tabela do nível '+f.level+')':'');
             const xp=Balance.mobXpBase({xp:f.xp},hp); el.innerHTML='<b>HP final: '+Balance.fmtNum(hp)+'</b> = '+Balance.fmtNum(f.hpBase)+' + '+f.hpLvl+' x nível '+f.level+' &nbsp;|&nbsp; Dano por golpe: '+dm+' &nbsp;|&nbsp; XP base '+Balance.fmtNum(xp)+' (cada 1 HP tirado rende '+(xp/hp).toFixed(3)+' XP)<br>Dicas: HP por nível padrão 10 (comum) e 100 (chefe), pode ser 0. Dano base: golpe sorteado entre 0,9x e 1,5x dele; dano por nível soma ao base. Deixe Dano vazio para usar a tabela do nível.'; }
         function saveDevNPC(){ let k=document.getElementById('dn-id').value; if(!k)return; const _f=devNpcForm(), _hr=devNpcResolve(_f), _old=(npcDB[k]&&npcDB[k].group)||'', _grp=_f.group==='chefe'?'chefe':(_old==='chefe'?undefined:(_old||undefined)); npcDB[k]=Object.assign({}, npcDB[k]||{}, {species:document.getElementById('dn-species').value||undefined,behavior:document.getElementById('dn-behavior').value,w:parseInt(document.getElementById('dn-w').value)||30,h:parseInt(document.getElementById('dn-h').value)||30,speed:parseFloat(document.getElementById('dn-speed').value)||1,range:parseInt(document.getElementById('dn-range').value)||90,level:parseInt(document.getElementById('dn-level').value)||0,showName:document.getElementById('dn-showname').value!=='false',nameColor:document.getElementById('dn-namemode').value==='custom'?document.getElementById('dn-namecolor').value:undefined,name:document.getElementById('dn-name').value,hp:_f.hpBase>0?_f.hpBase:0,hpBase:_f.hpBase>0?_f.hpBase:undefined,hpLvl:_f.hpBase>0?_f.hpLvl:undefined,group:_grp,hit:_hr.hit,hitLvl:_hr.hitLvl>0?_hr.hitLvl:undefined,adm:_f.hpBase>0?true:undefined,balV:Balance.VERSION,xp:_f.xp>0?Math.min(Balance.MAX_MOB_XP,_f.xp):undefined,c1:document.getElementById('dn-c1').value,c2:document.getElementById('dn-c2').value,lootStr:document.getElementById('dn-loot').value,dialog:document.getElementById('dn-dialog').value,shopStr:document.getElementById('dn-shop').value}); try { Balance.applyMob(k, npcDB[k]); Balance.applyWorld(gameMaps, npcDB); } catch (e) { console.error(e); } populateDevNPCs(); document.getElementById('dev-npc-select').value=k; setActionText(`NPC salvo! HP final ${Balance.fmtNum(npcDB[k].hp||0)}`); saveDataLogic(false, true); buildDevEntityList();}
-        function toggleDevBuild() { isDevBuildMode = !isDevBuildMode; document.getElementById('btn-build-mode').innerText=`Modo Construção: ${isDevBuildMode?'ON':'OFF'}`; document.getElementById('btn-build-mode').style.background=isDevBuildMode?'#2ecc71':'#e67e22'; setActionText(isDevBuildMode?"Build ON.":"Build OFF.", "#f1c40f"); }
+        function toggleDevBuild() { isDevBuildMode = !isDevBuildMode; document.getElementById('btn-build-mode').innerText=`Modo Construção: ${isDevBuildMode?'ON':'OFF'}`; document.getElementById('btn-build-mode').style.background=isDevBuildMode?'#2ecc71':'#e67e22'; setActionText(isDevBuildMode?"Modo Construção ligado.":"Modo Construção desligado.", "#f1c40f"); if (window.MapEdit) MapEdit.toggled(); }
 
         function loadDevMapManager() { let grid = document.getElementById('map-grid-ui'); if(!grid) return; grid.innerHTML = ''; const _gk = Object.keys(gameMaps).filter(k => Number.isInteger(gameMaps[k].gridX) && Number.isInteger(gameMaps[k].gridY)); const gx0 = Math.min(-2, ..._gk.map(k => gameMaps[k].gridX - 1)), gx1 = Math.max(2, ..._gk.map(k => gameMaps[k].gridX + 1)), gy0 = Math.min(-2, ..._gk.map(k => gameMaps[k].gridY - 1)), gy1 = Math.max(2, ..._gk.map(k => gameMaps[k].gridY + 1)); grid.style.maxHeight = 'max(380px, calc(100vh - 230px))'; grid.style.minHeight = '360px'; grid.style.overflow = 'auto'; grid.style.cursor = 'grab'; if (!grid._pan) { grid._pan = true; let dn = null, moved = false; grid.addEventListener('mousedown', (e) => { if (e.button !== 0) return; dn = { x: e.clientX, y: e.clientY, sl: grid.scrollLeft, st: grid.scrollTop }; moved = false; }); window.addEventListener('mousemove', (e) => { if (!dn) return; const dx = e.clientX - dn.x, dy = e.clientY - dn.y; if (!moved && Math.hypot(dx, dy) > 5) { moved = true; grid.style.cursor = 'grabbing'; } if (moved) { grid.scrollLeft = dn.sl - dx; grid.scrollTop = dn.st - dy; e.preventDefault(); } }); window.addEventListener('mouseup', () => { dn = null; grid.style.cursor = 'grab'; setTimeout(() => { moved = false; }, 0); }); grid.addEventListener('click', (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); } }, true); let tp = null; grid.addEventListener('touchstart', (e) => { const t = e.touches[0]; tp = { x: t.clientX, y: t.clientY, sl: grid.scrollLeft, st: grid.scrollTop }; }, { passive: true }); grid.addEventListener('touchmove', (e) => { if (!tp) return; const t = e.touches[0]; grid.scrollLeft = tp.sl - (t.clientX - tp.x); grid.scrollTop = tp.st - (t.clientY - tp.y); }, { passive: true }); } grid.style.gridTemplateColumns = 'repeat(' + (gx1 - gx0 + 1) + ', minmax(64px, 1fr))'; for(let y = gy0; y <= gy1; y++) { for(let x = gx0; x <= gx1; x++) { let m = Object.keys(gameMaps).find(k => gameMaps[k].gridX === x && gameMaps[k].gridY === y); let div = document.createElement('div'); div.className = 'map-tile'; if(m) { div.innerText = gameMaps[m].name || m; div.title = m; div.style.background = gameMaps[m].color; } else { div.innerText = "+"; } if(m === currentMap) div.classList.add('active-tile'); div.onclick = () => handleGridClick(x, y, m); grid.appendChild(div); } } let cm = gameMaps[currentMap]; if(cm) { document.getElementById('cur-map-id-disp').innerText = cm.name; document.getElementById('cur-map-name').value = cm.name; document.getElementById('cur-map-w').value = cm.width || 800; document.getElementById('cur-map-h').value = cm.height || 600; document.getElementById('cur-map-color').value = cm.color || '#4a6b2d'; } }
         function handleGridClick(x, y, existingMapId) {
@@ -1357,8 +1342,8 @@
             const d = document.getElementById('p-dest').value.trim(); const dx = parseFloat(document.getElementById('p-x').value), dy = parseFloat(document.getElementById('p-y').value);
             if (!gameMaps[d]) { setActionText('Mapa de destino não existe.', '#e74c3c'); return; }
             const cm = gameMaps[currentMap]; if (!cm.entities) cm.entities = [];
-            cm.entities.push({ id: newEntId(), type: 'portal', name: 'Portal', x: x, y: y, w: w, h: h, active: true, destMap: d, destX: isFinite(dx) ? dx : 400, destY: isFinite(dy) ? dy : 300 });
-            closeModal(); saveDataLogic(false, true); setActionText('Portal criado!');
+            MapEdit.commit({ id: newEntId(), type: 'portal', name: 'Portal', x: x, y: y, w: w, h: h, active: true, destMap: d, destX: isFinite(dx) ? dx : 400, destY: isFinite(dy) ? dy : 300 });
+            closeModal(); setActionText('Portal criado!');
         }
         function switchMap(targetMap, nx, ny) { if(!gameMaps[targetMap]) return; window._tpPending = true; rangedTarget = null; currentMap = targetMap; player.x = nx; player.y = ny; player.destX = nx; player.destY = ny; player.isPerformingAction = false; player.pendingAutoAction = null; player.actionTarget = null; player.actionToolItem = null; projectiles = []; try { const mm = gameMaps[currentMap]; player.x = Math.max(20, Math.min((mm.width || 800) - 20, player.x)); player.y = Math.max(20, Math.min((mm.height || 600) - 20, player.y)); player.destX = player.x; player.destY = player.y; ensurePlayerFree(); } catch (e) {} setActionText(`Viajou: ${gameMaps[currentMap].name}`); saveDataLogic(); loadDevMapManager(); }
         
@@ -1572,13 +1557,7 @@
             if (e.button === 2 || e.which === 3) {
                 e.preventDefault();
                 if (isDevBuildMode) {
-                    let cur = curM.entities || [];
-                    const _wi = findWorldItemAt(curM, pos.x, pos.y);   // itens de mundo (tag "Item") têm prioridade: nada os esconde na hora de apagar
-                    if (_wi) { const _ix = cur.indexOf(_wi); if (_ix >= 0) { cur.splice(_ix, 1); addFloatingText(pos.x, pos.y, "Item apagado", "#e74c3c"); saveDataLogic(false, true); return; } }
-                    for (let i = cur.length - 1; i >= 0; i--) { 
-                        let o = cur[i]; 
-                        if (pos.x >= o.x && pos.x <= o.x + (o.w||30) && pos.y >= o.y && pos.y <= o.y + (o.h||30)) { cur.splice(i, 1); addFloatingText(pos.x, pos.y, "Deletado", "#e74c3c"); saveDataLogic(false, true); return; } 
-                    } 
+                    MapEdit.click(pos, true);
                 } else {
                     try {
                         let cObj = null; let cur = curM.entities || [];
@@ -1617,35 +1596,7 @@
 
             // BOTÃO ESQUERDO: ANDAR E MODO DEV
             if (e.button === 0 || e.button === undefined) { 
-                if (isDevBuildMode) { 
-                    const val = selectedDevEntity; if(!val) return;
-                    if (PAINT_COLOR[val]) { _dragPaint = val; _dragKey = ''; devPlacePaint(val, pos); return; }   // chão: grade + arrastar
-                    let cW = parseInt(document.getElementById('spawn-w').value) || 40;
-                    let cH = parseInt(document.getElementById('spawn-h').value) || 40;
-                    let cI = document.getElementById('spawn-img').value;
-                    let n = { id: newEntId(), x: pos.x - cW/2, y: pos.y - cH/2, w: cW, h: cH, active: true };
-                    if (cI) n.imgUrl = cI;
-                    if(val.startsWith('e_')) { let k = val.substring(2); let nb = npcDB[k]; if(!nb) return; n.type = nb.hp>0?'enemy':'npc'; n.dbKey = k; n.name = nb.name; n.hp = nb.hp; n.maxHp = nb.hp; n.w=cW||nb.w||30; n.h=cH||nb.h||30; n.attackCooldown = 0; }
-                    else if(val.startsWith('b_')) { let k = val.substring(2); let bd = window.CATALOG && CATALOG.BUILDINGS[k]; if(!bd) return; n.type = 'house'; n.style = k; n.name = bd.name; n.w = cW||bd.w; n.h = cH||bd.h; }
-                    else if(val.startsWith('d_')) { let k = val.substring(2); let dd = window.CATALOG && CATALOG.DECOR[k]; if(!dd) return; n.type = 'decor'; n.kind = k; n.name = dd.name; n.w = cW||dd.w; n.h = cH||dd.h; }
-                    else if(val.startsWith('i_')) { let k = val.substring(2); const _ex = findWorldItemAt(curM, pos.x, pos.y); if (_ex) { openWorldItemModal(_ex); return; } n.type = 'ground_item'; n.item = k; n.qty = 1; n.life = 999999; n.w=20; n.h=20; n.wi = 1; n.respawn = false; n.respawnSecs = 300; n.x = pos.x - 10; n.y = pos.y - 10; if(!curM.entities) curM.entities = []; curM.entities.push(n); addFloatingText(pos.x, pos.y, 'Item colocado', '#2ecc71'); saveDataLogic(false, true); openWorldItemModal(n); return; }
-                    else if (val === 'portal') { openModal(`<h3 style="margin-top:0;">Criar Portal</h3><label>ID Destino:</label><input type="text" id="p-dest" value="lumbridge" class="dev-input" style="margin-bottom:8px;"><div class="dev-row" style="margin-bottom:8px;"><div style="flex:1"><label>Pos X:</label><input type="number" id="p-x" value="400" class="dev-input"></div><div style="flex:1"><label>Pos Y:</label><input type="number" id="p-y" value="300" class="dev-input"></div></div><button class="dev-save-btn" onclick="finalizePortal(${pos.x}, ${pos.y}, ${cW||60}, ${cH||60})">Criar</button><button class="dev-save-btn" style="background:#555;" onclick="closeModal()">Cancelar</button>`); return; }
-                    else if (val === 'house_door') { n.type = 'house_door'; n.name = 'Casa'; n.w = cW || 44; n.h = cH || 44; n.owner = '';
-                        if(!curM.entities) curM.entities = []; curM.entities.push(n); saveDataLogic(false, true);
-                        if (window.World2) World2.editDoor(n); else closeModal();
-                        return; }
-                    else if (val === 'tree' || val.startsWith('tree_')) { n.type = 'tree'; n.name = 'Tree'; n.hp = 3; n.maxHp = 3; n.h = cH||50; if (val !== 'tree') n.tk = val.slice(5); }
-                    else if (val === 'fishing_spot') { n.type = 'fishing_spot'; n.name = 'Ponto de Pesca'; }
-                    else if (val === 'house') { n.type = 'house'; n.name = 'House'; n.w=cW||100; n.h=cH||100; }
-                    else if (val.startsWith('paint_')) { n.type = 'paint'; n.name = 'Chão'; n.color = val==='paint_dirt'?'#5c4033':val==='paint_stone'?'#7f8c8d':val==='paint_grass'?'#27ae60':'#3498db'; n.w=cW||40; n.h=cH||40; }
-                    else if (typeof val === 'string' && val.startsWith('rock_')) { n.type = val; n.name = val; const _rk = (window.Content && Content.ROCKS[val]) || {}; n.hp = _rk.hp || (val==='rock_iron'?3:2); n.maxHp = n.hp; n.color = _rk.color || (val==='rock_copper'?'#d35400':val==='rock_iron'?'#7f8c8d':'#bdc3c7'); n.h = cH||30; }
-                    else if (val === 'farm_plot') { n.type = 'farm_plot'; n.name = 'Canteiro'; n.w = cW||56; n.h = cH||46; n.id = 'plot_' + newEntId(); }
-                    else if (val === 'cauldron') { n.type = 'cauldron'; n.name = 'Caldeirão'; n.w = cW||44; n.h = cH||44; }
-                    else if (val === 'enchant_table') { n.type = 'enchant_table'; n.name = 'Mesa de Encantamento'; n.w = cW||54; n.h = cH||46; }
-                    else if (val === 'furnace') { n.type = 'furnace'; n.name = 'Fornalha'; n.h = cH||45; } else if (val === 'anvil') { n.type = 'anvil'; n.name = 'Bigorna'; n.h = cH||25; } else if (val === 'bank') { n.type = 'bank'; n.name = 'Banco'; n.w=cW||50; n.h=cH||30; }
-                    else { n.type = 'unknown'; } 
-                    if(!curM.entities) curM.entities = []; curM.entities.push(n); addFloatingText(pos.x, pos.y, "Spawn", "#2ecc71"); saveDataLogic(false, true); return;
-                }
+                if (isDevBuildMode) { MapEdit.click(pos, false); return; }   // editor de mapa (mapedit.js)
 
                 // SMART CLICK (JOGADOR NORMAL)
                 let clickedEntity = null;
@@ -1682,7 +1633,7 @@
             if (window.Mobile && Mobile.on()) return;   // celular: mobile.js cuida do toque (joystick + tap)
             if(!e.touches || !e.touches.length) return; e.preventDefault(); onCanvasMouseDown(e);
             const t = e.touches[0]; const fake = { type: 'touchstart', button: 2, which: 3, target: e.target, touches: [{ clientX: t.clientX, clientY: t.clientY, pageX: t.pageX, pageY: t.pageY }], preventDefault() {} };
-            clearTimeout(_lpTimer); _lpTimer = setTimeout(() => { player.destX = player.x; player.destY = player.y; onCanvasMouseDown(fake); }, 550);   // segurar = menu (botão direito)
+            clearTimeout(_lpTimer); if (!isDevBuildMode) _lpTimer = setTimeout(() => { player.destX = player.x; player.destY = player.y; onCanvasMouseDown(fake); }, 550);   // segurar = menu (botão direito)
         }, {passive: false});
         canvas.addEventListener('touchmove', () => clearTimeout(_lpTimer), {passive: true});
         canvas.addEventListener('touchend', () => clearTimeout(_lpTimer));
@@ -1692,8 +1643,11 @@
         const FLY_LOW = new Set(['fence_h', 'fence_v', 'barrel', 'crates', 'stump', 'bush', 'haystack', 'sign', 'campfire', 'mushrooms', 'lily', 'flowers', 'gravestone', 'bones', 'reeds', 'cactus', 'torch', 'banner', 'netrack']);
         function isBossMob(o) { const d = npcDB[o.dbKey]; return !!((d && d.group === 'chefe') || /boss/.test(o.dbKey || '') || (o.wb && !o.iv)); }
         function flyOver(o) { if (!o || !window.Pets || !Pets.flying) return false; const low = o.type === 'decor' && FLY_LOW.has(o.kind), mob = (o.type === 'enemy' || o.type === 'npc') && !isBossMob(o); return (low || mob) && Pets.flying(); }   // voando: passa por cima de objetos baixos, monstros e NPCs comuns; chefes bloqueiam
+        // pontes e píeres: a pé (ou em montaria terrestre) não se cai pela lateral; voando, passa por cima da água
+        const isFlying = () => !!(window.Pets && Pets.flying && Pets.flying());
+        function offBridge(x0, y0, x1, y1) { return !!(window.Art && Art.leavesDeck) && Art.leavesDeck(gameMaps[currentMap], x0, y0, x1, y1) && !isFlying(); }
         // --- PATHFINDING (A*) : o personagem contorna casas, árvores e paredes em vez de travar ---
-        const PF_CELL = 16; let pfKey = ''; let pfPath = [];
+        const PF_CELL = 16; let pfKey = ''; let pfPath = []; let _edgeT = 0;
         const PF_SKIP = ['ground_item','fishing_spot','farm_plot','rift_gate','rift_next','portal','fire','paint','enemy'];
         function pfBlockedFn(cur, mapW, mapH) {
             const cols = Math.ceil(mapW / PF_CELL), rows = Math.ceil(mapH / PF_CELL); const grid = new Uint8Array(cols * rows); const m = 11;
@@ -1714,6 +1668,12 @@
             let g = { x: cl(Math.floor(gx / PF_CELL), cols), y: cl(Math.floor(gy / PF_CELL), rows) };
             grid[s.y * cols + s.x] = 0;   // sempre pode sair de onde está
             const blockedGoal = !!grid[g.y * cols + g.x];
+            // pontes: um passo que sairia pela lateral não vale (mesma regra do movimento, em leavesDeck)
+            const cm = gameMaps[currentMap], si = s.y * cols + s.x, dryGoal = !!(window.Art && Art.isWater) && !Art.isWater(cm, gx, gy);
+            const deck = !!(window.Art && Art.hasDeck) && Art.hasDeck(cm) && !isFlying();
+            const midX = (i) => (i === si ? sx : (i === gi0 && dryGoal) ? gx : (i % cols) * PF_CELL + PF_CELL / 2), midY = (i) => (i === si ? sy : (i === gi0 && dryGoal) ? gy : ((i / cols) | 0) * PF_CELL + PF_CELL / 2);
+            const gi0 = blockedGoal ? -1 : g.y * cols + g.x;   // célula do destino: vale o ponto exato, não o centro (na beira da ponte o centro pode cair na água)
+            const falls = (a, b) => Art.leavesDeck(cm, midX(a), midY(a), midX(b), midY(b));
             if (blockedGoal) {   // destino bloqueado (ex.: clicou na casa) -> célula livre mais próxima
                 // célula livre mais próxima do alvo; entre as quase-igualmente próximas, a do LADO DO JOGADOR (não dá a volta no objeto)
                 const cand = []; let dmin = 1e9;
@@ -1738,23 +1698,49 @@
                     if (!dx && !dy) continue; const nx = cx + dx, ny = cy + dy;
                     if (nx < 0 || ny < 0 || nx >= cols || ny >= rows || grid[ny * cols + nx]) continue;
                     if (dx && dy && (grid[cy * cols + nx] || grid[ny * cols + cx])) continue;   // não corta quina
+                    if (deck && (falls(cur0, ny * cols + nx) || (dx && dy && (falls(cur0, cy * cols + nx) || falls(cur0, ny * cols + cx) || falls(cy * cols + nx, ny * cols + nx) || falls(ny * cols + cx, ny * cols + nx))))) continue;   // na diagonal, nem raspando a quina da ponte
                     const ni = ny * cols + nx; const ng = gs[cur0] + (dx && dy ? 1.414 : 1);
                     if (ng < gs[ni]) { gs[ni] = ng; from[ni] = cur0; hpush(ng + h(nx, ny), ni); }
                 }
             }
             const gi = g.y * cols + g.x; if (from[gi] === -1 && !(s.x === g.x && s.y === g.y)) { if (blockedGoal && _skip.length < 10) return pfFind(cur, mapW, mapH, sx, sy, gx, gy, _skip.concat([gi])); return null; }   // célula escolhida inalcançável (bolsão): tenta a próxima
-            const pts = []; let c = gi; while (c !== -1 && c !== s.y * cols + s.x) { pts.push({ x: (c % cols) * PF_CELL + PF_CELL / 2, y: ((c / cols) | 0) * PF_CELL + PF_CELL / 2 }); c = from[c]; }
+            const pts = []; let c = gi; while (c !== -1 && c !== si) { pts.push(deck ? { x: midX(c), y: midY(c) } : { x: (c % cols) * PF_CELL + PF_CELL / 2, y: ((c / cols) | 0) * PF_CELL + PF_CELL / 2 }); c = from[c]; }
             pts.reverse();
             // suaviza: remove pontos com linha de visão livre
-            const free = (ax, ay, bx, by) => { const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 8); for (let i = 1; i < n; i++) { const x = Math.floor((ax + (bx - ax) * i / n) / PF_CELL), y = Math.floor((ay + (by - ay) * i / n) / PF_CELL); if (grid[cl(y, rows) * cols + cl(x, cols)]) return false; } return true; };
+            const free = (ax, ay, bx, by) => { const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 8); for (let i = 1; i < n; i++) { const x = Math.floor((ax + (bx - ax) * i / n) / PF_CELL), y = Math.floor((ay + (by - ay) * i / n) / PF_CELL); if (grid[cl(y, rows) * cols + cl(x, cols)]) return false; }
+                if (deck) {   // atalho em linha reta: não sai pela lateral, e trecho que molha o pé passa longe da ponte (senão raspa na quina)
+                    let wet = false, near = false;
+                    for (let i = 0, k = n * 2; i <= k; i++) {
+                        const x = ax + (bx - ax) * i / k, y = ay + (by - ay) * i / k; wet = wet || Art.isWater(cm, x, y); near = near || Art.isDeck(cm, x, y) || Art.isDeck(cm, x - 7, y - 7) || Art.isDeck(cm, x + 7, y - 7) || Art.isDeck(cm, x - 7, y + 7) || Art.isDeck(cm, x + 7, y + 7);
+                        if ((wet && near) || (i && Art.leavesDeck(cm, ax + (bx - ax) * (i - 1) / k, ay + (by - ay) * (i - 1) / k, x, y))) return false;
+                    }
+                }
+                return true; };
             const out = []; let ax = sx, ay = sy;
             for (let i = 0; i < pts.length; i++) { const nxt = pts[i + 1]; if (nxt && free(ax, ay, nxt.x, nxt.y)) continue; out.push(pts[i]); ax = pts[i].x; ay = pts[i].y; }
             return out;
         }
+        function dryNear(m, x, y) {   // ponto seco (com folga para o corpo) mais perto de um clique na água
+            for (let r = 8; r <= 1200; r += 8) { const n = Math.max(16, Math.min(96, Math.ceil(r / 3))); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; if (px > 20 && py > 20 && px < (m.width || 800) - 20 && py < (m.height || 600) - 20 && !Art.deckEdge(m, px, py)) return { x: px, y: py }; } }
+            return null;
+        }
         function getSteerPoint(cur, mapW, mapH) {
-            const key = player.destX + '|' + player.destY + '|' + currentMap + '|' + cur.length;
-            if (key !== pfKey) { pfKey = key; pfPath = pfFind(cur, mapW, mapH, player.x, player.y, player.destX, player.destY) || []; }
-            while (pfPath.length && Math.hypot(pfPath[0].x - player.x, pfPath[0].y - player.y) < 6) pfPath.shift();
+            const keyOf = () => player.destX + '|' + player.destY + '|' + currentMap + '|' + cur.length + '|' + isFlying();
+            if (keyOf() !== pfKey) {
+                const cm = gameMaps[currentMap];
+                if (!player.pendingAutoAction && window.Art && Art.isDeck && Art.deckEdge(cm, player.destX, player.destY) && (Art.isDeck(cm, player.destX, player.destY) || Art.isDeck(cm, player.x, player.y)) && !isFlying()) {   // clicou na beiradinha da ponte, ou na água estando em cima dela: vai até o ponto firme mais próximo do clique
+                    const p = dryNear(cm, player.destX, player.destY) || player; player.destX = p.x; player.destY = p.y;
+                }
+                pfKey = keyOf(); pfPath = pfFind(cur, mapW, mapH, player.x, player.y, player.destX, player.destY) || [];
+            }
+            while (pfPath.length) {
+                const a = pfPath[0], b = pfPath[1], d = Math.hypot(a.x - player.x, a.y - player.y); if (d >= 6) break;
+                if (b && d > 0) {   // saindo da ponte: só vira para o próximo ponto depois de pisar mesmo neste, senão corta a quina e encosta na beirada
+                    const l = Math.hypot(b.x - player.x, b.y - player.y) || 1, k = Math.min(l, 12) / l;
+                    if (offBridge(player.x, player.y, player.x + (b.x - player.x) * k, player.y + (b.y - player.y) * k)) { if (d > (window.Stats ? Stats.spd(true) : player.speed)) break; player.x = a.x; player.y = a.y; }
+                }
+                pfPath.shift();
+            }
             return pfPath.length ? pfPath[0] : null;
         }
 
@@ -1818,6 +1804,7 @@
                         if(nX-pw < hb.x+hb.w && nX+pw > hb.x && player.y-ph < hb.y+hb.h && player.y+ph > hb.y) colX = true;
                         if(player.x-pw < hb.x+hb.w && player.x+pw > hb.x && nY-ph < hb.y+hb.h && nY+ph > hb.y) colY = true;
                     }
+                    if (offBridge(player.x, player.y, nX, player.y)) colX = true; if (offBridge(player.x, player.y, colX ? player.x : nX, nY)) colY = true;
                     if(!colX) player.x = nX; if(!colY) player.y = nY;
                     player.destX = player.x; player.destY = player.y;   // destino = onde parou: sem isso o frame seguinte "voltava" um passo e virava para o lado contrário ao soltar a tecla
                     if(Math.abs(mx) > Math.abs(my)) { player.facing.x = mx > 0 ? 1 : -1; player.facing.y = 0; } else { player.facing.x = 0; player.facing.y = my > 0 ? 1 : -1; }
@@ -1842,6 +1829,10 @@
                             if (wasInside && (o.type === 'enemy' || o.type === 'npc')) continue;
                             if(nX-pw < hb.x+hb.w && nX+pw > hb.x && player.y-ph < hb.y+hb.h && player.y+ph > hb.y) colX = true;
                             if(player.x-pw < hb.x+hb.w && player.x+pw > hb.x && nY-ph < hb.y+hb.h && nY+ph > hb.y) colY = true;
+                        }
+                        const edX = offBridge(player.x, player.y, nX, player.y), edY = offBridge(player.x, player.y, (colX || edX) ? player.x : nX, nY); if (edX) colX = true; if (edY) colY = true;
+                        if ((edX || edY) && (_edgeT = (_edgeT + 1) % 8) === 0) {   // encostou na beirada da ponte: refaz a rota daqui; sem rota, para em vez de ficar andando no lugar
+                            pfKey = ''; getSteerPoint(cur, mapW, mapH); if (!pfPath.length) { player.destX = player.x; player.destY = player.y; player.pendingAutoAction = null; }
                         }
                         if(!colX) player.x = nX; if(!colY) player.y = nY;
                         if(colX && colY) { player.destX = player.x; player.destY = player.y; player.pendingAutoAction = null; }
@@ -2034,6 +2025,15 @@
             _torchWall.set(o, { x: o.x, y: o.y, m: currentMap, v }); return v;
         }
 
+        // ordem de desenho de uma entidade no mapa (o editor usa a mesma para saber o que está por cima)
+        function houses(cur) { return cur.filter(h => h && h.active !== false && h.type === 'house' && h.w); }
+        function sortYOf(o, hs) {
+            let sy = depthY(o);
+            if (o.type === 'house_door') sy = 1e7;   // plaquinha "Casa de fulano": sempre por cima de tudo (antes ficava atrás do prédio)
+            else if (o.type === 'decor' && o.kind === 'sign') { for (const hh of hs) { if (o.x + (o.w || 20) > hh.x && o.x < hh.x + hh.w && o.y < hh.y + hh.h && o.y + (o.h || 20) > hh.y - 40) { sy = Math.max(sy, hh.y + hh.h + 0.5); } } }   // placa na frente da casa, não atrás
+            return sy;
+        }
+
         function draw() {
             ctx.setTransform(1, 0, 0, 1, 0, 0); 
             try {
@@ -2064,6 +2064,7 @@
                 }
 
                 if (currentMap === 'casa') { for (let i = 0; i < cur.length; i++) { const o = cur[i]; if (o && o.room) renderEntity(g, o, false); } for (let i = 0; i < cur.length; i++) { const o = cur[i]; if (o && o.hf && o.type === 'paint' && !o.room) renderEntity(g, o, false); } }
+                if (isDevBuildMode && window.MapEdit) MapEdit.drawGround(g, VW);
                 };
                 if (TL) Tilt.ground(ctx, _ground); else _ground(ctx);   // a sala da casa é desenhada ao vivo (fogo, luz) por cima do cache do chão
 
@@ -2072,19 +2073,22 @@
                     if (o && o.type === 'ground_item' && o.active && inView(o, 40)) { if (TL) { ctx.save(); Tilt.at(ctx, o.y + (o.h || 20)); } Art.drawGroundItem(ctx, o, T, itemDB[o.item] ? itemDB[o.item].icon : '?'); if (o.wi && isDevBuildMode && userRole === 'admin') drawWorldItemTag(ctx, o); if (TL) ctx.restore(); }
                 });
                 
+                const _gh = isDevBuildMode && window.MapEdit ? MapEdit.ghost() : null;
+                if (_gh && _gh.type === 'ground_item') { ctx.save(); if (TL) Tilt.at(ctx, _gh.y + _gh.h); MapEdit.drawGhost(ctx, _gh); ctx.restore(); }
+
                 // === Y-SORTING ===
-                let renderQueue = []; const _houses = cur.filter(h => h && h.active !== false && h.type === 'house' && h.w); const _flyNow = !!(window.Pets && Pets.flying && Pets.flying());
+                let renderQueue = []; const _houses = houses(cur); const _flyNow = !!(window.Pets && Pets.flying && Pets.flying());
                 cur.forEach(o => {
                     if (!o || !o.type || o.type === 'ground_item' || o.type === 'paint') return;
                     if (!inView(o, (o.type === 'enemy' || o.type === 'npc') ? 120 : 60)) return;
                     if (!o.active && !(o.type === 'tree' || (typeof o.type === 'string' && o.type.startsWith('rock')))) return;   // árvore/rocha esgotada ficam como toco/pedra vazia
-                    let sy = depthY(o);
-                    if (o.type === 'house_door') sy = 1e7;   // plaquinha "Casa de fulano": sempre por cima de tudo (antes ficava atrás do prédio)
-                    else if (o.type === 'decor' && o.kind === 'sign') { for (const hh of _houses) { if (o.x + (o.w || 20) > hh.x && o.x < hh.x + hh.w && o.y < hh.y + hh.h && o.y + (o.h || 20) > hh.y - 40) { sy = Math.max(sy, hh.y + hh.h + 0.5); } } }   // placa na frente da casa, não atrás
+                    let sy = sortYOf(o, _houses);
                     if (_flyNow && flyOver(o)) sy -= 1000;   // sobrevoando: o dragão passa por cima da cerca, não por baixo
                     renderQueue.push({ type: 'entity', obj: o, sortY: sy });
                 });
                 
+                if (_gh && _gh.type !== 'ground_item') renderQueue.push({ type: 'entity', obj: _gh, ghost: true, sortY: sortYOf(_gh, _houses) + 0.01 });   // visão fantasma: entra na mesma fila, atrás/na frente do que a peça ficaria
+
                 if (typeof otherPlayers !== 'undefined') {
                     Object.keys(otherPlayers).forEach(u => {
                         let op = otherPlayers[u]; let px = op.displayX !== undefined ? op.displayX : op.x; let py = op.displayY !== undefined ? op.displayY : op.y;
@@ -2100,7 +2104,7 @@
                     if (TL) { ctx.save(); Tilt.at(ctx, item.type === 'entity' ? item.obj.y + (item.obj.h || 30) : item.type === 'fn' ? item.sortY : item.py); }
                     try {
                     if (item.type === 'entity') {
-                        renderEntity(ctx, item.obj, false);
+                        if (item.ghost) MapEdit.drawGhost(ctx, item.obj); else renderEntity(ctx, item.obj, false);
                     } else if (item.type === 'fn') {
                         item.fn(ctx);
                     } else {
@@ -2133,30 +2137,9 @@
                     }
                     ctx.fillStyle = ft.color; ctx.font = 'bold 16px Arial'; ctx.fillText(ft.text, ft.x, ft.y); ft.y -= 0.5; ft.life--; }); for (let i = floatingTexts.length - 1; i >= 0; i--) if (floatingTexts[i].life <= 0) floatingTexts.splice(i, 1);
 
-                // HOLOGRAMA DEV
-                if (isDevBuildMode && document.getElementById('tab-dev').classList.contains('active-tab')) {
-                    const val = selectedDevEntity;
-                    if(val) {
-                        let cW = parseInt(document.getElementById('spawn-w').value) || 40; let cH = parseInt(document.getElementById('spawn-h').value) || 40;
-                        ctx.save(); ctx.globalAlpha = 0.5;
-                        let baseType = val; if(val.startsWith('e_')) baseType = (npcDB[val.substring(2)] && npcDB[val.substring(2)].hp > 0) ? 'enemy' : 'npc'; else if(val.startsWith('i_')) baseType = 'ground_item'; else if(val.startsWith('b_')) baseType = 'house'; else if(val.startsWith('d_')) baseType = 'decor';
-                        let fakeObj = { x: lastWorldX - cW/2, y: lastWorldY - cH/2, w: cW, h: cH, type: baseType, name: val, color: 'rgba(241, 196, 15, 0.5)', dbKey: val.substring(2), active: true, id: 7 };
-                        if (baseType === 'house') fakeObj.style = val.substring(2); if (baseType === 'decor') fakeObj.kind = val.substring(2);
-                        if (baseType === 'enemy' || baseType === 'npc') { fakeObj.hp = (npcDB[fakeObj.dbKey] || {}).hp; fakeObj.maxHp = fakeObj.hp; }
-                        if(baseType === 'paint') {
-                            const G = PAINT_GRID, pr = paintRectAt(cW, cH, lastWorldX, lastWorldY, mapObj); ctx.globalAlpha = 0.16; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.beginPath();
-                            for (let gx = Math.max(0, Math.floor(VW.x / G) * G); gx <= Math.min(mapW, VW.x + VW.w); gx += G) { ctx.moveTo(gx, Math.max(0, VW.y)); ctx.lineTo(gx, Math.min(mapH, VW.y + VW.h)); }
-                            for (let gy = Math.max(0, Math.floor(VW.y / G) * G); gy <= Math.min(mapH, VW.y + VW.h); gy += G) { ctx.moveTo(Math.max(0, VW.x), gy); ctx.lineTo(Math.min(mapW, VW.x + VW.w), gy); } ctx.stroke();
-                            ctx.globalAlpha = 0.5; ctx.fillStyle = PAINT_COLOR[val] || '#888'; ctx.fillRect(pr.x, pr.y, pr.w, pr.h); fakeObj.x = pr.x; fakeObj.y = pr.y; cW = pr.w; cH = pr.h; fakeObj.w = pr.w; fakeObj.h = pr.h;
-                        } 
-                        else if(baseType === 'ground_item') { ctx.fillStyle = '#f1c40f'; ctx.fillRect(fakeObj.x, fakeObj.y, cW, cH); } 
-                        else if(baseType === 'fire' || baseType === 'portal' || baseType === 'furnace' || baseType === 'anvil' || baseType === 'bank' || baseType === 'fishing_spot' || baseType === 'tree' || baseType.startsWith('rock') || baseType === 'house' || baseType === 'decor' || baseType === 'enemy' || baseType === 'npc') { renderEntity(ctx, fakeObj, true); }
-                        else { renderEntity(ctx, fakeObj, true); }
-                        ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(fakeObj.x, fakeObj.y, cW, cH); ctx.restore();
-                    }
-                }
                 ctx.restore(); 
                 if (window.Env) Env.draw(ctx, canvas, offset, mapObj, VW, { x: player.x, y: player.y, renderX: renderPX, renderY: renderPY }, T);
+                if (window.MapEdit && isDevBuildMode) { ctx.save(); ctx.translate(offset.x, offset.y); MapEdit.drawOverlay(ctx); ctx.restore(); }   // contorno e aviso do editor por cima da noite
                 if (window.Edges) Edges.drawFade(ctx, LW, LH);
                 Art.drawAmbient(ctx, LW, LH, mapObj, T);
             } catch (e) { console.error("Ignorado Draw Error", e); }
@@ -2202,6 +2185,7 @@
             try { draw(); } catch(e){ logErr(e); } try { drawMinimap(); } catch(e){ logErr(e); }
         }
     </script>
+    <script src="mapedit.js"></script>
     <script src="remotefx.js"></script>
     <script src="drops.js"></script>
     <script src="music.js"></script>

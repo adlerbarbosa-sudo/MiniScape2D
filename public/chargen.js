@@ -140,14 +140,13 @@
         if (err) { setErr(String(err)); return; }
         close();
     }
+    function backdrop(g, W, H) {
+        const bg = g.createRadialGradient(W / 2, H * 0.62, 10, W / 2, H * 0.62, W * 0.75); bg.addColorStop(0, '#3f5a33'); bg.addColorStop(1, '#16220f'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    }
     function draw() {
         raf = 0; const ov = $('cg-overlay'); if (!ov || !ov.classList.contains('on')) return;
-        const cv = $('cg-canvas'), g = cv.getContext('2d'), W = cv.width, H = cv.height;
-        g.clearRect(0, 0, W, H);
-        const bg = g.createRadialGradient(W / 2, H * 0.62, 10, W / 2, H * 0.62, W * 0.75); bg.addColorStop(0, '#3f5a33'); bg.addColorStop(1, '#16220f'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
-        g.fillStyle = 'rgba(0,0,0,0.18)'; g.beginPath(); g.ellipse(W / 2, H - 26, W * 0.34, 13, 0, 0, Math.PI * 2); g.fill();
         const cls = CLASSES.find(x => x.id === st.cls) || {};
-        try { Art.drawLook(g, W / 2, H - 28, lookOf(), view, { scale: 4.2, t: performance.now() / 1000, weapon: cls.wpn, shield: !!cls.shield }); } catch (e) { console.error(e); }
+        try { Art.drawPortrait($('cg-canvas'), lookOf(), view, { t: performance.now() / 1000, weapon: cls.wpn, shield: !!cls.shield, back: backdrop }); } catch (e) { console.error(e); }
         raf = requestAnimationFrame(draw);
     }
     function close() {

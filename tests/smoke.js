@@ -60,18 +60,51 @@ async function run(label, extraEnv) {
         ok(wm && Object.keys(wm).length >= 80, 'admin gravou o mundo no servidor (' + (wm ? Object.keys(wm).length : 0) + ' mapas)');
         await pa.close(); const pa2 = await ctxA.newPage(); pa2.on('pageerror', (e) => errs.push(e.message)); await browserLogin(pa2, port, 'Admin', ADMIN_PW); const paRef = pa2;
 
+        // editor de mapa: o que a visão fantasma mostra é o que entra no mapa, e desfazer devolve o mapa
+        const ed = await pa2.evaluate(async () => {
+            const bad = [], save = saveDataLogic; saveDataLogic = () => Promise.resolve(); buildDevEntityList(); toggleDevBuild(); const r = canvas.getBoundingClientRect(), x = Math.round(r.left + r.width * 0.4), y = Math.round(r.top + r.height * 0.6), ents = () => gameMaps[currentMap].entities;
+            canvas.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: x, clientY: y }));
+            for (const el of document.querySelectorAll('.dev-ent-item')) {
+                const v = el.getAttribute('onclick').split("'")[1]; if (/^(i_|portal|house_door|paint_)/.test(v)) continue; el.click(); const g = MapEdit.ghost(), n = ents().length; if (!g) { bad.push(v + ': sem prévia'); continue; }
+                const want = JSON.stringify([g.id, g.type, g.x, g.y, g.w, g.h, g.tk, g.kind, g.style, g.dbKey]); MapEdit.click(getCoords({ clientX: x, clientY: y }), false); const o = ents()[ents().length - 1];
+                if (ents().length !== n + 1 || JSON.stringify([o.id, o.type, o.x, o.y, o.w, o.h, o.tk, o.kind, o.style, o.dbKey]) !== want) bad.push(v + ': diferente da prévia'); MapEdit.undo(); if (ents().length !== n) bad.push(v + ': desfazer');
+            }
+            const before = JSON.stringify(ents().filter((o) => o.type === 'paint')); for (const v of ['paint_grass', 'paint_water', 'paint_dirt', 'paint_stone']) { [...document.querySelectorAll('.dev-ent-item')].find((e) => e.getAttribute('onclick').includes("'" + v + "'")).click(); MapEdit.click({ x: 980, y: 800 }, false); document.dispatchEvent(new MouseEvent('mouseup')); }
+            for (let i = 0; i < 4; i++) MapEdit.undo(); if (JSON.stringify(ents().filter((o) => o.type === 'paint')) !== before) bad.push('chão: desfazer não devolveu o mapa');
+            toggleDevBuild(); saveDataLogic = save; return bad;
+        });
+        ok(ed.length === 0, 'editor de mapa: prévia igual ao que é colocado' + (ed.length ? ' -> ' + ed.slice(0, 5).join('; ') : ''));
+
         // jogador: entra, anda, troca de mapa, salva, sai e entra de novo
         const ctx = await browser.newContext(); const page = await ctx.newPage(); page.on('pageerror', (e) => errs.push(e.message));
         await browserLogin(page, port, 'Teste1', 'Abacate!9x'); ok(true, 'login do jogador no navegador');
         const st = await page.evaluate(() => ({ maps: Object.keys(gameMaps).length, items: Object.keys(itemDB).length }));
         ok(st.maps >= 80 && st.items > 100, 'mundo carregado (' + st.maps + ' mapas, ' + st.items + ' itens)');
-        await page.evaluate(() => { player.x = 640; player.y = 420; player.destX = 640; player.destY = 420; });
+        await page.evaluate(() => { player.x = 700; player.y = 500; player.destX = 700; player.destY = 500; });   // ponto livre: em (640, 420) havia um objeto e o jogo empurrava o jogador no meio do save
         await page.waitForTimeout(1500);
         const saved = await page.evaluate(async () => { const ok = await saveDataNow(); return { ok, x: player.x, y: player.y }; }); ok(saved.ok === true, 'save confirmado pelo servidor');
         const me = await page.evaluate(async () => { const r = await api('/me'); return r && r.playerData ? { x: r.playerData.x, y: r.playerData.y } : null; });
         ok(me && Math.abs(me.x - saved.x) < 1 && Math.abs(me.y - saved.y) < 1, 'posição salva no servidor');
         const draw = await page.evaluate(() => { const t = performance.now(); for (let i = 0; i < 10; i++) draw(); return (performance.now() - t) / 10; });
         ok(draw < 50, 'desenho de um quadro em ' + draw.toFixed(1) + ' ms');
+
+        // pontes: a pé não se cai pela lateral (tecla e clique); em pet/montaria voadora passa por cima da água
+        const br = await page.evaluate(() => {
+            const m = gameMaps.rio, back = { map: currentMap, x: player.x, y: player.y }, fly = Pets.flying, out = {}; let mid = null;
+            const ents = m.entities; m.entities = ents.filter((o) => o && o.type !== 'enemy' && o.type !== 'npc');   // sem bichos no caminho: o teste é só da ponte
+            for (let y = 100; y < m.height - 100 && !mid; y += 10) { const xs = []; for (let x = 30; x < m.width - 30; x += 10) if (Art.isDeck(m, x, y) && Art.isDeck(m, x, y + 60)) xs.push(x); if (xs.length > 6) mid = { x: xs[xs.length >> 1], y: y + 60 }; }
+            if (!mid) { m.entities = ents; return { bridge: false }; }
+            const put = () => { currentMap = 'rio'; player.x = player.destX = mid.x; player.y = player.destY = mid.y; player.pendingAutoAction = null; }, wet = () => Art.isWater(m, player.x, player.y);
+            try {
+                Pets.flying = () => false;
+                put(); keys.a = true; for (let i = 0; i < 200; i++) update(); keys.a = false; out.key = wet();
+                put(); player.destX = mid.x - 300; for (let i = 0; i < 200; i++) update(); out.click = wet();
+                put(); player.destY = m.height - 200; for (let i = 0; i < 600; i++) update(); out.exit = Math.abs(player.y - (m.height - 200)) < 40;
+                Pets.flying = () => true; put(); keys.a = true; for (let i = 0; i < 200 && !wet(); i++) update(); keys.a = false; out.fly = wet();
+            } finally { keys.a = false; Pets.flying = fly; m.entities = ents; currentMap = back.map; player.x = player.destX = back.x; player.y = player.destY = back.y; }
+            return Object.assign(out, { bridge: true });
+        });
+        ok(br.bridge && !br.key && !br.click && br.exit, 'ponte: a pé não cai na água e sai pela ponta ' + JSON.stringify(br)); ok(br.fly === true, 'ponte: voando passa por cima da água');
 
         // multiplayer: os dois no mesmo mapa se enxergam
         for (const p of [paRef, page]) await p.evaluate(() => { currentMap = 'lumbridge'; player.x = 700; player.y = 500; player.destX = 700; player.destY = 500; });

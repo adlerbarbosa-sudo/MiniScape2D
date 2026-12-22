@@ -596,27 +596,26 @@
         });
         return eq;
     }
+    function aura(g, W, H) { const r = g.createRadialGradient(W / 2, H * 0.58, 6, W / 2, H * 0.58, W * 0.7); r.addColorStop(0, 'rgba(130,85,200,.34)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, W, H); }
     /* personagem grande ao lado da janela: mostra você com as peças Mímicas da aba (formas/aparências na hora) por cima do que já veste */
     function bigPreview(w, t, eq, look) {
-        let c0, el = $('mm-big'); const host = w.parentNode; const hw = host ? host.clientWidth : 0, bw = Math.min(300, Math.floor((hw - Math.min(460, hw - 24)) / 2) - 18), narrow = bw < 150;
+        let c0, el = $('mm-big'); const host = w.parentNode; const hw = host ? host.clientWidth : 0, bw = Math.min(300, Math.floor((hw - Math.min(460, hw - 24)) / 2) - 18), narrow = bw < 150 || document.documentElement.classList.contains('touch');   // celular: a janela ocupa a tela toda, então a prévia grande vai dentro dela (.mm-solo)
+        w.classList.toggle('mm-solo', narrow);
         if (!el) { el = document.createElement('div'); el.id = 'mm-big'; el.innerHTML = '<canvas width="300" height="420"></canvas><div class="mm-bv"></div>'; host.appendChild(el);
             el.addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) { S.ui.bigView = b.dataset.v; el._v = null; } }); }
         el.style.display = narrow ? 'none' : 'block'; if (narrow) return; el.style.width = bw + 'px'; el.style.left = Math.max(6, Math.floor(hw / 2 - Math.min(460, hw - 24) / 2 - bw - 22)) + 'px'; c0 = el.querySelector('canvas'); c0.style.width = bw + 'px'; c0.style.height = Math.round(bw * 1.4) + 'px';
         const bv = S.ui.bigView || 'auto'; if (el._v !== bv) { el._v = bv; el.querySelector('.mm-bv').innerHTML = [['auto', 'Girar'], ['front', 'Frente'], ['side', 'Lado'], ['back', 'Costas']].map((x) => `<button class="mm-pb${bv === x[0] ? ' on' : ''}" data-v="${x[0]}">${x[1]}</button>`).join(''); }
-        const view = bv === 'auto' ? ['front', 'side', 'back', 'side'][Math.floor(t / 2.2) % 4] : bv, c = el.querySelector('canvas'), g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height);
-        const grd = g.createRadialGradient(150, 250, 10, 150, 250, 190); grd.addColorStop(0, 'rgba(140,90,210,.35)'); grd.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = grd; g.fillRect(0, 0, c.width, c.height);
-        g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(150, 392, 62, 11, 0, 0, 6.3); g.fill();
+        const view = bv === 'auto' ? ['front', 'side', 'back', 'side'][Math.floor(t / 2.2) % 4] : bv, c = c0;
         const base = (gameOn() && player.equipment) || {}, E = {}; ['head', 'body', 'weapon', 'shield'].forEach((sl) => { E[sl] = eq[sl] || base[sl] || null; });
-        try { Art.drawLook(g, 150, 392, look, view, { scale: 6.4, t, equip: E, mv: 0 }); } catch (e) { }
+        try { Art.drawPortrait(c, look, view, { t, equip: E, back: aura }); } catch (e) { console.error(e); }
     }
     function drawPreviews() {
         const w = $('mimic-win'); if (!w || !S.ui.open || !window.Art || !Art.drawLook) return; const t = performance.now() / 1000;
         try { bigPreview(w, t, previewEquip(S.ui.tab, S.ui.pvStage), (gameOn() && player.look) || (Art.defaultLook ? Art.defaultLook() : null)); } catch (e) { }
         const eq = previewEquip(S.ui.tab, S.ui.pvStage); const look = (gameOn() && player.look) || (Art.defaultLook ? Art.defaultLook() : null);
         ['front', 'side', 'back'].forEach((v) => {
-            const c = $('mm-pv-' + v); if (!c) return; const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height);
-            const grd = g.createRadialGradient(c.width / 2, c.height * 0.55, 6, c.width / 2, c.height * 0.55, c.width * 0.7); grd.addColorStop(0, 'rgba(120,80,190,.28)'); grd.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = grd; g.fillRect(0, 0, c.width, c.height);
-            try { Art.drawLook(g, c.width / 2, c.height - 16, look, v, { scale: 2.5, t, equip: eq, mv: 0 }); } catch (e) { console.error(e); }
+            const c = $('mm-pv-' + v); if (!c) return;
+            try { Art.drawPortrait(c, look, v, { t, equip: eq, back: aura }); } catch (e) { console.error(e); }
         });
     }
 
@@ -650,10 +649,12 @@
 #mimic-win .mm-sk{display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-top:2px} #mimic-win .mm-sw{width:24px;height:24px;border-radius:50%;border:2px solid #000;cursor:pointer;padding:0;position:relative;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
 #mimic-win .mm-sw.on{border-color:#fff;box-shadow:0 0 0 2px #e8b93c} #mimic-win .mm-sw.lock{opacity:.38;filter:grayscale(.7)} #mimic-win .mm-sw.lock::after{content:'🔒';position:absolute;inset:0;font-size:11px;line-height:20px;text-align:center}
 #mimic-win .mm-stg{display:flex;gap:4px;flex-wrap:wrap;align-items:center} #mimic-win .mm-stg .mm-pb{min-width:0;padding:0 8px;font-size:.68rem}
-@media(max-width:520px){#mimic-win .mm-pv canvas{width:30%;min-width:84px;height:auto;aspect-ratio:3/4}}
+#mimic-win.mm-solo .mm-body>.mm-box:has(.mm-pv){order:-1}
+#mimic-win.mm-solo .mm-pv{display:grid;grid-template-columns:2fr 1fr;width:100%;max-width:330px;margin:0 auto} #mimic-win.mm-solo .mm-pv canvas{box-sizing:border-box;width:100%;height:auto;aspect-ratio:3/4} #mimic-win.mm-solo #mm-pv-front{grid-row:1/3;height:100%;aspect-ratio:auto}
+@media(min-width:600px){#mimic-win.mm-solo .mm-box:has(.mm-pv){display:grid;grid-template-columns:260px minmax(0,1fr);grid-auto-rows:min-content;column-gap:12px} #mimic-win.mm-solo .mm-pv{grid-column:1;grid-row:1/9;align-self:start} #mimic-win.mm-solo .mm-box:has(.mm-pv)>:not(.mm-pv){grid-column:2}}
 html.touch #mimic-chip{height:38px;padding:2px 8px 2px 3px} html.touch #mimic-chip img{width:30px;height:30px} html.touch #mimic-chip span{display:none}
 html.touch #mimic-win{left:6px;right:6px;top:6px;transform:none;width:auto;max-height:calc(100% - 12px)}
-body.mimic-open #qb{display:none!important}`;
+body.mimic-open #qb,html.touch body.mimic-open .eng-btn{display:none!important}`;
     function injectCSS() { if ($('mimic-css')) return; const s = document.createElement('style'); s.id = 'mimic-css'; s.textContent = CSS; document.head.appendChild(s); }
     function ensureDOM() {
         if (!gameOn()) return false; injectCSS();

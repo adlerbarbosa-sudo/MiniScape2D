@@ -137,7 +137,7 @@
                 } else if (!rightT && !left) {
                     rightT = { id: t.identifier, sx: t.clientX, sy: t.clientY, t };
                     worldTap(t);
-                    rightT.timer = setTimeout(() => { if (rightT) { try { player.destX = player.x; player.destY = player.y; onCanvasMouseDown(fake(snap(rightT.t), 2)); } catch (er) { } rightT.timer = 0; } }, LONG_MS);   // segurar = menu (botão direito)
+                    if (!isDevBuildMode) rightT.timer = setTimeout(() => { if (rightT) { try { player.destX = player.x; player.destY = player.y; onCanvasMouseDown(fake(snap(rightT.t), 2)); } catch (er) { } rightT.timer = 0; } }, LONG_MS);   // segurar = menu (botão direito)
                 }
             }
         }, opt);
