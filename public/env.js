@@ -177,7 +177,7 @@
                     else if (o.kind === 'banner' || o.kind === 'sign') { /* sem luz */ }
                 } else if (o.type === 'fire') glowAt(ctx, sx + ow / 2, sy + oh / 2, 140, FIRE, 0.9 * lightK * flick(o.x));
                 else if (o.type === 'furnace') glowAt(ctx, sx + ow / 2, sy + oh * 0.7, 130, FIRE, 0.8 * lightK * flick(o.y));
-                else if (o.type === 'portal' && (o.look === 'gate' || o.look === 'exit')) glowAt(ctx, sx + ow / 2, sy + oh * 0.7, 90, WARM, 0.3 * lightK);   // porta de castelo: só a luz do salão
+                else if (o.type === 'portal' && (o.look === 'gate' || o.look === 'exit' || o.look === 'vault' || o.look === 'cellar')) glowAt(ctx, sx + ow / 2, sy + oh * 0.7, 90, WARM, 0.3 * lightK);   // porta de castelo: só a luz do salão
                 else if (o.type === 'portal') glowAt(ctx, sx + ow / 2, sy + oh / 2, 120, COOL, (o.look === 'up' || o.look === 'down' ? 0.4 : 0.8) * lightK);   // escada no chão: luz mais fraca, senão quem pisa nela some no clarão (a escada já tem o próprio brilho)
                 else if (o.type === 'ground_item') { const rr = window.Rarity ? Rarity.of(o.item) : 0; glowAt(ctx, sx + ow / 2, sy + oh / 2 + 4, 20 + rr * 4, ITEMGLOW[rr], (0.22 + rr * 0.07) * lightK); }   // luz da raridade no escuro
                 else if (o.type === 'house' && ow > 60) {   // janelas acesas
