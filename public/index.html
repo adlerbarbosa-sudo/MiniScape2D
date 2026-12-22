@@ -216,6 +216,8 @@
     <script src="artworld.js"></script>
     <script src="townart.js"></script>
     <script src="castleart.js"></script>
+    <script src="spellfx.js"></script>
+    <script src="draconic.js"></script>
     <script src="castles.js"></script>
     <script src="townlife.js"></script>
     <script src="terrain.js"></script>
@@ -237,6 +239,7 @@
     <script src="skillnodes.js"></script>
     <script src="skilltree.js"></script>
     <script src="setskills.js"></script>
+    <script src="dracoskills.js"></script>
     <script src="sqadmin.js"></script>
     <script src="devinv.js"></script>
     <script src="gift.js"></script>
@@ -938,6 +941,7 @@
            Aplica o estado do servidor como um bloco só (mochila, banco, equipamento, correio/trocas/mercado pendentes e Mímicos): nada some e nada duplica. */
         let _irevBusy = false, _irevAt = 0;
         async function adminInvResync() {
+            if (window.Draco && Draco.busy()) return;   // ascensão em andamento: quem aplica o estado novo é draconic.js
             if (_irevBusy || _sessionDead || isOfflineMode || Date.now() - _irevAt < 2500) return; _irevBusy = true; _irevAt = Date.now();
             try {
                 const r = await api('/me'); if (!r || !r.ok || !r.playerData || typeof r.playerData !== 'object') return; const sp = r.playerData;
@@ -947,7 +951,7 @@
                 player.mailDone = Array.isArray(sp.mailDone) ? sp.mailDone : []; player.tradeDone = Array.isArray(sp.tradeDone) ? sp.tradeDone : [];
                 player.escrow = sp.escrow || null; player.mkt = sp.mkt || null;
                 if (sp.mimic && typeof sp.mimic === 'object') player.mimic = sp.mimic;
-                player.irev = sp.irev | 0;
+                player.irev = sp.irev | 0; try { if (window.Draco) Draco.adopt(sp); } catch (e) { console.error(e); }
                 try { mergeStacks(player.inventory); mergeStacks(player.bank); } catch (e) { }
                 try { if (window.Stats && Stats.invalidate) Stats.invalidate(); } catch (e) { }
                 updateUI(); try { if (window.Bank && Bank.isOpen()) Bank.render(); } catch (e) { }
@@ -1187,7 +1191,7 @@
             const buff = window.Content ? Content.buff('dmg') : 0;
             if (style === 'ranged') { const am = player.equipment && player.equipment.ammo; return ((wp && wp.bonusDmg) || 0) + ((am && am.bonusDmg) || 0) + buff; }
             if (style === 'magic') { const sp = spellbookDB.find(x => x.id === player.activeSpell); return (sp ? sp.dmg : 0) + ((wp && wp.bonusDmg) || 0) + (window.Stats ? Stats.spellDmg() : 0); }
-            return ((wp && wp.bonusDmg) || 0) + buff;
+            return ((wp && wp.bonusDmg) || 0) + buff + (player.draco && window.Draco ? Draco.claw() : 0);
         }
         function playerRange(style, wp) { const sk = player.stats.skills; return Balance.playerDmgRange(sk[style === 'ranged' ? 'ranged' : style === 'magic' ? 'magic' : 'combat'].level, playerRating(style, wp), style); }
         function openShop(nData) { if (!nData) { setActionText('Esse NPC não tem loja.', '#e74c3c'); return; } document.getElementById('btn-npc').style.display = 'block'; openTab('npc'); document.getElementById('npc-title').innerText = nData.name; document.getElementById('npc-dialog').innerText = `"${nData.dialog || '...'}"`; let sL = document.getElementById('npc-shop-list'); sL.innerHTML = ''; sL.onclick = (ev) => { const b = ev.target.closest('[data-buy]'); if(!b) return; const ct = parseInt(b.dataset.cost); if (window.Qty) { Qty.shop(b.dataset.buy, ct); return; } if (ct >= 100 && window.ItemSel && !ItemSel.arm('shop:' + b.dataset.buy)) { const old = b.textContent; b.textContent = 'Confirmar ' + ct + ' 🪙?'; setTimeout(() => { if (b.isConnected) b.textContent = old; }, 4000); return; } buyItem(b.dataset.buy, ct); }; if(nData.shopStr) { nData.shopStr.split('|').forEach(p => { let pt = p.split(','); if(pt.length >= 2) { let iN = pt[0].trim(); let ct = parseInt(pt[1]); let iD = itemDB[iN]; if(iD) { sL.innerHTML += `<div class="shop-item"><span>${Icons.html(iD.name, 24)} ${esc(iD.name)}${iD.shopQty > 1 ? ' ×' + iD.shopQty : ''}</span><button class="shop-btn" data-buy="${esc(iN)}" data-cost="${ct}">Comprar (${ct} 🪙)</button></div>`; } } }); } }
@@ -1379,7 +1383,7 @@
 
             let cObj = null; let minDObj = 45;
             for(let o of cur) {
-                if(!o || !o.active || ['ground_item', 'paint', 'decor', 'house_wall'].includes(o.type)) continue; 
+                if(!o || !o.active || (['ground_item', 'paint', 'decor', 'house_wall'].includes(o.type) && !(window.Draco && Draco.isAltar(o)))) continue; 
                 let d = Math.hypot(player.x - (o.x + (o.w||30)/2), player.y - (o.y + (o.h||30)/2));
                 if (d < minDObj + ((o.w||30)/2)) { minDObj = d; cObj = o; }
             }
@@ -1568,11 +1572,12 @@
                 } else {
                     try {
                         let cObj = null; let cur = curM.entities || [];
-                        for (let i = cur.length - 1; i >= 0; i--) { let o = cur[i]; if (o && o.active && o.type !== 'paint' && o.type !== 'decor' && o.type !== 'house_wall' && pos.x >= o.x && pos.x <= o.x + (o.w||30) && pos.y >= o.y && pos.y <= o.y + (o.h||30)) { cObj = o; break; } }
+                        for (let i = cur.length - 1; i >= 0; i--) { let o = cur[i]; if (o && o.active && o.type !== 'paint' && (o.type !== 'decor' || (window.Draco && Draco.isAltar(o))) && o.type !== 'house_wall' && pos.x >= o.x && pos.x <= o.x + (o.w||30) && pos.y >= o.y && pos.y <= o.y + (o.h||30)) { cObj = o; break; } }
                         
                         osrsMenu.innerHTML = "";
                         if (cObj && cObj.type) { 
                             if(cObj.type === 'enemy') addMenuOption(`${(npcDB[cObj.dbKey] && npcDB[cObj.dbKey].behavior === 'passive' || npcDB[cObj.dbKey] && npcDB[cObj.dbKey].behavior === 'skittish') ? 'Caçar' : 'Atacar'} ${cObj.name}`, () => setPendingAction(cObj));
+                            if (window.Draco && Draco.isAltar(cObj)) addMenuOption('Tocar o altar', () => Draco.approach(cObj));
                             if(cObj.type === 'npc') addMenuOption(`Falar com ${cObj.name}`, () => setPendingAction(cObj));
                             if(cObj.type === 'tree') addMenuOption(`Cortar ${cObj.name}`, () => setPendingAction(cObj));
                             if(cObj.type === 'fishing_spot') { if (window.Fishing) Fishing.menu(cObj, addMenuOption, setPendingAction); else addMenuOption(`Pescar`, () => setPendingAction(cObj)); }
@@ -1610,14 +1615,15 @@
                 let cur = curM.entities || [];
                 for (let i = cur.length - 1; i >= 0; i--) { 
                     let o = cur[i]; 
-                    if (o && o.active && o.type !== 'paint' && o.type !== 'decor' && o.type !== 'house_wall') { 
+                    if (o && o.active && o.type !== 'paint' && (o.type !== 'decor' || (window.Draco && Draco.isAltar(o))) && o.type !== 'house_wall') { 
                         let ow = o.w || 30; let oh = o.h || 30;
                         if (pos.x >= o.x && pos.x <= o.x + ow && pos.y >= o.y && pos.y <= o.y + oh) { clickedEntity = o; break; } 
                     } 
                 }
 
                 if(!osrsMenu.contains(e.target) && !document.getElementById('custom-modal-overlay').contains(e.target) && !document.getElementById('chat-container').contains(e.target)) { 
-                    if (clickedEntity && beginAttack(clickedEntity)) { /* arco/cajado: ataca de longe */ }
+                    if (clickedEntity && window.Draco && Draco.isAltar(clickedEntity)) Draco.approach(clickedEntity);   // altar da raça draconiana
+                    else if (clickedEntity && beginAttack(clickedEntity)) { /* arco/cajado: ataca de longe */ }
                     else if (clickedEntity) {
                         rangedTarget = null;
                         player.pendingAutoAction = clickedEntity; 
@@ -2121,7 +2127,8 @@
                     } else {
                         let myWp = (item.isMain && player.isPerformingAction && player.actionToolItem) ? player.actionToolItem : (item.op.equipment ? item.op.equipment.weapon : null); 
                         let myEquip = { weapon: myWp, shield: item.op.equipment ? item.op.equipment.shield : null, body: item.op.equipment ? item.op.equipment.body : null, head: item.op.equipment ? item.op.equipment.head : null };
-                        const _pf = () => { const tp = item.isMain ? (window.World2 && World2.trainPose ? World2.trainPose(item.op, myEquip) : null) : (item.op.tr && window.World2 && World2.remotePose ? World2.remotePose(item.op, myEquip) : null); if (tp && tp.skip) return; drawCharacter(ctx, item.px, item.py, (tp && tp.facing) || item.op.facing || {x:0, y:1}, tp && tp.anim != null ? tp.anim : (item.op.actionAnim || 0), (tp && tp.equip) || myEquip, item.name, item.isMain, { title: item.op.title || '', emote: item.op._em || null, look: item.op.look || null }); if (!item.isMain && item.op.tr && World2.remoteDeco) try { World2.remoteDeco(ctx, item.px, item.py, item.op.tr, T); } catch (e) { } };
+                        const _pf0 = () => { const tp = item.isMain ? (window.World2 && World2.trainPose ? World2.trainPose(item.op, myEquip) : null) : (item.op.tr && window.World2 && World2.remotePose ? World2.remotePose(item.op, myEquip) : null); if (tp && tp.skip) return; drawCharacter(ctx, item.px, item.py, (tp && tp.facing) || item.op.facing || {x:0, y:1}, tp && tp.anim != null ? tp.anim : (item.op.actionAnim || 0), (tp && tp.equip) || myEquip, item.name, item.isMain, { title: item.op.title || '', emote: item.op._em || null, look: item.op.look || null }); if (!item.isMain && item.op.tr && World2.remoteDeco) try { World2.remoteDeco(ctx, item.px, item.py, item.op.tr, T); } catch (e) { } };
+                        const _pf = window.Draco ? () => Draco.wrap(ctx, item, T, _pf0) : _pf0;   // salto e forma de dragão (draconic.js)
                         const _mt = window.Pets && Pets.mountOf(item);   // montado: o cavaleiro senta sobre a montaria (pets.js)
                         if (_mt) Pets.drawMounted(ctx, item, _mt, myEquip, { title: item.op.title || '', emote: item.op._em || null, look: item.op.look || null }, T, mapObj);
                         else if (Art.isWater(mapObj, item.px, item.py)) Art.drawSubmerged(ctx, item.px, item.py, 26, 50, 0.4, T, _pf); else _pf();
@@ -2197,7 +2204,6 @@
         }
     </script>
     <script src="mapedit.js"></script>
-    <script src="spellfx.js"></script>
     <script src="remotefx.js"></script>
     <script src="drops.js"></script>
     <script src="music.js"></script>
