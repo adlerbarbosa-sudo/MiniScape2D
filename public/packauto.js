@@ -23,7 +23,9 @@
                 let p; try { p = Packs.parse(await r2.text()); } catch (er) { console.error('[packauto]', e.file, er); continue; }
                 const ctx = { itemDB, npcDB, maps: gameMaps }, c = Packs.check(p, ctx);
                 if (c.errors.length) { console.error('[packauto] ' + e.file, c.errors); continue; }
+                const mine = Object.keys(gameMaps).filter((id) => gameMaps[id] && gameMaps[id].ed).map((id) => [id, JSON.stringify(gameMaps[id])]);
                 snaps.push(Packs.apply(p, ctx)); done.push(p.name);
+                mine.forEach((k) => { gameMaps[k[0]] = JSON.parse(k[1]); });   // mapa que o admin editou à mão fica como ele deixou
                 const m = gameMaps[e.stampMap]; if (m) { m.entities = (m.entities || []).filter((o) => !(o && typeof o.id === 'string' && o.id.indexOf('pkv_' + e.id + '_') === 0)); m.entities.push({ id: stampId(e), type: 'paint', name: 'Chão', color: m.color || '#000', x: 0, y: 0, w: 2, h: 2, active: true, pk: p.name }); }
             }
             const g = syncGrid();

@@ -232,7 +232,7 @@ try { balMigrated = balanceMigrate(); if (balMigrated.accounts || balMigrated.mo
 /* layout: em Pedralta os dois bancos ficavam no meio da praça, tampando a estrada do norte. Vão para o canto nordeste da praça, colados (viram um prédio de banco só).
    Só mexe se ainda estiverem exatamente na posição antiga, então um ajuste feito à mão pelo admin nunca é desfeito. */
 function layoutMigrate() {
-    const m = db.worldData && hasOwn(db.worldData, 'pedralta') ? db.worldData.pedralta : null; if (!m || !Array.isArray(m.entities)) return 0;
+    const m = db.worldData && hasOwn(db.worldData, 'pedralta') ? db.worldData.pedralta : null; if (!m || m.ed || !Array.isArray(m.entities)) return 0;
     const at = (x, y) => m.entities.find((o) => o && o.type === 'bank' && o.x === x && o.y === y);
     const a = at(830, 560), b = at(920, 560); if (!a || !b) return 0;
     a.x = 965; a.y = 530; b.x = 1045; b.y = 530; return 2;
@@ -243,7 +243,7 @@ const SMITH_KIT = { lumbridge: [[1400, 320], [['furnace', 1700, 380], ['anvil', 
 function smithKitMigrate() {
     let n = 0; if (!db.worldData) return 0;
     for (const mk of Object.keys(SMITH_KIT)) {
-        const m = hasOwn(db.worldData, mk) ? db.worldData[mk] : null; if (!m || !Array.isArray(m.entities)) continue;
+        const m = hasOwn(db.worldData, mk) ? db.worldData[mk] : null; if (!m || m.ed || !Array.isArray(m.entities)) continue;
         const [sp, list] = SMITH_KIT[mk], sm = m.entities.find((o) => o && o.type === 'house' && o.style === 'smithy' && o.x === sp[0] && o.y === sp[1]); if (!sm) continue;
         const k = (sm.w || 138) / 138, bot = sm.y + (sm.h || 108);
         for (const [t, x, y] of list) {
@@ -688,6 +688,29 @@ function vetCatalog(raw, what, extra) {
     const out = {}; for (const k of keys) { if (k.length > 60 || !c[k] || typeof c[k] !== 'object' || Array.isArray(c[k])) continue; out[k] = c[k]; }
     if (extra) extra(out); return { cat: out };
 }
+/* cópia especial antes da primeira remodelagem das cidades (public/towns.js, marca m.c9): fica fora do rodízio das 20 e nunca é apagada. Lança erro se não gravar. */
+const BAK_RE = /^(world|cidades)-[\dTZ\-]+\.json$/;
+function keepBeforeCities(old, next) {
+    if (!old || !Object.keys(next).some((k) => next[k] && next[k].c9 > 0 && hasOwn(old, k) && !(old[k].c9 > 0) && !old[k].c9x)) return;
+    const dir = path.join(DATA_DIR, 'backups'); fs.mkdirSync(dir, { recursive: true });
+    const f = path.join(dir, 'cidades-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json'); fs.writeFileSync(f + '.tmp', JSON.stringify({ worldData: old, itemDB: db.itemDB, npcDB: db.npcDB, why: 'antes das cidades novas' }), 'utf8'); fs.renameSync(f + '.tmp', f);
+    console.log('[mundo] cópia antes das cidades novas: ' + f);
+}
+function listWorldBackups() {
+    const dir = path.join(DATA_DIR, 'backups'); let fl = []; try { fl = fs.readdirSync(dir).filter((f) => BAK_RE.test(f)); } catch (_) { }
+    return fl.map((f) => { const st = fs.statSync(path.join(dir, f)); return { file: f, at: st.mtimeMs, size: st.size, cities: f.startsWith('cidades-') }; }).sort((a, b) => b.at - a.at);
+}
+/* volta para uma cópia: what = 'cidades' (só os mapas remodelados e as portas que levam a eles) ou 'tudo'. O que volta ganha c9x: não é remodelado de novo. */
+function restoreWorld(file, what, who) {
+    if (typeof file !== 'string' || !BAK_RE.test(file) || (what !== 'cidades' && what !== 'tudo')) return { ok: false, error: 'Cópia inválida.' };
+    let w = null; try { w = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'backups', file), 'utf8')).worldData; } catch (_) { } if (!w || typeof w !== 'object') return { ok: false, error: 'Não consegui ler essa cópia.' };
+    const now = db.worldData || {}, ids = Object.keys(w).filter((k) => what === 'tudo' || (hasOwn(now, k) && now[k].c9 > 0)); if (!ids.length) return { ok: false, error: 'Nenhuma cidade remodelada para voltar.' };
+    const set = new Set(ids), next = what === 'tudo' ? {} : Object.assign({}, now);
+    lastWorldBak = 0; backupWorld(db.worldData, 'antes de ' + who + ' voltar a cópia ' + file);
+    ids.forEach((k) => { next[k] = w[k]; if (now[k] && (now[k].c9 > 0 || now[k].c9x) && !(w[k].c9 > 0)) next[k].c9x = 1; });
+    if (what === 'cidades') Object.keys(next).forEach((k) => { if (set.has(k) || !hasOwn(w, k)) return; ((next[k] && next[k].entities) || []).forEach((o) => { if (!o || !set.has(o.destMap)) return; const p = (w[k].entities || []).find((q) => q && q.id === o.id && q.destMap === o.destMap); if (p) { o.destX = p.destX; o.destY = p.destY; } }); });
+    db.worldData = next; worldStr = JSON.stringify(next); db.mapVersion = Math.max(Date.now(), db.mapVersion + 1); persistNow(); sec.slog('WORLD-RESTORE', who, '', file + ' (' + what + '): ' + ids.length + ' mapa(s)', true); return { ok: true, maps: ids.length };
+}
 let lastWorldBak = 0;
 function backupWorld(old, why) {   // antes de substituir o mundo, guarda o anterior (no máx. 1 a cada 5 min, últimos 20)
     try {
@@ -752,6 +775,7 @@ app.post('/api/save', (req, res) => {
             cleanWorld(wv.world);
             const s = JSON.stringify(wv.world);
             if (s !== worldStr) {
+                try { keepBeforeCities(db.worldData, wv.world); } catch (e) { console.error('[mundo] cópia antes das cidades falhou:', e.message); return res.status(500).json({ error: 'Não foi possível guardar a cópia do mundo antigo; as cidades não foram trocadas.', code: 'BACKUP' }); }
                 backupWorld(db.worldData, 'antes do save de ' + req.user);
                 const nOld = db.worldData ? Object.keys(db.worldData).length : 0, nNew = Object.keys(wv.world).length;
                 db.worldData = wv.world; worldStr = s; changed = true;
@@ -1130,6 +1154,8 @@ app.post('/api/engage', auth, userLimit('engage', 90, 60000), (req, res) => { co
 /* missões especiais: jogadores listam e resgatam; só o admin cria/edita (specialquests.js) */
 app.get('/api/specialquest/list', auth, userLimit('sqlist', 60, 60000), (req, res) => res.json({ ok: true, quests: (db.toggles && db.toggles.especiais === false) ? [] : sq.list(req.user) }));
 app.post('/api/specialquest/claim', auth, userLimit('sqclaim', 20, 60000), (req, res) => { if (db.toggles && db.toggles.especiais === false) return res.json({ ok: false, error: 'Evento desativado.' }); const r = sq.claim(req.user, req.body, SEC_IP(req)); if (r && r.ok) persistNow(); res.json(r); });
+app.get('/api/admin/worldbackups', auth, adminOnly, userLimit('wbak', 30, 60000), (req, res) => res.json({ ok: true, list: listWorldBackups() }));
+app.post('/api/admin/worldbackups', auth, adminOnly, userLimit('wbakr', 6, 60000), (req, res) => { const b = req.body || {}; res.json(restoreWorld(b.file, b.what, req.user)); });
 app.get('/api/admin/events', auth, adminOnly, userLimit('evadm', 60, 60000), (req, res) => res.json({ ok: true, toggles: db.toggles }));
 app.post('/api/admin/events', auth, adminOnly, userLimit('evadm', 60, 60000), (req, res) => {
     const b = req.body || {}; if (b.k !== 'fenda' && b.k !== 'especiais' && b.k !== 'pixel') return res.json({ ok: false, error: 'Evento desconhecido.' });

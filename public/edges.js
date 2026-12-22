@@ -273,7 +273,7 @@
     function dressDungeon(maps, D) {
         const mo = maps[D.out[0]], mi = maps[D.inn[0]]; if (!mo || !mi) return;
         const po = (mo.entities || []).find((o) => o && o.id === D.out[1] && o.type === 'portal'), pi = (mi.entities || []).find((o) => o && o.id === D.inn[1] && o.type === 'portal');
-        if (!po || !pi) return; if (hasFlag(mo, 'dg:' + D.id)) return;
+        if (!po || !pi) return; if (mo.ed || hasFlag(mo, 'dg:' + D.id)) return;
         const W = mo.width || 800, H = mo.height || 600; let site = null;
         if (D.look === 'tower') {
             const bd = (window.CATALOG && CATALOG.BUILDINGS && CATALOG.BUILDINGS.wizard_tower) || { w: 86, h: 190 }, sb = typeof SCALE_BUILD === 'number' ? SCALE_BUILD : 1.75, bw = R(bd.w * sb), bh = R(bd.h * sb);
@@ -315,7 +315,7 @@
         flag(mo, 'dg:' + D.id);
     }
     function addTorches(m) {
-        if (!m || !Array.isArray(m.entities) || hasFlag(m, 'torches')) return;
+        if (!m || !Array.isArray(m.entities) || m.ed || hasFlag(m, 'torches')) return;
         const walls = m.entities.filter((o) => o && o.type === 'decor' && (o.kind === 'wall_h' || o.kind === 'wall_v')).sort((a, b) => (a.y - b.y) || (a.x - b.x));
         let n = 0; const used = []; const nearTorch = (x, y) => used.some((u) => Math.hypot(u[0] - x, u[1] - y) < 230);
         walls.forEach((w) => { const x = w.kind === 'wall_h' ? w.x + (w.w || 125) / 2 - 11 : w.x + (w.w || 28) + 2, y = w.kind === 'wall_h' ? w.y + (w.h || 44) * 0.55 : w.y + (w.h || 120) / 2 - 20; if (nearTorch(x, y)) return; if (w.kind === 'wall_v' && w.x < 20) { /* parede da borda esquerda: tocha para dentro */ } used.push([x, y]); m.entities.push({ id: nid('tc'), type: 'decor', kind: 'torch', name: 'Tocha de Parede', x: R(x), y: R(y), w: 22, h: 50, active: true }); n++; });
@@ -326,7 +326,7 @@
        tochas das paredes da direita/de baixo ficavam fora do mapa; chefes, monstros e NPCs nascidos dentro de prédio ou objeto vão para o lugar livre mais perto, de preferência na frente.
        Só muda a posição, nunca apaga; o que o admin colocou no editor (id de data, > 1e12) não é tocado. */
     function fixSpots(m) {
-        if (!m || !Array.isArray(m.entities) || hasFlag(m, 'spots1')) return; const W = m.width || 800, H = m.height || 600;
+        if (!m || !Array.isArray(m.entities) || m.ed || hasFlag(m, 'spots1')) return; const W = m.width || 800, H = m.height || 600;
         m.entities.forEach((o) => { if (o && o.type === 'decor' && o.kind === 'torch' && !(o.id > 1e12)) { const w = o.w || 22, h = o.h || 50; if (o.x + w > W) o.x = W - 28 - w - 2; if (o.y + h > H) o.y = H - h - 4; } });
         const hb = m.entities.filter((o) => o && o.active !== false && (o.type === 'house' || o.type === 'tree' || o.type === 'decor' || /^rock/.test(o.type || ''))).map((o) => getHitbox(o)).filter(Boolean);
         const free = (x, y) => x > 24 && y > 24 && x < W - 24 && y < H - 12 && !hb.some((b) => x - 14 < b.x + b.w && x + 14 > b.x && y - 10 < b.y + b.h && y + 6 > b.y);
@@ -354,5 +354,5 @@
     }
     function neighbors(id) { const m = mapOf(id); const r = []; if (m && Array.isArray(m.edges)) m.edges.forEach((e) => { if (mapOf(e.to) && r.indexOf(e.to) < 0) r.push(e.to); }); return r; }
     installArt(); window.addEventListener('load', installArt);
-    window.Edges = { step, drawFade, migrate, neighbors, EDGE_LINKS, EDGE_IDS, DUNGEONS, DUNGEON_MAPS, installArt, TRIG, ARRIVE, go, addTorches, _state: () => ({ cd, fade }) };
+    window.Edges = { LOOK, step, drawFade, migrate, neighbors, EDGE_LINKS, EDGE_IDS, DUNGEONS, DUNGEON_MAPS, installArt, TRIG, ARRIVE, go, addTorches, _state: () => ({ cd, fade }) };
 })();

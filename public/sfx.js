@@ -244,7 +244,7 @@
                 if (player.stats) { if (lastHp != null && player.stats.hp < lastHp) play('hurt'); lastHp = player.stats.hp; }
                 if (player.isPerformingAction && player.actionAnim === 10 && lastAnim !== 10) { const t = player.actionType; if (t === 'chop') play('chop'); else if (t === 'mine') play('mine'); else if (t === 'smelt_brz' || t === 'smelt_iron') play('smelt'); }
                 lastAnim = player.actionAnim;
-                const m = gameMaps[currentMap]; if (m && window.Env) { try { const rg = Env.regionOf(m), mk = Env.mapKind(m); surf = mk === 'home' ? 'wood' : (mk === 'dark' || mk === 'dim') ? 'stone' : rg === 'gelo' ? 'snow' : /deserto|oasis|areias|litoral/.test(rg) ? 'sand' : /pantano|rio/.test(rg) ? 'mud' : 'grass'; } catch (e) { } }
+                const m = gameMaps[currentMap]; if (m && window.Env) { try { const rg = Env.regionOf(m), mk = Env.mapKind(m); surf = mk === 'home' ? 'wood' : (mk === 'dark' || mk === 'dim' || mk === 'castle') ? 'stone' : rg === 'gelo' ? 'snow' : /deserto|oasis|areias|litoral/.test(rg) ? 'sand' : /pantano|rio/.test(rg) ? 'mud' : 'grass'; } catch (e) { } }
                 if (m && window.Env) setMood({ mapId: currentMap, name: m.name, night: Env.isNight(), rain: Env.rainLevel ? Env.rainLevel() : (/Chuva/.test(Env.weatherLabel()) ? 1 : 0) });
             } catch (e) {}
         }, 60);

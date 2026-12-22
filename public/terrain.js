@@ -126,7 +126,7 @@
         const x0 = ox - PAD, y0 = oy - PAD, W = w + PAD * 2, H = h + PAD * 2, by = {}, customs = [], over = [], waters = [];
         const m = 2 * Math.max(STYLE.water.R, STYLE.dirt.R) * S + 6;
         for (const o of cur) {
-            if (!o || o.type !== 'paint') continue; let kind = PAINT_KIND[o.color];
+            if (!o || o.type !== 'paint' || (A.FLOORS && A.FLOORS[o.color])) continue; let kind = PAINT_KIND[o.color];
             if (!kind) { if (typeof o.color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(o.color)) continue; kind = 'c:' + o.color.toLowerCase();
                 // cor livre colocada DEPOIS da água e por cima dela (convés, píer) fica sobre a água, como já vale para a colisão (waterGrid); antes sumia por baixo
                 if (waters.some((q) => o.x < q.x + (q.w || 40) && o.x + (o.w || 40) > q.x && o.y < q.y + (q.h || 40) && o.y + (o.h || 40) > q.y)) { kind = '^' + kind; if (over.indexOf(kind) < 0) over.push(kind); } else if (customs.indexOf(kind) < 0) customs.push(kind); } else if (kind === 'water') waters.push(o);
@@ -137,6 +137,7 @@
         }
         const order = ['grass'].concat(customs, ['water'], over, ['dirt', 'stone']);
         for (const kind of order) if (by[kind]) layer(g, kind.charAt(0) === '^' ? kind.slice(1) : kind, by[kind], x0, y0, W, H, patFn);
+        if (A.floorsInto) A.floorsInto(g, cur, ox, oy, w, h);   // pisos de dentro de casa (castleart.js): borda reta, por cima do resto
     }
     A.terrainTile = terrainTile; A.terrainKind = PAINT_KIND;
 })(typeof window !== 'undefined' ? window : globalThis);
