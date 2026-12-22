@@ -15,7 +15,9 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 
 `npm run test:spells` (`tests/spells.js`) confere as magias: cada cena desenha sem erro, cidades, casas e castelo ficam protegidos, árvore e minério voltam no tempo normal, o mapa não muda e outro jogador vê a magia.
 
-`npm run test:cities` (`tests/cities.js`) confere as cidades: tudo que o jogador usa é alcançável a pé, moradores nos lugares e rotas livres, nada do Dev se perde, rodar de novo não muda nada, cada casa e enfeite desenha sem erro e o mundo é gravado no servidor.
+`npm run test:cities` (`tests/cities.js`) confere as cidades: tudo que o jogador usa é alcançável a pé, moradores nos lugares e rotas livres, o que foi posto à mão antes não fica por cima da cidade nova, chafariz no meio da praça, rodar de novo não muda nada, cada casa e enfeite desenha sem erro e o mundo é gravado no servidor.
+
+`npm run test:biomes` (`tests/biomes.js`) confere a transição de biomas: os dois lados de cada passagem se encontram no meio, nada fica bloqueado, nada além de vegetação e pedra muda, o que o Dev editou depois não é tocado e a cópia do mundo antigo volta.
 
 ## Variáveis de ambiente
 | Nome | Para quê |
@@ -667,4 +669,5 @@ Botão **Jornada** (ou tecla `L`; a `N` é dos Mímicos): recompensa diária com
 - **`public/townart.js`**: chafariz de duas bacias, 6 barracas de feira (`o.v`: 1 frutas, 2 peixe, 3 pão e queijo, 4 tecidos, 5 flores, 6 poções), plaquinhas penduradas (`o.sign`: `caneca`, `pao`, `espada`, `livro`, `cama`...) e enfeites novos do Dev (banco, floreira, varal, bandeirolas, mural, espantalho, boneco de neve...).
 - **`public/townlife.js`**: moradores que passeiam (`npc.walk = "x,y;x,y"`, pontos dos pés), pombos nos chafarizes e borboletas. Só na tela; não passa pelo servidor.
 - **Partes vivas das casas** (`artworld.js` + `pixelbuild.js`): a casa fica em cache e só fumaça, luz das janelas, bandeiras, placas, sino, cata-vento e pás do moinho são redesenhados. Cor da casa: `o.v`.
+- **Versão 2 (`c9 = 2`)**: a versão 1 mantinha tudo o que tinha sido posto à mão no Dev, e isso ficou por cima das cidades novas. Agora a cidade nova substitui; ficam só passagens (portais), portas de casa de jogador e moradores que ela não tem. Cidade em `c9 = 1` é refeita uma vez a partir do mapa original, que o servidor lê das cópias `cidades-*.json` (`GET /api/admin/worldbackups/cities`); sem a cópia, fica como está. Depois disso `m.ed` protege o que o admin editar. `square()` arruma a praça depois que ela cresce: peça central no meio, barracas em fileiras fora das ruas e quem passeia dá a volta.
 - **`window._worldHold`**: enquanto pacotes e cidades mexem no mundo, a sincronização não troca os mapas por uma cópia antiga do servidor (antes uma parte da atualização podia se perder no login do admin).

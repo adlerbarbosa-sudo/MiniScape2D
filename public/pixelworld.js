@@ -58,7 +58,7 @@
     const TW = 52, TH = 64, FX = 26, FY = 62;   // sprite da árvore (px da arte); pés em (FX, FY); tamanho padrão do jogo 76x96
 
     // cada espécie devolve { trunk: Buf, crown: Buf } (a copa balança, o tronco não)
-    function buildTree(kind, id) {
+    function buildTree(kind, id, snow) {
         const T = new PX.Buf(TW, TH), C = new PX.Buf(TW, TH), r = (k) => hid((id || 1) * 7.13 + k), cx = FX, by = FY;
         const L = LEAF[kind] || LEAF.normal;
         if (kind === 'pine' || kind === 'yew') {
@@ -111,8 +111,18 @@
             if (kind === 'cherry') for (let i = 0; i < 14; i++) C.set(rnd(cx - 14 + r(i + 3) * 28), rnd(by - 52 + r(i + 30) * 24), '#ffffff');
             if (kind === 'maple') for (let i = 0; i < 8; i++) C.set(rnd(cx - 14 + r(i + 3) * 28), rnd(by - 50 + r(i + 30) * 24), '#ffd24a');
         }
+        if (snow) snowOn(C, T, L, snow);
         T.outline(); C.outline();
         return { t: T.canvas(), c: C.canvas() };
+    }
+    /* neve: borda de cima e folhas iluminadas ficam brancas; lv 1 = salpicada ... 3 = carregada */
+    function snowOn(C, T, L, lv) {
+        const W = '#f4f9ff', S = '#cfdfee', src = C.p.slice(), at = (x, y) => (y < 0 ? null : src[y * C.w + x]);
+        for (let y = 0; y < C.h; y++) for (let x = 0; x < C.w; x++) {
+            const c = at(x, y); if (!c) continue; let up = 0; while (up < 4 && at(x, y - up - 1)) up++;
+            const n = h2(x >> 1, y >> 1, 5), top = up < (lv === 1 ? 1 : lv === 2 ? 2 : 3) && h2(x >> 1, 3, 9) < 0.45 + lv * 0.2;
+            if (top || (c === L[3] && n < lv * 0.3)) C.set(x, y, up > 1 && n > 0.6 ? S : W); else if (c === L[2] && n < (lv - 1) * 0.22) C.set(x, y, S);
+        }
     }
     function kindOf(o) {
         let tk = 'normal'; try { tk = (o && typeof o.tk === 'string') ? o.tk : (root.Econ ? Econ.treeKind(o, typeof currentMap !== 'undefined' ? currentMap : '') : 'normal'); } catch (e) { }
@@ -125,9 +135,10 @@
         let k = 1; try { if (root.Env && Env.rainLevel) k += Env.rainLevel() * 1.6; } catch (e) { }
         return sin(t * 1.1 + x * 0.04) * k + sin(t * 2.7 + x * 0.11) * 0.35 * k;
     }
+    const snowOf = (o) => { try { return root.Biomes && typeof currentMap !== 'undefined' && gameMaps[currentMap] ? Biomes.snow(gameMaps[currentMap], o) : 0; } catch (e) { return 0; } };   // perto do gelo a copa vai ficando branca (biomes.js)
     function drawTree(ctx, o, t) {
         if (!PX.on()) return orig.drawTree.apply(this, arguments);
-        const ow = o.w || 76, oh = o.h || 96, kind = kindOf(o), vr = variant(o.id), sp = PX.cached('tree|' + kind + '|' + vr, () => buildTree(kind, vr));
+        const ow = o.w || 76, oh = o.h || 96, kind = kindOf(o), vr = variant(o.id), sn = snowOf(o), sp = PX.cached('tree|' + kind + '|' + vr + (sn ? '|n' + sn : ''), () => buildTree(kind, vr, sn));
         const sx = ow / 76, sy = oh / 96, s = U * 1.04 * sx, cx = o.x + ow / 2, by = o.y + oh;
         if (!o._ns && hiQ()) { ctx.fillStyle = 'rgba(0,0,0,0.26)'; ctx.beginPath(); ctx.ellipse(cx + 6 * sx, by - 1, 30 * sx, 7 * sx, 0, 0, TAU); ctx.fill(); }
         const sw = kind === 'dead' ? 0 : rnd(wind(t, cx) * 0.75) * U * sx;
