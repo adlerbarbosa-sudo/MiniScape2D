@@ -14,7 +14,7 @@
 
     /* ---------- câmera: a altura do mundo visível é (quase) a mesma em qualquer aparelho ----------
        Sem isto 1 pixel do mundo = 1 pixel CSS, e um celular deitado (300 a 400 px de altura) mostrava só um pedacinho do mapa. */
-    const VIEW = { perto: 430, media: 540, longe: 680 }; let view = 'media';
+    const VIEW = { perto: 430, media: 540, longe: 680 }; let view = 'longe';   // padrão: mostra o máximo do mapa
     try { const v = localStorage.getItem('ms_view'); if (VIEW[v]) view = v; } catch (e) { }
     Mobile.viewZoom = (h) => Math.max(0.45, Math.min(1, h / VIEW[view]));
     Mobile.view = () => view;

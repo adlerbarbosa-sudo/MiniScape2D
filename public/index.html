@@ -804,7 +804,7 @@
             const z = (window.Mobile && Mobile.viewZoom) ? Mobile.viewZoom(bh) : 1, cw = Math.round(bw / z), ch = Math.round(bh / z);
             const rs = (window.Quality && Quality.renderScale) ? Quality.renderScale(cw * ch) : 1;
             const w = Math.max(1, Math.round(cw * rs)), h = Math.max(1, Math.round(ch * rs));
-            canvas._lw = cw; canvas._lh = ch; canvas._z = z; canvas._fk = z < 1 ? Math.min(1.3, Math.pow(1 / z, 0.6)) : 1;   // _fk: nomes e números crescem um pouco para continuarem legíveis de longe (pixelfont.js)
+            canvas._lw = cw; canvas._lh = ch; canvas._z = z; canvas._fk = z < 1 ? Math.min(1.5, Math.pow(1 / z, 0.6)) : 1;   // _fk: nomes e números crescem um pouco para continuarem legíveis de longe (pixelfont.js)
             if (canvas.width !== w) canvas.width = w; if (canvas.height !== h) canvas.height = h;
         }
         let _rzT = 0; function resizeCanvasSoon() { clearTimeout(_rzT); _rzT = setTimeout(resizeCanvas, 140); }
