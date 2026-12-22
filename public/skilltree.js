@@ -554,7 +554,7 @@
         if (n.id === 'a_aljava_cap') { const w = wpn(), tw = w && w.tool === 'ranged' ? w : null; out.push('Ligado: seus disparos de arco (comuns e das habilidades) não gastam flechas.'); out.push('Custo: ' + (tw ? shotMp(tw) + ' de mana por disparo (seu arco atual)' : '2 a 6 de mana por disparo (conforme o arco: arcos melhores custam mais)') + '.'); out.push('Sem mana, volta a usar flechas; sem nenhuma das duas, avisa "Sem mana".'); }
         else if (n.id === 'm_fonte_cap') { out.push('Ligado: suas magias básicas não gastam runas.'); out.push('Custo: um pouco mais de mana por magia (6 a 12, conforme a magia).'); out.push('Sem mana, volta a usar runas; sem nenhuma das duas, avisa "Sem mana".'); }
         else { out.push('Ligado: cada golpe corpo a corpo cura ' + String(vigorHeal()).replace('.', ',') + '% da sua vida máxima.'); out.push('Custo: ' + vigorMp() + ' de mana por golpe. Sem mana, o vigor descansa e você luta normalmente.'); }
-        out.push('Alternável: tecla X, botão na barra de habilidades ou aqui no painel.'); out.push('Estado: ' + (rankOf(n.id) > 0 ? (on ? 'LIGADO' : 'desligado') : 'ainda não aprendido')); return out;
+        out.push(TT('Alternável: tecla X, botão na barra de habilidades ou aqui no painel.')); out.push('Estado: ' + (rankOf(n.id) > 0 ? (on ? 'LIGADO' : 'desligado') : 'ainda não aprendido')); return out;
     }
 
     /* ============================ GANCHOS (sem editar o código do jogo) ============================ */
@@ -974,7 +974,7 @@
         const el = $('sk-strip'); if (!el || !S.ui.open || !ensure()) return;
         const st = player.skillTree, sig = st.bar.map((id) => id || '-').join(',') + '|' + (S.ui.sel || '') + '|' + (isTouch() ? 1 : 0); if (!force && el._sig === sig) return; if (DR.on && DR.mode === 'tree') return; el._sig = sig;
         let h = '<span class="sk-sl">Sua barra</span>'; for (let i = 0; i < BAR_N; i++) h += slotHtml(i, true);
-        el.innerHTML = h + '<span class="sk-sh">Arraste para trocar ou tirar · clique direito remove</span>';
+        el.innerHTML = h + TT('<span class="sk-sh">Arraste para trocar ou tirar · clique direito remove</span>');
     }
     function place() {
         if (!bar) return; const q = $('qb'), c = $('gameCanvas'); const touch = !!(window.Mobile && Mobile.on && Mobile.on());
@@ -994,7 +994,7 @@
     function panelSk() {   // pequeno cartão na aba Perícias
         const tab = $('tab-sk'); if (!tab || !tab.classList.contains('active-tab')) return; let p = $('sk-panel'); if (!p) { p = document.createElement('div'); p.id = 'sk-panel'; tab.insertBefore(p, tab.firstChild); }
         const sig = SN.TREE_IDS.map((t) => points(t).free + '/' + points(t).total).join('|'); if (p._sig === sig && p.isConnected) return; p._sig = sig;
-        p.innerHTML = '<h4>Árvore de Habilidades</h4>' + SN.TREE_IDS.map((t) => { const pt = points(t); return '<div class="sk-pl" style="--c:' + TREES[t].color2 + '"><span>' + esc(TREES[t].name) + '</span><b class="' + (pt.free > 0 ? 'hot' : '') + '">' + pt.free + ' / ' + pt.total + ' pts</b></div>'; }).join('') + '<button type="button" class="sk-b" id="sk-open2">Abrir árvore (K)</button>';
+        p.innerHTML = '<h4>Árvore de Habilidades</h4>' + SN.TREE_IDS.map((t) => { const pt = points(t); return '<div class="sk-pl" style="--c:' + TREES[t].color2 + '"><span>' + esc(TREES[t].name) + '</span><b class="' + (pt.free > 0 ? 'hot' : '') + '">' + pt.free + ' / ' + pt.total + ' pts</b></div>'; }).join('') + '<button type="button" class="sk-b" id="sk-open2">' + TT('Abrir árvore (K)') + '</button>';
         const b = $('sk-open2'); if (b) b.onclick = () => openUI();
     }
 

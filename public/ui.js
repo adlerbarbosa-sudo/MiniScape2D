@@ -141,16 +141,16 @@
         Object.keys(NODE_DROPS).forEach((nt) => {
             if (NODE_DROPS[nt].includes(name)) {
                 const maps = mapsWith((o) => o.type === nt);
-                parts.push(`<div class="src"><b>Coletar:</b> ${esc(NODE_LABEL[nt])}${maps.length ? ' em ' + maps.map((m) => `<span class="chip">${esc(mapNameOf(m))}</span>`).join('') : ''}<br>${NODE_HOW[nt]}</div>`);
+                parts.push(`<div class="src"><b>Coletar:</b> ${esc(NODE_LABEL[nt])}${maps.length ? ' em ' + maps.map((m) => `<span class="chip">${esc(mapNameOf(m))}</span>`).join('') : ''}<br>${TT(NODE_HOW[nt])}</div>`);
             }
         });
         if (window.Content) {
             Object.keys(Content.CROPS).forEach((k) => { const c = Content.CROPS[k]; if (c.out === name) parts.push(`<div class="src"><b>Plantar:</b> ${esc(itemDB[c.seed] ? itemDB[c.seed].name : c.seed)} num <span class="chip grn">canteiro</span> (Agricultura ${c.lvl}). Cresce em ${Math.round(c.secs / 60 * 10) / 10} min. Sementes: Fazendeiro.</div>`); });
             Content.BREW.forEach((r) => { if (r.out === name) parts.push(`<div class="src"><b>Preparar:</b> no <span class="chip yel">caldeirão</span> (Alquimia ${r.lvl}): ${r.needs.map((n) => n[1] + '× ' + esc(n[0])).join(' + ')}</div>`); });
         }
-        if (SMELT[name]) parts.push(`<div class="src"><b>Fundir:</b> ${SMELT[name]}</div>`);
+        if (SMELT[name]) parts.push(`<div class="src"><b>Fundir:</b> ${TT(SMELT[name])}</div>`);
         const cookedFrom = Object.keys(itemDB).filter((k) => itemDB[k].cooksInto === name);
-        if (cookedFrom.length) parts.push(`<div class="src"><b>Cozinhar:</b> jogue ${cookedFrom.map((k) => `${Icons.html(k, 18)} ${esc(itemDB[k].name)}`).join(', ')} numa <b>fogueira</b> (use a <b>Tinderbox</b> com Logs para acender uma) e aperte Espaço perto do fogo.</div>`);
+        if (cookedFrom.length) parts.push(`<div class="src"><b>Cozinhar:</b> jogue ${cookedFrom.map((k) => `${Icons.html(k, 18)} ${esc(itemDB[k].name)}`).join(', ')} numa <b>fogueira</b> (use a <b>Tinderbox</b> com Logs para acender uma) e aperte ${TT('<b>Espaço</b>')} perto do fogo.</div>`);
         const drops = lootOf(name);
         if (drops.length) parts.push(`<div class="src"><b>Cai de monstros:</b><br>${drops.map((x) => { const w = whereMob(x.key); const bc = behChip(x.d); return `<span class="chip ${bc[0]}">${esc(x.d.name)} · ${bc[1]}</span><span class="chip">${chanceWord(x.chance)}</span>${w.length ? ' <span style="opacity:.8">em ' + w.map(esc).join(', ') + '</span>' : ''}`; }).join('<br>')}</div>`);
         const shops = shopsSelling(name);
@@ -283,7 +283,7 @@
     function renderGuide() {
         const b = $('guide-body'); if (!b) return;
         b.innerHTML = `<div class="book-page"><h3>Guia do Aventureiro</h3><p>Tudo o que você precisa para começar no reino. Cumpra o diário de missões no canto da tela para aprender na prática.</p>` +
-            GUIDE.map((g) => `<h4>${IC(g[0])} ${g[1]}</h4>${g[2]}`).join('') + `<button class="btn-craft" onclick="resetQuestTracker()">Reiniciar diário de missões</button></div>`;
+            GUIDE.map((g) => `<h4>${IC(g[0])} ${TT(g[1])}</h4>${TT(g[2])}`).join('') + `<button class="btn-craft" onclick="resetQuestTracker()">Reiniciar diário de missões</button></div>`;
     }
 
     /* ================= DIÁRIO DE MISSÕES (tutorial) ================= */
@@ -314,7 +314,7 @@
             ? `<h4>${IC('flag')} Missões de NPC (${nq.length}) <span class="q-x">${qMin ? 'expandir' : 'minimizar'}</span></h4><div class="q-title">${esc(nq[0].title)}</div><div class="q-hint">${nq[0].ready ? 'Pronta! Volte ao ' + esc(nq[0].giverName) + ' para entregar.' : esc(nq[0].text) + ' <b>(' + nq[0].cur + '/' + nq[0].need + ')</b>'}${(window.QuestNav && QuestNav.hint()) ? '<div class="q-hint" style="color:#ffd54a">' + esc(QuestNav.hint()) + '</div>' : ''}</div><div class="q-bar"><i style="width:${Math.round(nq[0].cur / nq[0].need * 100)}%"></i></div>`
             : qAllDone
             ? `<h4>${IC('flag')} Diário do Aventureiro <span class="q-x">ocultar</span></h4><div class="q-title">Você aprendeu o básico!</div><div class="q-hint">Fale com os NPCs da vila: quem tem um <b style="color:#b07a1a">!</b> sobre a cabeça oferece uma missão. Consulte o Guia (tecla H) quando precisar.</div><div class="q-bar"><i style="width:100%"></i></div>`
-            : `<h4>${IC('flag')} Missão ${qStep + 1}/${STEPS.length} <span class="q-x">${qMin ? 'expandir' : 'minimizar'}</span></h4><div class="q-title">${esc(STEPS[qStep].t)}</div><div class="q-hint">${STEPS[qStep].h}</div><div class="q-bar"><i style="width:${pct}%"></i></div>`;
+            : `<h4>${IC('flag')} Missão ${qStep + 1}/${STEPS.length} <span class="q-x">${qMin ? 'expandir' : 'minimizar'}</span></h4><div class="q-title">${esc(STEPS[qStep].t)}</div><div class="q-hint">${TT(STEPS[qStep].h)}</div><div class="q-bar"><i style="width:${pct}%"></i></div>`;
     }
     window.refreshQuestTracker = function () { renderQuest(); };
     window.resetQuestTracker = function () { qStep = 0; qMin = false; $('quest-tracker').style.display = ''; renderQuest(); };
