@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node server.js",
     "test": "node tests/smoke.js",
-    "test:cities": "node tests/cities.js"
+    "test:cities": "node tests/cities.js",
+    "test:castle": "node tests/castle.js"
   },
   "keywords": [],
   "author": "",

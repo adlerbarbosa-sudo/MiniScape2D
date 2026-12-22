@@ -23,7 +23,7 @@
     /* ---------- mapas fechados (cavernas, masmorras) ---------- */
     const KIND_BY_ID = { torre_mago: 'dark', covil_goblins: 'dark', cripta_real: 'dark', ninho_dragao: 'dark', catacumbas: 'dark', fenda: 'dark', covil: 'dark', mina_abandonada: 'dim', ruinas: 'dim', mina: 'dim', casa: 'home', gruta_contrabandistas: 'dark', templo_serpente: 'dark', ninho_escorpioes: 'dark', caverna_gelida: 'dim', solar_carmesim: 'dark', saloes_durmak: 'dim' };
     function mapKind(m) {
-        if (m && (m.env === 'dark' || m.env === 'dim' || m.env === 'home' || m.env === 'open')) return m.env;
+        if (m && (m.env === 'dark' || m.env === 'dim' || m.env === 'home' || m.env === 'castle' || m.env === 'open')) return m.env;
         const id = (m && m.id) || '';
         if (KIND_BY_ID[id]) return KIND_BY_ID[id];
         if (/^casa_/.test(id)) return 'home';
@@ -134,7 +134,7 @@
         const px0 = player.renderX != null ? player.renderX : player.x, py0 = player.renderY != null ? player.renderY : player.y;
         if (forced) { CHS.forEach((c) => TG[c] = forced[c] || 0); } else targets(mapObj, kind, { x: px0, y: py0 }, wnow());
         let dT = 1 - daylight();                                           // escuridão externa
-        if (kind === 'dark') dT = Math.max(dT, 0.62); else if (kind === 'dim') dT = Math.max(dT, 0.38); else if (kind === 'home') dT = 0.14;
+        if (kind === 'dark') dT = Math.max(dT, 0.62); else if (kind === 'dim') dT = Math.max(dT, 0.38); else if (kind === 'home') dT = 0.14; else if (kind === 'castle') dT = 0.32;   // salão à luz de velas, dia e noite
         else dT = clamp(dT + S.gloom * 0.22 + S.ash * 0.08 + S.storm * 0.08, 0, 1);
         const kT = kind === 'dark' ? 1 : 0, oT = kind === 'open' ? 1 : 0;
         const snap = !initDone; initDone = true;
@@ -173,9 +173,11 @@
                     else if (o.kind === 'campfire') glowAt(ctx, sx + ow / 2, sy + oh * 0.5, 150, FIRE, 0.85 * lightK * flick(o.y));
                     else if (o.kind === 'torch') glowAt(ctx, sx + ow / 2, sy + oh * 0.22, 130, FIRE, 0.85 * lightK * flick(o.x));
                     else if (o.kind === 'crystal') glowAt(ctx, sx + ow / 2, sy + oh * 0.4, 110, COOL, (0.6 + 0.2 * Math.sin(T * 2 + o.x)) * lightK);
+                    else if (window.CATALOG && CATALOG.DECOR[o.kind] && CATALOG.DECOR[o.kind].light) { const L = CATALOG.DECOR[o.kind].light; glowAt(ctx, sx + ow / 2, sy + oh * L[0], L[1], WARM, 0.8 * lightK * flick(o.x)); }   // peças do castelo
                     else if (o.kind === 'banner' || o.kind === 'sign') { /* sem luz */ }
                 } else if (o.type === 'fire') glowAt(ctx, sx + ow / 2, sy + oh / 2, 140, FIRE, 0.9 * lightK * flick(o.x));
                 else if (o.type === 'furnace') glowAt(ctx, sx + ow / 2, sy + oh * 0.7, 130, FIRE, 0.8 * lightK * flick(o.y));
+                else if (o.type === 'portal' && (o.look === 'gate' || o.look === 'exit')) glowAt(ctx, sx + ow / 2, sy + oh * 0.7, 90, WARM, 0.3 * lightK);   // porta de castelo: só a luz do salão
                 else if (o.type === 'portal') glowAt(ctx, sx + ow / 2, sy + oh / 2, 120, COOL, (o.look === 'up' || o.look === 'down' ? 0.4 : 0.8) * lightK);   // escada no chão: luz mais fraca, senão quem pisa nela some no clarão (a escada já tem o próprio brilho)
                 else if (o.type === 'ground_item') { const rr = window.Rarity ? Rarity.of(o.item) : 0; glowAt(ctx, sx + ow / 2, sy + oh / 2 + 4, 20 + rr * 4, ITEMGLOW[rr], (0.22 + rr * 0.07) * lightK); }   // luz da raridade no escuro
                 else if (o.type === 'house' && ow > 60) {   // janelas acesas

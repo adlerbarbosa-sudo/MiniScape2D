@@ -65,7 +65,7 @@
     const NPCMAP = { cap: 'cap', hood: 'hood', helmet: 'open', fisher: 'fisher', mitre: 'mitre', wizard: 'wizard', straw: 'straw', chef: 'chef', crown: 'crown' };
     function npcLook(sp, def, look) {
         return {
-            sex: 'm', race: 'human', hairStyle: look.hs | 0, hair: look.hair || '#5a3a1e', skin: (def && def.c2) || '#f1c27d', shirt: (def && def.c1) || '#3b7dd8', pants: Art.shade((def && def.c1) || '#3b7dd8', -0.5),
+            sex: look.sex || 'm', race: 'human', hairStyle: look.hs | 0, hair: look.hair || '#5a3a1e', skin: (def && def.c2) || '#f1c27d', shirt: (def && def.c1) || '#3b7dd8', pants: Art.shade((def && def.c1) || '#3b7dd8', -0.5),
             beard: look.beard || null, helm: look.hat ? NPCMAP[look.hat] || null : null, helmCol: look.hatColor || null, robe: !!look.robe, armor: look.armor ? '#b9c2cc' : null,
             apron: look.apron || null, cape: look.cape || null, pack: !!look.pack, prop: look.prop || null
         };

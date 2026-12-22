@@ -210,6 +210,8 @@
     <script src="story.js"></script>
     <script src="artworld.js"></script>
     <script src="townart.js"></script>
+    <script src="castleart.js"></script>
+    <script src="castles.js"></script>
     <script src="townlife.js"></script>
     <script src="terrain.js"></script>
     <script src="petart.js"></script>
@@ -2006,13 +2008,13 @@
         const FEET_DY = 8;
         const FLAT_DECOR = new Set(['flowers', 'bones', 'lily', 'mushrooms', 'lava', 'veggies']);
         const FLAT_TYPES = new Set(['farm_plot', 'rift_next', 'fishing_spot']);
-        const FLAT_LOOKS = new Set(['down', 'up']);   // portal com degraus no chão (edges.js): entrada e saída de masmorra
+        const FLAT_LOOKS = new Set(['down', 'up', 'exit']);   // portal com degraus no chão (edges.js): entrada e saída de masmorra
         function isFlat(o) { return FLAT_TYPES.has(o.type) || (o.type === 'decor' && FLAT_DECOR.has(o.kind)) || (o.type === 'portal' && FLAT_LOOKS.has(o.look)); }
         function depthY(o) {
             const h = o.h || 30, base = o.y + h;
             if (isFlat(o)) return base - 1e6;
-            if (o.type === 'portal' && o.look === 'door') return base - 7.5;   // porta pintada na parede da torre: logo depois da torre, atrás de quem passa na frente
-            if (o.type === 'decor' && o.kind === 'torch') { const wy = torchWallY(o); if (wy !== null) return wy + 0.5; }   // tocha presa num muro: vem logo depois do muro, não pela ponta do cabo
+            if (o.type === 'portal' && (o.look === 'door' || o.look === 'gate')) return base - 7.5;   // porta pintada na parede da torre: logo depois da torre, atrás de quem passa na frente
+            if (o.type === 'decor' && (o.kind === 'torch' || (CATALOG.DECOR[o.kind] || {}).wall)) { const wy = torchWallY(o); if (wy !== null) return wy + 0.5; }   // tocha presa num muro: vem logo depois do muro, não pela ponta do cabo
             return base;
         }
         // tocha cujo suporte encosta num muro horizontal (edges.js prende as tochas das masmorras na face do muro): devolve a base do muro.
@@ -2020,8 +2022,8 @@
         const _torchWall = new WeakMap();
         function torchWallY(o) {
             const c = _torchWall.get(o); if (c && c.x === o.x && c.y === o.y && c.m === currentMap) return c.v;
-            const m = gameMaps[currentMap], sx = o.x + (o.w || 22) / 2, sy = o.y + (o.h || 50) * 0.2; let v = null;
-            for (const w of (m && m.entities) || []) { if (w && w.type === 'decor' && w.kind === 'wall_h' && w.active !== false && sx >= w.x && sx <= w.x + (w.w || 96) && sy >= w.y && sy <= w.y + (w.h || 34)) { const b = w.y + (w.h || 34); if (v === null || b > v) v = b; } }
+            const m = gameMaps[currentMap], sx = o.x + (o.w || 22) / 2, sy = o.y + (o.h || 50) * (o.kind === 'torch' ? 0.2 : 0.5); let v = null;
+            for (const w of (m && m.entities) || []) { if (w && w.type === 'decor' && (w.kind === 'wall_h' || w.kind === 'castle_wall') && w.active !== false && sx >= w.x && sx <= w.x + (w.w || 96) && sy >= w.y && sy <= w.y + (w.h || 34)) { const b = w.y + (w.h || 34); if (v === null || b > v) v = b; } }
             _torchWall.set(o, { x: o.x, y: o.y, m: currentMap, v }); return v;
         }
 

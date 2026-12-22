@@ -39,7 +39,10 @@
     const active = (id) => { const s = st()[id]; return !!(s && s.s === 'active'); };
     const byId = (id) => QUESTS.find((q) => q.id === id);
     const isKnown = (q) => !q.obj.item || itemDB[q.obj.item];
-    const available = (q) => !st()[q.id] && (!q.req || done(q.req)) && isKnown(q);
+    const level = () => (window.Balance && typeof player !== 'undefined' && player.stats ? Balance.combatLevel(player.stats.skills) : 1);
+    const open = (q) => !st()[q.id] && (!q.req || done(q.req)) && isKnown(q);
+    const available = (q) => open(q) && !(q.lvl > level());
+    const later = (q) => open(q) && q.lvl > level();   // já liberada pela história, mas o nível de combate ainda não basta
     function progress(q) {
         if (q.obj.type === 'talk') return 0;
         if (q.obj.type === 'have') return Math.min(q.obj.qty, getInvCount(q.obj.item));
@@ -93,8 +96,8 @@
         const host = $('npc-quests'); if (!host) return;
         if (!npcKey) { host.innerHTML = ''; return; }
         const mine = QUESTS.filter((q) => (q.giver === npcKey || (q.obj.type === 'talk' && q.obj.npc === npcKey && active(q.id))) && isKnown(q)); if (!mine.length) { host.innerHTML = ''; return; }
-        const rd = mine.filter((q) => readyAt(q, npcKey)), ac = mine.filter((q) => q.giver === npcKey && active(q.id) && !readyAt(q, npcKey)), nw = mine.filter((q) => q.giver === npcKey && available(q)), dn = mine.filter((q) => q.giver === npcKey && done(q.id));
-        host.innerHTML = `<h4 class="qh">Missões</h4>` + rd.map((q) => card(q, 'ready')).join('') + ac.map((q) => card(q, 'active')).join('') + nw.slice(0, 2).map((q) => card(q, 'new')).join('') + dn.map((q) => card(q, 'done')).join('');
+        const rd = mine.filter((q) => readyAt(q, npcKey)), ac = mine.filter((q) => q.giver === npcKey && active(q.id) && !readyAt(q, npcKey)), nw = mine.filter((q) => q.giver === npcKey && available(q)), dn = mine.filter((q) => q.giver === npcKey && done(q.id)), lt = rd.length || ac.length || nw.length ? null : mine.find((q) => q.giver === npcKey && later(q));
+        host.innerHTML = `<h4 class="qh">Missões</h4>` + rd.map((q) => card(q, 'ready')).join('') + ac.map((q) => card(q, 'active')).join('') + nw.slice(0, 2).map((q) => card(q, 'new')).join('') + (lt ? `<div class="qcard"><div class="qi">Ainda não preciso de você. Volte quando chegar ao nível de combate ${lt.lvl}.</div></div>` : '') + dn.map((q) => card(q, 'done')).join('');
     }
     function ensureHost() {
         if ($('npc-quests')) return; const d = $('npc-dialog'); if (!d) return;
@@ -124,5 +127,5 @@
         const ou = window.updateUI; if (typeof ou === 'function') window.updateUI = function () { const r = ou.apply(this, arguments); try { render(); } catch (e) {} return r; };
     }
     window.addEventListener('load', wire);
-    window.Quests = { QUESTS, add, accept, turnIn, onKill, markerFor, drawMarker, summary, render, done, active, ready, readyAt, progress };
+    window.Quests = { QUESTS, add, accept, turnIn, onKill, available, markerFor, drawMarker, summary, render, done, active, ready, readyAt, progress };
 })();
