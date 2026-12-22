@@ -165,7 +165,7 @@
         info: (r) => ['Alcance: 300 px. Explode no alvo (50% do dano em volta)', 'Depois salta para mais ' + at(P('d_orbe').n, r) + ' inimigo(s) com 60% do dano', 'Deixa queimando'],
         run(r) {
             const t = pickTarget(300, true); if (!t) return NO(); face(ex(t), ey(t)); const hits = []; D.sound('sopro');
-            const go = (x, y, tgt, dm, left) => { const p = shoot({ x, y, col: D.col(), r: 7, sp: 7.5, tgt, dmg: dm, sk: 'magic', maxDist: 700, life: 100 }); SF.play('d_orbe', { x, y: y + 14, tx: ex(tgt), ty: ey(tgt), c: D.col(), p, net: true }); p.onEnd = () => { p.done = 1; };
+            const go = (x, y, tgt, dm, left) => { const p = shoot({ kind: 'fx', x, y, col: D.col(), r: 7, sp: 7.5, tgt, dmg: dm, sk: 'magic', maxDist: 700, life: 100 }); SF.play('d_orbe', { x, y: y + 14, tx: ex(tgt), ty: ey(tgt), c: D.col(), p, net: true }); p.onEnd = () => { p.done = 1; };
                 p.onHit = (q, o) => { hits.push(o); hit(o, dm, 'magic', '', 0); D.burn(o, dm * 0.3, 'magic'); SF.play('d_estouro', { x: ex(o), y: ey(o), r: 46, c: D.col() }); for (const e of aoe(ex(o), ey(o), 58, 5, false).slice()) if (e !== o) hit(e, dm * 0.5, 'magic', 'none', 3); if (left > 0) { const nx = aoe(ex(o), ey(o), 170, 8, true).find((e) => hits.indexOf(e) < 0); if (nx) { const X = ex(o), Y = ey(o); SF.F.after(110, () => { if (alive(nx)) go(X, Y, nx, dm * 0.6, left - 1); }); } } }; };
             go(px(), py() - 14, t, fdmg('magic', at(P('d_orbe').mult, r)), at(P('d_orbe').n, r)); callout('Orbe Dracônico!', '#ffb45a'); return true;
         } });
@@ -173,7 +173,7 @@
         info: (r) => ['Voa ' + Math.round(at(P('d_serpente').len, r)) + ' px e atravessa até 8 inimigos', 'Cada inimigo atingido devolve 2% da sua mana'],
         run(r) {
             const t = pickTarget(at(P('d_serpente').len, r) - 30, true), v = t ? A.dirToward(t) : A.facingVec(), L = at(P('d_serpente').len, r), m = at(P('d_serpente').mult, r); if (t) face(ex(t), ey(t)); let k = 0; play('d_serpente', { tx: px() + v[0] * L, ty: py() + v[1] * L, r: L });
-            const p = shoot({ vx: v[0] * 6, vy: v[1] * 6, r: 17, col: D.col(), pierce: 8, maxDist: L, life: 90, sk: 'magic', walls: false, hits: [] }); p.onHit = (q, o) => { const d = fdmg('magic', m * Math.pow(0.93, k++)); hit(o, d, 'magic', '', 0); D.burn(o, d * 0.3, 'magic'); play('d_faisca', { x: ex(o), y: ey(o) }); A.mana(player.stats.maxMp * 0.02); }; callout('Dragão Espectral!', '#ffb45a'); return true;
+            const p = shoot({ kind: 'fx', vx: v[0] * 6, vy: v[1] * 6, r: 17, col: D.col(), pierce: 8, maxDist: L, life: 90, sk: 'magic', walls: false, hits: [] }); p.onHit = (q, o) => { const d = fdmg('magic', m * Math.pow(0.93, k++)); hit(o, d, 'magic', '', 0); D.burn(o, d * 0.3, 'magic'); play('d_faisca', { x: ex(o), y: ey(o) }); A.mana(player.stats.maxMp * 0.02); }; callout('Dragão Espectral!', '#ffb45a'); return true;
         } });
     def('d_olho', { sk: 'magic', need: 'staff', col: '#ffd24a', mp: [10, 10, 10], cd: [40, 36, 32], dur: [8, 10, 12], pct: [12, 16, 20],
         info: (r) => ['Por ' + Math.round(at(P('d_olho').dur, r)) + ' s: habilidades custam metade da mana e você recupera 5% da mana por segundo', '+' + at(P('d_olho').pct, r) + '% de chance de crítico'],

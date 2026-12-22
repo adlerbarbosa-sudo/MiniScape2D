@@ -131,7 +131,7 @@
 
     /* ============================ JANELA DO ALTAR ============================ */
     let ov = null, pick = SCALES[0][0], view = 0, hold = 0, holdT = 0, raf = 0, sending = false, vault = null;
-    const CSS = `#dc-ov{position:fixed;inset:0;z-index:100050;display:none;align-items:center;justify-content:center;background:rgba(10,4,6,.78);padding:12px;box-sizing:border-box}#dc-ov.on{display:flex}
+    const CSS = `#dc-ov{position:fixed;inset:0;z-index:100050;display:none;align-items:center;justify-content:center;background:rgba(10,4,6,.78);padding:12px;box-sizing:border-box;font-variant-ligatures:none}#dc-ov.on{display:flex}
 #dc-win{width:min(900px,100%);max-height:100%;overflow:auto;background:linear-gradient(#2b1a14,#1a0f0d);border:3px solid #8a4a26;box-shadow:0 0 0 2px #120806,0 18px 60px rgba(0,0,0,.7);color:#f0dcc0;font-size:14px;line-height:1.45}
 #dc-win h3{margin:0;font-size:20px;color:#ffc07a}#dc-win .hd{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:2px solid #5a2e1a;background:#351d14}#dc-win .hd div{flex:1}#dc-win .hd small{color:#c8a585;font-size:13px}#dc-win .x{background:none;border:2px solid #6a3a22;color:#f0dcc0;width:34px;height:34px;font-size:20px;cursor:pointer}
 #dc-win .bd{display:grid;grid-template-columns:250px 1fr;gap:16px;padding:16px}#dc-win .pv{background:radial-gradient(#5a2c1c,#1d0f0c 75%);border:2px solid #6a3a22;height:230px;position:relative}#dc-win canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
@@ -157,7 +157,7 @@
     }
     function lostHtml() {
         const s = player.stats.skills, names = { combat: 'Combate', ranged: 'Arquearia', magic: 'Magia', defence: 'Defesa', hp: 'Vitalidade' }, tot = Object.keys(s).reduce((a, k) => a + (s[k].level || 1), 0), sp = SkillNodes.TREE_IDS.reduce((a, t) => a + SkillNodes.spentOf((player.skillTree && player.skillTree.pts && player.skillTree.pts[t]) || {}), 0);
-        return '<li><b>Todas as perícias voltam ao nível 1</b>, de combate e de ofício. Sua soma hoje é ' + tot + '.</li><li>' + Object.keys(names).filter((k) => s[k]).map((k) => names[k] + ' ' + s[k].level).join(', ') + ': tudo vira 1.</li><li>As árvores de <b>Guerreiro, Arqueiro e Mago</b>, para sempre' + (sp ? ' (' + sp + ' pontos gastos)' : '') + '.</li>';
+        return '<li><b>Todas as perícias voltam ao nível 1</b>, de combate e de ofício. Sua soma hoje é ' + tot + '.</li><li>' + Object.keys(names).filter((k) => s[k]).map((k) => names[k] + ' ' + s[k].level).join(', ') + ': tudo vira 1.</li><li>As árvores de <b>Guerreiro, Arqueiro e Mago</b>, para sempre' + (sp ? ' (' + sp + (sp === 1 ? ' ponto gasto)' : ' pontos gastos)') : '') + '.</li>';
     }
     function render(err) {
         const T = SkillNodes.TREES.dragon, adm = typeof userRole !== 'undefined' && userRole === 'admin', done = on(), keep = $('dc-ok') && $('dc-ok').checked, icon = (k) => '<img src="' + Icons.skillUrl(k) + '" alt="">';

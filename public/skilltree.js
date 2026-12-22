@@ -202,7 +202,7 @@
             c.save();
             // projéteis
             for (let i = 0; i < S.pj.length; i++) {
-                const p = S.pj[i], a = Math.atan2(p.vy, p.vx); if (p.kind === 'arrow') { SpellCast.arrow(c, p.x, p.y, a, p.col, 1); continue; }
+                const p = S.pj[i], a = Math.atan2(p.vy, p.vx); if (p.kind === 'fx') continue; if (p.kind === 'arrow') { SpellCast.arrow(c, p.x, p.y, a, p.col, 1); continue; }
                 const el = p.el || (p.el = SpellArt.elOf(p.col)); SpellArt.glow(c, el, p.x, p.y, p.r * 4.4, 0.55); SpellArt.proj(c, el, p.x, p.y, a, performance.now() / 1000, p.r / 5);
             }
             // marcas e status nos monstros
