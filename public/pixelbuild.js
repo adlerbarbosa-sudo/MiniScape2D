@@ -98,7 +98,9 @@
         // anima? (fogueira, chafariz, bandeira, lírios na água…): continua no desenho ao vivo, mas pixelizado a cada poucos quadros
         const live = LIVE[o.kind];
         const tk = live ? Math.floor(t * 6) % 6 : 0;
-        const cv = cached('d|' + o.kind + '|' + rnd(ow) + 'x' + rnd(oh) + '|' + ((o.id || 1) % 3) + '|' + tk, () => pixelize(W, H, (g) => { g.translate(ML - o.x, MT - o.y); callOrig('drawDecor', null, [g, Object.assign({}, o, { _px: 1 }), live ? tk / 6 : 0]); }));
+        const n = Number(o.id), vr = (isFinite(n) ? Math.abs(Math.floor(n)) : 0) % (o.kind === 'flowers' ? 12 : 3) + 1;   // o desenho sai do mesmo número da chave: a cor da flor não depende mais de qual foi desenhada primeiro
+        const fo = Object.assign({}, o, { _px: 1, id: vr });
+        const cv = cached('d|' + o.kind + '|' + rnd(ow) + 'x' + rnd(oh) + '|' + vr + '|' + (o.tone || '') + '|' + tk, () => pixelize(W, H, (g) => { g.translate(ML - o.x, MT - o.y); callOrig('drawDecor', null, [g, fo, live ? tk / 6 : 0]); }));
         if (!cv) return callOrig('drawDecor', this, arguments);
         blit(ctx, cv, o.x - ML, o.y - MT);
     }

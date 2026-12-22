@@ -474,9 +474,11 @@
     const hiQ = () => !root.Quality || root.Quality.level > 0;
     function paintSig(cur) { let sum = 0, n = 0; for (const o of cur) if (o && o.type === 'paint') { sum += o.x * 3 + o.y * 7 + (o.w || 0) * 5 + (o.h || 0) * 11 + (o.color ? o.color.charCodeAt(1) + o.color.charCodeAt(3) * 3 : 0); n++; } return n + ':' + sum; }
     /* O chão NÃO é mais um canvas do tamanho do mapa (2000x1400 = 11 MB por camada; em celular isso estoura a memória de canvas e faz o navegador
-       descartar/repintar a textura = tela piscando). Agora o mapa é cortado em blocos de TS px (+1 px de sobreposição para não abrir frestas),
+       descartar/repintar a textura = tela piscando). Agora o mapa é cortado em blocos de TS px (+TPAD px de sobreposição),
        montados sob demanda só para o que aparece na tela e guardados num cache LRU (TILE_MAX blocos no total, liberados com width=0). */
-    const TS = 512, TILE_MAX = 48, _tiles = new Map();
+    /* TPAD: a placa de vídeo suaviza a borda da imagem desenhada em posição quebrada (câmera andando); sem o vizinho opaco por baixo, o fundo escuro vazava
+       como uma linha fina. Precisa ser par (a grade de pixel é de 2 px: com 1 px a última coluna saía meio transparente) e cobrir 1 pixel de tela na menor escala (0,5). */
+    const TS = 512, TPAD = 4, TILE_MAX = 48, _tiles = new Map();
     function tileGet(ek, kind, tx, ty, make) {
         const k = ek + '#' + kind + tx + ',' + ty; let c = _tiles.get(k); if (c) { _tiles.delete(k); _tiles.set(k, c); return c; }
         c = make(); _tiles.set(k, c);
@@ -485,7 +487,7 @@
     }
     function tilesDrop(prefix) { for (const k of Array.from(_tiles.keys())) if (k.startsWith(prefix)) { const c = _tiles.get(k); _tiles.delete(k); if (c) c.width = c.height = 0; } }
     function buildBaseTile(m, W, H, tx, ty) {
-        const ox = tx * TS, oy = ty * TS, tw = Math.min(TS + 1, W - ox), th = Math.min(TS + 1, H - oy);
+        const ox = tx * TS, oy = ty * TS, tw = Math.min(TS + TPAD, W - ox), th = Math.min(TS + TPAD, H - oy);
         const c = document.createElement('canvas'); c.width = tw; c.height = th; const g = c.getContext('2d'); g.translate(-ox, -oy); const base = m.color || '#4a6b2d';
         g.fillStyle = base; g.fillRect(ox, oy, tw, th); g.fillStyle = patternOf(g, 'grass', base); g.fillRect(ox, oy, tw, th);
         // manchas suaves de luz/sombra (mesma sequência determinística de antes; só desenha as que tocam este bloco)
@@ -501,10 +503,13 @@
     function buildCompTile(e, m, cur, W, H, tx, ty, baseTile) {   // chão + pintura de um bloco
         const ox = tx * TS, oy = ty * TS, c = document.createElement('canvas'); c.width = baseTile.width; c.height = baseTile.height; const g = c.getContext('2d');
         g.drawImage(baseTile, 0, 0); g.translate(-ox, -oy);
+        paintInto(g, cur, W, H, ox, oy, c); return pxPost(c);
+    }
+    function paintInto(g, cur, W, H, ox, oy, c) {   // toda a pintura que toca o pedaço c, já com g deslocado para (ox, oy)
         for (const o of cur) { if (!o || o.type !== 'paint' || PAINT_KIND[o.color] || A.terrainTile) continue; const ow = o.w || 40, oh = o.h || 40; if (o.x > ox + c.width + 30 || o.x + ow < ox - 30 || o.y > oy + c.height + 30 || o.y + oh < oy - 30) continue; try { drawPaint(g, o, 0, true); } catch (er) { } }   // pinturas sem espécie (ex.: o piso da casa)
         if (A.terrainTile) { try { A.terrainTile(g, cur, ox, oy, c.width, c.height, (cx, kind) => kind.charAt(1) === ':' ? patternOf(cx, 'ground', kind.slice(2)) : patternOf(cx, kind, PAINT_BASE[kind]), W, H); } catch (er) { console.error('[terreno]', er); } }
         else for (const o of cur) { if (!o || o.type !== 'paint' || !PAINT_KIND[o.color]) continue; try { drawPaint(g, o, 0, true); } catch (er) { } }
-        edgeShade(g, W, H); return pxPost(c);
+        edgeShade(g, W, H);
     }
     function prepPaint(e, m, cur, sig, ek) {   // pintura mudou (ou primeira vez): refaz adjacências/lista de água e descarta os blocos "com pintura"
         paintAdjacency(cur); e.water = []; for (const o of cur) if (o && o.type === 'paint' && PAINT_KIND[o.color] === 'water') e.water.push(o);
@@ -520,7 +525,7 @@
         if (e.psig === sig) baked = true;
         else if (e.psig === null) { prepPaint(e, m, cur, sig, ek); baked = true; }   // primeira vez neste mapa
         else { const now = performance.now(); if (e.sigSeen !== sig) { e.sigSeen = sig; e.dirty = now; } else if (now - e.dirty > 350) { prepPaint(e, m, cur, sig, ek); baked = true; } }   // admin editando: pintura ao vivo até assentar
-        _groundBaked = baked; _waterList = baked ? e.water : null;
+        _groundBaked = baked; _waterList = baked ? e.water : null; _waterMap = m;
         const x0 = vw ? Math.max(0, Math.floor(vw.x)) : 0, y0 = vw ? Math.max(0, Math.floor(vw.y)) : 0, x1 = vw ? Math.min(W, Math.ceil(vw.x + vw.w) + 2) : W, y1 = vw ? Math.min(H, Math.ceil(vw.y + vw.h) + 2) : H;
         if (x1 > x0 && y1 > y0) for (let ty = Math.floor(y0 / TS); ty <= Math.floor((y1 - 1) / TS); ty++) for (let tx = Math.floor(x0 / TS); tx <= Math.floor((x1 - 1) / TS); tx++) {
             const bt = tileGet(ek, 'b', tx, ty, () => buildBaseTile(m, W, H, tx, ty));
@@ -529,7 +534,26 @@
         }
         return baked;
     }
-    let _groundBaked = false, _waterList = null;
+    /* ---- editor de mapa: monta só um pedaço do chão ----
+       groundRegion = o chão pronto (igual ao do jogo) em volta de r, com a lista de pinturas dada; serve de prévia e de remendo.
+       patchGround = depois de uma pincelada, remenda os blocos já prontos (antes o mapa inteiro caía no desenho antigo, de cantos retos, enquanto se pintava). */
+    const REG = 56;   // alcance do borrão + enfeites da borda (terrain.js)
+    const groundKey = (m) => (m.id || '') + '|' + m.color + '|' + (m.width || 800) + '|' + (m.height || 600) + (pxG() ? '|px' : '');
+    function groundRegion(m, cur, r) {
+        const W = m.width || 800, H = m.height || 600, ek = groundKey(m), x0 = max(0, Math.floor((r.x - REG) / 2) * 2), y0 = max(0, Math.floor((r.y - REG) / 2) * 2), x1 = min(W, Math.ceil((r.x + (r.w || 40) + REG) / 2) * 2), y1 = min(H, Math.ceil((r.y + (r.h || 40) + REG) / 2) * 2);
+        if (x1 <= x0 || y1 <= y0) return null; const c = document.createElement('canvas'); c.width = x1 - x0; c.height = y1 - y0; const g = c.getContext('2d'); g.translate(-x0, -y0);
+        for (let ty = Math.floor(y0 / TS); ty <= Math.floor((y1 - 1) / TS); ty++) for (let tx = Math.floor(x0 / TS); tx <= Math.floor((x1 - 1) / TS); tx++) g.drawImage(tileGet(ek, 'b', tx, ty, () => buildBaseTile(m, W, H, tx, ty)), tx * TS, ty * TS);
+        paintInto(g, cur, W, H, x0, y0, c); return { c: pxPost(c), x: x0, y: y0 };
+    }
+    function patchGround(m, rects) {
+        const ek = groundKey(m), e = _bg[ek], cur = m.entities || []; if (!e || e.psig === null) return;
+        for (const r of rects) {
+            const im = groundRegion(m, cur, r); if (!im) continue;
+            for (const [k, t] of _tiles) { if (!k.startsWith(ek + '#c') || !t.width) continue; const q = k.slice(ek.length + 2).split(','), ox = q[0] * TS, oy = q[1] * TS; if (im.x < ox + t.width && im.x + im.c.width > ox && im.y < oy + t.height && im.y + im.c.height > oy) { const g = t.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(im.c, im.x - ox, im.y - oy); } }
+        }
+        e.water = cur.filter((o) => o && o.type === 'paint' && PAINT_KIND[o.color] === 'water'); e.psig = e.sigSeen = paintSig(cur); _wg.t = -1e9;
+    }
+    let _groundBaked = false, _waterList = null, _waterMap = null;
     function paintsBaked() { return _groundBaked; }
     /* ondinhas da água: só linhas claras, só na tela (a base azul e a costa já estão no cache) */
     function drawWaterAnim(ctx, t, vw) {
@@ -538,7 +562,7 @@
         for (const o of _waterList) {
             const ow = o.w || 40, oh = o.h || 40, x = o.x, y = o.y; if (x + ow < vw.x || x > vw.x + vw.w || y + oh < vw.y || y > vw.y + vw.h) continue;
             const n = Math.max(2, ow * oh / 700) * (lowQ ? 0.5 : 1) | 0, iw = max(1, ow - 24), ih = max(1, oh - 12);
-            for (let i = 0; i < n; i++) { const px = x + 12 + hash(i * 3 + x) * iw, py = y + 6 + hash(i * 5 + y) * ih, ph = t * 1.2 + i * 1.7, sw = sin(ph); if (pg) { pg.ripple(ctx, px, py, sw, 0.22 + 0.16 * sw); continue; } ctx.strokeStyle = 'rgba(255,255,255,' + (0.22 + 0.16 * sw).toFixed(2) + ')'; ctx.beginPath(); ctx.moveTo(px - 6 + sw * 3, py); ctx.quadraticCurveTo(px, py - 2.4, px + 6 + sw * 3, py); ctx.stroke(); }
+            for (let i = 0; i < n; i++) { const px = x + 12 + hash(i * 3 + x) * iw, py = y + 6 + hash(i * 5 + y) * ih, ph = t * 1.2 + i * 1.7, sw = sin(ph); if (!isWater(_waterMap, px - 8, py) || !isWater(_waterMap, px + 8, py)) continue; if (pg) { pg.ripple(ctx, px, py, sw, 0.22 + 0.16 * sw); continue; } ctx.strokeStyle = 'rgba(255,255,255,' + (0.22 + 0.16 * sw).toFixed(2) + ')'; ctx.beginPath(); ctx.moveTo(px - 6 + sw * 3, py); ctx.quadraticCurveTo(px, py - 2.4, px + 6 + sw * 3, py); ctx.stroke(); }
         }
     }
 
@@ -780,10 +804,10 @@
         const cat = CAT().DECOR; const d = cat[o.kind], fn = D[o.kind]; if (!d || !fn) return drawDecor(ctx, o, t);
         const ow = o.w || d.w, oh = o.h || d.h, sx = ow / d.w, sy = oh / d.h, ML = 14, MR = 14, MT = 26, MB = 8;
         if (ow * oh > 200000) return drawDecor(ctx, o, t);
-        spriteDraw(ctx, o, 'D|' + o.kind, o.x, o.y, (d.w + ML + MR) * sx, (d.h + MT + MB) * sy, sx, sy, ML, MT, (g, tt, fo) => { try { fn(g, tt, fo); } catch (e) { console.error('[art] decor', o.kind, e); } }, () => drawDecor(ctx, o, t), o.id || 1);
+        spriteDraw(ctx, o, 'D|' + o.kind + (o.tone ? ':' + o.tone : ''), o.x, o.y, (d.w + ML + MR) * sx, (d.h + MT + MB) * sy, sx, sy, ML, MT, (g, tt, fo) => { try { fn(g, tt, fo); } catch (e) { console.error('[art] decor', o.kind, e); } }, () => drawDecor(ctx, o, t), o.id || 1);
     }
 
     function tickAll() { fxStep(); }
 
-    Object.assign(A, { _KIND: KIND, isWater, nearestLand, drawSubmerged, cam, paintsBaked, drawWaterAnim, drawBuilding: drawBuildingC, drawDecor: drawDecorC, hitboxFor, drawGround, drawPaint, paintAdjacency, drawTree: drawTreeC, drawStump, drawRock, drawGroundItem, drawStation, burst, poof, puff, fxDraw, tickAll, drawAmbient, B, D });
+    Object.assign(A, { _KIND: KIND, isWater, nearestLand, drawSubmerged, cam, paintsBaked, drawWaterAnim, drawBuilding: drawBuildingC, drawDecor: drawDecorC, hitboxFor, drawGround, drawPaint, groundRegion, patchGround, paintSig, paintAdjacency, drawTree: drawTreeC, drawStump, drawRock, drawGroundItem, drawStation, burst, poof, puff, fxDraw, tickAll, drawAmbient, B, D });
 })(typeof window !== 'undefined' ? window : globalThis);
