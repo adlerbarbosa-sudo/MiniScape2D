@@ -2,7 +2,7 @@
    Este arquivo é a única fonte da verdade dos nós (ids, camadas, pré-requisitos, ranks, custos e efeitos). O servidor o carrega com require() e usa
    SkillNodes.clean() para recusar nós inexistentes, ranks acima do máximo, pré-requisitos quebrados e pontos acima do que as perícias do save permitem.
    Pontos de cada árvore = floor((nível da perícia - 1) / 2): Guerreiro usa Combate (combat), Arqueiro usa Arquearia (ranged), Mago usa Magia (magic).
-   Cada árvore tem 6 camadas (tier 0..5) e 6 raias (lane 0..5): 3 ramos de 2 raias. Passivas custam 1 ponto por rank (max 3 a 5 ranks); ativas custam 2 por rank (max 3).
+   Cada árvore tem até 8 camadas (tier 0..7) e 6 raias (lane 0..5): 3 ramos de 2 raias. Passivas custam 1 ponto por rank (max 3 a 5 ranks); ativas custam 2 por rank (max 3).
    Efeitos de passiva (por rank): dmg (% de dano da perícia da árvore: golpes comuns E habilidades), skd (% só das habilidades ativas), crit, critDmg, atkSpd, dr, lifesteal, luck,
    moveSpd, save, spellDmg (iguais aos atributos de Stats), cdr (% de redução de recarga: vira o atributo Stats.cdr, teto 40% somando itens), maxHp, maxMp (fixos), hpRegen (vida a cada 10 s), mpRegen (mana a cada 10 s).
    CAPSTONE (kind 'c', camada 6): um por árvore (Vigor Inabalável / Aljava Mágica / Fonte Arcana), 1 rank, custa 3 pontos, ALTERNÁVEL (ligado/desligado). O estado ligado fica em skillTree.tg = {id: true}. */
@@ -131,6 +131,11 @@
         P(t, 'm_lenda', 'Lenda Arcana', 5, 4.5, [['m_ceu', 1]], 3, { cdr: 3, lifesteal: 1 }, 'orb', 2, 'Seu nome ecoa pela Academia.');
         P(t, 'm_ritmo', 'Foco Sereno', 5, 3.5, [['m_escudo', 1]], 3, { cdr: 3 }, 'hourglass', 1, 'A mente calma lança no tempo certo.');
         P(t, 'm_maestria', 'Maestria Arcana', 6, 4, [['m_ritmo', 1]], 3, { cdr: 4 }, 'hourglass', 2, 'As magias obedecem antes de você terminar de pensar.');
+        A(t, 'm_fissura', 'Fúria da Terra', 6, 0.3, [['m_arquimago', 1]], 'spikes', 0, 'Rasga o chão numa fileira de rochas que derruba árvores e arremessa inimigos.');
+        A(t, 'm_tornado', 'Tornado', 6, 1.4, [['m_tempest', 1]], 'tornado', 0, 'Um redemoinho atravessa o campo e arranca o que estiver no caminho.');
+        A(t, 'm_meteoro', 'Meteoro', 7, 0.5, [['m_fissura', 1]], 'meteor', 0, 'Chama uma rocha em chamas do céu. Onde ela cai, sobra uma cratera.');
+        A(t, 'm_colapso', 'Colapso Arcano', 7, 1.9, [['m_tornado', 1]], 'blackhole', 0, 'Abre um vazio que suga tudo em volta e depois implode.');
+        A(t, 'm_glacial', 'Era Glacial', 7, 3.2, [['m_maestria', 1]], 'glacial', 1, 'Uma nevasca de lanças de gelo que termina em cristais gigantes.');
         C(t, 'm_fonte_cap', 'Fonte Arcana', 6, 2.5, [['m_sabedoria', 1], ['m_arquimago', 1]], 'fountain', 1, 'Capstone. Ligado: suas magias básicas não gastam runas; custam mais mana. Sem mana, volta a exigir runas.');
     })();
 
@@ -141,6 +146,9 @@
     const BAR_SLOTS = 4;
 
     /* ============================ REGRAS ============================ */
+    /* Proficiência das magias de área: pf[id] = lançamentos que acertaram um inimigo; cada nível alcançado aumenta a área em 4% (10 níveis = +40%) */
+    const PF_STEPS = [10, 30, 60, 100, 150, 220, 310, 420, 550, 700], PF_MAX = PF_STEPS[PF_STEPS.length - 1], PF_AREA = 4;
+    const pfLevel = (uses) => { let l = 0; while (l < PF_STEPS.length && uses >= PF_STEPS[l]) l++; return l; }, pfArea = (uses) => pfLevel(uses) * PF_AREA;
     const pointsFor = (level) => { level = Math.floor(Number(level)); return Number.isFinite(level) && level > 1 ? Math.floor((Math.min(level, 99) - 1) / 2) : 0; };
     const rankOf = (ranks, id) => (ranks && ranks[id]) | 0;
     const reqOk = (n, ranks) => n.req.every((r) => rankOf(ranks, r[0]) >= r[1]);
@@ -168,7 +176,7 @@
        Devolve { tree, forged, trimmed } — forged = nós inexistentes / ranks impossíveis / tipos errados (indício de edição manual); trimmed = ranks removidos por pré-requisito ou excesso de pontos. */
     function clean(raw, lv, now) {
         now = now || Date.now(); let forged = 0, trimmed = 0;
-        const out = { pts: { warrior: {}, archer: {}, mage: {} }, pr: {}, bar: [], hint: false, rs: { warrior: 0, archer: 0, mage: 0 }, cd: {}, ap: { hp: 0, mp: 0 }, tg: {} };
+        const out = { pts: { warrior: {}, archer: {}, mage: {} }, pr: {}, bar: [], hint: false, rs: { warrior: 0, archer: 0, mage: 0 }, cd: {}, ap: { hp: 0, mp: 0 }, tg: {}, pf: {} };
         const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
         if (!isObj(raw)) return { tree: out, forged: raw === undefined || raw === null ? 0 : 1, trimmed };
         const rp = isObj(raw.pts) ? raw.pts : {};
@@ -201,8 +209,9 @@
         if (isObj(raw.cd)) { let n = 0; for (const id of Object.keys(raw.cd)) { if (n >= 40) break; if (!(Object.prototype.hasOwnProperty.call(NODES, id) ? NODES[id].kind === 'a' : SET_IDS.indexOf(id) >= 0)) continue; const v = raw.cd[id]; if (typeof v === 'number' && Number.isFinite(v) && v > now - 1000 && v <= now + 900000) { out.cd[id] = Math.floor(v); n++; } } }
         if (isObj(raw.tg)) for (const id of CAP_IDS) if (raw.tg[id] === true && rankOf(out.pts[NODES[id].tree], id) > 0) out.tg[id] = true;   // capstone ligado (só se aprendido)
         out.pr = {}; if (isObj(raw.pr)) for (const id of Object.keys(raw.pr)) { const n = Object.prototype.hasOwnProperty.call(NODES, id) ? NODES[id] : null; if (n && raw.pr[id] === 1) out.pr[id] = 1; }   // Prestígio: o servidor confere se foi conquistado (security.js)
+        if (isObj(raw.pf)) for (const id of ACTIVE_IDS) { const v = Object.prototype.hasOwnProperty.call(raw.pf, id) ? raw.pf[id] : 0; if (typeof v === 'number' && Number.isFinite(v) && v >= 1) out.pf[id] = Math.min(PF_MAX, Math.floor(v)); }   // proficiência: inteiro de 0 a PF_MAX
         const b = bonusAll(out); out.ap = { hp: Math.round(b.maxHp || 0), mp: Math.round(b.maxMp || 0) };
         return { tree: out, forged, trimmed };
     }
-    return { prOn, TREE_IDS, TREES, NODES, ORDER, EFF_LABEL, EFF_KEYS, SET_IDS, ACTIVE_IDS, CAP_IDS, BAR_SLOTS, pointsFor, rankOf, reqOk, costOf, spentOf, bonusOf, bonusAll, canLearn, clean };
+    return { PF_STEPS, PF_MAX, pfLevel, pfArea, prOn, TREE_IDS, TREES, NODES, ORDER, EFF_LABEL, EFF_KEYS, SET_IDS, ACTIVE_IDS, CAP_IDS, BAR_SLOTS, pointsFor, rankOf, reqOk, costOf, spentOf, bonusOf, bonusAll, canLearn, clean };
 });

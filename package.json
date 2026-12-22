@@ -9,6 +9,7 @@
     "test:cities": "node tests/cities.js",
     "test:biomes": "node tests/biomes.js",
     "test:castle": "node tests/castle.js",
+    "test:spells": "node tests/spells.js",
     "test:royal": "node tests/royal.js"
   },
   "keywords": [],

@@ -18,8 +18,8 @@
     const sc = (avg) => 1 + Math.max(0, avg) / 50;           // 1..2 conforme o nível médio das peças Mímicas
     const pctHp = (p) => player.stats.maxHp * p / 100;
     const ringBlast = (R, mult, skill, stunFr, col, n) => {
-        const l = A.aoe(player.x, player.y, R, n || 8, true); for (let i = 0; i < l.length; i++) { A.hit(l[i], A.sdmg(skill, mult), skill, '', 5 + i); if (stunFr) A.stun(l[i], stunFr); A.burst(A.ex(l[i]), A.ey(l[i]), col, 8, 1.6); }
-        A.ring(player.x, player.y + 4, 10, R, col, 28, 8); A.ring(player.x, player.y + 4, 4, R * 0.65, '#fff', 20, 4); A.flash(player.x, player.y - 12, 90, col, 20); A.burst(player.x, player.y - 10, col, 24, 2.3); return l.length;
+        const l = A.aoe(player.x, player.y, R, n || 8, true); for (let i = 0; i < l.length; i++) { A.hit(l[i], A.sdmg(skill, mult), skill, '', 5 + i); if (stunFr) A.stun(l[i], stunFr); }
+        SpellFx.play('nova', { x: player.x, y: player.y, r: R, c: col, net: true }); return l.length;
     };
     const def = (id, o) => { K[id] = Object.assign({ id, ic: 'star', col: '#ffd24a' }, o); };
 
