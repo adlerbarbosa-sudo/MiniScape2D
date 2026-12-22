@@ -27,7 +27,7 @@ jobs:
       - if: always()
         name: Fotos em texto (temporário)
         run: |
-          for f in shots/draconic/*.png; do [ -f "$f" ] || continue; n=$(basename $f .png); convert "$f" -resize 1280x -quality 82 /tmp/$n.jpg; echo "FOTO-INICIO $n"; base64 -w0 /tmp/$n.jpg; echo; echo "FOTO-FIM $n"; done
+          for f in shots/draconic/*.png; do [ -f "$f" ] || continue; n=$(basename $f .png); echo "FOTO-INICIO $n"; base64 -w0 "$f"; echo; echo "FOTO-FIM $n"; done
       - if: always()
         uses: actions/upload-artifact@v4
         with:
