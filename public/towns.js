@@ -11,7 +11,7 @@
 (function () {
     'use strict';
     const M2 = window.Maps2; if (!M2 || !M2.Builder) return;
-    const VER = 1, PATH = 1, WATER = 2;
+    const VER = 2, PATH = 1, WATER = 2;
     const STONE = 'stone', DIRT = 'dirt', SAND = '#b99d63', SANDL = '#cdb57a', SNOWP = '#b8a78a', PIER = '#7a5a3a';
 
     /* ============================ MORADORES NOVOS ============================ */
@@ -52,9 +52,11 @@
     /* ============================ FERRAMENTAS DE CIDADE ============================ */
     const ST = { c: 'cottage', t: 'townhouse', v: 'tavern', f: 'smithy', i: 'church', w: 'wizard_tower', g: 'watchtower', k: 'castle', m: 'windmill', b: 'barn', p: 'stone_house', l: 'longhouse', M: 'manor', h: 'cabin', T: 'tent' };
     const DOOR = { cottage: 52, townhouse: 56, tavern: 80, smithy: 105, church: 75, wizard_tower: 43, watchtower: 38, castle: 130, windmill: 55, barn: 74, stone_house: 56, longhouse: 75, manor: 92, cabin: 31, tent: 42 };
+    const HOMES = ['cottage', 'townhouse', 'stone_house', 'cabin', 'longhouse', 'manor'];   // casas que podem ser de jogador
     const SB = () => (typeof SCALE_BUILD === 'number' ? SCALE_BUILD : 1.75);
     const cxOf = (o) => o.x + (o.w || 30) / 2, cyOf = (o) => o.y + (o.h || 30) / 2;
     const inR = (x, y, r) => x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3];
+    const STAY = new Set(['portal', 'house_door', 'npc', 'rift_gate', 'rift_next']);
     const LOWID = /^(c7_|c5_rift|c6_|pkv_|pk_)/;
     const NONSOLID = { ground_item: 1, fishing_spot: 1, farm_plot: 1, rift_gate: 1, rift_next: 1, portal: 1, fire: 1, paint: 1, enemy: 1, npc: 1, house_door: 1 };
 
@@ -258,7 +260,7 @@
     } };
 
     /* Porto de Marés: calçadão do cais com feira de peixe, rua do comércio e ruelas de pescadores */
-    H.porto_mares = { keep: [[0, 895, 1800, 405]], grow: { x: [[985, 320], [1570, 520]], y: [[700, 420]], pal: 'cthc', stalls: [[2], [3, 'mor_queijo']], folk: ['mor_dama', 'mor_vigia'], free: [[285, 1200, 120, 130], [835, 1200, 130, 130], [1700, 1200, 150, 130]] }, build(T) {
+    H.porto_mares = { keep: [[0, 895, 1800, 405]], grow: { square: false, x: [[985, 320], [1570, 520]], y: [[700, 420]], pal: 'cthc', stalls: [[2], [3, 'mor_queijo']], folk: ['mor_dama', 'mor_vigia'], free: [[285, 1200, 120, 130], [835, 1200, 130, 130], [1700, 1200, 150, 130]] }, build(T) {
         const b = T.b; T.fill = ['barrel', 'crates', 'netrack', 'planter', 'flowers']; T.pathKind = SANDL;
         T.street(900, 0, 900, 900, 100); T.street(120, 290, 1690, 290, 80); T.street(0, 620, 1700, 620, 90); T.street(330, 290, 330, 760, 70); T.street(1450, 290, 1450, 760, 70);
         T.plaza(110, 760, 1580, 130); T.plaza(845, 880, 110, 130);
@@ -299,7 +301,7 @@
         T.stall(1, 648, 800, ['merchant_base', 'Mercadora Hilda', 78]); T.stall(3, 998, 800, ['merchant_base', 'Mercador Dorn', 78]); T.d('bench', 700, 868); T.d('bench', 1040, 868); T.bunting(640, 660, 221, 1); T.bunting(939, 660, 221, 1);
         b.rock('rock_iron', 1120, 90); b.rock('rock_coal', 1200, 130); T.d('cart', 1060, 305); T.d('wheelbarrow', 700, 440); T.d('brazier', 832, 300); T.d('brazier', 960, 300); T.d('crates', 740, 200); T.d('noticeboard', 1190, 765); T.d('flagpole', 575, 770, { v: 1 });
         T.npc('guide_npc', 900, 640, 'Guia de Pedralta'); T.npc('guard_npc', 820, 1240, 'Guarda do Portão Sul'); T.npc('guard_npc', 1600, 720, 'Guarda do Portão Leste'); T.npc('guard_npc', 990, 290, 'Guarda da Mina'); T.npc('farmer_npc', 480, 1100, 'Velho Minério');
-        T.npc('mor_minero', 900, 270, null, [[900, 350], [180, 350], [180, 1010], [900, 1010], [900, 885], [815, 885], [815, 660], [180, 650], [180, 350], [900, 350]]); T.npc('mor_pedra', 960, 1010, null, [[1600, 1010]]);
+        T.npc('mor_minero', 900, 270, null, [[900, 350], [180, 350], [180, 1010], [900, 1010], [900, 660], [180, 650], [180, 350], [900, 350]]); T.npc('mor_pedra', 960, 1010, null, [[1600, 1010]]);
         T.lamps(270); T.verge(['bench', 'barrel', 'crates', 'planter', 'boulder'], 240); T.green(14, () => 1, { b: 8, f: 14, more: [['boulder', 12]] });
     } };
 
@@ -327,7 +329,7 @@
         T.row(962, 960, 1385, 976, [{ s: 'l', v: 0 }]); T.row(962, 1450, 1640, 976, [{ s: 'h', v: 1 }]); T.row(962, 560, 860, 976, [{ s: 'h', v: 3 }]); T.bank(690, 800, 130);
         T.d('totem', 870, 610); b.fire(900, 700, { force: true }); T.d('bench', 790, 720); T.d('bench', 970, 720); T.d('totem', 676, 560); T.d('totem', 1090, 560); T.stall(4, 965, 820, ['npc_tiberio', null]); T.bunting(700, 500, 221, 3); T.bunting(900, 500, 221, 3);
         b.cauldron(1330, 560, { force: true }); b.furnace(1500, 540, { force: true }); T.plots(120, 420, 4, 4); T.d('scarecrow', 380, 480); T.d('veggies', 120, 580); T.d('jars', 1190, 720); T.d('brazier', 1660, 560); T.d('brazier', 1660, 760); T.d('netrack', 590, 900);
-        T.npc('npc_ubirata', 1600, 720); T.npc('mor_artesa', 1240, 740); T.npc('mor_curumim', 900, 850, null, [[900, 760], [860, 650], [770, 640], [770, 530], [1040, 530], [1040, 650], [1420, 650], [1420, 1000], [900, 1000]]); T.npc('mor_tonho', 440, 360, null, [[1500, 360]]);
+        T.npc('npc_ubirata', 1600, 720); T.npc('mor_artesa', 1240, 740); T.npc('mor_curumim', 900, 850, null, [[900, 650], [1420, 650], [1420, 1000], [900, 1000]]); T.npc('mor_tonho', 440, 360, null, [[1500, 360]]);
         T.lamps(420); T.verge(['bush', 'jars', 'planter'], 260); T.green(46, () => (b.rnd() < 0.6 ? 0 : 1), { b: 16, f: 34, more: [['palm', 12], ['mushrooms', 8]] });
     } };
 
@@ -429,7 +431,7 @@
         if (o.type === 'decor' && o.kind === 'boulder') return o.x < 14 || o.y < 14 || o.x + o.w > W - 14 || o.y + o.h > H - 14;
         return o.type === 'tree' && (o.x < 24 || o.y < 72 || o.x + o.w > W - 24 || o.y + o.h > H - 24);
     }
-    const needs = (id, m) => !!(m && Array.isArray(m.entities) && !m.c9x && !(m.ed && m.c9) && (!(m.c9 >= VER) || (id === 'porto_aurora' && m.entities.some((o) => o && o.type === 'house' && typeof o.id === 'number' && o.pk && o.id < 1e6))));
+    const needs = (id, m) => !!(m && Array.isArray(m.entities) && !m.c9x && !(m.ed && m.c9 >= 2) && (!(m.c9 >= VER) || (id === 'porto_aurora' && m.entities.some((o) => o && o.type === 'house' && typeof o.id === 'number' && o.pk && o.id < 1e6))));
 
     /* bairros novos nos trechos abertos: ruas que continuam, uma rua nova com casas ao sul e a praça com mais barracas e bancos */
     function expand(T, D, G) {
@@ -449,7 +451,7 @@
         if (G.more) G.more(T, south);
         // praça: feira maior e lugar para sentar
         const P = T.plazas.slice().sort((p, q) => q[2] * q[3] - p[2] * p[3])[0], sell = G.stalls || [];
-        if (P && sell.length) {
+        if (T.sq) T.sq(); else if (P && sell.length) {
             let k = 0; const put = (x, base) => { if (k >= sell.length || b.occHit(x - 4, base - 128, 172, 186, 26, -30, true) || !b.mask.hit(PATH, x, base - 10, 160, 8) || x + 170 > P[0] + P[2] || base + 60 > P[1] + P[3]) return false; T.stall(sell[k][0], x, base, sell[k][1] ? [sell[k][1], sell[k][2] || null, 78] : null); b.occAdd({ x, y: base - 10, w: 160, h: 70, t: 'res' }); k++; return true; };
             for (let base = P[1] + 150; base < P[1] + P[3] - 50; base += 20) for (let x = P[0] + 20; x < P[0] + P[2] - 170; x += 20) if (put(x, base)) x += 170;
             const on = { onPath: true, pad: 16 }; for (let i = 0; i < 40; i++) { const x = P[0] + 30 + b.rnd() * (P[2] - 120), y = P[1] + 70 + b.rnd() * (P[3] - 90), d = ['bench', 'planter', 'tavtable', 'flowerbed', 'bench'][i % 5]; if (T.streets.some((q) => (q.hz ? Math.abs(y - q.y0) < q.w / 2 + 26 && x > q.x0 - 60 && x < q.x1 : Math.abs(x + 30 - q.x0) < q.w / 2 + 50 && y > q.y0 - 10 && y < q.y1 + 60))) continue; T.try(d, x, y, on); }
@@ -458,6 +460,53 @@
         // casas nos trechos abertos
         cx.forEach((c, i) => { const s0 = start(cx, i); wide.forEach((q) => { if (q.x1 > s0 + 60 && q.x0 < s0 + c[1]) T.infill(q, Math.max(s0 - 120, q.x0), Math.min(s0 + c[1] + 60, q.x1), pal); }); });
         if (south) { T.infill(south, south.x0, south.x1, pal); (G.folk || []).forEach((k, i) => T.npc([].concat(k)[0], south.x0 + 60 + i * 300, south.y0 + 8 * i, [].concat(k)[1] || null, [[south.x1 - 80 - i * 200, south.y0 + 8 * i]])); }
+    }
+
+    /* praça arrumada depois que ela cresce: a peça central vai para o meio de verdade e a feira fica em fileiras dos dois lados, sem tampar rua.
+       Mexe em things (tira os enfeites soltos da praça antiga) e deixa T.sq para pôr os bancos e canteiros quando os caminhos já estiverem reservados. */
+    const LOOSE = new Set(['bench', 'brazier', 'flowerbed', 'statue', 'bunting', 'crystal', 'well', 'fountain', 'totem', 'planter', 'boat', 'crates', 'jars', 'tavtable', 'barrel', 'flagpole', 'lamp']);
+    function square(T, G, things, solid, groupOf) {
+        const P = T.plazas.slice().sort((p, q) => q[2] * q[3] - p[2] * p[3])[0]; if (!P || G.square === false) return things;
+        const b = T.b, cx = P[0] + P[2] / 2, cy = P[1] + P[3] / 2, inP = (o) => inR(cxOf(o), o.y + (o.h || 30), [P[0] - 12, P[1] - 12, P[2] + 24, P[3] + 24]);
+        const stalls = things.filter((o) => o.type === 'house' && o.style === 'market' && inP(o)), team = new Map(stalls.map((s) => [s, things.filter((o) => o !== s && o.type === 'npc' && groupOf.get(o) === groupOf.get(s))])), sellers = new Set([].concat(...team.values()));
+        const pick = (f) => things.find((o) => inP(o) && f(o)), mid = pick((o) => o.kind === 'fountain') || pick((o) => o.kind === 'statue' && o.w > 80) || pick((o) => o.type === 'fire') || pick((o) => o.kind === 'well') || pick((o) => o.kind === 'flagpole') || T.d('well', cx, cy);
+        things = things.filter((o) => o === mid || !(o.type === 'decor' && LOOSE.has(o.kind) && (inP(o) || (o.kind === 'bunting' && inR(cxOf(o), o.y + 60, P))))); b.E = b.E.filter((o) => o !== mid); if (things.indexOf(mid) < 0) things.push(mid);
+        mid.x = Math.round(cx - mid.w / 2); mid.y = Math.round(cy + mid.h * 0.4 - mid.h);
+        // quem passeia dá a volta na peça central
+        const hb = getHitbox(mid) || mid, B = [hb.x - 26, hb.y - 14, hb.x + hb.w + 26, hb.y + hb.h + 22], inB = (p) => p[0] > B[0] && p[0] < B[2] && p[1] > B[1] && p[1] < B[3], walks = [];
+        things.forEach((o) => {
+            if (!o.walk) return; let w = o.walk.split(';').map((q) => q.split(',').map(Number)).map((q) => (inB(q) ? [q[0], B[3]] : q)); const out = [];
+            w.forEach((a, i) => {
+                const z = w[(i + 1) % w.length]; out.push(a); let hit = false; for (let k = 0; k <= 200 && !hit; k++) hit = inB([a[0] + (z[0] - a[0]) * k / 200, a[1] + (z[1] - a[1]) * k / 200]); if (!hit) return;
+                if (Math.abs(z[0] - a[0]) >= Math.abs(z[1] - a[1])) { const l = z[0] > a[0] ? [B[0], B[2]] : [B[2], B[0]]; out.push([l[0], a[1]], [l[0], B[3]], [l[1], B[3]], [l[1], z[1]]); }
+                else { const l = z[1] > a[1] ? [B[1], B[3]] : [B[3], B[1]]; out.push([a[0], l[0]], [B[2], l[0]], [B[2], l[1]], [z[0], l[1]]); }
+            });
+            o.walk = out.map((q) => Math.round(q[0]) + ',' + Math.round(q[1])).join(';'); out.forEach((a, i) => walks.push([a, out[(i + 1) % out.length]]));
+        });
+        const crosses = (x, y, w, h) => walks.some(([a, z]) => { const n = Math.ceil(Math.hypot(z[0] - a[0], z[1] - a[1]) / 12) || 1; for (let k = 0; k <= n; k++) if (inR(a[0] + (z[0] - a[0]) * k / n, a[1] + (z[1] - a[1]) * k / n, [x - 16, y - 6, w + 32, h + 12])) return true; return false; });
+        const [sw, sh] = M2.bsz('market'), rows = T.streets.filter((q) => q.hz && q.w >= 60 && q.x0 < P[0] + P[2] && q.x1 > P[0] && q.y0 > P[1] - 40 && q.y0 < P[1] + P[3] + 40).map((q) => [q.y0 - q.w / 2, q.y0 + q.w / 2]), cols = T.streets.filter((q) => !q.hz && q.w >= 60 && q.y0 < P[1] + P[3] && q.y1 > P[1]);
+        // linha boa para uma fileira: barraca e vendedor fora da rua, sem a lona cobrir quem passa nela
+        const line = (base) => !rows.some((q) => base + 52 > q[0] && base - sh + 34 < q[1]);
+        const fits = (x, base) => x >= P[0] + 8 && x + sw <= P[0] + P[2] - 8 && !cols.some((q) => x < q.x0 + q.w / 2 + 6 && x + sw > q.x0 - q.w / 2 - 6 && (q.y0 < P[1] - 20 ? base < cy + 40 || q.y1 > P[1] + P[3] + 20 : true)) && !solid.concat(things.filter((o) => !stalls.includes(o) && !sellers.has(o) && o !== mid && !NONSOLID[o.type] && inP(o))).some((o) => x - 14 < o.x + (o.w || 30) && x + sw + 14 > o.x && base - sh - 6 < o.y + (o.h || 30) && base + 60 > o.y - (o.type === 'bank' ? 64 : 0)) && !(x - 30 < mid.x + mid.w && x + sw + 30 > mid.x && base - sh < mid.y + mid.h && base + 60 > mid.y) && !crosses(x, base - 40, sw, 100);
+        const lines = []; for (let y = P[1] + sh + 6; y <= P[1] + P[3] - 66; y += 5) if (line(y)) { lines.push(y); break; }
+        for (let y = P[1] + P[3] - 66; lines.length && y >= lines[0] + sh + 62; y -= 5) if (line(y)) { lines.push(y); break; }
+        const spots = []; lines.forEach((y) => { for (let d = P[2] / 2 - sw / 2 - 20; d >= sw / 2 + 12; d -= 10) if (fits(cx - d - sw / 2, y) && fits(cx + d - sw / 2, y)) { spots.push([cx - d - sw / 2, y], [cx + d - sw / 2, y]); d -= sw + 20; } });
+        const want = stalls.length + (G.stalls || []).length, far = (x, y) => spots.every((q) => Math.abs(q[0] - x) > sw + 24 || Math.abs(q[1] - y) > sh + 50);
+        if (spots.length < stalls.length) for (let y = P[1] + P[3] - 60; y >= P[1] + sh + 6; y -= 10) for (let x = P[0] + P[2] - sw - 14; x > P[0] && spots.length < stalls.length; x -= 10) if (line(y) && fits(x, y) && far(x, y)) spots.push([x, y]);
+        const boxes = [B]; spots.sort((p, q) => p[1] - q[1] || Math.abs(q[0] - cx) - Math.abs(p[0] - cx)); if (spots.length < stalls.length) T.warn('praça sem lugar para ' + (stalls.length - spots.length) + ' barraca(s)');
+        stalls.forEach((s, i) => { if (!spots[i]) return; const dx = Math.round(spots[i][0]) - s.x, dy = Math.round(spots[i][1] - sh) - s.y; s.x += dx; s.y += dy; team.get(s).forEach((n) => { n.x = s.x + 63; n.y = s.y + sh + 4; }); boxes.push([s.x - 8, s.y, s.x + sw + 8, s.y + sh + 56]); });
+        spots.slice(stalls.length, want % 2 ? want - 1 : want).forEach((q, i) => { const g = G.stalls[i], x = Math.round(q[0]); T.stall(g[0], x, Math.round(q[1]), g[1] ? [g[1], g[2] || null, 78] : null); b.occAdd({ x, y: q[1] - 10, w: sw, h: 70, t: 'res' }); boxes.push([x - 8, q[1] - sh, x + sw + 8, q[1] + 56]); });
+        // morador parado que ficou no lugar de uma barraca ou da peça central anda para o ponto livre mais perto
+        const busy = (x, y) => boxes.some((q) => x > q[0] - 18 && x < q[2] + 18 && y > q[1] && y < q[3] + 10) || things.some((o) => o.type !== 'paint' && o.type !== 'enemy' && !NONSOLID[o.type] && x > o.x - 18 && x < o.x + (o.w || 30) + 18 && y > o.y && y < o.y + (o.h || 30) + 14);
+        things.forEach((o) => { if (o.type !== 'npc' || o.walk || sellers.has(o) || !inP(o)) return; const x = cxOf(o), y = o.y + o.h; if (!boxes.some((q) => x > q[0] - 18 && x < q[2] + 18 && y > q[1] && y < q[3] + 10)) return; for (let r = 20; r < 400; r += 20) for (let a = 0; a < 16; a++) { const X = x + Math.cos(a / 16 * 6.283) * r, Y = y + Math.sin(a / 16 * 6.283) * r; if (busy(X, Y)) continue; o.x = Math.round(X - o.w / 2); o.y = Math.round(Y - o.h); return; } });
+        T.sq = () => {   // enfeites aos pares, dos dois lados do meio
+            const on = { onPath: true, pad: 6 }, base = mid.y + mid.h, both = (k, d, y, o) => { const z = M2.dsz(k), can = (x) => b.free(x, y - z[1], z[0], z[1], on) && !b.occHit(x, y - 20, z[0], 24, 4, 0); if (can(cx - d - z[0] / 2) && can(cx + d - z[0] / 2)) [-d, d].forEach((e) => T.try(k, cx + e - z[0] / 2, y, Object.assign({}, on, o))); };
+            if (mid.type === 'fire') { if (G.pal === 'lhhl') both('totem', 170, cy + 10); both('bench', 74, base); } else both('flowerbed', mid.w / 2 + 62, base - 4); both('bench', mid.w / 2 + 62, base + 52); both('planter', mid.w / 2 + 14, base + 34); both('bench', mid.w / 2 + 62, mid.y - 10);
+            both('tavtable', 70, P[1] + P[3] - 30); both('planter', 150, P[1] + P[3] - 26); both('planter', P[2] / 2 - 30, cy + 20); both('bench', P[2] / 2 - 60, cy + 40);
+            if (P[3] > 260) [-227, 6].forEach((d) => T.bunting(cx + d, P[1] + 92, 221, 1 + (T.W % 3)));
+            [[P[0] + 14, P[1] + P[3] - 6], [P[0] + P[2] - 34, P[1] + P[3] - 6], [P[0] + P[2] - 34, P[1] + 84], [P[0] + 14, P[1] + 84]].forEach((q) => { const z = M2.dsz('lamp'); b.decor('lamp', q[0], q[1] - z[1], { onPath: true, pad: 4 }); });
+        };
+        return things;
     }
 
     function rebuild(id, m, warn, maps) {
@@ -477,6 +526,8 @@
             gone.push(o);
         }
         if (grown && G.first) { old.forEach((o) => shift(o, G, W, HH, D.keep)); resize(); }   // planta já escrita no tamanho novo
+        // o que estava no mapa e não foi o jogo que fez (peças postas à mão no Dev): a cidade nova substitui. Ficam as passagens, as portas de casa e os moradores; o resto está na cópia do mundo
+        for (let i = keep.length - 1; i >= 0; i--) { const o = keep[i]; if (generated(id, o) || (typeof o.id === 'string' && LOWID.test(o.id)) || STAY.has(o.type)) continue; gone.push(o); keep.splice(i, 1); }
         const T = Town(IDX[id], id, m, old, warn); let b = T.b;
         if (grown && !G.first) ['lamps', 'verge', 'green'].forEach((k) => { T[k] = (...a) => T.later.push([k, a]); }); T.later = [];
         // o que fica no mapa já ocupa o lugar dele antes da cidade ser desenhada (menos o que o Dev pôs: esse se ajeita depois)
@@ -496,7 +547,7 @@
         D.build(T);
         try { b.topUp(); } catch (e) { console.error('[cidades] bichos ' + id, e); }
         if (D.roam) { b.safe.push([1000, 700, 600]); const n = {}; D.roam.forEach((k) => { n[k] = (n[k] || 0) + 1; }); D.roam = null; Object.keys(n).forEach((k) => b.mobs(k, n[k], [70, 70, W - 70, HH - 70], { pad: 6 })); try { b.topUp(); } catch (e) { } }
-        const E = b.E, paint = E.filter((o) => o.type === 'paint'), things = E.filter((o) => o.type !== 'paint');
+        const E = b.E, paint = E.filter((o) => o.type === 'paint'); let things = E.filter((o) => o.type !== 'paint');
         // árvore da borda que ficou em cima de casa, praça ou coisa nova sai
         const vis = things.filter((o) => o.type !== 'enemy' && o.type !== 'tree' && !(o.type === 'decor' && (o.kind === 'flowers' || o.kind === 'mushrooms')));
         const cut = new Set(); soft.forEach((o) => { if (b.mask.hit(PATH, o.x + 20, o.y + 70, 36, 24) || vis.some((v) => o.x - 6 < v.x + v.w && o.x + o.w + 6 > v.x && o.y - 20 < v.y + v.h && o.y + o.h - 14 > v.y)) cut.add(o); });
@@ -506,12 +557,14 @@
         const au = gone.find((o) => o.id === 'c8_aurelio'); if (au) { const n = T.npc(au.dbKey, 1340, 860, au.name); n.id = au.id; things.push(n); }
         if (id === 'lumbridge') { const r = rest.find((o) => o.id === 'c5_rift'); if (r) { r.x = 1395; r.y = 770; } }
         if (grown && !G.first) {   // abre o mapa e preenche o que abriu com ruas, casas e feira
+            const groupOf = new Map(things.map((o) => [o, o._g]));
             const all = new Set([...T.ground, ...water, ...rest, ...paint, ...things, ...old]); all.forEach((o) => shift(o, G, W, HH, D.keep)); all.forEach((o) => { delete o._g; }); const W0 = W, H0 = HH; resize();
             const T2 = Town(IDX[id], id, m, [], warn, 1), isPath = (o) => typeof o.id === 'string' && /^(c7_|pk_)/.test(o.id); T2.pathKind = T.pathKind; T2.fill = T.fill; b = T2.b;
             water.concat(rest.filter((o) => o.type === 'paint')).forEach((o) => { if (o.color === '#3498db') b.mask.mark(WATER, o.x, o.y, o.w, o.h); else if (water.indexOf(o) >= 0 || isPath(o)) b.mask.mark(PATH, o.x, o.y, o.w, o.h); }); paint.forEach((o) => b.mask.mark(PATH, o.x, o.y, o.w, o.h));
-            rest.concat(things).forEach((o) => { if (o.type === 'paint' || isDev.has(o)) return; if (o.type === 'tree') b.occAdd({ x: o.x - 12, y: o.y - 30, w: 100, h: 126, t: 'tree' }); else if (o.type === 'portal') b.occAdd({ x: o.x - 20, y: o.y - 10, w: (o.w || 64) + 40, h: (o.h || 64) + 80, t: 'res' }); else b.occAdd({ x: o.x, y: o.y - (o.type === 'bank' ? 64 : 0), w: o.w || 30, h: (o.h || 30) + (o.type === 'bank' ? 64 : o.type === 'house' ? 14 : 0), t: o.type }); });
             T2.streets = T.streets.map((q) => (q.hz ? { hz: true, x0: at(q.x0, G.x), x1: atEnd(q.x1, G.x), y0: at(q.y0, G.y), y1: at(q.y0, G.y), w: q.w, kind: q.kind } : { hz: false, x0: at(q.x0, G.x), x1: at(q.x0, G.x), y0: at(q.y0, G.y), y1: atEnd(q.y1, G.y), w: q.w }));
             T2.plazas = T.plazas.map((q) => { const x = at(q[0], G.x), y = at(q[1], G.y); return [x, y, atEnd(q[0] + q[2], G.x) - x, atEnd(q[1] + q[3], G.y) - y]; }); T2.W0 = W0; T2.H0 = H0;
+            things = square(T2, G, things, rest.filter((o) => o.type !== 'paint' && !NONSOLID[o.type]), groupOf);
+            rest.concat(things).forEach((o) => { if (o.type === 'paint' || isDev.has(o)) return; if (o.type === 'tree') b.occAdd({ x: o.x - 12, y: o.y - 30, w: 100, h: 126, t: 'tree' }); else if (o.type === 'portal') b.occAdd({ x: o.x - 20, y: o.y - 10, w: (o.w || 64) + 40, h: (o.h || 64) + 80, t: 'res' }); else b.occAdd({ x: o.x, y: o.y - (o.type === 'bank' ? 64 : 0), w: o.w || 30, h: (o.h || 30) + (o.type === 'bank' ? 64 : o.type === 'house' ? 14 : 0), t: o.type }); });
             T2.corridors = () => {
             things.forEach((o) => { if (!o.walk) return; const w = o.walk.split(';').map((p) => p.split(',').map(Number)); w.forEach((p, i) => { const q = w[(i + 1) % w.length], n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 30) || 1; for (let k = 0; k <= n; k++) b.occAdd({ x: p[0] + (q[0] - p[0]) * k / n - 18, y: p[1] + (q[1] - p[1]) * k / n - 18, w: 36, h: 28, t: 'res' }); }); });   // caminho de quem passeia fica livre
             (G.free || []).forEach((q) => b.occAdd({ x: q[0], y: q[1], w: q[2], h: q[3], t: 'res' }));
@@ -525,6 +578,8 @@
         } else if (grown) rest.push(...fillBorder(T, rest.filter((o) => generated(id, o) && isBorder(o, W, HH)), things));
         if (wall) things.push(...cityWall(b === T.b ? T : { b, W, H: HH, m }, wall.tone));
         [...T.ground, ...water, ...rest, ...paint, ...things].forEach((o) => { delete o._g; });
+        // morador do Dev que a cidade nova já tem (mesmo cadastro e nome) sai
+        for (let i = dev.length - 1; i >= 0; i--) { const o = dev[i]; if (o.type === 'npc' && things.some((q) => q.type === 'npc' && q.name === o.name && q.dbKey === o.dbKey)) { dev.splice(i, 1); rest.splice(rest.indexOf(o), 1); } }
         // coisas do Dev: se caíram em cima de uma casa ou de uma rua nova, vão para o lugar livre mais próximo
         const box = (o) => { let h = null; try { h = getHitbox(o); } catch (e) { } return h || { x: o.x, y: o.y, w: o.w || 30, h: o.h || 30 }; };
         const solid = things.filter((o) => !NONSOLID[o.type] && !(o.type === 'decor' && !(CATALOG.DECOR[o.kind] || {}).solid)).map(box);
@@ -540,20 +595,32 @@
         const used = new Set();
         rest.filter((o) => o.type === 'house_door').forEach((o) => {
             const cx = cxOf(o), was = old.filter((h) => h.type === 'house' && cx > h.x && cx < h.x + h.w && o.y + (o.h || 44) > h.y + h.h * 0.5 && o.y < h.y + h.h + 20)[0]; if (was && rest.indexOf(was) >= 0) return;
-            const pool = T.houses.filter((h) => !used.has(h) && !h.sign && ['cottage', 'townhouse', 'stone_house', 'cabin', 'longhouse', 'manor'].indexOf(h.style) >= 0), d = (h) => Math.hypot(cxOf(h) - cx, h.y + h.h - o.y) + (was && h.style !== was.style ? 5000 : 0);
+            const pool = T.houses.filter((h) => !used.has(h) && !h.sign && HOMES.indexOf(h.style) >= 0), d = (h) => Math.hypot(cxOf(h) - cx, h.y + h.h - o.y) + (was && h.style !== was.style ? 5000 : 0);
             const h = pool.sort((p, q) => d(p) - d(q))[0]; if (!h) { warn.push(id + ': porta de casa sem casa livre'); return; } used.add(h);
             o.x = Math.round(h.x + DOOR[h.style] * SB() - (o.w || 44) / 2); o.y = Math.round(h.y + h.h - (o.h || 44));
         });
         const devPaint = rest.filter((o) => o.type === 'paint'), others = rest.filter((o) => o.type !== 'paint');
         m.entities = T.ground.concat(water, devPaint, paint, others, things);
         if (grown) shiftArrivals(maps, id, G);
-        m.c9 = VER; return { id, n: m.entities.length, gone: gone.length, moved };
+        delete m.ed; delete m.c10; m.c9 = VER; return { id, n: m.entities.length, gone: gone.length, moved };
     }
 
-    /* maps: mundo; devolve a lista do que foi remodelado */
-    function apply(maps, warn) {
+    /* cidade que já tinha recebido a versão 1: refaz a partir do mapa original (bases, da cópia guardada pelo servidor). O mapa de agora só é trocado se tudo der certo.
+       Passam para a nova: portas de casa de jogador e passagens que só existem no mapa de agora. */
+    function redo(id, maps, bases, warn) {
+        const now = maps[id], src = bases && bases[id]; if (!src || !Array.isArray(src.entities)) { warn.push(id + ': sem a cópia do mapa original; ficou como estava'); return false; }
+        const m = JSON.parse(JSON.stringify(src)); delete m.c9; delete m.c9x; const doors = new Set(now.entities.filter((o) => o && o.type === 'house_door').map((o) => o.id)); m.entities = m.entities.filter((o) => o && (o.type !== 'house_door' || doors.has(o.id)));
+        rebuild(id, m, warn, null);   // null: as chegadas dos outros mapas já foram acertadas na versão 1 (os cortes são os mesmos)
+        const have = new Set(m.entities.map((o) => o.id)), extra = now.entities.filter((o) => o && (o.type === 'house_door' || o.type === 'portal') && !have.has(o.id) && !(typeof o.id === 'string' && /^k_/.test(o.id))).map((o) => Object.assign({}, o));   // k_ = porta do castelo: castles.js põe de novo no lugar certo
+        extra.filter((o) => o.type === 'house_door').forEach((o) => { const used = new Set(m.entities.filter((q) => q.type === 'house_door').map((q) => Math.round(cxOf(q)))), h = m.entities.filter((q) => q.type === 'house' && !q.sign && HOMES.indexOf(q.style) >= 0 && !used.has(Math.round(q.x + DOOR[q.style] * SB()))).sort((p, q) => Math.hypot(cxOf(p) - cxOf(o), p.y + p.h - o.y) - Math.hypot(cxOf(q) - cxOf(o), q.y + q.h - o.y))[0]; if (h) { o.x = Math.round(h.x + DOOR[h.style] * SB() - (o.w || 44) / 2); o.y = Math.round(h.y + h.h - (o.h || 44)); } m.entities.push(o); });
+        m.entities.push(...extra.filter((o) => o.type === 'portal'));
+        ['name', 'gridX', 'gridY', 'edges', 'env', 'music'].forEach((k) => { if (now[k] !== undefined) m[k] = now[k]; }); maps[id] = m; return true;
+    }
+
+    /* maps: mundo; bases: mapas originais das cidades que já estavam na versão 1; devolve a lista do que foi remodelado */
+    function apply(maps, warn, bases) {
         mergeFolk(); const done = []; warn = warn || [];
-        Object.keys(H).forEach((id) => { const m = maps[id]; if (!needs(id, m)) return; const snap = m.entities.map((o) => (o ? Object.assign({}, o) : o)), c9 = m.c9, dim = [m.width, m.height, m.spawn]; try { done.push(rebuild(id, m, warn, maps)); } catch (e) { console.error('[cidades] ' + id, e); warn.push(id + ': ' + e.message); m.entities = snap; m.width = dim[0]; m.height = dim[1]; if (dim[2]) m.spawn = dim[2]; if (c9 === undefined) delete m.c9; else m.c9 = c9; } });
+        Object.keys(H).forEach((id) => { let m = maps[id]; if (!needs(id, m)) return; if (m.c9 > 0 && m.c9 < VER) { try { if (redo(id, maps, bases, warn)) done.push({ id, n: maps[id].entities.length }); } catch (e) { console.error('[cidades] ' + id, e); warn.push(id + ': ' + e.message); } return; } const snap = m.entities.map((o) => (o ? Object.assign({}, o) : o)), c9 = m.c9, dim = [m.width, m.height, m.spawn]; try { done.push(rebuild(id, m, warn, maps)); } catch (e) { console.error('[cidades] ' + id, e); warn.push(id + ': ' + e.message); m.entities = snap; m.width = dim[0]; m.height = dim[1]; if (dim[2]) m.spawn = dim[2]; if (c9 === undefined) delete m.c9; else m.c9 = c9; } });
         return done;
     }
     let running = false, again = false;
@@ -563,7 +630,9 @@
         const ids = Object.keys(H).filter((id) => needs(id, gameMaps[id])); if (!ids.length) return []; running = true;
         const snap = {}; Object.keys(gameMaps).filter((k) => ids.includes(k) || (gameMaps[k].entities || []).some((o) => o && ids.includes(o.destMap))).forEach((id) => { snap[id] = JSON.stringify(gameMaps[id]); });   // também os mapas com porta para uma cidade
         try {
-            const warn = [], done = apply(gameMaps, warn); if (warn.length) console.warn('[cidades]', warn.join(' | '));
+            const old = ids.filter((id) => gameMaps[id].c9 > 0 && gameMaps[id].c9 < VER); let bases = null;
+            if (old.length) { try { const q = await api('/admin/worldbackups/cities'); bases = q && q.ok ? q.maps : null; } catch (e) { } if (!bases) { console.warn('[cidades] não consegui ler a cópia dos mapas originais; tento no próximo login'); if (old.length === ids.length) return null; } }
+            const warn = [], done = apply(gameMaps, warn, bases); if (warn.length) console.warn('[cidades]', warn.join(' | '));
             if (!done.length) return done;
             let ok = false; try { ok = await saveDataLogic(true, true); } catch (e) { }
             if (ok !== true) { Object.keys(snap).forEach((id) => { gameMaps[id] = JSON.parse(snap[id]); }); console.warn('[cidades] o servidor não aceitou; as cidades ficaram como estavam'); return null; }

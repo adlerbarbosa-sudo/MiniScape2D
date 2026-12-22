@@ -1,7 +1,7 @@
 'use strict';
 /* Teste das cidades (public/towns.js). Uso: node tests/cities.js   (precisa do playwright, como o smoke.js)
    Confere, em cada cidade remodelada: tudo que o jogador usa é alcançável a pé, moradores presentes, rotas de passeio livres,
-   nada do Dev se perde, rodar de novo não muda nada e o admin grava o resultado no servidor. Sai com código 1 se algo falhar. */
+   o que foi posto à mão não fica por cima da cidade nova (passagens, moradores e portas ficam), rodar de novo não muda nada e o admin grava o resultado no servidor. Sai com código 1 se algo falhar. */
 const { spawn } = require('child_process'); const fs = require('fs'), os = require('os'), path = require('path');
 const ROOT = path.join(__dirname, '..'), PW = 'Smoke-Teste-Forte-123'; let failed = 0;
 const ok = (c, m) => { console.log((c ? '  ok   ' : '  FALHOU ') + m); if (!c) failed++; };
@@ -16,9 +16,16 @@ function inPage() {   // roda no navegador
         { id: D + 3, type: 'npc', dbKey: 'guide_npc', name: 'NPC do Dev', x: 380, y: 520, w: 30, h: 44, active: true }, { id: D + 4, type: 'paint', name: 'Chão', color: '#7f8c8d', x: 100, y: 100, w: 40, h: 40, active: true }];
     w.lumbridge.entities.push(...dev.map((o) => Object.assign({}, o)));
     const h0 = w.lumbridge.entities.find((o) => o.type === 'house' && o.style === 'cottage'); w.lumbridge.entities.push({ id: D + 5, type: 'house_door', name: 'Casa', owner: 'Teste1', x: Math.round(h0.x + 91 - 22), y: h0.y + h0.h - 44, w: 44, h: 44, active: true });
-    const plots = w.lumbridge.entities.filter((o) => o.type === 'farm_plot').map((o) => o.id).sort();
+    w.lumbridge.entities.push({ id: D + 6, type: 'portal', name: 'Passagem do Dev', x: 300, y: 900, w: 64, h: 64, destMap: 'floresta', destX: 300, destY: 300, active: true });
+    const raw = JSON.stringify(w), plots = w.lumbridge.entities.filter((o) => o.type === 'farm_plot').map((o) => o.id).sort();
     const warn = [], done = Towns.apply(w, warn).map((d) => d.id); warn.forEach((x) => out.push('aviso: ' + x));
-    const L = w.lumbridge.entities; [1, 2, 3, 4, 5].forEach((i) => { if (!L.some((o) => o.id === D + i)) out.push('sumiu uma coisa do Dev: ' + i); });
+    const L = w.lumbridge.entities; [3, 5, 6].forEach((i) => { if (!L.some((o) => o.id === D + i)) out.push('sumiu morador, porta ou passagem do Dev: ' + i); }); [1, 2, 4].forEach((i) => { if (L.some((o) => o.id === D + i)) out.push('peça antiga ficou por cima da cidade nova: ' + i); });
+    // cidade que já estava na versão 1 (misturada com peças antigas, editada ou não): refeita do mapa original; depois disso, o que o admin edita fica
+    const w1 = JSON.parse(raw), mix = JSON.parse(JSON.stringify(w.lumbridge)); mix.c9 = 1; mix.ed = 1; mix.entities.push(Object.assign({}, dev[1])); w1.lumbridge = mix; const noBase = JSON.stringify(mix); Towns.apply({ lumbridge: w1.lumbridge }, []); if (JSON.stringify(w1.lumbridge) !== noBase) out.push('sem a cópia original a cidade não podia mudar');
+    const one = { lumbridge: mix }; Towns.apply(one, [], { lumbridge: JSON.parse(raw).lumbridge }); const R = one.lumbridge; if (R.c9 !== Towns.VER || R.ed || R.width !== w.lumbridge.width || R.entities.some((o) => o.id === D + 2) || !R.entities.some((o) => o.id === D + 5) || !R.entities.some((o) => o.id === D + 6)) out.push('cidade misturada não foi refeita direito');
+    R.ed = 1; R.entities.push({ id: D + 9, type: 'decor', kind: 'statue', x: 500, y: 500, w: 52, h: 96, active: true }); const mine = JSON.stringify(R); Towns.apply(one, [], { lumbridge: JSON.parse(raw).lumbridge }); if (JSON.stringify(one.lumbridge) !== mine) out.push('mexeu no que o admin editou depois');
+    // chafariz no meio da praça, dos dois lados
+    ['lumbridge', 'sol_poente', 'corvalia', 'silvaluz'].forEach((id) => { const E = w[id].entities, f = E.find((o) => o.kind === 'fountain'), c = f && f.x + f.w / 2, y = f && f.y + f.h * 0.7, p = f && E.some((o) => o.type === 'paint' && o.w > 400 && o.h > 180 && Math.abs(o.x + o.w / 2 - c) < 12 && Math.abs(o.y + o.h / 2 - y) < o.h * 0.2); if (!p) out.push(id + ': chafariz fora do meio da praça'); });
     if (JSON.stringify(L.filter((o) => o.type === 'farm_plot').map((o) => o.id).sort()) !== JSON.stringify(plots)) out.push('canteiros de Aldeburgo trocaram de id');
     const door = L.find((o) => o.id === D + 5); if (!L.some((h) => h.type === 'house' && door.x + 22 > h.x && door.x + 22 < h.x + h.w && Math.abs(door.y + 44 - h.y - h.h) < 6)) out.push('porta de casa ficou sem casa');
     const again = JSON.stringify(w); if (Towns.apply(w, []).length || JSON.stringify(w) !== again) out.push('rodar de novo mudou o mundo');
