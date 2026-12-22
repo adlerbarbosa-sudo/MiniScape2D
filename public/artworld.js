@@ -527,6 +527,7 @@
         else { const now = performance.now(); if (e.sigSeen !== sig) { e.sigSeen = sig; e.dirty = now; } else if (now - e.dirty > 350) { prepPaint(e, m, cur, sig, ek); baked = true; } }   // admin editando: pintura ao vivo até assentar
         _groundBaked = baked; _waterList = baked ? e.water : null; _waterMap = m;
         const x0 = vw ? Math.max(0, Math.floor(vw.x)) : 0, y0 = vw ? Math.max(0, Math.floor(vw.y)) : 0, x1 = vw ? Math.min(W, Math.ceil(vw.x + vw.w) + 2) : W, y1 = vw ? Math.min(H, Math.ceil(vw.y + vw.h) + 2) : H;
+        if (x1 > x0 && y1 > y0) { ctx.fillStyle = m.color || '#4a6b2d'; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); }   // garantia: atrás dos blocos fica a cor do mapa, nunca o fundo escuro
         if (x1 > x0 && y1 > y0) for (let ty = Math.floor(y0 / TS); ty <= Math.floor((y1 - 1) / TS); ty++) for (let tx = Math.floor(x0 / TS); tx <= Math.floor((x1 - 1) / TS); tx++) {
             const bt = tileGet(ek, 'b', tx, ty, () => buildBaseTile(m, W, H, tx, ty));
             const src = baked ? tileGet(ek, 'c', tx, ty, () => buildCompTile(e, m, cur, W, H, tx, ty, bt)) : bt;
