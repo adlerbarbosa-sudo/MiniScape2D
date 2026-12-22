@@ -46,7 +46,7 @@ function inPage() {   // roda no navegador
         const t = m.entities.reduce((a, o) => { a[o.type] = (a[o.type] || 0) + 1; return a; }, {}); ['bank', 'portal', 'fishing_spot', 'farm_plot', 'furnace', 'anvil', 'cauldron', 'enchant_table', 'enemy'].forEach((k) => { if (Math.min(before[id].types[k] || 0, k === 'bank' ? 1 : 99) > (t[k] || 0)) out.push(id + ': ' + k + ' de ' + before[id].types[k] + ' para ' + (t[k] || 0)); });
         const ids = m.entities.map((o) => String(o.id)); if (new Set(ids).size !== ids.length) out.push(id + ': ids repetidos');
         // boca de cada píer: nada sólido na frente (60 px livres), senão quem está em cima não consegue voltar para a cidade a pé
-        ({ porto_mares: [[300, 820, 90, 100], [845, 820, 110, 100]] }[id] || []).forEach(([x, y, w2, h2]) => boxes.forEach(([h, o]) => { const l = Math.max(x, h.x), r2 = Math.min(x + w2, h.x + h.w); if (h.y < y + h2 && h.y + h.h > y && r2 > l && Math.max(l - x, x + w2 - r2) < 60) out.push(id + ': ' + (o.name || o.kind) + ' fecha a boca do píer em ' + x); }));
+        ({ porto_mares: [[300, 1240, 90, 100], [845, 1240, 110, 100]] }[id] || []).forEach(([x, y, w2, h2]) => boxes.forEach(([h, o]) => { const l = Math.max(x, h.x), r2 = Math.min(x + w2, h.x + h.w); if (h.y < y + h2 && h.y + h.h > y && r2 > l && Math.max(l - x, x + w2 - r2) < 60) out.push(id + ': ' + (o.name || o.kind) + ' fecha a boca do píer em ' + x); }));
         // casas não podem se sobrepor
         const hs = m.entities.filter((o) => o.type === 'house').map((o) => [getHitbox(o), o]); hs.forEach((a, i) => hs.slice(i + 1).forEach((b) => { if (a[0].x < b[0].x + b[0].w - 2 && a[0].x + a[0].w - 2 > b[0].x && a[0].y < b[0].y + b[0].h && a[0].y + a[0].h > b[0].y) out.push(id + ': ' + a[1].name + ' em cima de ' + b[1].name); }));
     });
@@ -82,6 +82,13 @@ function inPage() {   // roda no navegador
         });
         ok(bad.n > 30 && !bad.out.length, 'casas e enfeites desenham sem erro (' + bad.n + ' tipos)' + (bad.out.length ? ': ' + bad.out.slice(0, 5).join(' | ') : ''));
         ok(moved, 'moradores passeiam'); ok(!errs.length, 'sem erros na página' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
+        // cópia do mundo antigo e volta: só as cidades, sem remodelar de novo no próximo login
+        const back = await page.evaluate(async () => {
+            const l = await api('/admin/worldbackups'), f = (l.list || []).find((x) => x.cities); if (!f) return 'sem cópia'; const a = (await api('/map')).worldData, r = await api('/admin/worldbackups', { file: f.file, what: 'cidades' }); if (!r.ok) return r.error;
+            const b = (await api('/map')).worldData, bad = await api('/admin/worldbackups', { file: '../database.json', what: 'tudo' });
+            return a.vila_real.width > 2000 && b.vila_real.width === 1800 && b.vila_real.c9x === 1 && !Towns.needs('vila_real', b.vila_real) && Object.keys(a).length === Object.keys(b).length && b.casa.entities.find((o) => o.destMap === 'lumbridge').destY === 800 && !bad.ok ? 'ok' : 'mapas: ' + b.vila_real.width + ' ' + b.vila_real.c9x;
+        });
+        ok(back === 'ok', 'cópia do mundo antigo e volta das cidades' + (back === 'ok' ? '' : ': ' + back));
     } catch (e) { ok(false, 'exceção: ' + e.message); } finally { await browser.close(); srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); }
     process.exit(failed ? 1 : 0);
 })();
