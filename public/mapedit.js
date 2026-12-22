@@ -10,6 +10,7 @@
     const $ = (id) => document.getElementById(id);
     const PAINT = { paint_dirt: '#5c4033', paint_stone: '#7f8c8d', paint_grass: '#27ae60', paint_water: '#3498db' };
     const RANK = { '#27ae60': 0, '#3498db': 2, '#5c4033': 3, '#7f8c8d': 4 };   // ordem em que o terreno é desenhado (terrain.js); cor livre = 1
+    Object.keys((root.Art && Art.FLOORS) || {}).forEach((c) => { PAINT[Art.FLOORS[c].v] = c; RANK[c] = 5; });   // pisos internos (castleart.js): por cima de todos; entre eles, vale o último
     const rankOf = (c) => (c in RANK ? RANK[c] : 1);
     const G = 40, UNDO_MAX = 60;
     let ptr = null, eraser = false, look = null, ghostObj = null, prev = null, stroke = null, bar = null, barSig = '';

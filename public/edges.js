@@ -354,5 +354,5 @@
     }
     function neighbors(id) { const m = mapOf(id); const r = []; if (m && Array.isArray(m.edges)) m.edges.forEach((e) => { if (mapOf(e.to) && r.indexOf(e.to) < 0) r.push(e.to); }); return r; }
     installArt(); window.addEventListener('load', installArt);
-    window.Edges = { step, drawFade, migrate, neighbors, EDGE_LINKS, EDGE_IDS, DUNGEONS, DUNGEON_MAPS, installArt, TRIG, ARRIVE, go, addTorches, _state: () => ({ cd, fade }) };
+    window.Edges = { LOOK, step, drawFade, migrate, neighbors, EDGE_LINKS, EDGE_IDS, DUNGEONS, DUNGEON_MAPS, installArt, TRIG, ARRIVE, go, addTorches, _state: () => ({ cd, fade }) };
 })();

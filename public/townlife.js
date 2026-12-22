@@ -36,7 +36,7 @@
         const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
         if (typeof gameMaps === 'undefined' || typeof player === 'undefined' || !player) return; const m = gameMaps[currentMap]; if (!m) return;
         if (m !== mapSeen) { mapSeen = m; enter(m); }
-        if (!(m.c9 > 0)) return;
+        if (!(m.c9 > 0) && !m.indoor) return;
         if (!(typeof isDevBuildMode !== 'undefined' && isDevBuildMode)) for (const o of m.entities) if (o && o.walk && o.type === 'npc' && o.active !== false) step(o, dt);
         for (const b of birds) {
             b.t -= dt; const d = Math.hypot(player.x - b.x, player.y - b.y);
