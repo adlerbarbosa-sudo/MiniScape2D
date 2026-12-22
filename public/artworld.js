@@ -760,7 +760,13 @@
     function poof(x, y) { if (fxFull()) return; for (let i = 0; i < 12; i++) { const a = Math.random() * TAU; FX.push({ x, y, vx: cos(a) * 1.2, vy: sin(a) * 0.7 - 0.3, life: 30, max: 30, col: 'rgba(230,230,235,', r: 4 + Math.random() * 5, g: -0.01, soft: true }); } burst(x, y, '#ffd24a', 8, 1.2); }
     function fxStep() { for (let i = FX.length - 1; i >= 0; i--) { const p = FX[i]; p.x += p.vx; p.y += p.vy; p.vy += p.g; p.life--; if (p.life <= 0) FX.splice(i, 1); } }
     function puff(x, y, col, n, rad, up) { if (fxFull()) return; for (let i = 0; i < (n || 2); i++) FX.push({ x: x + (Math.random() - 0.5) * 6, y, vx: (Math.random() - 0.5) * 0.6, vy: -(up || 0.25) - Math.random() * 0.25, life: 22, max: 22, col: col || 'rgba(160,140,110,', r: (rad || 3) * (0.7 + Math.random() * 0.6), g: -0.004, soft: true }); { const cap = window.Quality ? Quality.fxCap() : 400; if (FX.length > cap) FX.splice(0, FX.length - cap); } }
-    function fxDraw(ctx) { for (const p of FX) { const a = max(0, p.life / p.max); if (p.soft) { ctx.fillStyle = p.col + (0.5 * a) + ')'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (2 - a), 0, TAU); ctx.fill(); } else { ctx.globalAlpha = a; ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * a + 0.5, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; } } }
+    function fxDraw(ctx) {   // partículas soltas em pixel (grade de 2 unidades, como o resto da arte)
+        for (const p of FX) {
+            const a = max(0, p.life / p.max), x = Math.round(p.x / 2) * 2, y = Math.round(p.y / 2) * 2;
+            if (p.soft) { const r = Math.max(2, Math.round(p.r * (2 - a) / 2) * 2), k = Math.round(r * 0.3) * 2; ctx.fillStyle = p.col + (a > 0.5 ? 0.42 : 0.2) + ')'; ctx.fillRect(x - r, y - k, r * 2, k * 2); if (r > k) { ctx.fillRect(x - k, y - r, k * 2, r - k); ctx.fillRect(x - k, y + k, k * 2, r - k); } }
+            else { const s = a > 0.55 && p.r > 2 ? 4 : 2; ctx.globalAlpha = a > 0.25 ? 1 : 0.5; ctx.fillStyle = p.col; ctx.fillRect(x, y, s, s); ctx.globalAlpha = 1; }
+        }
+    }
 
     let _vig = null, _vigKey = '', _motes = [];
     function drawAmbient(ctx, W, H, m, t) {
