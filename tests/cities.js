@@ -89,6 +89,19 @@ function inPage() {   // roda no navegador
             return a.vila_real.width > 2000 && b.vila_real.width === 1800 && b.vila_real.c9x === 1 && !Towns.needs('vila_real', b.vila_real) && Object.keys(a).length === Object.keys(b).length && b.casa.entities.find((o) => o.destMap === 'lumbridge').destY === 800 && !bad.ok ? 'ok' : 'mapas: ' + b.vila_real.width + ' ' + b.vila_real.c9x;
         });
         ok(back === 'ok', 'cópia do mundo antigo e volta das cidades' + (back === 'ok' ? '' : ': ' + back));
+        // mundo inteiro: volta para a cópia antiga, depois para o mundo com as cidades novas, depois para a antiga de novo; e o login seguinte não remodela
+        const full = await page.evaluate(async () => {
+            const list = async () => (await api('/admin/worldbackups')).list, world = async () => (await api('/map')).worldData, old = (await list()).find((x) => x.cities).file;
+            const newer = (await list()).filter((x) => !x.cities)[0].file;   // guardada pela própria volta das cidades: tem as cidades novas
+            let r = await api('/admin/worldbackups', { file: newer, what: 'tudo' }); if (!r.ok) return r.error; let w = await world(); if (!(w.vila_real.width > 2000 && w.vila_real.c9 > 0 && !w.vila_real.c9x)) return 'não voltou para as cidades novas';
+            const n = r.maps; if (Object.keys(w).length !== n) return 'mapas ' + Object.keys(w).length + ' de ' + n;
+            await api('/admin/worldbackups', { file: old, what: 'cidades' }); r = await api('/admin/worldbackups', { file: old, what: 'tudo' }); if (!r.ok) return r.error; w = await world();
+            const need = Object.keys(Towns.H).filter((id) => w[id] && Towns.needs(id, w[id])); return w.vila_real.width === 1800 && Object.keys(w).length === r.maps && !need.length ? 'ok' : 'largura ' + w.vila_real.width + ', seriam remodeladas: ' + need.join(',');
+        });
+        ok(full === 'ok', 'volta do mundo inteiro, ida e volta' + (full === 'ok' ? '' : ': ' + full));
+        const again = await browser.newPage(); await again.goto('http://127.0.0.1:' + port + '/'); await again.fill('#auth-user', 'Admin'); await again.fill('#auth-pass', PW); await again.evaluate(() => { [...document.querySelectorAll('button')].find((x) => /entrar/i.test(x.textContent)).click(); });
+        await again.waitForFunction(() => { try { return !!currentUser && !!player && Object.keys(gameMaps).length > 10; } catch (e) { return false; } }, null, { timeout: 20000 }); await again.waitForTimeout(9000);
+        const w2 = await again.evaluate(async () => { const w = (await api('/map')).worldData; return [w.vila_real.width, w.lumbridge.width]; }); ok(w2[0] === 1800 && w2[1] === 2000, 'depois de voltar, o login do admin não remodela de novo (' + w2.join(', ') + ')');
     } catch (e) { ok(false, 'exceção: ' + e.message); } finally { await browser.close(); srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); }
     process.exit(failed ? 1 : 0);
 })();
