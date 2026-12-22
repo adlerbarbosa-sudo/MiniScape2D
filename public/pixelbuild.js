@@ -6,7 +6,8 @@
    sem meio-tom transparente e com contorno escuro. Assim tudo que existe (e tudo que
    o editor criar no futuro) ganha o mesmo estilo, sem mudar tamanho, posição,
    área de clique nem o modo construção do dev.
-   Fumaça de chaminé e bandeiras continuam animadas por cima (desenho ao vivo).
+   Fumaça, luz das janelas, bandeiras, placas penduradas, sino e pás do moinho continuam
+   animados por cima (desenho ao vivo).
    ============================================================ */
 (function (root) {
     'use strict';
@@ -57,8 +58,8 @@
     function cached(key, make) {
         let v = cache.get(key); if (v) { cache.delete(key); cache.set(key, v); return v; }
         const f = Math.floor(performance.now() / 16); if (f !== frame) { frame = f; built = 0; }
-        if (built >= 4) return null; built++;   // no máximo 4 sprites novos por quadro (sem engasgo ao entrar num mapa)
-        v = make(); cache.set(key, v); if (cache.size > 400) cache.delete(cache.keys().next().value); return v;
+        if (built >= 6) return null; built++;   // no máximo 6 sprites novos por quadro (sem engasgo ao entrar num mapa)
+        v = make(); cache.set(key, v); if (cache.size > 1200) cache.delete(cache.keys().next().value); return v;
     }
     function blit(ctx, cv, x, y) { const pre = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.drawImage(cv, rnd(x), rnd(y), cv.width * U, cv.height * U); ctx.imageSmoothingEnabled = pre; }
 
@@ -69,12 +70,34 @@
         const ow = o.w || d.w, oh = o.h || d.h, sx = ow / d.w, sy = oh / d.h, ML = 26, MR = 26, MT = 76, MB = 14;
         if (ow * oh > 400000) return callOrig('drawBuilding', this, arguments);
         const W = (d.w + ML + MR) * sx, H = (d.h + MT + MB) * sy;
-        const cv = cached('b|' + style + '|' + rnd(ow) + 'x' + rnd(oh) + '|' + ((o.id || 1) % 3), () => pixelize(W, H, (g) => { g.translate(ML * sx, MT * sy); g.scale(sx, sy); B[style](g, 0, Object.assign({}, o, { x: 0, y: 0 })); }));
+        const base = 'b|' + style + '|' + rnd(ow) + 'x' + rnd(oh) + '|' + (o.v || 0) + '|' + (o.sign || '');
+        const cv = cached(base + '|' + ((o.id || 1) % 3), () => { let rec = []; const c = pixelize(W, H, (g) => { g.translate(ML * sx, MT * sy); g.scale(sx, sy); rec = Art.recBuild(() => B[style](g, 0, Object.assign({}, o, { x: 0, y: 0 }))); }); c._rec = rec; return c; });
         if (!cv) return callOrig('drawBuilding', this, arguments);
         ctx.fillStyle = 'rgba(0,0,0,0.24)'; ctx.beginPath(); ctx.ellipse(o.x + ow / 2 + 6, o.y + oh - 2, ow * 0.5, Math.max(6, oh * 0.06), 0, 0, TAU); ctx.fill();
-        blit(ctx, cv, o.x - ML * sx, o.y - MT * sy);
-        if (cv._smoke) smoke(ctx, o.x - ML * sx + cv._smoke.x * U, o.y - MT * sy + cv._smoke.y * U, t, o.id || 1);
+        const X = rnd(o.x - ML * sx), Y = rnd(o.y - MT * sy); blit(ctx, cv, X, Y);
+        const seed = (typeof o.id === 'number' ? o.id : 1) % 97;
+        cv._rec.forEach((r, i) => {   // o que se mexe na casa, por cima do desenho parado
+            if (r.k === 'win') windowLight(ctx, X, Y, r, t, seed);
+            else if (r.k === 'smoke') smoke(ctx, X + (r.m.a * r.a[0] + r.m.e) * U, Y + (r.m.d * r.a[1] + r.m.f) * U, t, seed + i);
+            else if (r.k === 'live') movingPart(ctx, X, Y, r, base + '|' + i, t + seed * 0.37);
+        });
         if (style === 'smithy') forgeFire(ctx, o.x + 35 * sx, o.y + 105 * sy, t, sx);
+    }
+    /* luz da janela: a chama lá dentro clareia e esmaece devagar, com um halo quente em volta */
+    let _halo = null;
+    function halo() { if (_halo) return _halo; const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), r = g.createRadialGradient(16, 16, 1, 16, 16, 16); r.addColorStop(0, 'rgba(255,196,96,1)'); r.addColorStop(1, 'rgba(255,170,70,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); return (_halo = c); }
+    function windowLight(ctx, X, Y, r, t, seed) {
+        const m = r.m, a = r.a, x = X + rnd(m.a * a[0] + m.e) * U, y = Y + rnd(m.d * a[1] + m.f) * U, w = Math.max(1, rnd(m.a * a[2])) * U, h = Math.max(1, rnd(m.d * a[3])) * U, k = Art.winLevel(a[0], a[1], t, seed);
+        ctx.fillStyle = 'rgba(48,20,16,' + (0.46 * (1 - k)).toFixed(2) + ')'; ctx.fillRect(x, y, w, h);
+        const R = Math.max(w, h) * 1.25, pa = ctx.globalAlpha; ctx.globalAlpha = pa * 0.34 * k; ctx.drawImage(halo(), x + w / 2 - R, y + h / 2 - R, R * 2, R * 2); ctx.globalAlpha = pa;
+    }
+    /* parte móvel (bandeira, placa pendurada, sino, pás do moinho): poucos quadros em pixel art, guardados no cache */
+    const lastPart = new Map();
+    function movingPart(ctx, X, Y, r, key, t) {
+        const m = r.m, b = r.box, n = r.fr, f = ((Math.floor(t / r.per * n) % n) + n) % n, px = Math.floor(m.a * b[0] + m.e), py = Math.floor(m.d * b[1] + m.f);
+        let cv = cached(key + '|' + f, () => pixelize((m.a * b[2] + 2) * U, (m.d * b[3] + 2) * U, (g) => { g.scale(U, U); g.translate(m.e - px, m.f - py); g.scale(m.a, m.d); const a = r.a.slice(); a[r.ti] = f / n * r.per; r.f(g, ...a); }));
+        if (cv) { lastPart.set(key, cv); if (lastPart.size > 400) lastPart.delete(lastPart.keys().next().value); } else cv = lastPart.get(key);
+        if (cv) blit(ctx, cv, X + px * U, Y + py * U);
     }
     function forgeFire(ctx, cx, by, t, k) {   // fogo da forja da ferraria, ao vivo e em pixel (é a fornalha do kit)
         const W = root.PX && PX.World; if (!W || !W.flames) return;
@@ -83,11 +106,15 @@
         W.flames(ctx, Math.round(cx / U) * U, Math.round(by / U) * U, t, U, Math.max(2, Math.round(3 * k)), Math.round(6 * k));
         for (let i = 0; i < 3; i++) { const p = (t * 0.9 + i / 3) % 1; ctx.fillStyle = 'rgba(255,210,90,' + (1 - p).toFixed(2) + ')'; ctx.fillRect(Math.round((cx + Math.sin(t * 3 + i * 4) * 6 * k) / U) * U, Math.round((by - 10 * k - p * 26 * k) / U) * U, U, U); }
     }
-    function smoke(ctx, x, y, t, seed) {   // fumaça em pixel: quadradinhos que sobem, crescem e somem
-        for (let i = 0; i < 5; i++) {
-            const p = ((t * 0.35 + i / 5 + (seed % 7) * 0.13) % 1), r = Math.round(2 + p * 4) * U / 2 * 2, a = (0.55 * (1 - p)).toFixed(2);
-            ctx.fillStyle = 'rgba(214,214,220,' + a + ')'; ctx.fillRect(rnd((x + Math.sin(t * 0.9 + i * 2.1) * 5 * p - r / 2) / U) * U, rnd((y - p * 46 - r) / U) * U, r, r);
+    function smoke(ctx, x, y, t, seed) {   // fumaça em pixel: rolinhos que saem da chaminé, sobem com o vento, crescem e somem
+        const n = 6, ga = ctx.globalAlpha;
+        for (let k = 0; k < n; k++) {
+            const p = ((t * 0.17 + k / n + (seed % 97) * 0.137) % 1 + 1) % 1, a = Math.min(1, p * 6) * (1 - p) * 0.72; if (a <= 0.03) continue;
+            const r = rnd(2 + p * 4) * 2, cx = rnd((x + Math.sin(p * 5 + seed + k) * (2 + p * 6) + p * 16) / 2) * 2, cy = rnd((y - 3 - p * 50) / 2) * 2;
+            ctx.globalAlpha = a * ga; ctx.fillStyle = '#c3c8d2'; ctx.fillRect(cx - r, cy - r + 2, r * 2, r * 2 - 4); ctx.fillRect(cx - r + 2, cy - r, r * 2 - 4, r * 2);
+            ctx.fillStyle = '#f2f4f8'; ctx.fillRect(cx - r + 2, cy - r + 2, r, r);
         }
+        ctx.globalAlpha = ga;
     }
     function drawDecor(ctx, o, t) {
         if (busy) return callOrig('drawDecor', this, arguments);
@@ -97,14 +124,18 @@
         if (ow * oh > 200000) return callOrig('drawDecor', this, arguments);
         // anima? (fogueira, chafariz, bandeira, lírios na água…): continua no desenho ao vivo, mas pixelizado a cada poucos quadros
         const live = LIVE[o.kind];
-        const tk = live ? Math.floor(t * 6) % 6 : 0;
+        const tk = live ? Math.floor((t + (live.ph ? (o.x || 0) * 0.013 : 0)) / live.per * live.n) % live.n : 0;
         const n = Number(o.id), vr = (isFinite(n) ? Math.abs(Math.floor(n)) : 0) % (o.kind === 'flowers' ? 12 : 3) + 1;   // o desenho sai do mesmo número da chave: a cor da flor não depende mais de qual foi desenhada primeiro
-        const fo = Object.assign({}, o, { _px: 1, id: vr });
-        const cv = cached('d|' + o.kind + '|' + rnd(ow) + 'x' + rnd(oh) + '|' + vr + '|' + (o.tone || '') + '|' + tk, () => pixelize(W, H, (g) => { g.translate(ML - o.x, MT - o.y); callOrig('drawDecor', null, [g, fo, live ? tk / 6 : 0]); }));
-        if (!cv) return callOrig('drawDecor', this, arguments);
+        const fo = Object.assign({}, o, { _px: 1, id: vr }), dk = 'd|' + o.kind + '|' + rnd(ow) + 'x' + rnd(oh) + '|' + (o.v || 0) + '|' + vr + '|' + (o.tone || '');
+        const cv = cached(dk + '|' + tk, () => pixelize(W, H, (g) => { g.translate(ML - o.x, MT - o.y); callOrig('drawDecor', null, [g, fo, live ? tk / live.n * live.per : 0]); }));
+        if (!cv) { const old = live && lastPart.get(dk); if (old) blit(ctx, old, o.x - ML, o.y - MT); else callOrig('drawDecor', this, arguments); return; }
+        if (live) lastPart.set(dk, cv);
         blit(ctx, cv, o.x - ML, o.y - MT);
     }
-    const LIVE = { campfire: 1, fountain: 1, banner: 1, lamp: 1, torch: 1, lily: 1 };
+    // per = ciclo em segundos, n = quadros por ciclo, ph = cada um começa num ponto diferente do ciclo
+    const LIVE = { campfire: { per: 1, n: 6 }, fountain: { per: 1, n: 8 }, banner: { per: Math.PI, n: 14, ph: 1 }, lamp: { per: 1, n: 6 }, torch: { per: 1, n: 6 }, lily: { per: 1, n: 6 } };
+    PX.liveDecor = (kind, per, n) => { LIVE[kind] = { per, n, ph: 1 }; };   // decoração animada de outros módulos (townart.js)
+    (root._townLive || []).forEach((a) => PX.liveDecor(a[0], a[1], a[2]));
 
     // outros módulos (edges.js, maps2.js) embrulham o drawDecor depois que o jogo carrega: o pixel fica sempre por fora, pegando todos eles
     drawBuilding._px = drawDecor._px = true;
