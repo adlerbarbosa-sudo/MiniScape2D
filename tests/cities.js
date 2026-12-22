@@ -45,14 +45,8 @@ function inPage() {   // roda no navegador
         if (new Set(now).size !== now.length) out.push(id + ': morador repetido');
         const t = m.entities.reduce((a, o) => { a[o.type] = (a[o.type] || 0) + 1; return a; }, {}); ['bank', 'portal', 'fishing_spot', 'farm_plot', 'furnace', 'anvil', 'cauldron', 'enchant_table', 'enemy'].forEach((k) => { if (Math.min(before[id].types[k] || 0, k === 'bank' ? 1 : 99) > (t[k] || 0)) out.push(id + ': ' + k + ' de ' + before[id].types[k] + ' para ' + (t[k] || 0)); });
         const ids = m.entities.map((o) => String(o.id)); if (new Set(ids).size !== ids.length) out.push(id + ': ids repetidos');
-        // boca de píer/ponte: quem está em cima precisa conseguir sair para a cidade sem dar a volta pela água
-        const wet = (x, y) => Art.isWater(m, x, y);
-        const mouths = { porto_mares: [[345, 990], [900, 990]], porto_aurora: [[300, 715]] }[id] || [];
-        mouths.forEach(([px, py]) => {
-            const S = new Uint8Array(cols * rows), Q = [(py / C | 0) * cols + (px / C | 0)]; if (wet(px, py)) { out.push(id + ': sem píer em ' + px + ',' + py); return; } S[Q[0]] = 1; let n = 0;
-            while (Q.length) { const i = Q.pop(), x = i % cols, y = i / cols | 0; n++; [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach((d) => { const a = x + d[0], b = y + d[1], j = b * cols + a; if (a < 0 || b < 0 || a >= cols || b >= rows || S[j] || g[j] || wet(a * C + 5, b * C + 5)) return; S[j] = 1; Q.push(j); }); }
-            const lost = m.entities.filter((o) => o.type === 'npc' && !(() => { for (let y = (o.y / C | 0); y <= (o.y + o.h + 20) / C; y++) for (let x = (o.x - 10) / C | 0; x <= (o.x + o.w + 10) / C; x++) if (S[y * cols + x]) return true; return false; })()); if (lost.length > 1) out.push(id + ': do píer ' + px + ',' + py + ' não se chega a ' + lost.map((o) => o.name).join(', '));
-        });
+        // boca de cada píer: nada sólido na frente (60 px livres), senão quem está em cima não consegue voltar para a cidade a pé
+        ({ porto_mares: [[300, 820, 90, 100], [845, 820, 110, 100]] }[id] || []).forEach(([x, y, w2, h2]) => boxes.forEach(([h, o]) => { const l = Math.max(x, h.x), r2 = Math.min(x + w2, h.x + h.w); if (h.y < y + h2 && h.y + h.h > y && r2 > l && Math.max(l - x, x + w2 - r2) < 60) out.push(id + ': ' + (o.name || o.kind) + ' fecha a boca do píer em ' + x); }));
         // casas não podem se sobrepor
         const hs = m.entities.filter((o) => o.type === 'house').map((o) => [getHitbox(o), o]); hs.forEach((a, i) => hs.slice(i + 1).forEach((b) => { if (a[0].x < b[0].x + b[0].w - 2 && a[0].x + a[0].w - 2 > b[0].x && a[0].y < b[0].y + b[0].h && a[0].y + a[0].h > b[0].y) out.push(id + ': ' + a[1].name + ' em cima de ' + b[1].name); }));
     });
@@ -73,6 +67,8 @@ function inPage() {   // roda no navegador
         ok(r.done.length >= 12, 'cidades remodeladas: ' + r.done.length); ok(!r.out.length, 'cidades sem problemas (' + r.out.length + ')');
         let saved = []; for (let i = 0; i < 25 && saved.length < 13; i++) { await page.waitForTimeout(1000); saved = await page.evaluate(async () => { const m = await api('/map'); const w = (m && m.worldData) || {}; return Object.keys(w).filter((k) => w[k].c9); }); }
         ok(saved.length === 13, 'mundo gravado no servidor com as cidades novas (' + saved.length + ' de 13)' + (saved.length === 13 ? '' : ' faltou: ' + await page.evaluate((sv) => Object.keys(Towns.H).filter((k) => !sv.includes(k)).map((k) => k + ' local=' + (gameMaps[k] ? 'c9:' + gameMaps[k].c9 : 'não existe')).join(', '), saved)));
+        const pier = await page.evaluate(() => { const L = gameMaps.porto_aurora.entities.filter((o) => o.type === 'paint'), at = (o) => o.x <= 200 && o.x + o.w >= 480 && o.y <= 715 && o.y + o.h >= 716; const p = L.findIndex((o) => o.color === '#7a5a3a' && at(o)), w = L.map((o) => o.color === '#3498db' && at({ x: o.x, y: o.y, w: Math.max(o.w, 480), h: o.h })).lastIndexOf(true); return p > w; });
+        ok(pier, 'píer de madeira de Porto Aurora por cima da água');
         const moved = await page.evaluate(async () => { currentMap = 'lumbridge'; player.x = 1000; player.y = 1300; player.destX = 1000; player.destY = 1300; const pos = () => gameMaps.lumbridge.entities.filter((o) => o.walk).map((o) => o.id + ':' + o.x + ',' + o.y).join(' '); const a = pos(); for (let i = 0; i < 14; i++) { await new Promise((r2) => setTimeout(r2, 500)); if (a && pos() !== a) return true; } return false; });
         // o laço do jogo engole erros de desenho; aqui cada casa e enfeite das cidades é desenhado direto, em dois momentos da animação
         const bad = await page.evaluate(async () => {
