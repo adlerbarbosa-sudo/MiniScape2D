@@ -687,8 +687,183 @@
         else if (kind === 'sack') B.map(M(`|.vv.|\n|vlLl|\n|lLll|\n|vllv|`), hx - 1, hy - 2, P);
     }
 
+    /* ================= MONSTROS DE DUAS PERNAS (goblin, orc, troll, esqueleto, mago) =================
+       Mesmas peças do boneco, montadas numa pose com quadril, joelho, tronco, cabeça e braços que se mexem juntos.
+       o.mob = { w: quadro da passada 0..11 | -1, run, act: pose do ataque 0..10 }, o.gait = nome em GAIT.
+       O jogador e os NPCs continuam em build(). */
+    // legN = comprimento da perna; low = quanto anda agachado; lean = tronco para a frente; hd = cabeça [x, y]; S/Sr = passada andando/correndo;
+    // lift = altura do pé; bob = sobe-desce; sway = gingado de lado; arm = balanço do braço; hand = mão da arma em repouso (a partir do ombro); ang = ângulo da arma; atk = golpe
+    const GAIT = {
+        goblin:   { legN: 6, low: 1.6, lean: 2.4, hd: [1.6, 1], S: 6.5, Sr: 9, lift: 2.4, bob: 0.8, sway: 1, arm: 2.6, hand: [2.5, 4.2], ang: 1.1, atk: 'stab', bow: 1 },
+        orc:      { legN: 7, low: 0.8, lean: 1.6, hd: [1, 0.6], S: 7.5, Sr: 10, lift: 2, bob: 0.8, sway: 1.2, arm: 2.4, hand: [2.4, 4.6], ang: 0.5, atk: 'chop' },
+        troll:    { legN: 7, low: 1.4, lean: 2.6, hd: [1.6, 1.2], S: 7, Sr: 9, lift: 1.8, bob: 0.9, sway: 1.4, arm: 2, hand: [2.6, 5.4], ang: 0.7, atk: 'smash' },
+        skeleton: { legN: 7, low: 0, lean: 0.4, hd: [0.6, 0], S: 6, Sr: 8.5, lift: 1.3, bob: 0.5, sway: 0.6, arm: 1.4, hand: [2.8, 3.8], ang: 0.5, atk: 'chop' },
+        darkmage: { legN: 7, low: 0, lean: 0.6, hd: [0.4, 0], S: 5, Sr: 7, lift: 1, bob: 0.4, sway: 0.5, arm: 0.8, hand: [3.4, 3.4], ang: 0.12, atk: 'cast' }
+    };
+    // golpe por quadro-chave: r = corpo avança, y = altura do salto, low = agacha, lean, hx/hy = mão a partir do ombro, a = ângulo da arma, f = pé da frente [x, ergue], b = pé de trás [x, ergue]
+    const HIT = {
+        // estocada: encolhe como mola com a faca junto do quadril, salta com o braço esticado, crava e pula para trás
+        stab: {
+            3: { r: -2, y: 0, low: 3, lean: 1.5, hx: -3, hy: 3, a: 1.4, f: [0, 0], b: [-3, 0] },
+            4: { r: 2.5, y: 2.5, low: 0, lean: 3, hx: 2, hy: 1.5, a: 1.5, f: [5, 2], b: [-3, 0.5] },
+            5: { r: 5.5, y: 2, low: 0.4, lean: 4, hx: 5.2, hy: 0.6, a: 1.6, f: [9, 1.5], b: [0, 2] },
+            6: { r: 6.5, y: 0, low: 2, lean: 4.5, hx: 5.4, hy: 1.4, a: 1.75, f: [10, 0], b: [2, 0] },
+            7: { r: 6, y: 0, low: 2.2, lean: 4, hx: 4.6, hy: 1.8, a: 1.8, f: [10, 0], b: [2, 0] },
+            8: { r: 3, y: 1.5, low: 1, lean: 1.5, hx: 2.5, hy: 3, a: 1.3, f: [5, 2], b: [1, 1] },
+            9: { r: 1, y: 0, low: 2.4, lean: 2, hx: 2.5, hy: 4, a: 1.1, f: [2.5, 0], b: [-1, 0] }
+        },
+        // corte: gira o tronco para trás com a arma no alto, pisa à frente e desce com o peso do corpo
+        chop: {
+            3: { r: -1, y: 0, low: 0.8, lean: -2.2, hx: -2.6, hy: -4, a: -0.9, f: [1, 1.5], b: [-2, 0] },
+            4: { r: 1, y: 0, low: 0.2, lean: 0.5, hx: 1.5, hy: -4.6, a: 0.3, f: [5, 1.5], b: [-2, 0] },
+            5: { r: 3, y: 0, low: 1, lean: 3, hx: 5, hy: -0.6, a: 1.5, f: [7, 0], b: [-2, 0] },
+            6: { r: 4, y: 0, low: 2, lean: 4, hx: 4.4, hy: 3.6, a: 2.3, f: [7, 0], b: [-2, 0] },
+            7: { r: 4, y: 0, low: 2, lean: 4, hx: 3.6, hy: 4.2, a: 2.45, f: [7, 0], b: [-2, 0] },
+            8: { r: 2.5, y: 0, low: 1, lean: 2.4, hx: 3, hy: 4.2, a: 1.7, f: [4.5, 0], b: [-1.5, 0] },
+            9: { r: 1, y: 0, low: 0.6, lean: 1, hx: 2.6, hy: 4.2, a: 1, f: [2, 0], b: [-1, 0] }
+        },
+        // esmagada: ergue a clava acima da cabeça com o corpo todo esticado e despenca dobrando os joelhos
+        smash: {
+            3: { r: -1, y: 0, low: -0.6, lean: -2.6, hx: -1.6, hy: -5.6, a: -0.6, f: [1, 0], b: [-2, 0] },
+            4: { r: 0.5, y: 0, low: -0.6, lean: 0, hx: 2, hy: -5.6, a: 0.3, f: [4, 2], b: [-2, 0] },
+            5: { r: 2.5, y: 0, low: 1.5, lean: 3.5, hx: 5.4, hy: -0.4, a: 1.5, f: [6, 0], b: [-2, 0] },
+            6: { r: 3, y: 0, low: 3, lean: 5, hx: 4.6, hy: 4.4, a: 2.2, f: [6, 0], b: [-2, 0] },
+            7: { r: 3, y: 0, low: 3, lean: 5, hx: 4.4, hy: 4.8, a: 2.25, f: [6, 0], b: [-2, 0] },
+            8: { r: 2, y: 0, low: 2, lean: 3.6, hx: 3.4, hy: 5, a: 1.6, f: [4, 0], b: [-1.5, 0] },
+            9: { r: 1, y: 0, low: 1.6, lean: 3, hx: 2.8, hy: 5.2, a: 1, f: [2, 0], b: [-1, 0] }
+        },
+        // feitiço: puxa o cajado para o peito inclinando para trás e projeta braço e tronco para a frente
+        cast: {
+            3: { r: -1, y: 0, low: 0.6, lean: -1.6, hx: 0.6, hy: 0.4, a: -0.35, f: [0, 0], b: [-1.5, 0] },
+            4: { r: 0.5, y: 0.6, low: 0, lean: 0.4, hx: 3, hy: -1.6, a: 0.1, f: [2, 0.6], b: [-1.5, 0] },
+            5: { r: 1.5, y: 0.8, low: 0, lean: 2, hx: 5.4, hy: -1.4, a: 0.55, f: [4, 0], b: [-1.5, 0] },
+            6: { r: 2, y: 0, low: 0.4, lean: 2.6, hx: 5.6, hy: -0.4, a: 0.7, f: [4, 0], b: [-1.5, 0] },
+            7: { r: 2, y: 0, low: 0.4, lean: 2.4, hx: 5.4, hy: 0, a: 0.65, f: [4, 0], b: [-1.5, 0] },
+            8: { r: 1.2, y: 0, low: 0, lean: 1.4, hx: 4.4, hy: 1.6, a: 0.4, f: [2.5, 0], b: [-1, 0] },
+            9: { r: 0.5, y: 0, low: 0, lean: 0.8, hx: 3.6, hy: 2.8, a: 0.2, f: [1, 0], b: [-0.5, 0] }
+        }
+    };
+    const MDUTY = { walk: 0.6, run: 0.45 }, NW = 12;
+    function mstep(ph, S, lift, duty) {   // pé no chão desliza para trás com o solo; no ar o calcanhar sobe primeiro e a perna dobra
+        ph = ((ph % 1) + 1) % 1;
+        if (ph < duty) { const k = ph / duty; return [S / 2 - S * k, 0, k > 0.8 ? 1 : 0]; }
+        const u = (ph - duty) / (1 - duty), e = u * u * (3 - 2 * u); return [-S / 2 + S * e, lift * sin(PI * Math.pow(u, 0.75)), u < 0.4 ? 1 : 0];
+    }
+    function mpose(o) {
+        const G = GAIT[o.gait], m = o.mob, act = m.act | 0, rest = { r: 0, y: 0, low: G.low, lean: G.lean, hx: G.hand[0], hy: G.hand[1], a: G.ang, f: [1.5, 0], b: [-1.5, 0] };
+        const q = { G, act, sway: 0, far: [-2, 3.6], hdy: 0 };
+        if (act > 0 && act < 10) {
+            const T = HIT[G.atk], k = act < 3 ? act / 3 : 1, to = T[Math.max(3, act)], L = (a, b) => a + (b - a) * k;
+            for (const n of ['r', 'y', 'low', 'lean', 'hx', 'hy', 'a']) q[n] = L(rest[n], to[n]);
+            q.near = [L(rest.f[0], to.f[0]), to.f[1] * (k === 1 ? 1 : 0), 0]; q.farF = [L(rest.b[0], to.b[0]), to.b[1] * (k === 1 ? 1 : 0), act >= 5 && act <= 7 ? 1 : 0];
+            q.far = act <= 3 ? [3, 2] : act <= 7 ? [-4.2, 1.6] : [-2.5, 3.2];   // o outro braço contrabalança: aponta para a frente ao armar, vai para trás no golpe
+            q.wind = act <= 3 ? k : act === 4 ? 0.7 : 0; q.hit = act < 4 ? 0 : act === 4 ? 0.3 : act === 5 ? 0.75 : act <= 7 ? 1 : act === 8 ? 0.6 : 0.25;
+            return q;
+        }
+        Object.assign(q, rest, { near: [rest.f[0], 0, 0], farF: [rest.b[0], 0, 0], wind: 0, hit: 0 });
+        if (m.w >= 0) {
+            const g = m.run ? 'run' : 'walk', t = m.w / NW, S = m.run ? G.Sr : G.S, li = G.lift * (m.run ? 1.4 : 1), c1 = cos(2 * PI * t);
+            q.near = mstep(t, S, li, MDUTY[g]); q.farF = mstep(t + 0.5, S, li, MDUTY[g]);
+            // corpo mais baixo quando os dois pés estão no chão, mais alto quando passa por cima da perna de apoio (na corrida é o contrário)
+            q.low += (m.run ? -1.2 : 1) * G.bob * cos(4 * PI * (t - 0.05)) + (m.run ? 0.5 : 0); q.lean += (m.run ? 1.2 : 0) + 0.4 * cos(4 * PI * (t - 0.05));
+            q.hdy = 0.5 * cos(4 * PI * (t - 0.12));
+            // braços cruzados com as pernas: a mão de perto vai para trás quando a perna de perto vai para a frente
+            q.hx -= G.arm * 0.6 * c1; q.a -= 0.18 * c1; q.far = [G.arm * c1 * 1.2 + 0.4, 3.9 - Math.abs(c1) * 0.6];
+            q.sway = sin(2 * PI * (t - 0.05)) * G.sway;
+        }
+        return q;
+    }
+    function shear(B, rows, x, y, P, lean) { const n = rows.length; rows.forEach((r, j) => B.map([r], x + Math.round(lean * (1 - (j + 0.5) / n)), y + j, P)); }
+    function joint(x0, y0, x1, y1, l1, l2, bend) {   // ponto do joelho / cotovelo
+        const dx = x1 - x0, dy = y1 - y0, d = Math.max(0.01, Math.hypot(dx, dy)), dd = Math.min(d, l1 + l2 - 0.02), a = (l1 * l1 - l2 * l2 + dd * dd) / (2 * dd), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+        return [x0 + dx / d * a - dy / d * h * bend, y0 + dy / d * a + dx / d * h * bend];
+    }
+    function bone(B, x0, y0, x1, y1, w, cols) { for (let i = 0; i < w; i++) B.line(x0 + i - (w - 1) / 2, y0, x1 + i - (w - 1) / 2, y1, cols[Math.min(i, cols.length - 1)]); }
+    function buildMob(o) {
+        const B = new PX.Buf(W + 22, H + 12), R = Math.round, q = mpose(o), G = q.G, view = o.view || 'front', wk = o.wpn;
+        B.set = (x, y, c) => PX.Buf.prototype.set.call(B, Math.floor(x) + 8, Math.floor(y) + 6, c);   // margem para o golpe não ser cortado
+        B.get = (x, y) => PX.Buf.prototype.get.call(B, x + 8, y + 6);
+        const PF = PX.pal({ x: o.fur || '#6a5642', leather: '#5a3a24' }), PH = PX.pal({ metal: o.helmCol || '#b9c2cc', c1: o.helmCol || '#b9c2cc' }), PS = PX.pal({ metal: o.shieldCol || '#9aa3ad' });
+        const P = PX.pal({ skin: o.skin, hair: o.hair || '#1c1410', c1: o.brute ? o.skin : o.shirt, c2: o.pants, metal: '#aab3bd', leather: '#5a3a24', extra: { '1': PX.mix(o.skin, '#e05050', 0.35) } }), P2 = PX.pal({ leather: '#3a2618' });
+        const feetY = FY - 1, legN = G.legN, thick = o.brute ? 3 : 2, ll = (legN - 0.4) / 2 + 0.5;
+        const hipY = feetY - 1 - legN + q.low - q.y, side = view === 'side', back = view === 'back';
+        const ears = (x, y) => {
+            if (o.ears !== 'goblin') return;
+            if (side) { B.set(x + 2, y + 3, P.s); B.set(x + 1, y + 3, P.S); B.set(x, y + 2, P.S); B.set(x - 1, y + 1, P.s); B.set(x - 2, y + 1, P.k); B.set(x + 1, y + 4, P.k); B.set(x, y + 3, P.k); }
+            else [[-1, 3, P.S], [-2, 3, P.S], [-3, 2, P.s], [-4, 1, P.s], [-1, 4, P.s], [-2, 4, P.k]].forEach(e => { B.set(x + e[0], y + e[1], e[2]); B.set(x + 7 - e[0], y + e[1], e[2] === P.S ? P.s : P.k); });
+        };
+        const robe = (cx, top, trail) => {   // barra do manto: atrasa em relação ao corpo e abre com a passada
+            const n = Math.max(3, R(feetY - top) + 1), dir = side ? 0 : 1;
+            for (let j = 0; j < n; j++) { const w = 6 + (dir ? 2 : 0) + (j >> 1), x0 = R(cx - w / 2 - trail * j / n); B.rect(x0, R(top) + j, w, 1, j === n - 1 ? P.A : P.c); B.set(x0, R(top) + j, P.C); B.set(x0 + w - 1, R(top) + j, P.A); if (j > 1 && !back) B.set(x0 + (w >> 1), R(top) + j, P.a); }
+        };
+        if (side) {
+            const x = X0 - 1 + R(q.r), hx = x + 4, y = R(hipY) - 15, lean = q.lean, sx = x + 4 + lean, sy = y + 9.5, xh = x + R(lean + G.hd[0]), yh = y + R(G.hd[1] + q.hdy + Math.max(0, lean - 2) * 0.5);
+            const leg = (f, far) => {
+                const fx = X0 + 3 + f[0] * (q.act ? 1 : 1), fy = feetY - 2 - f[1], c1 = far ? P.q : P.p, c2 = far ? P.Q : P.q;
+                const [kx, ky] = joint(hx, hipY, fx, fy, ll, ll, -1);
+                bone(B, hx, hipY, kx, ky, thick, [far ? P.q : P.P, c1, c2]); bone(B, kx, ky, fx, fy, thick, [c1, c1, c2]);
+                const bx = R(fx) - 2, by = R(fy) + 1, pal = far ? P2 : P;
+                if (f[2]) B.map(M(`|vL...|\n|vllLv|\n|.vvV.|`), bx, by - 1, pal); else B.map(BOOT_S, bx, by, pal);   // calcanhar erguido ao sair do chão
+            };
+            const hand = [sx + q.hx, sy + q.hy], fh = [sx - 1 + q.far[0], sy + q.far[1]], al = o.brute ? 3.1 : 2.8;
+            const arm = (h, far) => {
+                const [ex, ey] = joint(sx - (far ? 0.5 : 0), sy, h[0], h[1], al, al, 1), w = o.brute ? 3 : 2, C = far ? [P.a, P.A] : [P.C, P.c, P.a];
+                if (!far) { bone(B, sx, sy, ex, ey, w + 1, [P.A, P.C, P.c, P.a]); } else bone(B, sx - 0.5, sy, ex, ey, w, C);
+                bone(B, ex, ey, h[0], h[1], w, C); B.set(R(h[0]), R(h[1]), far ? P.k : P.S); B.set(R(h[0]) + 1, R(h[1]), P.k); B.set(R(h[0]), R(h[1]) + 1, P.k);
+            };
+            arm(fh, true); if (o.shield) B.map(SHIELD_SIDE, R(fh[0]) + 1, R(fh[1]) - 3, PS);
+            leg(q.farF, true); leg(q.near, false);
+            if (o.robe) robe(hx, hipY - 1, o.mob.w >= 0 ? 2 : q.act ? q.r * 0.8 : 0);
+            shear(B, TORSO_S, x + 1, y + 8, P, lean);
+            if (o.ribs) for (let j = 0; j < 3; j++) B.line(x + 3 + R(lean * (1 - (j * 2 + 1.5) / 7)), y + 9 + j * 2, x + 5 + R(lean * (1 - (j * 2 + 1.5) / 7)), y + 9 + j * 2, P.K);
+            if (o.brute) { for (let i = 0; i < 5; i++) B.set(x + 2 + (i >> 1) + R(lean * (1 - (i + 1.5) / 7)), y + 9 + i, P.v); B.map(M(`|vvyv|\n|jJjx|\n|jjxX|\n|.xX.|`), x + 2, y + 13, PF); }
+            for (let i = 0; i < 3; i++) B.set(R(sx) - 1 + i, Math.min(y + 8, yh + 8), P.k);   // pescoço
+            B.map(HEAD_S, xh, yh, P); B.set(xh + 2, yh + 4, P.k); B.set(xh + 2, yh + 5, P.K); B.set(xh + 3, yh + 5, P.k);
+            if (o.race === 'orc') B.set(xh + 7, yh + 6, P.w);
+            ears(xh, yh); faceSide(B, o, xh, yh, P);
+            if (o.brute) bruteHead(B, o, xh, yh, P, 'side');
+            if (!o.bald && !o.ribs && !o.robe) { B.map(HAIR_S, xh - 1, yh - 2, P); if ((o.hairStyle | 0) === 2) B.map(SPIKES_B, xh - 2, yh - 3, P); }
+            hat(B, o, 'side', xh, yh, P, PH);
+            if (wk) weapon(B, wk, hand[0], hand[1], q.a, o.wpnCol, 0, '');
+            arm(hand, false);
+            if (o.brute) B.map(FUR_PAD, R(sx) - 2, R(sy) - 2, PF);
+        } else {
+            const sg = back ? -1 : 1, dep = 0.42, sw = R(q.sway), dy = R(q.r * dep * sg), dl = R(Math.max(0, q.lean - G.lean) * 0.4 * sg);
+            const x = X0 + sw, y = R(hipY) - 15 + dy, xh = X0 + R(q.sway * 1.3), yh = y + (back ? 0 : R(G.hd[1] * 0.8 + q.hdy)) + dl;
+            const leg = (f, s) => {
+                const jx = x + 3.5 + s * 2, fx = X0 + 3.5 + s * (2 + (G.bow || 0) * 0.6), fy = feetY - 1 - R(f[1]) + R(f[0] * dep * sg * (q.act ? 0.7 : 0.55)), my = (hipY + dy + fy) / 2, mx = (jx + fx) / 2 + s * (G.bow ? 1 : 0.3);
+                bone(B, jx, hipY + dy, mx, my, 3, [P.P, P.p, P.q]); bone(B, mx, my, fx, fy, 3, [P.p, P.p, P.q]); B.map(BOOT_F, R(fx) - 2 + (s > 0 ? 1 : 0), fy, P, s > 0);
+            };
+            const wa = back ? 1 : -1, hN = [0, 0], first = back ? 1 : -1;   // lado da tela da mão da arma: a perna "de perto" fica do lado dela
+            const cN = o.mob.w >= 0 ? cos(2 * PI * o.mob.w / NW) : 0, wy = R(-q.wind * 5 + (q.act > 4 ? q.hit * 2 * sg : 0) - cN * G.arm * 0.4 * sg), oy = R(cN * G.arm * 0.4 * sg + q.wind * 1);
+            leg(q.farF, -first); leg(q.near, first);
+            const ang = back ? 0.3 + q.wind * 0.8 - q.hit * 1.3 : G.atk === 'cast' ? -0.1 + q.hit * 0.1 : -0.3 + q.wind * 0.9 - q.hit * 2.4;
+            const whx = back ? x + 9 : x - 2, why = y + 14 + wy;
+            if (wk && back) weapon(B, wk, whx, why, ang, o.wpnCol, 0, '');
+            if (o.robe) robe(x + 4, hipY + dy - 1, -q.sway);
+            B.map(back ? TORSO_B : TORSO_F, x, y + 8, P);
+            if (o.race === 'orc') { B.set(x - 1, y + 9, P.C); B.set(x + 8, y + 9, P.a); }
+            if (o.brute) bruteFront(B, o, x, y, P, PF, back, 0);
+            if (o.ribs) B.map(back ? RIBS_B : RIBS_F, x, y + 9, P);
+            const aL = back ? oy : wy, aR = back ? wy : oy, armF = (map, ax, d) => { if (d > -3) B.map(map, ax, y + 9 + Math.max(-1, d), P); else { const n = -d; B.map(map.slice(0, 2), ax, y + 9, P); B.map([map[4], map[5]], ax, y + 14 + d, P); for (let j = 0; j < 3; j++) B.map([map[2]], ax, y + 9 - Math.min(n - 3, 1) + j, P); } };
+            armF(ARM_L, x - 2, aL); armF(ARM_R, x + 8, aR);
+            if (o.brute) B.map(FUR_PAD, back ? x + 6 : x - 3, y + 7, PF);
+            B.map(back ? HEAD_B : HEAD_F, xh, yh, P);
+            if (o.ears !== 'goblin') { B.set(xh - 1, yh + 4, P.s); B.set(xh - 1, yh + 5, P.k); B.set(xh + 8, yh + 4, P.k); B.set(xh + 8, yh + 5, P.K); } else ears(xh, yh);
+            if (o.race === 'orc' && !back) { B.set(xh + 2, yh + 6, P.W); B.set(xh + 5, yh + 6, P.W); }
+            if (!back) faceFront(B, o, xh, yh, P);
+            if (o.brute) bruteHead(B, o, xh, yh, P, view);
+            if (!o.bald && !o.ribs && !o.robe) { if (back) { B.map(HAIR_B, xh - 1, yh - 2, P); B.map(SPIKES_B, xh - 1, yh - 3, P); } else B.map(HAIR_F[o.hairStyle | 0], xh - 1, yh - HAIR_F_DY[o.hairStyle | 0], P); }
+            hat(B, o, view, xh, yh, P, PH);
+            if (o.shield) { if (back) B.map(SHIELD_SIDE, x - 3, y + 11 + oy, PS); else B.map(SHIELD_ROUND, x + 7, y + 12 + oy, PS); }
+            if (wk && !back) { weapon(B, wk, whx + 1, why, ang, o.wpnCol, 0, ''); B.set(whx, why, P.S); B.set(whx + 1, why, P.s); }
+        }
+        B.outline();
+        return B;
+    }
+    const cycOf = g => ({ walk: GAIT[g].S / MDUTY.walk, run: GAIT[g].Sr / MDUTY.run });
 
-    function key(o) { return ['h', o.view, o.frame, Math.round((o.atk || 0) * 8), o.sex, o.race, o.hairStyle, o.skin, o.hair, o.shirt, o.pants, o.beard, o.armor, o.robe ? 1 : 0, o.helm, o.helmCol, o.wpn, o.wpnCol, o.wpnForm, o.shield, o.shieldCol, o.apron, o.cape, o.pack ? 1 : 0, o.prop, o.mini ? 1 : 0, o.ears, o.face, o.glow, o.ribs ? 1 : 0, o.brute ? 1 : 0, o.fur, o.bald ? 1 : 0].join('|'); }
-    function frameCanvas(o) { return PX.cached(key(o), () => build(o).canvas()); }
-    PX.Hum = { W, H, FX, FY, frameCanvas, build };
+    function key(o) { return ['h', o.view, o.frame, Math.round((o.atk || 0) * 8), o.sex, o.race, o.hairStyle, o.skin, o.hair, o.shirt, o.pants, o.beard, o.armor, o.robe ? 1 : 0, o.helm, o.helmCol, o.wpn, o.wpnCol, o.wpnForm, o.shield, o.shieldCol, o.apron, o.cape, o.pack ? 1 : 0, o.prop, o.mini ? 1 : 0, o.ears, o.face, o.glow, o.ribs ? 1 : 0, o.brute ? 1 : 0, o.fur, o.bald ? 1 : 0].join('|') + (o.mob ? '|' + o.gait + '|' + o.mob.w + '|' + (o.mob.run ? 1 : 0) + '|' + o.mob.act : ''); }
+    function frameCanvas(o) { return PX.cached(key(o), () => (o.mob ? buildMob(o) : build(o)).canvas()); }
+    PX.Hum = { W, H, FX, FY, MFX: FX + 8, MFY: FY + 6, frameCanvas, build, cycOf };
 })(typeof window !== 'undefined' ? window : globalThis);
