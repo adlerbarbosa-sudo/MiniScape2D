@@ -10,7 +10,7 @@
 (function () {
     'use strict';
     const A = window.SpellArt; if (!A) return;
-    const TAU = Math.PI * 2, U = 2, now = () => performance.now(), rnd = Math.random;
+    const TAU = Math.PI * 2, U = 2, now = () => performance.now(), rnd = () => Math.random();
     const LIFE = 10000, REB = 2400, MARK = 12500, FADE = 3500, FALL = 620;   // quebrado, remontagem, marca no chão, esmaecer, queda da árvore (ms)
     const low = () => !!(window.Quality && Quality.level === 0);
     const isRock = (o) => typeof o.type === 'string' && o.type.indexOf('rock') === 0;
