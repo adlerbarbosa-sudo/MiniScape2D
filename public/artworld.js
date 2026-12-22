@@ -539,6 +539,7 @@
         const ox = tx * TS, oy = ty * TS, tw = Math.min(TS + TPAD, W - ox), th = Math.min(TS + TPAD, H - oy);
         const c = document.createElement('canvas'); c.width = tw; c.height = th; const g = c.getContext('2d'); g.translate(-ox, -oy); const base = m.color || '#4a6b2d';
         g.fillStyle = base; g.fillRect(ox, oy, tw, th); g.fillStyle = patternOf(g, 'grass', base); g.fillRect(ox, oy, tw, th);
+        if (root.Biomes) { try { Biomes.ground(g, m, ox, oy, tw, th, patternOf); } catch (e) { console.error('[biomas] chão', e); } }   // perto das saídas, o chão do vizinho vai aparecendo
         // manchas suaves de luz/sombra (mesma sequência determinística de antes; só desenha as que tocam este bloco)
         for (let i = 0; i < Math.ceil(W * H / 26000); i++) { const x = hash(i * 1.7 + W) * W, y = hash(i * 2.9 + H) * H, r = 60 + hash(i * 5.3) * 110; if (x + r < ox || x - r > ox + tw || y + r < oy || y - r > oy + th) continue; g.fillStyle = rg(g, x, y, 0, r, [[0, hash(i) > 0.5 ? 'rgba(255,255,200,0.07)' : 'rgba(0,20,0,0.09)'], [1, 'rgba(0,0,0,0)']]); g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
         // detalhes: flores, pedrinhas, folhas
@@ -565,7 +566,7 @@
         tilesDrop(ek + '#c'); e.psig = sig; e.dirty = 0;
     }
     function drawGround(ctx, m, t, vw) {
-        const W = m.width || 800, H = m.height || 600, ek = (m.id || '') + '|' + m.color + '|' + W + '|' + H + (pxG() ? '|px' : ''); let e = _bg[ek]; const cur = m.entities || [];
+        const W = m.width || 800, H = m.height || 600, ek = groundKey(m); let e = _bg[ek]; const cur = m.entities || [];
         if (!e) {
             Object.keys(_bg).forEach(k => { delete _bg[k]; tilesDrop(k + '#'); });   // guarda só o mapa atual
             e = _bg[ek] = { psig: null, dirty: 0, water: [], sigSeen: null };
@@ -588,7 +589,7 @@
        groundRegion = o chão pronto (igual ao do jogo) em volta de r, com a lista de pinturas dada; serve de prévia e de remendo.
        patchGround = depois de uma pincelada, remenda os blocos já prontos (antes o mapa inteiro caía no desenho antigo, de cantos retos, enquanto se pintava). */
     const REG = 56;   // alcance do borrão + enfeites da borda (terrain.js)
-    const groundKey = (m) => (m.id || '') + '|' + m.color + '|' + (m.width || 800) + '|' + (m.height || 600) + (pxG() ? '|px' : '');
+    const groundKey = (m) => (m.id || '') + '|' + m.color + '|' + (m.width || 800) + '|' + (m.height || 600) + (pxG() ? '|px' : '') + (root.Biomes ? Biomes.sig(m) : '');
     function groundRegion(m, cur, r) {
         const W = m.width || 800, H = m.height || 600, ek = groundKey(m), x0 = max(0, Math.floor((r.x - REG) / 2) * 2), y0 = max(0, Math.floor((r.y - REG) / 2) * 2), x1 = min(W, Math.ceil((r.x + (r.w || 40) + REG) / 2) * 2), y1 = min(H, Math.ceil((r.y + (r.h || 40) + REG) / 2) * 2);
         if (x1 <= x0 || y1 <= y0) return null; const c = document.createElement('canvas'); c.width = x1 - x0; c.height = y1 - y0; const g = c.getContext('2d'); g.translate(-x0, -y0);
@@ -644,7 +645,7 @@
     const TPAL = { oak: ['#6fcf5a', '#2f9a3c', '#165a28'], maple: ['#ffb04a', '#e0602a', '#8a2a14'], cherry: ['#ffd6e8', '#f08cb8', '#b84a86'] };
     function drawTree(ctx, o, t) {
         const tk = treeKindOf(o);
-        const ow = o.w || 40, oh = o.h || 50, cx = o.x + ow / 2, by = o.y + oh, v = tk === 'yew' ? 1 : (tk === 'oak' || tk === 'maple' || tk === 'cherry') ? 0 : Math.floor(hash((o.id || 1) * 1.37) * 3), sw = sin(t * 1.1 + cx * 0.04) * 1.6, s = ow / 40;
+        const ow = o.w || 40, oh = o.h || 50, cx = o.x + ow / 2, by = o.y + oh, v = tk === 'yew' || tk === 'pine' ? 1 : tk === 'birch' ? 2 : (tk === 'oak' || tk === 'maple' || tk === 'cherry') ? 0 : Math.floor(hash((o.id || 1) * 1.37) * 3), sw = sin(t * 1.1 + cx * 0.04) * 1.6, s = ow / 40;
         if (!o._ns) { ctx.fillStyle = 'rgba(0,0,0,0.26)'; ctx.beginPath(); ctx.ellipse(cx + 6 * s, by - 1, 18 * s, 5 * s, 0, 0, TAU); ctx.fill(); }
         ctx.save(); ctx.translate(cx, by); ctx.scale(s, oh / 50);
         const trunk = (w, col) => { ctx.beginPath(); ctx.moveTo(-w, 0); ctx.quadraticCurveTo(-w + 1, -12, -w * 0.7, -26); ctx.lineTo(w * 0.7, -26); ctx.quadraticCurveTo(w - 1, -12, w, 0); ctx.quadraticCurveTo(0, 3, -w, 0); ctx.closePath(); paint(ctx, lg(ctx, -w, 0, w, 0, [[0, shade(col, 0.15)], [1, shade(col, -0.35)]]), OUT, 1.2); ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 0.8; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(-w * 0.5 + i * w * 0.35, -2); ctx.lineTo(-w * 0.4 + i * w * 0.3, -20); ctx.stroke(); } };

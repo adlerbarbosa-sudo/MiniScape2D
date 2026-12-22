@@ -148,6 +148,8 @@
         yew: { n: 'Teixo', lvl: 60, xp: 175, log: 'Yew Logs', t: 1.45, col: '#4a8a5a' },
         magic: { n: 'Árvore Mágica', lvl: 75, xp: 250, log: 'Magic Logs', t: 1.6, col: '#c58bff' },
         palm: { n: 'Palmeira', lvl: 1, xp: 25, log: 'Logs', t: 1, col: '#58c85a' },
+        pine: { n: 'Pinheiro', lvl: 1, xp: 25, log: 'Logs', t: 1, col: '#3a9a50' },
+        birch: { n: 'Bétula', lvl: 1, xp: 25, log: 'Logs', t: 1, col: '#9ccc3c' },
         dead: { n: 'Árvore seca', lvl: 1, xp: 25, log: 'Logs', t: 0.9, col: '#8c7866' },
         cherry: { n: 'Cerejeira', lvl: 15, xp: 38, log: 'Oak Logs', t: 1.1, col: '#f08cb8' }
     };

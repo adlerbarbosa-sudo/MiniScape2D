@@ -15,6 +15,8 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 
 `npm run test:cities` (`tests/cities.js`) confere as cidades: tudo que o jogador usa é alcançável a pé, moradores nos lugares e rotas livres, nada do Dev se perde, rodar de novo não muda nada, cada casa e enfeite desenha sem erro e o mundo é gravado no servidor.
 
+`npm run test:biomes` (`tests/biomes.js`) confere a transição de biomas: os dois lados de cada passagem se encontram no meio, nada fica bloqueado, nada além de vegetação e pedra muda, o que o Dev editou depois não é tocado e a cópia do mundo antigo volta.
+
 ## Variáveis de ambiente
 | Nome | Para quê |
 |---|---|
