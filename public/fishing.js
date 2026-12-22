@@ -218,7 +218,8 @@
         try {
             const mode = plannedMode(), m = gameMaps[currentMap]; if (!mode || !window.Art || !Art.isWater || !m) return false;
             if (mode === 'rod') { if (dist <= 150) return true; return dist <= REACH.rod && !Art.isWater(m, px, py) && Art.isWater(m, px + ux * 16, py + uy * 16); }   // para na beira da água
-            if (dist <= 45) return true; return dist <= REACH.net && Art.isWater(m, px, py) && Art.isWater(m, px - ux * 30, py - uy * 30);                         // rede: ~30px dentro da água
+            if (dist <= 45 || (dist <= REACH.net && Art.isDeck(m, px, py) && !(window.Pets && Pets.flying && Pets.flying()))) return true;   // na ponte/píer: joga a rede dali mesmo, sem descer para a água
+            return dist <= REACH.net && Art.isWater(m, px, py) && Art.isWater(m, px - ux * 30, py - uy * 30);                         // rede: ~30px dentro da água
         } catch (e) { return false; }
     }
     function start(spot, mode) {

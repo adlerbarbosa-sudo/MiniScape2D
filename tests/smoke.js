@@ -88,6 +88,24 @@ async function run(label, extraEnv) {
         const draw = await page.evaluate(() => { const t = performance.now(); for (let i = 0; i < 10; i++) draw(); return (performance.now() - t) / 10; });
         ok(draw < 50, 'desenho de um quadro em ' + draw.toFixed(1) + ' ms');
 
+        // pontes: a pé não se cai pela lateral (tecla e clique); em pet/montaria voadora passa por cima da água
+        const br = await page.evaluate(() => {
+            const m = gameMaps.rio, back = { map: currentMap, x: player.x, y: player.y }, fly = Pets.flying, out = {}; let mid = null;
+            const ents = m.entities; m.entities = ents.filter((o) => o && o.type !== 'enemy' && o.type !== 'npc');   // sem bichos no caminho: o teste é só da ponte
+            for (let y = 100; y < m.height - 100 && !mid; y += 10) { const xs = []; for (let x = 30; x < m.width - 30; x += 10) if (Art.isDeck(m, x, y) && Art.isDeck(m, x, y + 60)) xs.push(x); if (xs.length > 6) mid = { x: xs[xs.length >> 1], y: y + 60 }; }
+            if (!mid) { m.entities = ents; return { bridge: false }; }
+            const put = () => { currentMap = 'rio'; player.x = player.destX = mid.x; player.y = player.destY = mid.y; player.pendingAutoAction = null; }, wet = () => Art.isWater(m, player.x, player.y);
+            try {
+                Pets.flying = () => false;
+                put(); keys.a = true; for (let i = 0; i < 200; i++) update(); keys.a = false; out.key = wet();
+                put(); player.destX = mid.x - 300; for (let i = 0; i < 200; i++) update(); out.click = wet();
+                put(); player.destY = m.height - 200; for (let i = 0; i < 600; i++) update(); out.exit = Math.abs(player.y - (m.height - 200)) < 40;
+                Pets.flying = () => true; put(); keys.a = true; for (let i = 0; i < 200 && !wet(); i++) update(); keys.a = false; out.fly = wet();
+            } finally { keys.a = false; Pets.flying = fly; m.entities = ents; currentMap = back.map; player.x = player.destX = back.x; player.y = player.destY = back.y; }
+            return Object.assign(out, { bridge: true });
+        });
+        ok(br.bridge && !br.key && !br.click && br.exit, 'ponte: a pé não cai na água e sai pela ponta ' + JSON.stringify(br)); ok(br.fly === true, 'ponte: voando passa por cima da água');
+
         // multiplayer: os dois no mesmo mapa se enxergam
         for (const p of [paRef, page]) await p.evaluate(() => { currentMap = 'lumbridge'; player.x = 700; player.y = 500; player.destX = 700; player.destY = 500; });
         await page.waitForTimeout(2500);

@@ -269,7 +269,7 @@
     function stepDash() {
         const D = S.dash; if (!D) return; const m = gameMaps[currentMap]; if (!m) { S.dash = null; return; } const cur = m.entities || [], W = m.width || 800, H = m.height || 600;
         let step = Math.min(D.sp, D.left), n = Math.ceil(step / 6), sx = D.dx * step / n, sy = D.dy * step / n, stopped = false;
-        for (let i = 0; i < n; i++) { const nx = player.x + sx, ny = player.y + sy; if (nx < 24 || nx > W - 24 || ny < 24 || ny > H - 24 || blockedAt(nx, ny, cur)) { stopped = true; break; } player.x = nx; player.y = ny; D.moved += Math.hypot(sx, sy); }
+        for (let i = 0; i < n; i++) { const nx = player.x + sx, ny = player.y + sy; if (nx < 24 || nx > W - 24 || ny < 24 || ny > H - 24 || blockedAt(nx, ny, cur) || offBridge(player.x, player.y, nx, ny)) { stopped = true; break; } player.x = nx; player.y = ny; D.moved += Math.hypot(sx, sy); }
         player.destX = player.x; player.destY = player.y; player.pendingAutoAction = null;
         puff(player.x - D.dx * 8, player.y + 6, D.col === '#c8a0ff' ? 'rgba(160,110,230,' : 'rgba(255,200,110,', 2, 4, 0.2);
         if (D.onStep) D.onStep(D);

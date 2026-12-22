@@ -1640,8 +1640,11 @@
         const FLY_LOW = new Set(['fence_h', 'fence_v', 'barrel', 'crates', 'stump', 'bush', 'haystack', 'sign', 'campfire', 'mushrooms', 'lily', 'flowers', 'gravestone', 'bones', 'reeds', 'cactus', 'torch', 'banner', 'netrack']);
         function isBossMob(o) { const d = npcDB[o.dbKey]; return !!((d && d.group === 'chefe') || /boss/.test(o.dbKey || '') || (o.wb && !o.iv)); }
         function flyOver(o) { if (!o || !window.Pets || !Pets.flying) return false; const low = o.type === 'decor' && FLY_LOW.has(o.kind), mob = (o.type === 'enemy' || o.type === 'npc') && !isBossMob(o); return (low || mob) && Pets.flying(); }   // voando: passa por cima de objetos baixos, monstros e NPCs comuns; chefes bloqueiam
+        // pontes e píeres: a pé (ou em montaria terrestre) não se cai pela lateral; voando, passa por cima da água
+        const isFlying = () => !!(window.Pets && Pets.flying && Pets.flying());
+        function offBridge(x0, y0, x1, y1) { return !!(window.Art && Art.leavesDeck) && Art.leavesDeck(gameMaps[currentMap], x0, y0, x1, y1) && !isFlying(); }
         // --- PATHFINDING (A*) : o personagem contorna casas, árvores e paredes em vez de travar ---
-        const PF_CELL = 16; let pfKey = ''; let pfPath = [];
+        const PF_CELL = 16; let pfKey = ''; let pfPath = []; let _edgeT = 0;
         const PF_SKIP = ['ground_item','fishing_spot','farm_plot','rift_gate','rift_next','portal','fire','paint','enemy'];
         function pfBlockedFn(cur, mapW, mapH) {
             const cols = Math.ceil(mapW / PF_CELL), rows = Math.ceil(mapH / PF_CELL); const grid = new Uint8Array(cols * rows); const m = 11;
@@ -1662,6 +1665,12 @@
             let g = { x: cl(Math.floor(gx / PF_CELL), cols), y: cl(Math.floor(gy / PF_CELL), rows) };
             grid[s.y * cols + s.x] = 0;   // sempre pode sair de onde está
             const blockedGoal = !!grid[g.y * cols + g.x];
+            // pontes: um passo que sairia pela lateral não vale (mesma regra do movimento, em leavesDeck)
+            const cm = gameMaps[currentMap], si = s.y * cols + s.x, dryGoal = !!(window.Art && Art.isWater) && !Art.isWater(cm, gx, gy);
+            const deck = !!(window.Art && Art.hasDeck) && Art.hasDeck(cm) && !isFlying();
+            const midX = (i) => (i === si ? sx : (i === gi0 && dryGoal) ? gx : (i % cols) * PF_CELL + PF_CELL / 2), midY = (i) => (i === si ? sy : (i === gi0 && dryGoal) ? gy : ((i / cols) | 0) * PF_CELL + PF_CELL / 2);
+            const gi0 = blockedGoal ? -1 : g.y * cols + g.x;   // célula do destino: vale o ponto exato, não o centro (na beira da ponte o centro pode cair na água)
+            const falls = (a, b) => Art.leavesDeck(cm, midX(a), midY(a), midX(b), midY(b));
             if (blockedGoal) {   // destino bloqueado (ex.: clicou na casa) -> célula livre mais próxima
                 // célula livre mais próxima do alvo; entre as quase-igualmente próximas, a do LADO DO JOGADOR (não dá a volta no objeto)
                 const cand = []; let dmin = 1e9;
@@ -1686,23 +1695,49 @@
                     if (!dx && !dy) continue; const nx = cx + dx, ny = cy + dy;
                     if (nx < 0 || ny < 0 || nx >= cols || ny >= rows || grid[ny * cols + nx]) continue;
                     if (dx && dy && (grid[cy * cols + nx] || grid[ny * cols + cx])) continue;   // não corta quina
+                    if (deck && (falls(cur0, ny * cols + nx) || (dx && dy && (falls(cur0, cy * cols + nx) || falls(cur0, ny * cols + cx) || falls(cy * cols + nx, ny * cols + nx) || falls(ny * cols + cx, ny * cols + nx))))) continue;   // na diagonal, nem raspando a quina da ponte
                     const ni = ny * cols + nx; const ng = gs[cur0] + (dx && dy ? 1.414 : 1);
                     if (ng < gs[ni]) { gs[ni] = ng; from[ni] = cur0; hpush(ng + h(nx, ny), ni); }
                 }
             }
             const gi = g.y * cols + g.x; if (from[gi] === -1 && !(s.x === g.x && s.y === g.y)) { if (blockedGoal && _skip.length < 10) return pfFind(cur, mapW, mapH, sx, sy, gx, gy, _skip.concat([gi])); return null; }   // célula escolhida inalcançável (bolsão): tenta a próxima
-            const pts = []; let c = gi; while (c !== -1 && c !== s.y * cols + s.x) { pts.push({ x: (c % cols) * PF_CELL + PF_CELL / 2, y: ((c / cols) | 0) * PF_CELL + PF_CELL / 2 }); c = from[c]; }
+            const pts = []; let c = gi; while (c !== -1 && c !== si) { pts.push(deck ? { x: midX(c), y: midY(c) } : { x: (c % cols) * PF_CELL + PF_CELL / 2, y: ((c / cols) | 0) * PF_CELL + PF_CELL / 2 }); c = from[c]; }
             pts.reverse();
             // suaviza: remove pontos com linha de visão livre
-            const free = (ax, ay, bx, by) => { const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 8); for (let i = 1; i < n; i++) { const x = Math.floor((ax + (bx - ax) * i / n) / PF_CELL), y = Math.floor((ay + (by - ay) * i / n) / PF_CELL); if (grid[cl(y, rows) * cols + cl(x, cols)]) return false; } return true; };
+            const free = (ax, ay, bx, by) => { const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 8); for (let i = 1; i < n; i++) { const x = Math.floor((ax + (bx - ax) * i / n) / PF_CELL), y = Math.floor((ay + (by - ay) * i / n) / PF_CELL); if (grid[cl(y, rows) * cols + cl(x, cols)]) return false; }
+                if (deck) {   // atalho em linha reta: não sai pela lateral, e trecho que molha o pé passa longe da ponte (senão raspa na quina)
+                    let wet = false, near = false;
+                    for (let i = 0, k = n * 2; i <= k; i++) {
+                        const x = ax + (bx - ax) * i / k, y = ay + (by - ay) * i / k; wet = wet || Art.isWater(cm, x, y); near = near || Art.isDeck(cm, x, y) || Art.isDeck(cm, x - 7, y - 7) || Art.isDeck(cm, x + 7, y - 7) || Art.isDeck(cm, x - 7, y + 7) || Art.isDeck(cm, x + 7, y + 7);
+                        if ((wet && near) || (i && Art.leavesDeck(cm, ax + (bx - ax) * (i - 1) / k, ay + (by - ay) * (i - 1) / k, x, y))) return false;
+                    }
+                }
+                return true; };
             const out = []; let ax = sx, ay = sy;
             for (let i = 0; i < pts.length; i++) { const nxt = pts[i + 1]; if (nxt && free(ax, ay, nxt.x, nxt.y)) continue; out.push(pts[i]); ax = pts[i].x; ay = pts[i].y; }
             return out;
         }
+        function dryNear(m, x, y) {   // ponto seco (com folga para o corpo) mais perto de um clique na água
+            for (let r = 8; r <= 1200; r += 8) { const n = Math.max(16, Math.min(96, Math.ceil(r / 3))); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; if (px > 20 && py > 20 && px < (m.width || 800) - 20 && py < (m.height || 600) - 20 && !Art.deckEdge(m, px, py)) return { x: px, y: py }; } }
+            return null;
+        }
         function getSteerPoint(cur, mapW, mapH) {
-            const key = player.destX + '|' + player.destY + '|' + currentMap + '|' + cur.length;
-            if (key !== pfKey) { pfKey = key; pfPath = pfFind(cur, mapW, mapH, player.x, player.y, player.destX, player.destY) || []; }
-            while (pfPath.length && Math.hypot(pfPath[0].x - player.x, pfPath[0].y - player.y) < 6) pfPath.shift();
+            const keyOf = () => player.destX + '|' + player.destY + '|' + currentMap + '|' + cur.length + '|' + isFlying();
+            if (keyOf() !== pfKey) {
+                const cm = gameMaps[currentMap];
+                if (!player.pendingAutoAction && window.Art && Art.isDeck && Art.deckEdge(cm, player.destX, player.destY) && (Art.isDeck(cm, player.destX, player.destY) || Art.isDeck(cm, player.x, player.y)) && !isFlying()) {   // clicou na beiradinha da ponte, ou na água estando em cima dela: vai até o ponto firme mais próximo do clique
+                    const p = dryNear(cm, player.destX, player.destY) || player; player.destX = p.x; player.destY = p.y;
+                }
+                pfKey = keyOf(); pfPath = pfFind(cur, mapW, mapH, player.x, player.y, player.destX, player.destY) || [];
+            }
+            while (pfPath.length) {
+                const a = pfPath[0], b = pfPath[1], d = Math.hypot(a.x - player.x, a.y - player.y); if (d >= 6) break;
+                if (b && d > 0) {   // saindo da ponte: só vira para o próximo ponto depois de pisar mesmo neste, senão corta a quina e encosta na beirada
+                    const l = Math.hypot(b.x - player.x, b.y - player.y) || 1, k = Math.min(l, 12) / l;
+                    if (offBridge(player.x, player.y, player.x + (b.x - player.x) * k, player.y + (b.y - player.y) * k)) { if (d > (window.Stats ? Stats.spd(true) : player.speed)) break; player.x = a.x; player.y = a.y; }
+                }
+                pfPath.shift();
+            }
             return pfPath.length ? pfPath[0] : null;
         }
 
@@ -1766,6 +1801,7 @@
                         if(nX-pw < hb.x+hb.w && nX+pw > hb.x && player.y-ph < hb.y+hb.h && player.y+ph > hb.y) colX = true;
                         if(player.x-pw < hb.x+hb.w && player.x+pw > hb.x && nY-ph < hb.y+hb.h && nY+ph > hb.y) colY = true;
                     }
+                    if (offBridge(player.x, player.y, nX, player.y)) colX = true; if (offBridge(player.x, player.y, colX ? player.x : nX, nY)) colY = true;
                     if(!colX) player.x = nX; if(!colY) player.y = nY;
                     player.destX = player.x; player.destY = player.y;   // destino = onde parou: sem isso o frame seguinte "voltava" um passo e virava para o lado contrário ao soltar a tecla
                     if(Math.abs(mx) > Math.abs(my)) { player.facing.x = mx > 0 ? 1 : -1; player.facing.y = 0; } else { player.facing.x = 0; player.facing.y = my > 0 ? 1 : -1; }
@@ -1790,6 +1826,10 @@
                             if (wasInside && (o.type === 'enemy' || o.type === 'npc')) continue;
                             if(nX-pw < hb.x+hb.w && nX+pw > hb.x && player.y-ph < hb.y+hb.h && player.y+ph > hb.y) colX = true;
                             if(player.x-pw < hb.x+hb.w && player.x+pw > hb.x && nY-ph < hb.y+hb.h && nY+ph > hb.y) colY = true;
+                        }
+                        const edX = offBridge(player.x, player.y, nX, player.y), edY = offBridge(player.x, player.y, (colX || edX) ? player.x : nX, nY); if (edX) colX = true; if (edY) colY = true;
+                        if ((edX || edY) && (_edgeT = (_edgeT + 1) % 8) === 0) {   // encostou na beirada da ponte: refaz a rota daqui; sem rota, para em vez de ficar andando no lugar
+                            pfKey = ''; getSteerPoint(cur, mapW, mapH); if (!pfPath.length) { player.destX = player.x; player.destY = player.y; player.pendingAutoAction = null; }
                         }
                         if(!colX) player.x = nX; if(!colY) player.y = nY;
                         if(colX && colY) { player.destX = player.x; player.destY = player.y; player.pendingAutoAction = null; }
