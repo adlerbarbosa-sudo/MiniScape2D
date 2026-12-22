@@ -146,7 +146,7 @@
     }
     function helmKind(it) {
         const n = String((it && it.name) || '').toLowerCase(); if (it && (it.hat === 'wizard' || it.hat === 'hood')) return it.hat;
-        if (/crown|tiara|circlet/.test(n)) return 'crown'; const t = tier(it); return t >= 7 ? 'horned' : t === 6 ? 'skull' : t === 5 ? 'winged' : t >= 3 ? 'visor' : 'open';
+        if (/crown|tiara|circlet|^coroa/.test(n)) return 'crown'; const t = tier(it); return t >= 7 ? 'horned' : t === 6 ? 'skull' : t === 5 ? 'winged' : t >= 3 ? 'visor' : 'open';
     }
     function personOpts(view, frame, anim, equip, L) {
         const wp = equip ? equip.weapon : null, sh = equip ? equip.shield : null, body = equip ? equip.body : null, hd = equip ? equip.head : null;
@@ -159,7 +159,7 @@
             armor: body && !robe ? gcol(body, '#aab3bd') : null, robe,
             helm: hd ? helmKind(hd) : null, helmCol: hd ? gcol(hd, '#b9c2cc') : null,
             wpn: wp ? PX.wkind(wp) : null, wpnCol: wp ? (wp.tool === 'magic' ? (wp.col && HEX6.test(wp.col) ? wp.col : '#6ec8ff') : (wp.tool === 'ranged' && wp.mfm && !wp.msk ? null : gcol(wp, wp.tool === 'ranged' ? '#7a4e2a' : '#b9c2cc'))) : null, wpnForm: wp && typeof wp.mfm === 'string' ? wp.mfm : '',
-            shield: sh ? (tier(sh) >= 2 ? 'heater' : 'round') : null, shieldCol: sh ? gcol(sh, '#9aa3ad') : null
+            shield: sh ? (sh.book || (root.ROYAL && ROYAL.ITEMS[sh.name] || {}).book ? 'book' : root.ROYAL && ROYAL.ITEMS[sh.name] || tier(sh) >= 2 ? 'heater' : 'round') : null, shieldCol: sh ? gcol(sh, '#9aa3ad') : null
         };
     }
     Art.drawPlayer = function (ctx, px, py, facing, anim, equip, name, isMain, extra) {

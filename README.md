@@ -337,6 +337,15 @@ Equipamentos raros e "vivos" que **evoluem com o personagem** e que **só o admi
 - **Servidor**: `mimicnames.js` guarda a lista branca de nomes e `cleanMimicData` (chamado em `/api/save`): nomes inventados saem, `lvl` 1..50, `xp` 0..1e7, `skin` só liberada, `mst/msk` dos itens recalculados e `mimicPct` 0..100.
 - **Testes/depuração** (admin): `Mimic.grant(nome)` (só funciona com conta admin), `Mimic.addXp(nome, n)`, `Mimic.setPct(50)`, `Mimic.state()`, `Mimic.setSkin(nome, id)`, `Mimic.setSkinAll(classe, id)`. Integração: ganchos em `addXP`, `applyDamage`, `useItem`, `Stats.tipHtml`, ícones (`icons.js`, a chave de cache inclui a aparência) e desenho do personagem (`art.js`).
 
+## Favores do Rei (`royalfavor.js`, `public/royalfavor.js`, `public/royaladmin.js`, `public/royalitems.js`)
+Evento que só o admin habilita, em **Dev > Eventos > Favores do Rei**. "Habilitar um favor" sorteia um desafio pelo nível de combate e pela dificuldade (Muito difícil, Brutal, Lendário); cada prova pode ser editada, sorteada de novo ou apagada antes de ir ao ar. O arauto avisa o reino no chat e na tela.
+- **Provas, em sequência**: caçada, entrega rara, viagem por mapas na ordem, caçada contra o relógio, chefes e duelo final. Tempo esgotado reinicia a prova; nas marcadas "sem cair", a queda também. As provas travam assim que alguém aceita o desafio.
+- **Número de favores** (vagas): só os primeiros a terminar ganham. Quando acabam, o desafio fecha sozinho.
+- **Um favor compra uma coisa**: uma das 12 relíquias da sala do tesouro ou o acesso permanente ao porão (`castelo_porao`). O pedido precisa ser feito dentro do castelo (`castelo_*`).
+- **Quem decide é o servidor** (`db.royal`): mortes e mapas vêm do sync, a entrega confere a mochila gravada, a relíquia chega pelo correio e uma relíquia sem origem é retirada do save. A exceção é a queda, que o navegador informa. Relíquias não podem ser vendidas, trocadas, jogadas fora nem desmanchadas.
+- **Ligação com outros módulos**: vitrines são decorações com `relic:'<id>'`; `RoyalFavor.hasVault()` no navegador e `royal.hasVault(user)` no servidor dizem quem entra no porão. O admin sempre entra.
+- **Teste**: `npm run test:royal` (`SHOTS=pasta` grava fotos).
+
 ## Balanceamento (v2): XP do RuneScape, vida 100+10/nível, dano em faixa fixa (`public/balance.js`)
 
 Toda a matemática do jogo mora em **um único arquivo**, `public/balance.js` (UMD: `window.Balance` no navegador e `require('./public/balance.js')` no servidor). O cliente (`index.html`, `skilltree.js`, `pets.js`...), o servidor (`security.js`, `server.js`) e o simulador usam as mesmas funções. As chaves internas de itens/perícias não mudaram (a Defesa é a única perícia nova: `defence`).

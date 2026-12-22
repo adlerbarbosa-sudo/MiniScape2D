@@ -5,6 +5,7 @@
    - quem compra paga, grava "pendente" e só então compra (o mesmo "nonce" nunca compra duas vezes);
    - o item comprado, o dinheiro da venda e as devoluções chegam pelo correio; o cliente entrega, salva e só depois confirma. */
 const MIMIC = require('./mimicnames');
+const RELIC_NAMES = require('./public/royalitems').NAMES;
 const ITEM_RE = /^[\p{L}\p{N}_.'’()+%!:\- ]{1,40}$/u;
 const NONCE_RE = /^[A-Za-z0-9_\-]{6,40}$/;
 const MAX_LISTINGS = 8, LIST_MS = 3 * 86400000, FEE = 0.05, MAX_MAIL = 60, MAIL_HARD = 1000, MAIL_SOFT = 900;   // MAIL_SOFT: acima disso o mercado recusa novas entregas para esse correio (nada é descartado em silêncio)
@@ -68,6 +69,7 @@ module.exports = function createExtras(ctx) {
                 const item = b.item, qty = Math.floor(Number(b.qty)), price = Math.floor(Number(b.price));
                 if (typeof item !== 'string' || !ITEM_RE.test(item) || !(qty >= 1 && qty <= 2147483647) || !(price >= 1 && price <= 2147483647)) return err('Anúncio inválido. Confira o item, a quantidade e o preço.');
                 if (MIMIC.NAMES.has(item)) return err('Itens Mímicos são pessoais e não podem ser vendidos.');
+                if (RELIC_NAMES.has(item)) return err('Relíquias do Rei são pessoais e não podem ser vendidas.');
                 if (typeof b.nonce !== 'string' || !NONCE_RE.test(b.nonce)) return err('Não foi possível concluir. Tente de novo.');
                 const id = user + ':' + b.nonce;
                 if (hasOwn(m.listings, id) || m.done['c:' + id]) return { ok: true, id };   // repetido: já publicado (ou já vendido/retirado: o nonce nunca vale duas vezes)
