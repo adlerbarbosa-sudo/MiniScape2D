@@ -192,7 +192,7 @@
         Object.keys(all).forEach((id) => {
             const m = all[id]; if (!m || !Array.isArray(m.entities) || m.c10x || m.isHome) return; if (!m.id) m.id = id;
             const z = zones(m).filter((q) => !(m.c10 && m.c10.e && m.c10.e[q.k])); if (!z.length) return;
-            r[id] = !first && m.ed ? [] : z;   // depois da primeira vez, mapa editado (ou criado) no Dev é dele: só ganha a marca, nada muda de lugar
+            r[id] = m.ed && (!first || m.c9 >= 2) ? [] : z;   // mapa editado (ou criado) no Dev depois da primeira vez, ou cidade editada depois de refeita (c9 = 2), é dele: só ganha a marca, nada muda de lugar
             r[id].all = z;
         });
         return r;
