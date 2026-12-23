@@ -31,6 +31,8 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 
 `npm run test:window` (`tests/window.js`) confere a vista das janelas (`public/windowview.js`): de dentro da casa ou do castelo aparece uma cena animada do lugar onde a porta fica, com clima, hora do dia e as casas de perto, sem pesar; o castelo dá para o jardim dele. Para uma região nova, acrescente uma linha em `T`.
 
+`npm run test:rent` (`tests/rent.js`) confere o aluguel das casas: casa sem prazo ou em dia nunca é apagada, vencida fecha com tudo guardado, só some 15 dias depois, e aba antiga não a traz de volta. `STORAGE=sqlite` testa o outro banco.
+
 `npm run test:housesign` (`tests/housesign.js`) confere a plaquinha com o nick do dono (`public/housesign.js`): aparece em cima da porta quando o Admin define o dono, balança de leve, não recebe clique e não pesa.
 
 ## Variáveis de ambiente
@@ -119,6 +121,11 @@ O cliente (`public/index.html`, `hub.js`, `net.js`) fala exatamente este protoco
 - `content.js`: carvão e mithril, aço e mithril (fornalha), agricultura (canteiros, sementes do Fazendeiro, crescimento em tempo real), alquimia (caldeirão) e encantamento (mesa). Os itens/peças são colocados uma única vez por mapa (`m.c3`), sem sobrescrever o que o admin editou.
 - `world2.js`: Bestiário (aba Ofícios), Casa do Aventureiro e Catacumbas com o Lich Rei Ossian.
   - A casa é o mapa `casa`: cada jogador decora a sua (guardada em `playerData.house`); os móveis são reconstruídos localmente e nunca vão para o mundo salvo.
+  - **Aluguel (Dev > Casas):** o Admin recebe por fora e libera a casa por um tempo; renovar soma ao que falta. Os prazos ficam em `db.rent` (`houserent.js`; a tela é `public/houserent.js`), nunca no save do jogador.
+    - Vencida: a casa fecha para o dono e os convidados, com tudo guardado, e quem está dentro sai. O Admin sempre entra.
+    - 15 dias depois (`GRACE_MS`, contados de quando o servidor viu vencer): móveis, estoque e convidados são apagados e as portas ficam sem dono. O que havia vai para `casas-removidas.log` na pasta de dados, fora do banco; sem conseguir gravar esse registro, nada é apagado.
+    - **Casa sem registro em `db.rent` não tem prazo** e nunca é apagada. É o caso de todas as que já existiam.
+    - `playerData.house.rv` conta quantas vezes a casa foi apagada: um save com `rv` diferente do servidor (aba antiga) não traz os móveis de volta. Mundo salvo com dono de casa encerrada também perde o dono até ela ser liberada de novo.
   - **Porta de casa (Dev):** no painel Dev > Estações, "Porta de Casa (dono)" — coloque sobre a porta de qualquer construção e informe o nome do dono. A peça é invisível (só aparece tracejada no modo Dev e como plaquinha quando o jogador chega perto). O dono decora e convida jogadores por nome (Decorar > Visitantes autorizados); a lista fica em `playerData.house.guests` e o acesso é checado no servidor (`POST /api/house`). Cada casa é uma instância separada no multiplayer (`casa_<dono>`).
   - **Editor de casa (estilo Dev):** botão *Decorar casa* abre painel com abas Loja / Estoque / Na casa / Visitas. Comprar move o móvel para o **Estoque**; clicar no item o "segura" e um fantasma segue o mouse (encaixe de 8 px, verde = cabe, vermelho = não cabe). **R** gira (tapetes e móveis), clique coloca, botão direito/Esc cancela, clicar numa peça a pega para mover, **Guardar** devolve ao estoque. Limite de 60 peças; `playerData.house` guarda `items` (`k,x,y,r`), `stock`, `train` e `exit` (saída correta ao recarregar dentro da casa); tudo sanitizado em `security.js`.
   - **Móveis de treino** (comprados): manequim (Combate), alvo de arco (Arco), saco de pancada (Defesa), biblioteca (Magia), banheira quente (Vitalidade + cura 25%). **Treino automático (AFK)**: um clique e repete sozinho até andar, levar dano, abrir o editor ou clicar de novo. **XP fixa por sessão** (padrão 40 XP / 8 s), sem limite diário; o admin edita a XP de cada móvel e os segundos por sessão na aba **Dev → Treino** (guardado em `gameMaps.casa.trainXp/trainSecs`). Móveis girados mostram frente, costas e perfil com profundidade e sombra.
