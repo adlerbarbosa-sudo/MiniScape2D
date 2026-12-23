@@ -432,12 +432,17 @@
         renderPanel();
     }
     function editDoor(o) {   // Dev: define/troca o dono de uma porta de casa (salva ao digitar, ao teclar Enter ou ao clicar em Salvar)
-        const cur = esc(o.owner || '');
+        const cur = esc(o.owner || ''), mapId = currentMap, live = () => { const m = gameMaps[mapId], n = m && (m.entities || []).find((e) => e && e.type === 'house_door' && e.id === o.id); return (o = n || o); };   // o mundo pode ser recarregado com a janela aberta: edita sempre a porta que está valendo
         openModal('<h3 style="margin-top:0">Porta de Casa</h3><p style="font-size:.8rem;opacity:.85;margin:0 0 6px">Informe o nome do usuário que mora aqui (o mesmo do login; maiúsculas não importam). Só o dono decora e convida.</p><label>Dono (nome do usuário):</label><input type="text" id="hd-owner" class="dev-input" maxlength="40" value="' + cur + '" style="margin-bottom:8px"><div id="hd-msg" style="font-size:.75rem;min-height:1em;color:#f1c40f"></div><div style="text-align:right"><button class="dev-btn" id="hd-ok" style="background:#2a5a3a;color:#fff;border-radius:6px;padding:4px 14px">Salvar</button></div>');
         const inp = $('hd-owner'), ok = $('hd-ok'), msg = $('hd-msg');
-        const apply = () => { o.owner = (inp.value || '').trim().slice(0, 40); o.name = o.owner ? 'Casa de ' + o.owner : 'Casa'; try { saveDataLogic(false, true); } catch (e) { } if (msg) msg.textContent = o.owner ? 'Dono: ' + o.owner : ''; };
-        inp.addEventListener('input', apply); inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { apply(); closeModal(); } });
-        ok.onclick = () => { apply(); closeModal(); }; setTimeout(() => { try { inp.focus(); } catch (e) { } }, 50);
+        const apply = () => { live(); o.owner = (inp.value || '').trim().slice(0, 40); o.name = o.owner ? 'Casa de ' + o.owner : 'Casa'; try { saveDataLogic(false, true); } catch (e) { } if (msg) msg.textContent = o.owner ? 'Dono: ' + o.owner : ''; };
+        // ao fechar, confere o nome no servidor: a plaquinha fica com o nick escrito como o jogador criou, e um nome que não existe é avisado
+        const done = async () => {
+            apply(); closeModal(); const typed = o.owner; if (!typed) return; let r = null; try { r = await api('/house', { a: 'enter', owner: typed }); } catch (e) { }
+            if (!r || live().owner !== typed) return; if (r.ok && r.owner && r.owner !== typed) { o.owner = r.owner; o.name = 'Casa de ' + r.owner; try { saveDataLogic(false, true); } catch (e) { } } else if (!r.ok && /^Não existe/.test(r.error || '')) setActionText(r.error, '#e74c3c');
+        };
+        inp.addEventListener('input', apply); inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') done(); });
+        ok.onclick = done; setTimeout(() => { try { inp.focus(); } catch (e) { } }, 50);
     }
     async function enterHouse(door) {
         if (!gameMaps.casa) { setActionText('Esta casa ainda não está pronta. Tente novamente mais tarde.', '#e74c3c'); return; }
@@ -682,15 +687,16 @@
         const shadow = () => { if (o.ns) return; ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(x + w / 2, y + h, w * .52, 5, 0, 0, 6.3); ctx.fill(); };
         ctx.lineWidth = 2; ctx.strokeStyle = '#1c120a';
         if (t === 'house_door') {
-            // porta invisível sobre a porta do prédio: só aparece no modo Dev, ou como plaquinha quando o jogador chega perto
+            // porta invisível sobre a porta do prédio: com dono, mostra a plaquinha pendurada com o nick (housesign.js); sem dono, só o aviso de perto ou no modo Dev
+            if (window.HouseSign) HouseSign.draw(ctx, o, T);
             let dev = false; try { dev = !!isDevBuildMode; } catch (e) {}
             const near = Math.hypot(player.x - (x + w / 2), player.y - (y + h / 2)) < 90;
             if (dev) { ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = '#f1c40f'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h); ctx.restore(); }
-            if (dev || near) {
-                const txt = '\u{1F3E0} ' + (o.owner ? 'Casa de ' + o.owner : 'Porta sem dono');
+            if (!o.owner && (dev || near)) {
+                const txt = '\u{1F3E0} Porta sem dono';
                 ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; const tw = ctx.measureText(txt).width + 12;
                 ctx.fillStyle = 'rgba(20,12,6,.78)'; ctx.fillRect(x + w / 2 - tw / 2, y - 22, tw, 16);
-                ctx.fillStyle = o.owner ? '#f0e2bd' : '#f1c40f'; ctx.fillText(txt, x + w / 2, y - 10); ctx.textAlign = 'left';
+                ctx.fillStyle = '#f1c40f'; ctx.fillText(txt, x + w / 2, y - 10); ctx.textAlign = 'left';
             }
             return;
         }
