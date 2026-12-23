@@ -12,6 +12,7 @@
     "test:maps": "node tests/maps.js",
     "test:castle": "node tests/castle.js",
     "test:window": "node tests/window.js",
+    "test:housesign": "node tests/housesign.js",
     "test:draconic": "node tests/draconic.js",
     "test:tilt": "node tests/tilt.js",
     "test:spells": "node tests/spells.js",
