@@ -375,8 +375,9 @@
     function ensureDevTab() {
         try { if (userRole !== 'admin') return; } catch (e) { return; }
         const bar = document.querySelector('#tab-dev .dev-sub-tabs'); if (!bar || document.getElementById('dev-train')) return;
-        const btn = document.createElement('button'); btn.className = 'dev-sub-btn'; btn.textContent = 'Treino'; btn.onclick = function () { openDevSub('dev-train', btn); renderDevTrain(); }; bar.appendChild(btn);
-        const box = document.createElement('div'); box.id = 'dev-train'; box.className = 'dev-sub-content'; bar.parentNode.appendChild(box);
+        const btn = document.createElement('button'); btn.className = 'dev-sub-btn'; btn.id = 'btn-dev-casas'; btn.textContent = 'Casas'; btn.onclick = function () { openDevSub('dev-casas', btn); renderDevTrain(); if (window.HouseRent) HouseRent.load(); }; bar.appendChild(btn);
+        const box = document.createElement('div'); box.id = 'dev-casas'; box.className = 'dev-sub-content'; box.innerHTML = '<div id="dev-rent"></div><h4 style="color:#ffd24a;margin:14px 0 2px">Treinos</h4><div id="dev-train"></div>'; bar.parentNode.appendChild(box);   // tudo o que é de casa fica nesta seção
+        if (window.HouseRent) HouseRent.init(document.getElementById('dev-rent'));
     }
     function renderDevTrain() {
         const box = document.getElementById('dev-train'); if (!box) return; const m = gameMaps.casa;

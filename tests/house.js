@@ -75,7 +75,7 @@ const ITEMS = [{ k: 'bed', x: 120, y: 200, r: 0 }, { k: 'table', x: 560, y: 260,
         if (part('visita')) {
         // casa de outro: ver, recarregar, perder o convite
         await setHouse(A, ITEMS, { chair: 3 }); await enter(A, 'Admin'); await A.evaluate(() => { player.house.exit.zz = 1; saveDataLogic(false, true); }); await A.waitForTimeout(1500);
-        const R = await post('/api/register', { username: 'Vizinho1', password: 'Abacate!9x' }); ok(R.success === true, 'segunda conta'); const inv = (l) => A.evaluate((l) => api('/house', { a: 'guests', list: l }).catch((e) => String(e)), l);
+        const R = await post('/api/register', { username: 'Vizinho1', password: 'Abacate!9x' }); ok(R.success === true, 'segunda conta'); const inv = (l) => A.evaluate((l) => { player.house.guests = l; return api('/house', { a: 'guests', list: l }).catch((e) => String(e)); }, l);
         const gi = await inv(['Vizinho1']); const B = await open('Vizinho1', 'Abacate!9x', { hasTouch: true, viewport: { width: 900, height: 420 } }); await setHouse(B, [{ k: 'chair', x: 300, y: 300, r: 0 }], { lamp: 1 }); await enter(B, 'Admin');
         const kinds = (p) => p.evaluate(() => [currentMap, gameMaps.casa.entities.filter((o) => o.hf && o.hi !== undefined).map((o) => o.id.replace(/^hf_\w+?_/, '')).sort().join()]), want = ITEMS.map((i) => i.k).sort().join();
         let v = await kinds(B); ok(v[0] === 'casa' && v[1] === want, 'o visitante vê os móveis do dono ' + v + ' ' + JSON.stringify(gi).slice(0, 80)); await B.evaluate(() => { World2.openDecor(); saveDataLogic(); }); ok(await B.evaluate(() => { const e = document.getElementById('house-ed'); return !e || e.style.display === 'none'; }), 'visitante não decora a casa do outro'); await B.waitForTimeout(1500);

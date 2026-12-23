@@ -28,6 +28,7 @@ const createSQ = require('./specialquests');
 const createDraco = require('./dracosrv');   // raça draconiana: quem ascendeu e o reset do personagem (dracosrv.js + public/draconic.js)
 const createEngageSrv = require('./engagesrv');   // engajamento: recompensa diária, missões, Códice, maestria, eventos (engagesrv.js + public/engage.js)
 const { cleanSQ } = createSQ;
+const createRent = require('./houserent');         // aluguel das casas de jogadores (houserent.js + public/houserent.js)
 const createRoyal = require('./royalfavor');      // favores do Rei: provas, relíquias e acesso ao porão (royalfavor.js + public/royalfavor.js)
 
 const scrypt = util.promisify(crypto.scrypt);
@@ -103,7 +104,7 @@ function emptyDB() {
         users: Object.create(null), worldData: null, itemDB: null, npcDB: null,
         chat: [{ sender: 'Sistema', msg: 'O reino está aberto. Boa aventura!', color: '#2ecc71' }], chatVer: 1,
         mapVersion: Date.now(), sessions: Object.create(null),
-        mobDeaths: Object.create(null), specialQuests: Object.create(null), specialClaims: Object.create(null), specialProg: Object.create(null), draco: Object.create(null), engage: createEngageSrv.cleanDB(null), royal: createRoyal.cleanDB(null), toggles: { fenda: false, especiais: true, pixel: true }
+        mobDeaths: Object.create(null), specialQuests: Object.create(null), specialClaims: Object.create(null), specialProg: Object.create(null), draco: Object.create(null), engage: createEngageSrv.cleanDB(null), royal: createRoyal.cleanDB(null), rent: Object.create(null), toggles: { fenda: false, especiais: true, pixel: true }
     };
 }
 function normalizeDB(d) {
@@ -143,6 +144,7 @@ function normalizeDB(d) {
     out.draco = createDraco.cleanDB(d.draco, out.users);   // contas draconianas
     out.engage = createEngageSrv.cleanDB(d.engage);   // estado de engajamento por conta (diária, missões, Códice, placar)
     out.royal = createRoyal.cleanDB(d.royal);   // favores do Rei: desafios, andamento e o que cada jogador já ganhou
+    out.rent = createRent.cleanDB(d.rent, out.users);   // aluguel das casas: até quando cada uma está paga
     if (out.worldData) healWorld(out.worldData);
     if (Number.isFinite(d.mapVersion)) out.mapVersion = d.mapVersion;
     if (d.sessions && typeof d.sessions === 'object') {
@@ -445,7 +447,9 @@ const sig = (str) => { let h = 5381; for (let i = 0; i < str.length; i++) h = ((
 const hostByMap = Object.create(null);       // map -> username do host
 const lastChat = Object.create(null);        // user -> timestamp
 const social = createSocial({ db, activePlayers, markDirty });
-const extras = createExtras({ db, activePlayers, markDirty, knownItem: (n) => sec.knownItem(n), stackable: (n) => sec.stackable(n) });
+const extras = createExtras({ db, activePlayers, markDirty, knownItem: (n) => sec.knownItem(n), stackable: (n) => sec.stackable(n), whyShut: (owner, user) => rent.whyShut(owner, user) });
+const rent = createRent({ getDB: () => db, dataDir: DATA_DIR, sec, findUser: (n) => extras.findUser(n), touch: (n) => touchUser(n), markDirty, persist: () => persistNow(), isAdmin: (u) => hasOwn(db.users, u) && db.users[u].role === 'admin',
+    setWorld: (w) => { db.worldData = Object.assign({}, w); worldStr = JSON.stringify(db.worldData); db.mapVersion = Math.max(Date.now(), db.mapVersion + 1); markDirty(); } });   // objeto novo: SQLite e o cache do mundo comparam por referência
 const sq = createSQ({ getDB: () => db, extras, sec, markDirty, giftLog: (o) => giftLog(o) });   // missões especiais do admin (specialquests.js)
 const royal = createRoyal({ getDB: () => db, extras, sec, sq, markDirty, activePlayers, giftLog: (o) => giftLog(o), persist: () => persistNow(), isAdmin: (u) => hasOwn(db.users, u) && db.users[u].role === 'admin', respawnMs: (boss) => (boss ? BOSS_RESPAWN_MS : MOB_RESPAWN_MS),
     herald: (msg) => { db.chat.push({ sender: 'Arauto Real', msg: String(msg).slice(0, 200), color: '#ffd24a' }); while (db.chat.length > 50) db.chat.shift(); db.chatVer++; markDirty(); } });
@@ -792,17 +796,19 @@ app.post('/api/save', (req, res) => {
         sec.checkCollections(req.user, req.role, pd, u.playerData, ip);
         { const cut = sq.checkTake(req.user, pd); if (cut) { sec.slog('SQ-TAKE', req.user, ip, cut + ' item(ns) da entrega da missão especial retirados pelo servidor', true); } }
         { const irev = invRev(u); if (irev) pd.irev = irev; else delete pd.irev; }
+        rent.guard(req.user, pd, u.playerData);   // casa apagada por falta de aluguel não volta de uma aba antiga
         u.playerData = pd; lastSaveAt[req.user] = now;
         if (r.notes.length) adjusted = r.notes.slice(0, 12);   // o cliente deve avisar: o servidor corrigiu parte do progresso enviado
         if (isAdmin && Array.isArray(body.itemNames)) sec.learnItems(body.itemNames);
     }
-    let warnings = null;
+    let warnings = null, refetch = false;
     if (isAdmin) {   // somente admin altera o mundo
         let changed = false;
         if (iv) { db.itemDB = iv.cat; sec.learnItems(Object.keys(iv.cat)); }
         if (nv) db.npcDB = nv.cat;
         if (wv) {
             cleanWorld(wv.world);
+            for (const n of rent.strip(wv.world)) { refetch = true; wv.warns.unshift('a casa de ' + n + ' foi encerrada por falta de aluguel: a porta ficou sem dono. Libere o aluguel e defina o dono de novo.'); }
             const s = JSON.stringify(wv.world);
             if (s !== worldStr) {
                 try { keepBeforeCities(db.worldData, wv.world); keepBeforeBiomes(db.worldData, wv.world); keepBeforeRims(db.worldData, wv.world); } catch (e) { console.error('[mundo] cópia antes da troca falhou:', e.message); return res.status(500).json({ error: 'Não foi possível guardar a cópia do mundo antigo; os mapas não foram trocados.', code: 'BACKUP' }); }
@@ -823,7 +829,7 @@ app.post('/api/save', (req, res) => {
         if (iv || nv) { const s = JSON.stringify([db.itemDB, db.npcDB]); if (s !== dbStr) { dbStr = s; changed = true; sec.slog('ADMIN-CATALOG', req.user, ip, 'catálogo de itens/NPCs salvo', true); } }
         if (changed) db.mapVersion = Math.max(Date.now(), db.mapVersion + 1);
     }
-    if (pendChanged) persistNow(); else markDirty(); const out = { success: true, mapVersion: db.mapVersion }; if (adjusted) { out.adjusted = adjusted; out.warn = 'ADJUSTED'; } if (warnings) out.warnings = warnings; res.json(out);
+    if (pendChanged) persistNow(); else markDirty(); const out = { success: true, mapVersion: refetch ? db.mapVersion - 1 : db.mapVersion }; if (adjusted) { out.adjusted = adjusted; out.warn = 'ADJUSTED'; } if (warnings) out.warnings = warnings; res.json(out);
 });
 /* estado salvo da conta (o cliente pode re-sincronizar depois de um aviso "adjusted") */
 app.get('/api/me', auth, userLimit('me', 20, 60000), (req, res) => { const u = db.users[req.user]; const lu = sec.lockedUntil(req.user); res.json({ ok: true, username: req.user, role: req.role, playerData: u ? u.playerData : null, locked: lu || 0 }); });
@@ -861,7 +867,7 @@ function houseOwner(map) {
 function houseMapAllowed(user, map) {
     try {
         if (db.users[user] && db.users[user].role === 'admin') return true;
-        const owner = houseOwner(map); if (!owner) return false; if (owner === user) return true;
+        const owner = houseOwner(map); if (!owner || rent.shut(owner)) return false; if (owner === user) return true;
         const h = db.users[owner].playerData && db.users[owner].playerData.house; const me = user.toLowerCase();
         return !!(h && Array.isArray(h.guests) && h.guests.some(g => String(g).toLowerCase() === me));
     } catch (e) { return false; }   // na dúvida, NÃO entra (antes falhava aberto)
@@ -904,6 +910,7 @@ function doSync(user, b, ip) {
     b = b || {}; const now = Date.now(); ip = ip || '-';
     let map = (typeof b.map === 'string' && MAP_RE.test(b.map) && !RESERVED.has(b.map.toLowerCase())) ? b.map : 'lumbridge';
     if (!/^casa_/.test(map) && db.worldData && !hasOwn(db.worldData, map)) map = hasOwn(db.worldData, 'lumbridge') ? 'lumbridge' : (Object.keys(db.worldData)[0] || map);   // mapa inexistente nunca cria estado novo
+    const evict = /^casa_/.test(map) && rent.blocks(user, houseOwner(map)); if (evict) map = 'lumbridge';   // aluguel vencido: o cliente sai da casa (hx)
     if (/^casa_/.test(map) && sec.STRICT() && !houseMapAllowed(user, map)) { sec.slog('HOUSE-DENY', user, ip, 'sync em ' + map + ' sem convite'); map = 'lumbridge'; }
     let deny = false; if (!royal.canEnter(user, map)) { deny = true; sec.slog('ROYAL-DENY', user, ip, 'porão sem favor do Rei'); map = db.worldData && hasOwn(db.worldData, 'castelo_real') ? 'castelo_real' : 'lumbridge'; }
     const prev = activePlayers[user];
@@ -1000,7 +1007,7 @@ function doSync(user, b, ip) {
     for (const u of Object.keys(activePlayers)) if (u !== user && activePlayers[u].map === map) players[u] = activePlayers[u];
     const out = { t: now, ver: CLIENT_VER, drops: dropsView(user, map), dmine: dropsMine(user, map), dep: depView(user, map), toggles: db.toggles, boss: extras.bossInfo(), players, mapVersion: db.mapVersion, serverMobs: serverMobs[map], isHost, chatVer: db.chatVer, social: social.view(user) };
     if (b.chatVer !== db.chatVer) out.chat = chatFor(user);
-    out.rv = royal.sig(user); if (deny) out.deny = 1;   // favores do Rei: o cliente pede o estado quando a assinatura muda
+    out.rv = royal.sig(user); if (deny) out.deny = 1; { const hr = rent.sig(user); if (hr) out.hr = hr; if (evict) out.hx = 1; }   // favores do Rei: o cliente pede o estado quando a assinatura muda
     if (killed.length) out.kills = killed;
     const lk = sec.lockedUntil(user); if (lk) out.lock = lk;
     { const ir = invRev(hasOwn(db.users, user) ? db.users[user] : null); if (ir) out.irev = ir; }   // o admin mexeu no inventário: o cliente recarrega mochila/banco/equipamento do servidor   // salvamento suspenso: o cliente deve avisar o jogador
@@ -1199,6 +1206,9 @@ app.get('/api/royal', auth, userLimit('royal', 120, 60000), (req, res) => res.js
 app.post('/api/royal', auth, userLimit('royala', 40, 60000), (req, res) => { const r = royal.act(req.user, req.body, SEC_IP(req)); if (r && r.ok) persistNow(); res.json(r); });
 app.get('/api/admin/royal', auth, adminOnly, userLimit('royadm', 60, 60000), (req, res) => res.json(royal.adminList()));
 app.post('/api/admin/royal', auth, adminOnly, userLimit('royadma', 90, 60000), (req, res) => { const r = royal.adminAct(req.user, req.body, SEC_IP(req)); if (r && r.ok && !['draft', 'reroll'].includes(req.body && req.body.a)) persistNow(); res.json(r); });
+/* aluguel das casas (houserent.js) */
+app.get('/api/admin/rent', auth, adminOnly, userLimit('rentadm', 60, 60000), (req, res) => res.json(rent.adminList()));
+app.post('/api/admin/rent', auth, adminOnly, userLimit('rentadma', 60, 60000), (req, res) => { const r = rent.adminAct(req.user, req.body, SEC_IP(req)); if (r.ok && req.body.a !== 'get') persistNow(); res.json(r); });
 app.get('/api/admin/worldbackups', auth, adminOnly, userLimit('wbak', 30, 60000), (req, res) => res.json({ ok: true, list: listWorldBackups() }));
 app.get('/api/admin/worldbackups/cities', auth, adminOnly, userLimit('wbakc', 6, 60000), (req, res) => res.json({ ok: true, maps: cityBases() }));
 app.post('/api/admin/worldbackups', auth, adminOnly, userLimit('wbakr', 6, 60000), (req, res) => { const b = req.body || {}; res.json(restoreWorld(b.file, b.what, req.user)); });
@@ -1237,7 +1247,7 @@ app.post('/api/restore', auth, adminOnly, userLimit('restore', 4, 60000), (req, 
     const restored = normalizeDB(dbData); restored.sessions = db.sessions;
     if (!hasOwn(restored.users, req.user)) restored.users[req.user] = db.users[req.user];   // quem restaura não perde o acesso
     restored.users[req.user].role = 'admin';
-    db = restored; try { balanceMigrate(); } catch (e) { console.error('[balanceamento] restauração:', e.message); } social.rebind(db); extras.rebind(db); for (const m of Object.keys(serverMobs)) delete serverMobs[m]; hydrateDeaths(); worldStr = db.worldData ? JSON.stringify(db.worldData) : ''; dbStr = JSON.stringify([db.itemDB, db.npcDB]);
+    db = restored; try { balanceMigrate(); } catch (e) { console.error('[balanceamento] restauração:', e.message); } social.rebind(db); extras.rebind(db); rent.rebind(); for (const m of Object.keys(serverMobs)) delete serverMobs[m]; hydrateDeaths(); worldStr = db.worldData ? JSON.stringify(db.worldData) : ''; dbStr = JSON.stringify([db.itemDB, db.npcDB]);
     db.mapVersion = Math.max(Date.now(), db.mapVersion + 1); db.chatVer++; markDirty(); flushDB();
     res.json({ success: true, mapVersion: db.mapVersion });
 });
@@ -1256,6 +1266,7 @@ app.use((err, req, res, next) => {
 try { const fx = extras.fixGiftStacks((u, e) => { giftLog({ t: new Date().toISOString(), act: 'fix', admin: '(início)', to: u, item: e.item, qty: e.qty, id: e.id, why: 'presente de item não empilhável com quantidade ' + e.qty + ' reduzido para 1' }); sec.slog('ADMIN-FIX', '-', '-', u + ': correio ' + e.id + ' ' + e.qty + 'x ' + e.item + ' -> 1 (não empilhável)', true); }); if (fx) console.log('[correio] ' + fx + ' presente(s) de item não empilhável com quantidade > 1 corrigido(s) para 1.'); } catch (e) { console.error('[correio] correção de presentes:', e.message); }
 const PORT = process.env.PORT || 3000, HOST = process.env.HOST || undefined;   // HOST=127.0.0.1 quando há um proxy (Caddy/nginx) na frente: ninguém acessa a porta do jogo direto nem forja X-Forwarded-For
 hydrateDeaths();
+const rentTick = () => { try { rent.tick(); } catch (e) { console.error('[aluguel]', e); } }; rentTick(); setInterval(rentTick, +process.env.RENT_TICK_MS || 60000).unref();
 ensureAdmin().then(() => {
     const onUp = () => console.log(`MiniScape rodando na porta ${PORT}${HOST ? ' (' + HOST + ')' : ''} (dados em ${sql ? path.join(DATA_DIR, "database.sqlite") : DB_FILE})`);
     srv = HOST ? app.listen(PORT, HOST, onUp) : app.listen(PORT, onUp);

@@ -13,7 +13,7 @@
     /* de onde se vê: na câmera inclinada é a perspectiva do jogo (tilt.js); na plana, de cima e um pouco de frente, sem perspectiva */
     let V = Tilt.S, flat = false; const FLATZ = 0.8;
     const P = (x, y, z) => (flat ? { x: x + V.off.x, y: y + V.off.y - (z || 0) * FLATZ, f: 1 } : TW.P(x, y, z || 0));
-    function begin(canvas, off, LW, LH) { flat = !Tilt.on(); V = flat ? { sx: canvas.width / LW, sy: canvas.height / LH, LW, LH, cx: LW / 2, off } : Tilt.S; }
+    function begin(canvas, off, LW, LH) { glassT++; flat = !Tilt.on(); V = flat ? { sx: canvas.width / LW, sy: canvas.height / LH, LW, LH, cx: LW / 2, off } : Tilt.S; }
     const screen = (g) => g.setTransform(V.sx, 0, 0, V.sy, 0, 0);   // coordenadas da tela, as que P devolve
     /* desenha algo com outra vista (miniatura do editor) e volta */
     function withView(v, fn) { const a = V, b = flat; V = v; flat = true; try { fn(); } finally { V = a; flat = b; } }
@@ -37,16 +37,16 @@
     };
 
     /* ---------- faces em perspectiva ---------- */
-    /* frente (y fixo) ou tampo (z fixo): faixas horizontais */
+    /* frente (y fixo) ou tampo (z fixo): faixas horizontais. Finas nas paredes, onde o degrau apareceria; mais largas nos móveis, que são pequenos */
     function rows(g, t, x0, x1, n, at) {
         g.setTransform(V.sx, 0, 0, V.sy, 0, 0); let p = at(0);
         for (let i = 0; i < n; i++) { const q = at((i + 1) / n), f = (p.f + q.f) / 2; if (q.y > p.y && q.y > 0 && p.y < V.LH) g.drawImage(t.c, 0, i / n * t.c.height, t.c.width, t.c.height / n, V.cx + (x0 + V.off.x - V.cx) * f, p.y, (x1 - x0) * f + 0.4, q.y - p.y + 0.5); p = q; }
     }
-    const front = (g, t, x0, x1, y, z0, z1) => rows(g, t, x0, x1, Math.max(1, Math.ceil((z1 - z0) / 14)), (k) => P(0, y, z1 - (z1 - z0) * k));
-    const top = (g, t, x0, x1, ya, yb, z) => rows(g, t, x0, x1, Math.max(1, Math.ceil((yb - ya) / 14)), (k) => P(0, ya + (yb - ya) * k, z));
+    const front = (g, t, x0, x1, y, z0, z1) => rows(g, t, x0, x1, Math.max(1, Math.ceil((z1 - z0) / (x1 - x0 > 110 ? 12 : 22))), (k) => P(0, y, z1 - (z1 - z0) * k));
+    const top = (g, t, x0, x1, ya, yb, z) => rows(g, t, x0, x1, Math.max(1, Math.ceil((yb - ya) / (yb - ya > 200 ? 8 : 22))), (k) => P(0, ya + (yb - ya) * k, z));
     /* lado (x fixo): a textura é a face vista de fora; flip = face que olha para a direita */
     function side(g, t, x, ya, yb, z0, z1, flip, xb) {   // xb: x do fim, para um painel na diagonal
-        const n = Math.max(1, Math.ceil((yb - ya) / 24)), sw = t.c.width / n, sh = t.c.height;
+        const n = Math.max(1, Math.ceil((yb - ya) / (yb - ya > 200 ? 14 : 30))), sw = t.c.width / n, sh = t.c.height;
         for (let i = 0; i < n; i++) {
             const a = ya + (yb - ya) * i / n, b = ya + (yb - ya) * (i + 1) / n, l = flip ? b : a, r = flip ? a : b, u = flip ? n - 1 - i : i, at = (y) => (xb === undefined ? x : x + (xb - x) * (y - ya) / (yb - ya)), A = P(at(l), l, z1), B = P(at(r), r, z1), C = P(at(l), l, z0); if (Math.max(A.y, B.y, C.y) < 0 || Math.min(A.y, B.y) > V.LH) continue;
             g.setTransform(V.sx * (B.x - A.x) / sw, V.sy * (B.y - A.y) / sw, V.sx * (C.x - A.x) / sh, V.sy * (C.y - A.y) / sh, V.sx * A.x, V.sy * A.y); g.drawImage(t.c, u * sw, 0, sw, sh, 0, 0, sw + 0.3, sh + 0.3);
@@ -149,9 +149,9 @@
     }
     function pendulum(g, T) { const a = Math.sin(T * 3.1) * 0.3; g.save(); g.translate(354, -72); g.rotate(a); box(g, -1, 0, 2, 16, '#d9a93a'); g.fillStyle = '#f3d67c'; g.beginPath(); g.arc(0, 18, 3.4, 0, TAU); g.fill(); g.restore(); }
 
-    /* vidro: pedaço da vista de fora, num canvas pequeno, para entrar na perspectiva da parede */
-    const glass = [], paneAt = (WV, g, i) => { g.setTransform(0.5, 0, 0, 0.5, 0, 0); const ok = WV.pane(g, 0, 0, WW, WH, i * 68); g.setTransform(1, 0, 0, 1, 0, 0); return ok; };
-    function paneCv(i) { const WV = root.WindowView, c = glass[i] || (glass[i] = document.createElement('canvas')); if (!c.width || c.width !== WW / 2) { c.width = WW / 2; c.height = WH / 2; } const g = c.getContext('2d'); if (!(WV && paneAt(WV, g, i))) { g.fillStyle = '#9fd4f4'; g.fillRect(0, 0, c.width, c.height); } return c; }
+    /* vidro: pedaço da vista de fora, num canvas pequeno, para entrar na perspectiva da parede. Cada quadro refaz uma das duas janelas */
+    let glassT = 0; const glass = [], paneAt = (WV, g, i) => { g.setTransform(0.5, 0, 0, 0.5, 0, 0); const ok = WV.pane(g, 0, 0, WW, WH, i * 68); g.setTransform(1, 0, 0, 1, 0, 0); return ok; };
+    function paneCv(i) { const WV = root.WindowView, c = glass[i] || (glass[i] = document.createElement('canvas')); if (!c.width || c.width !== WW / 2) { c.width = WW / 2; c.height = WH / 2; } else if (glassT % 2 !== i) return c; const g = c.getContext('2d'); if (!(WV && paneAt(WV, g, i))) { g.fillStyle = '#9fd4f4'; g.fillRect(0, 0, c.width, c.height); } return c; }
     function lights(g, T) {   // no chão, por cima do piso: sol das janelas e calor da lareira
         const L = root.WindowView ? WindowView.light() : ['#fff0b0', 0.11]; g.save(); g.beginPath(); g.rect(X0, YB, X1 - X0, 412); g.clip();
         g.globalAlpha = Math.min(1, L[1] * 1.7); g.fillStyle = L[0]; WINX.forEach((x) => { for (const q of [[0, 50], [54, 104]]) { g.beginPath(); g.moveTo(x + q[0] + 16, 176); g.lineTo(x + q[1] + 16, 176); g.lineTo(x + q[1] * 1.25 + 84, 336); g.lineTo(x + q[0] * 1.25 + 84, 336); g.fill(); } }); g.globalAlpha = 1;
