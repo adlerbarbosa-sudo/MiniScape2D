@@ -9,6 +9,7 @@
     "test:cities": "node tests/cities.js",
     "test:borders": "node tests/borders.js",
     "test:biomes": "node tests/biomes.js",
+    "test:doors": "node tests/doors.js",
     "test:maps": "node tests/maps.js",
     "test:castle": "node tests/castle.js",
     "test:window": "node tests/window.js",

@@ -255,5 +255,15 @@
             g.setTransform(S.sx, 0, 0, S.sy, 0, 0); g.beginPath(); g.moveTo(a.x + k * (-400 - a.y), -400); g.lineTo(a.x + k * (S.LH + 400 - a.y), S.LH + 400); g.lineTo(far, S.LH + 400); g.lineTo(far, -400); g.closePath(); g.clip();
         }
     }
-    root.TiltWalls = { house, room, beside, is, queue, place, clip, point, info, P };
+    /* casa que aparece no ponto da tela (fachada, ou o telhado que recua atrás dela); a da frente ganha */
+    function houseAt(sx, sy) {
+        let best = null; if (!Tilt.on() || !S.LW) return best;
+        for (const o of index().B) {
+            if (best && best.y + best.h >= o.y + o.h) continue; const base = o.y + o.h;
+            const hit = (yl, m) => { const p = plane(o, yl), up = (p.y - sy) / p.f, x = p.cx + (sx - p.x - up * p.k) / p.f; return up >= 0 && up <= o.h && x > o.x + o.w * m && x < o.x + o.w * (1 - m); };
+            if (hit(base, 0.04) || hit(base - room(o).d, 0.2)) best = o;
+        }
+        return best;
+    }
+    root.TiltWalls = { house, houseAt, room, beside, is, queue, place, clip, point, info, P };
 })(typeof window !== 'undefined' ? window : globalThis);
