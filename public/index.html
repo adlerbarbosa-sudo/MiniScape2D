@@ -248,6 +248,8 @@
     <script src="tilt.js"></script>
     <script src="tiltwalls.js"></script>
     <script src="housesign.js"></script>
+    <script src="houseroom.js"></script>
+    <script src="housefurn.js"></script>
     <script src="warm.js"></script>
     <script src="groundwork.js"></script>
     <script src="skillnodes.js"></script>
@@ -1361,6 +1363,7 @@
 
         // se o mundo mudou e o jogador ficou "dentro" de uma construção, tira ele de lá (procura o ponto livre mais próximo)
         function ensurePlayerFree() {
+            if (window.World2 && World2.training && World2.training()) return;   // quem está treinando na casa está no lugar certo (na banheira, na poltrona...)
             const m = gameMaps[currentMap]; if (!m || !m.entities) return; const W = m.width || 800, H = m.height || 600;
             const solid = m.entities.filter(o => o && o.active && !['ground_item','fishing_spot','farm_plot','rift_gate','rift_next','portal','house_door','fire','paint','enemy','npc'].includes(o.type) && !flyOver(o));
             const hits = (x, y) => solid.some(o => { const h = getHitbox(o); return h && x - 10 < h.x + h.w && x + 10 > h.x && y - 10 < h.y + h.h && y + 10 > h.y; });
@@ -1381,6 +1384,7 @@
         // --- SISTEMAS DE FÍSICA DE ATAQUE E COLISÃO ---
         function getHitbox(o) {
             let hw = o.w || 30; let hh = o.h || 30; let hx = o.x; let hy = o.y;
+            if (o.foot) return { x: o.foot.x, y: o.foot.y, w: o.foot.w, h: o.foot.h };   // móvel da casa: o que o desenho ocupa (housefurn.js)
             if (o.type === 'decor') return window.Art ? Art.hitboxFor(o) : null;   // decoração não sólida = sem colisão
             if (o.type === 'house' && window.Art) return Art.hitboxFor(o);
             if (o.bf && o.type === 'furniture') { const bh = hh * o.bf; return { x: hx, y: hy + hh - bh, w: hw, h: bh }; }   // móvel alto: só a base ocupa o chão
@@ -1412,6 +1416,7 @@
             let top = null, door = null;
             for (let i = cur.length - 1; i >= 0; i--) { const o = cur[i]; if (!o || !(usable(o) || (o.active && o.type === 'ground_item')) || x < o.x || x > o.x + (o.w || 30) || y < o.y || y > o.y + (o.h || 30)) continue; if (!top || top.type === 'house') top = o; if (!door && isDoor(o)) door = o; }
             if (at && at.sx !== undefined && window.TiltWalls && !door && (!top || top.type === 'house' || top.type === 'tree')) top = TiltWalls.houseAt(at.sx, at.sy) || top;   // câmera inclinada: a casa fica em pé, e o clique na fachada ou no telhado caía no chão atrás dela
+            if (currentMap === 'casa' && at) { const c = getCameraOffset(); top = HouseRoom.pick(at.sx !== undefined ? at.sx : x + c.x, at.sy !== undefined ? at.sy : y + c.y) || top; }   // dentro de casa: o móvel que aparece debaixo do clique
             if (!top) return null; if (door && (top.type === 'house' || top.type === 'tree')) return door;
             return top.type === 'house' ? doorOf(top, cur) || top : top;
         }
@@ -2029,16 +2034,17 @@
         function renderEntity(ctx, o, isHologram = false) {
             const T = performance.now() / 1000; const t = o.type;
             if (!isHologram && window.SpellTerrain && SpellTerrain.draw(ctx, o, T)) return;   // quebrado por magia ou se remontando
-            if (t === 'paint') { if (o.room && window.World2) World2.drawRoom(ctx, o, T); else Art.drawPaint(ctx, o, T); }
+            if (t === 'paint') { if (o.room && window.World2) World2.drawRoom(ctx, o, T); else if (!HouseRoom.rug(ctx, o)) Art.drawPaint(ctx, o, T); }
             else if (t === 'house_wall') { /* invisível: a sala é desenhada pelo World2 */ }
             else if (t === 'house') Art.drawBuilding(ctx, o, T);
             else if (t === 'decor') { Art.drawDecor(ctx, o, T); if (o.kind === 'royal_window' && !isHologram && window.WindowView) WindowView.over(ctx, o); }   // vista de fora pela janela (windowview.js)
             else if (t === 'tree') { if (o.active === false) Art.drawStump(ctx, o); else Art.drawTree(ctx, o, T); }
             else if (typeof t === 'string' && t.startsWith('rock')) Art.drawRock(ctx, o, T);
             else if (t === 'enemy' || t === 'npc') drawMonster(ctx, o);
+            else if (t === 'portal' && currentMap === 'casa') HouseRoom.exit(ctx, o, T);
             else if (t === 'fire' || t === 'fishing_spot' || t === 'furnace' || t === 'anvil' || t === 'bank' || t === 'portal') Art.drawStation(ctx, o, T);
             else if ((t === 'farm_plot' || t === 'cauldron' || t === 'enchant_table') && window.Content) Content.drawEntity(ctx, o, T);
-            else if ((t === 'furniture' || t === 'house_door') && window.World2) World2.drawEntity(ctx, o, T);
+            else if (t === 'house_door' && window.World2) World2.drawEntity(ctx, o, T);
             else if ((t === 'rift_gate' || t === 'rift_next') && window.Fendas) Fendas.drawEntity(ctx, o, T);
             else { ctx.fillStyle = 'rgba(200,200,200,0.5)'; ctx.fillRect(o.x, o.y, o.w || 30, o.h || 30); }
 
@@ -2140,6 +2146,7 @@
                 if (window.SpellFx) SpellFx.drawGround(g, VW);   // marcas e ondas das magias no chão
                 };
                 if (TL) Tilt.ground(ctx, _ground); else _ground(ctx);   // a sala da casa é desenhada ao vivo (fogo, luz) por cima do cache do chão
+                const HR = currentMap === 'casa'; if (HR) { HouseRoom.begin(canvas, offset, LW, LH); HouseRoom.back(ctx, T); }   // paredes da casa em pé (houseroom.js)
 
                 // DESENHA ITENS NO CHÃO
                 cur.forEach(o => { 
@@ -2158,6 +2165,7 @@
                     let sy = sortYOf(o, _houses);
                     if (_flyNow && (o.type === 'enemy' || o.type === 'npc') && Math.abs(o.x + (o.w || 30) / 2 - _mx) < (o.w || 30) / 2 + 30 && Math.abs(o.y + (o.h || 30) - _my) < 40 && flyOver(o)) _mSort = Math.max(_mSort, sy + 0.5);   // sobrevoando um monstro: quem voa aparece por cima
                     if (TW && o.type !== 'house' && sy > 0 && sy < 1e6) sy = TW.beside(o.x + (o.w || 30) / 2, o.y + (o.h || 30), sy);
+                    if (HR && HouseRoom.queue(renderQueue, o, sy)) return;   // móveis com volume
                     if (TW && TW.queue(renderQueue, o, sy)) return;   // parede com volume (tiltwalls.js)
                     renderQueue.push({ type: 'entity', obj: o, sortY: sy });
                 });
@@ -2189,7 +2197,7 @@
                     } else {
                         let myWp = (item.isMain && player.isPerformingAction && player.actionToolItem) ? player.actionToolItem : (item.op.equipment ? item.op.equipment.weapon : null); 
                         let myEquip = { weapon: myWp, shield: item.op.equipment ? item.op.equipment.shield : null, body: item.op.equipment ? item.op.equipment.body : null, head: item.op.equipment ? item.op.equipment.head : null };
-                        const _pf0 = () => { const tp = item.isMain ? (window.World2 && World2.trainPose ? World2.trainPose(item.op, myEquip) : null) : (item.op.tr && window.World2 && World2.remotePose ? World2.remotePose(item.op, myEquip) : null); if (tp && tp.skip) return; drawCharacter(ctx, item.px, item.py, (tp && tp.facing) || item.op.facing || {x:0, y:1}, tp && tp.anim != null ? tp.anim : (item.op.actionAnim || 0), (tp && tp.equip) || myEquip, item.name, item.isMain, { title: item.op.title || '', emote: item.op._em || null, look: item.op.look || null }); if (!item.isMain && item.op.tr && World2.remoteDeco) try { World2.remoteDeco(ctx, item.px, item.py, item.op.tr, T); } catch (e) { } };
+                        const _pf0 = () => { const tp = item.isMain ? (window.World2 && World2.trainPose ? World2.trainPose(item.op, myEquip) : null) : (item.op.tr && window.World2 && World2.remotePose ? World2.remotePose(item.op, myEquip) : null); if (tp && tp.skip) { if (tp.draw) tp.draw(ctx, item.px, item.py, T, item.name); return; } drawCharacter(ctx, item.px, item.py, (tp && tp.facing) || item.op.facing || {x:0, y:1}, tp && tp.anim != null ? tp.anim : (item.op.actionAnim || 0), (tp && tp.equip) || myEquip, item.name, item.isMain, { title: item.op.title || '', emote: item.op._em || null, look: item.op.look || null }); };
                         const _pf = window.Draco ? () => Draco.wrap(ctx, item, T, _pf0) : _pf0;   // salto e forma de dragão (draconic.js)
                         const _mt = window.Pets && Pets.mountOf(item);   // montado: o cavaleiro senta sobre a montaria (pets.js)
                         if (_mt) Pets.drawMounted(ctx, item, _mt, myEquip, { title: item.op.title || '', emote: item.op._em || null, look: item.op.look || null }, T, mapObj);

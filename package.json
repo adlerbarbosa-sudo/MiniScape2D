@@ -19,7 +19,8 @@
     "test:spells": "node tests/spells.js",
     "test:wings": "node tests/wings.js",
     "test:royal": "node tests/royal.js",
-    "test:walk": "node tests/walk.js"
+    "test:walk": "node tests/walk.js",
+    "test:house": "node tests/house.js"
   },
   "keywords": [],
   "author": "",
