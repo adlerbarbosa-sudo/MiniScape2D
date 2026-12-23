@@ -18,9 +18,9 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FALHOU ') + m); if (!c) f
     const has = (page, t) => page.evaluate((q) => gameMaps[q.map].entities.some((o) => o && o.id === q.id), t);
     try {
         for (let i = 0; i < 60; i++) { try { if ((await fetch(url + '/healthz')).ok) break; } catch (e) { } await new Promise((r) => setTimeout(r, 250)); }
-        let page = await login(); const gone = []; await page.evaluate(() => { if (!isDevBuildMode) toggleDevBuild(); });
+        let page = await login(); const gone = []; await page.evaluate(() => { if (!isDevBuildMode) toggleDevBuild(); Object.keys(npcDB).forEach((k) => { if (npcDB[k].hp > 0) Object.assign(npcDB[k], { speed: 0.0001, behavior: 'passive' }); }); });   // parados e mansos: o clique mede o editor, não a pontaria
         for (const cam of ['flat', 'tilt']) for (const [how, map] of [['direito', 'campos'], ['borracha', 'floresta'], ['selecionar', 'covil']]) for (const [part, f] of [['pés', 0.08], ['meio', 0.5], ['cabeça', 0.94]]) {
-            // um monstro do próprio mapa, sozinho naquele pedaço, parado durante o clique
+            // um monstro do próprio mapa, sozinho naquele pedaço
             const t = await page.evaluate(async (a) => {
                 Tilt.set(a.cam); player.stats.hp = player.stats.maxHp; const L = gameMaps[a.map].entities, far = (o) => !L.some((q) => q && q !== o && q.type !== 'paint' && q.x < o.x + o.w + 70 && q.x + (q.w || 30) > o.x - 70 && q.y < o.y + o.h + 90 && q.y + (q.h || 30) > o.y - 70);
                 const M = L.filter((o) => o && o.type === 'enemy' && o.active && !o.wb), up = M.filter((o) => o.y < (gameMaps[a.map].height || 600) - 400), o = up.find(far) || up[0];   // longe do pé do mapa: lá a barra do editor fica por cima
@@ -29,7 +29,7 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FALHOU ') + m); if (!c) f
             }, { cam, how, map });
             if (how === 'borracha') await page.keyboard.press('x');
             const at = await page.evaluate((a) => {
-                const o = gameMaps[a.t.map].entities.find((q) => q.id === a.t.id); if (!o || currentMap !== a.t.map) return null; npcDB[o.dbKey] = Object.assign({}, npcDB[o.dbKey], { speed: 0.0001 }); draw();
+                const o = gameMaps[a.t.map].entities.find((q) => q.id === a.t.id); if (!o || currentMap !== a.t.map) return null; draw();
                 const r = canvas.getBoundingClientRect(), c = getCameraOffset(); let x = o.x + o.w / 2 + c.x, y = o.y + o.h * (1 - a.f) + c.y;
                 if (Tilt.on()) { const s = Tilt.proj(o.x + o.w / 2, o.y + o.h); x = s.x; y = s.y - o.h * s.f * a.f; }
                 return [r.left + x * r.width / (canvas._lw || canvas.width), r.top + y * r.height / (canvas._lh || canvas.height)];
