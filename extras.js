@@ -160,9 +160,9 @@ module.exports = function createExtras(ctx) {
         b = b || {};
         if (b.a === 'enter') {
             const owner = findUser(b.owner); if (!owner) return { ok: false, error: (typeof b.owner === 'string' && b.owner.trim()) ? 'Não existe jogador chamado "' + b.owner.trim().slice(0, 30) + '". O Dev precisa informar o nome exato do usuário.' : 'Esta casa ainda não tem morador.' };
+            const isAdmin = db.users[user] && db.users[user].role === 'admin', shut = !isAdmin && ctx.whyShut && ctx.whyShut(owner, user); if (shut) return { ok: false, error: shut };   // aluguel vencido (houserent.js)
             const h = houseOf(owner); if (!h) return owner === user ? { ok: true, owner, items: [], guests: [] } : { ok: false, error: 'O morador ainda não arrumou a casa.' };
             const me = user.toLowerCase();
-            const isAdmin = db.users[user] && db.users[user].role === 'admin';
             if (owner !== user && !isAdmin && !h.guests.some((g) => String(g).toLowerCase() === me)) return { ok: false, error: 'Casa de ' + owner + ': você não foi convidado.' };
             return { ok: true, owner, items: h.items.slice(0, 80), guests: owner === user ? h.guests.slice(0, 30) : undefined };
         }
