@@ -75,6 +75,13 @@ async function run(label, extraEnv) {
             toggleDevBuild(); saveDataLogic = save; return bad;
         });
         ok(ed.length === 0, 'editor de mapa: prévia igual ao que é colocado' + (ed.length ? ' -> ' + ed.slice(0, 5).join('; ') : ''));
+        // chão montado em segundo plano (groundwork.js): ligado, chega à tela e sai igual ao montado na hora
+        const gw = await pa2.evaluate(async () => {
+            if (!GroundWork.on) return 'desligado'; const m = gameMaps[currentMap], V = { x: 512, y: 512, w: 512, h: 512 }, c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d', { willReadFrequently: true }); g.translate(-512, -512);
+            for (let i = 0; i < 200; i++) { Art.drawGround(g, m, 0, V); if (!Art.groundMissing()) break; await new Promise((r) => setTimeout(r, 40)); } if (Art.groundMissing()) return 'não chegou';
+            const b = document.createElement('canvas'); b.width = b.height = 512; const q = b.getContext('2d', { willReadFrequently: true }); q.drawImage(Art.buildTile(m, 1, 1), 0, 0); const x = g.getImageData(0, 0, 512, 512).data, y = q.getImageData(0, 0, 512, 512).data; let n = 0; for (let i = 0; i < x.length; i += 4) if (Math.abs(x[i] - y[i]) + Math.abs(x[i + 1] - y[i + 1]) + Math.abs(x[i + 2] - y[i + 2]) > 40) n++;
+            return n / (x.length / 4) < 0.02 ? 'ok' : 'diferente em ' + n + ' pontos';
+        }); ok(gw === 'ok', 'chão em segundo plano igual ao montado na hora' + (gw === 'ok' ? '' : ': ' + gw));
         // o que o próprio jogo criou também se move, edita, copia e apaga; mapa editado fica fora dos ajustes automáticos
         const ex = await pa2.evaluate(() => {
             const bad = [], m = gameMaps[currentMap], E = () => m.entities, h = E().find((o) => o && o.type === 'house' && o.x > 60 && o.y > 60), f = E().find((o) => o && o.type === 'paint' && o.w > 80 && !String(o.id).startsWith('pkv_')), ed0 = m.ed, save = saveDataLogic; saveDataLogic = () => Promise.resolve(true);

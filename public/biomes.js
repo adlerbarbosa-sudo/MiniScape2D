@@ -131,7 +131,12 @@
     /* ============================ NEVE NAS ÁRVORES ============================ */
     const cold = (b) => (b === 'gelo' ? 1 : 0);
     /* 0 sem neve ... 3 carregada; cresce árvore por árvore conforme se chega perto do gelo */
+    const _sn = new WeakMap(); let _snT = 0;   // perguntado por árvore e por quadro: a resposta vale por ~1 s
     function snow(m, o) {
+        const now = performance.now(), c = _sn.get(o); if (c && c.m === m && c.x === o.x && c.y === o.y && now < c.t) return c.v;
+        const v = snowAt(m, o); _sn.set(o, { m, x: o.x, y: o.y, v, t: now + 900 + (_snT = (_snT + 37) % 400) }); return v;
+    }
+    function snowAt(m, o) {
         if (off(m)) return m && m.c10x ? 0 : cold(m && biomeOf(m)) * 3; const x = o.x + (o.w || 76) / 2, y = o.y + (o.h || 96), own = cold(biomeOf(m)); let f = own;
         for (const q of weights(m, x, y)) f += (cold(q[0].bio) - own) * q[1];
         if (f <= 0.02) return 0; if (f >= 0.98) return 3; const on = (soilAt(m, x, y) || biomeOf(m)) === 'gelo';   // em cima da neve, a árvore sempre tem um pouco

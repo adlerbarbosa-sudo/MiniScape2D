@@ -54,13 +54,14 @@
     }
     PX.pixelize = pixelize;
 
-    const cache = new Map(); let built = 0, frame = -1;
+    const cache = new Map(), bud = PX.budget = { ms: 5, used: 0, frame: -1, miss: 0 };   // tempo por quadro para desenhos novos (sem engasgo ao entrar num mapa); warm.js adianta o que está por aparecer
     function cached(key, make) {
         let v = cache.get(key); if (v) { cache.delete(key); cache.set(key, v); return v; }
-        const f = Math.floor(performance.now() / 16); if (f !== frame) { frame = f; built = 0; }
-        if (built >= 6) return null; built++;   // no máximo 6 sprites novos por quadro (sem engasgo ao entrar num mapa)
-        v = make(); cache.set(key, v); if (cache.size > 1200) cache.delete(cache.keys().next().value); return v;
+        const t0 = performance.now(); if (!root.Warm) { const f = Math.floor(t0 / 16); if (f !== bud.frame) { bud.frame = f; bud.used = 0; } }   // com warm.js, quem zera é o começo do quadro
+        if (bud.used >= bud.ms) { bud.miss++; return null; }
+        v = make(); bud.used += performance.now() - t0; cache.set(key, v); if (cache.size > 1200) cache.delete(cache.keys().next().value); return v;
     }
+    const later = (ctx) => !!(root.Warm && ctx.canvas && ctx.canvas._lw);   // na tela do jogo, a peça que não coube no tempo deste quadro aparece alguns quadros depois (o desenho vetorial no lugar dela custava mais que tudo e travava a chegada nas cidades)
     function blit(ctx, cv, x, y) { const pre = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.drawImage(cv, rnd(x), rnd(y), cv.width * U, cv.height * U); ctx.imageSmoothingEnabled = pre; }
 
     function drawBuilding(ctx, o, t) {
@@ -72,7 +73,7 @@
         const W = (d.w + ML + MR) * sx, H = (d.h + MT + MB) * sy;
         const base = 'b|' + style + '|' + rnd(ow) + 'x' + rnd(oh) + '|' + (o.v || 0) + '|' + (o.sign || '');
         const cv = cached(base + '|' + ((o.id || 1) % 3), () => { let rec = []; const c = pixelize(W, H, (g) => { g.translate(ML * sx, MT * sy); g.scale(sx, sy); rec = Art.recBuild(() => B[style](g, 0, Object.assign({}, o, { x: 0, y: 0 }))); }); c._rec = rec; return c; });
-        if (!cv) return callOrig('drawBuilding', this, arguments);
+        if (!cv) { if (!later(ctx)) callOrig('drawBuilding', this, arguments); return; }
         ctx.fillStyle = 'rgba(0,0,0,0.24)'; ctx.beginPath(); ctx.ellipse(o.x + ow / 2 + 6, o.y + oh - 2, ow * 0.5, Math.max(6, oh * 0.06), 0, 0, TAU); ctx.fill();
         const X = rnd(o.x - ML * sx), Y = rnd(o.y - MT * sy); blit(ctx, cv, X, Y);
         const seed = (typeof o.id === 'number' ? o.id : 1) % 97;
@@ -129,7 +130,7 @@
         const n = Number(o.id), vr = (isFinite(n) ? Math.abs(Math.floor(n)) : 0) % (o.kind === 'flowers' ? 12 : 3) + 1;   // o desenho sai do mesmo número da chave: a cor da flor não depende mais de qual foi desenhada primeiro
         const fo = Object.assign({}, o, { _px: 1, id: vr }), dk = 'd|' + o.kind + '|' + rnd(ow) + 'x' + rnd(oh) + '|' + (o.v || 0) + '|' + vr + '|' + (o.tone || '');
         const cv = cached(dk + '|' + tk, () => pixelize(W, H, (g) => { g.translate(ML - o.x, MT - o.y); callOrig('drawDecor', null, [g, fo, live ? tk / live.n * live.per : 0]); }));
-        if (!cv) { const old = live && lastPart.get(dk); if (old) blit(ctx, old, o.x - ML, o.y - MT); else callOrig('drawDecor', this, arguments); return; }
+        if (!cv) { const old = live && lastPart.get(dk); if (old) blit(ctx, old, o.x - ML, o.y - MT); else if (!later(ctx)) callOrig('drawDecor', this, arguments); return; }
         if (live) lastPart.set(dk, cv);
         blit(ctx, cv, o.x - ML, o.y - MT);
     }

@@ -25,7 +25,12 @@
     const PAINT_KIND = { '#5c4033': 'dirt', '#7f8c8d': 'stone', '#27ae60': 'grass', '#3498db': 'water' };
 
     const h2 = (x, y) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); };
-    const vn = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf); return (h2(xi, yi) * (1 - u) + h2(xi + 1, yi) * u) * (1 - v) + (h2(xi, yi + 1) * (1 - u) + h2(xi + 1, yi + 1) * u) * v; };
+    /* o mesmo vn(x / d + ax, y / d + ay) para um bloco inteiro: os valores da grade (o seno, que é a parte cara) são contados uma vez só */
+    function noiseField(x0, y0, w, h, d, ax, ay) {
+        const gx = Math.floor(x0 / d + ax) - 1, gy = Math.floor(y0 / d + ay) - 1, nx = Math.ceil(w / d) + 5, ny = Math.ceil(h / d) + 5, G = new Float64Array(nx * ny);
+        for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) G[j * nx + i] = h2(gx + i, gy + j);
+        return (wx, wy) => { const x = wx / d + ax, y = wy / d + ay, xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), p = (yi - gy) * nx + xi - gx; return (G[p] * (1 - u) + G[p + 1] * u) * (1 - v) + (G[p + nx] * (1 - u) + G[p + nx + 1] * u) * v; };
+    }
     const smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
     function boxBlur(src, dst, nx, ny, r) {   // média móvel separável (fora da área = 0); src é destruído como rascunho
@@ -42,9 +47,9 @@
 
     let _scr = null;   // tela de rascunho reaproveitada
     function scratch(w, h) { if (!_scr) _scr = document.createElement('canvas'); if (_scr.width !== w || _scr.height !== h) { _scr.width = w; _scr.height = h; } return _scr; }
-    function maskCanvas(nx, ny, fill) {   // canvas nx*ny; fill(i) -> [r,g,b,a]
+    function maskCanvas(nx, ny, r, gg, b, al, k) {   // canvas nx*ny de uma cor só; opacidade = al[i] * k
         const c = document.createElement('canvas'); c.width = nx; c.height = ny; const g = c.getContext('2d'), id = g.createImageData(nx, ny), d = id.data;
-        for (let i = 0, n = nx * ny; i < n; i++) { const p = fill(i), o = i * 4; d[o] = p[0]; d[o + 1] = p[1]; d[o + 2] = p[2]; d[o + 3] = p[3]; }
+        for (let i = 0, o = 0, n = nx * ny; i < n; i++, o += 4) { d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = al[i] * k | 0; }
         g.putImageData(id, 0, 0); return c;
     }
 
@@ -65,7 +70,13 @@
     /* ---------- a mancha de uma espécie dentro de um bloco ---------- */
     function layer(g, kind, rects, x0, y0, W, H, patFn) {
         const cust = kind.charAt(0) === 'c' && kind.charAt(1) === ':';   // cor livre (mapas de pacotes): mancha de chão com borda suave
-        const st = cust ? STYLE_C : STYLE[kind], nx = Math.ceil(W / S), ny = Math.ceil(H / S), n = nx * ny, R = st.R;
+        const st = cust ? STYLE_C : STYLE[kind];
+        {   // só o pedaço do bloco em volta das peças desta espécie (o borrão, a borda e os enfeites cabem na folga): o resto seria conta à toa
+            const M = (2 * st.R + 6) * S; let l = 1e9, t = 1e9, r = -1e9, b = -1e9; for (const q of rects) { l = Math.min(l, q.x); t = Math.min(t, q.y); r = Math.max(r, q.x + q.w); b = Math.max(b, q.y + q.h); }
+            const il = Math.max(0, Math.floor((l - M - x0) / S)), it = Math.max(0, Math.floor((t - M - y0) / S)), ir = Math.min(Math.ceil(W / S), Math.ceil((r + M - x0) / S)), ib = Math.min(Math.ceil(H / S), Math.ceil((b + M - y0) / S)); if (ir - il < 5 || ib - it < 5) return;
+            x0 += il * S; y0 += it * S; W = (ir - il) * S; H = (ib - it) * S;
+        }
+        const nx = Math.ceil(W / S), ny = Math.ceil(H / S), n = nx * ny, R = st.R;
         const a = new Float32Array(n), b = new Float32Array(n);
         for (const r of rects) {   // cobertura (com fração nas bordas)
             const i0 = Math.max(0, Math.floor((r.x - x0) / S) - 1), i1 = Math.min(nx - 1, Math.ceil((r.x + r.w - x0) / S) + 1), j0 = Math.max(0, Math.floor((r.y - y0) / S) - 1), j1 = Math.min(ny - 1, Math.ceil((r.y + r.h - y0) / S) + 1);
@@ -73,10 +84,11 @@
         }
         boxBlur(a, b, nx, ny, R); boxBlur(a, b, nx, ny, R);   // dois passes ≈ borrão suave
         const soft = st.soft || 0, amp = st.amp, seed = cust ? hash(kind.length * 3 + kind.charCodeAt(3) * 7.7 + kind.charCodeAt(5)) * 40 : kind.length * 17.3;
+        const n1 = noiseField(x0, y0, W, H, 34, seed, 0), n2 = noiseField(x0, y0, W, H, 13, 7.1, seed);
         for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {   // ruído só onde há borda
             const k = j * nx + i, v = a[k]; if (v < 0.04 || v > 0.97) continue;
             const wx = x0 + i * S, wy = y0 + j * S;
-            const nz = (vn(wx / 34 + seed, wy / 34) * 0.62 + vn(wx / 13 + 7.1, wy / 13 + seed) * 0.38) * 2 - 1;
+            const nz = (n1(wx, wy) * 0.62 + n2(wx, wy) * 0.38) * 2 - 1;
             a[k] = v + nz * amp;
         }
         // máscaras (do tamanho do campo; ampliadas com suavização)
@@ -97,18 +109,18 @@
         const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = true;
         if (kind !== 'grass' && !cust) {   // halo (sombra / terra gasta / lama úmida) por baixo do corpo
             const col = kind === 'dirt' ? [96, 72, 40, 0.5] : kind === 'stone' ? [0, 0, 0, 0.5] : [58, 44, 26, 0.7];
-            up(maskCanvas(nx, ny, (i) => [col[0], col[1], col[2], haloA[i] * col[3] | 0]), kind === 'stone' ? 1.5 : 0, kind === 'stone' ? 2 : 0);
+            up(maskCanvas(nx, ny, col[0], col[1], col[2], haloA, col[3]), kind === 'stone' ? 1.5 : 0, kind === 'stone' ? 2 : 0);
         }
         // corpo: textura do mundo recortada pela máscara
         const sc = scratch(nx * S, ny * S), sg = sc.getContext('2d'); sg.setTransform(1, 0, 0, 1, 0, 0); sg.globalCompositeOperation = 'source-over'; sg.clearRect(0, 0, sc.width, sc.height);
         sg.translate(-x0, -y0); sg.fillStyle = patFn(sg, kind); sg.fillRect(x0, y0, nx * S, ny * S); sg.setTransform(1, 0, 0, 1, 0, 0);
-        sg.globalCompositeOperation = 'destination-in'; sg.imageSmoothingEnabled = true; sg.drawImage(maskCanvas(nx, ny, (i) => [255, 255, 255, bodyA[i]]), 0, 0, nx, ny, 0, 0, nx * S, ny * S); sg.globalCompositeOperation = 'source-over';
+        sg.globalCompositeOperation = 'destination-in'; sg.imageSmoothingEnabled = true; sg.drawImage(maskCanvas(nx, ny, 255, 255, 255, bodyA, 1), 0, 0, nx, ny, 0, 0, nx * S, ny * S); sg.globalCompositeOperation = 'source-over';
         g.drawImage(sc, 0, 0, sc.width, sc.height, x0, y0, sc.width, sc.height);
-        if (cust) up(maskCanvas(nx, ny, (i) => [20, 14, 8, rimA[i] * 0.3 | 0]));
-        if (kind === 'water') up(maskCanvas(nx, ny, (i) => [8, 44, 104, deepA[i] * 0.34 | 0]));
-        if (kind === 'dirt') up(maskCanvas(nx, ny, (i) => [48, 26, 10, rimA[i] * 0.42 | 0]));
-        else if (kind === 'stone') { up(maskCanvas(nx, ny, (i) => [0, 0, 0, rimA[i] * 0.62 | 0])); up(maskCanvas(nx, ny, (i) => [255, 255, 255, hiA[i] * 0.18 | 0])); }
-        else if (kind === 'water') up(maskCanvas(nx, ny, (i) => [220, 244, 255, rimA[i] * 0.7 | 0]));
+        if (cust) up(maskCanvas(nx, ny, 20, 14, 8, rimA, 0.3));
+        if (kind === 'water') up(maskCanvas(nx, ny, 8, 44, 104, deepA, 0.34));
+        if (kind === 'dirt') up(maskCanvas(nx, ny, 48, 26, 10, rimA, 0.42));
+        else if (kind === 'stone') { up(maskCanvas(nx, ny, 0, 0, 0, rimA, 0.62)); up(maskCanvas(nx, ny, 255, 255, 255, hiA, 0.18)); }
+        else if (kind === 'water') up(maskCanvas(nx, ny, 220, 244, 255, rimA, 0.7));
         g.imageSmoothingEnabled = sm;
         // enfeites ao longo do contorno (posição pelo mundo → iguais em blocos vizinhos)
         const dens = cust ? 0 : (DENS[kind] || 0.12); if (!dens) return;
