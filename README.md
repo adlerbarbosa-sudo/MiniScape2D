@@ -21,6 +21,8 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 
 `npm run test:biomes` (`tests/biomes.js`) confere a transição de biomas: os dois lados de cada passagem se encontram no meio, nada fica bloqueado, nada além de vegetação e pedra muda, o que o Dev editou depois não é tocado e a cópia do mundo antigo volta.
 
+`npm run test:borders` (`tests/borders.js`) confere as bordas dos mapas: não sobra fileira de pedra, saídas, moradores e recursos continuam ao alcance, o que o Dev colocou não some, rodar de novo não muda nada, o relevo pintado emenda entre os blocos do chão e a cópia do mundo antigo volta.
+
 `npm run test:maps` (`tests/maps.js`) confere o acesso: um jogador comum clica no portão do castelo e em todas as passagens e entra, todo mapa tem caminho, a porta do castelo não se perde nas trocas de versão e os retoques dos mapas (`public/mapfix.js`, marca `m.c11`, uma vez por mapa e nunca em mapa editado no Dev) não se repetem.
 
 `npm run test:window` (`tests/window.js`) confere a vista das janelas (`public/windowview.js`): de dentro da casa ou do castelo aparece uma cena animada do lugar onde a porta fica, com clima, hora do dia e as casas de perto, sem pesar; o castelo dá para o jardim dele. Para uma região nova, acrescente uma linha em `T`.

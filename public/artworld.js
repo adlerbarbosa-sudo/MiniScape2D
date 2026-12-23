@@ -570,6 +570,14 @@
         if (bgOn()) { for (const k of _tiles.keys()) if (k.startsWith(ek + '#c')) _stale.add(k); } else tilesDrop(ek + '#c');   // em segundo plano: o bloco antigo fica na tela até o novo chegar
         e.psig = sig; e.dirty = 0; e.gen = 0;
     }
+    /* mapa mais estreito que a tela: em vez do vazio preto, o mesmo chão segue escurecido para os lados */
+    function outside(ctx, m, W, H, vw, ek) {
+        const l = Math.floor(vw.x), t = Math.floor(vw.y), r = Math.ceil(vw.x + vw.w), b = Math.ceil(vw.y + vw.h); if (l >= 0 && t >= 0 && r <= W && b <= H) return;
+        const c = tileGet(ek, 'o', 0, 0, () => { const q = document.createElement('canvas'); q.width = q.height = 512; const g = q.getContext('2d'); g.fillStyle = patternOf(g, 'grass', m.color || '#4a6b2d'); g.fillRect(0, 0, 512, 512); g.fillStyle = 'rgba(8,8,12,0.62)'; g.fillRect(0, 0, 512, 512); return pxPost(q); });
+        ctx.save(); ctx.beginPath(); ctx.rect(l, t, r - l, b - t); ctx.clip();
+        for (let y = Math.floor(t / 512) * 512; y < b; y += 512) for (let x = Math.floor(l / 512) * 512; x < r; x += 512) if (x < 0 || y < 0 || x + 512 > W || y + 512 > H) ctx.drawImage(c, x, y);
+        ctx.restore();
+    }
     function drawGround(ctx, m, t, vw) {
         const W = m.width || 800, H = m.height || 600, ek = groundKey(m); let e = _bg[ek]; const cur = m.entities || [];
         if (!e) {
@@ -583,6 +591,7 @@
         _groundBaked = baked; _waterList = baked ? e.water : null; _waterMap = m;
         const x0 = vw ? Math.max(0, Math.floor(vw.x)) : 0, y0 = vw ? Math.max(0, Math.floor(vw.y)) : 0, x1 = vw ? Math.min(W, Math.ceil(vw.x + vw.w) + 2) : W, y1 = vw ? Math.min(H, Math.ceil(vw.y + vw.h) + 2) : H;
         if (x1 > x0 && y1 > y0) { ctx.fillStyle = m.color || '#4a6b2d'; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); }   // garantia: atrás dos blocos fica a cor do mapa, nunca o fundo escuro
+        if (vw && m.c12 === 2) outside(ctx, m, W, H, vw, ek);
         if (baked && bgOn()) { bgTiles(ctx, e, m, cur, ek, W, H, x0, y0, x1, y1, vw || { w: x1 - x0, h: y1 - y0 }); return baked; }
         _missing = 0;
         if (x1 > x0 && y1 > y0) for (let ty = Math.floor(y0 / TS); ty <= Math.floor((y1 - 1) / TS); ty++) for (let tx = Math.floor(x0 / TS); tx <= Math.floor((x1 - 1) / TS); tx++) {

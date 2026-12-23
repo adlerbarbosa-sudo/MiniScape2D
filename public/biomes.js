@@ -9,6 +9,7 @@
       natural (árvore, arbusto, flor, cacto, pedra...); fora das cidades também planta um pouco onde o vizinho é mais verde.
       Marca: m.c10 = { v, e: { passagem: 1 } }. Mapa já marcado e editado depois (m.ed) não é mais tocado; mapa novo feito no Dev também não.
       m.c10x = voltou de uma cópia (server.js): fica como era, sem mistura.
+   3) BEIRADA: relevo pintado no limite dos mapas que perderam as fileiras de pedra (mapedge.js, marca m.c12).
    ============================================================ */
 (function (root) {
     'use strict';
@@ -93,6 +94,7 @@
 
     /* ============================ CHÃO ============================ */
     const sig = (m) => { const z = zones(m); return z.length ? '|b' + z.map((q) => q.d + Math.round(q.c) + q.color + (q.mid ? 'm' : '')).join('') : ''; };
+    const groundSig = (m) => sig(m) + (m && m.c12 === 2 ? '|r' + (m.edges || []).map((e) => e.d + e.a).join() : '');   // o que muda o desenho do chão
     const NS = 0.09, reach = (v) => v * (1 + 2 * NS) - NS;   // ruído (0..1) abaixo do alcance = chão do vizinho
     const blot = (x, y) => clamp((vn(x / 118, y / 104) * 0.52 + vn(x / 43 + 9, y / 38) * 0.32 + vn(x / 13, y / 12 + 5) * 0.16 - 0.5) * 2.3 + 0.5, 0, 1);
     /* de quem é o chão em (x, y)? devolve o bioma do vizinho ou null (ainda é o próprio mapa). A vegetação segue as mesmas manchas do chão */
@@ -104,7 +106,8 @@
     let _t = null, _k = null;
     const cv = (c, w, h) => { c = c || document.createElement('canvas'); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } return c; };
     /* pinta por cima da cor do mapa, só no pedaço [ox, oy, w, h] (g já deslocado). A máscara usa coordenadas do mundo: blocos vizinhos emendam */
-    function ground(g, m, ox, oy, w, h, patternOf) {
+    function ground(g, m, ox, oy, w, h, patternOf) { mix(g, m, ox, oy, w, h, patternOf); if (hasRim(m)) rim(g, m, ox, oy, w, h); }
+    function mix(g, m, ox, oy, w, h, patternOf) {
         const zs = zones(m); if (!zs.length) return; const W = m.width || 800, H = m.height || 600;
         const x0 = Math.floor(ox / STEP) - 1, y0 = Math.floor(oy / STEP) - 1, nx = Math.ceil((ox + w) / STEP) + 2 - x0, ny = Math.ceil((oy + h) / STEP) + 2 - y0, n = nx * ny;
         const lay = [], Q = 4, cx = Math.ceil(nx / Q) + 1, cy = Math.ceil(ny / Q) + 1; let nz = null;   // o peso muda devagar: conta a cada Q amostras e interpola
@@ -125,6 +128,55 @@
             tg.setTransform(1, 0, 0, 1, 0, 0); tg.globalCompositeOperation = 'source-over'; tg.clearRect(0, 0, w, h); tg.imageSmoothingEnabled = true;
             tg.translate(-ox, -oy); tg.drawImage(_k, x0 * STEP, y0 * STEP, nx * STEP, ny * STEP); tg.globalCompositeOperation = 'source-in'; tg.fillStyle = patternOf(tg, 'grass', a.col); tg.fillRect(ox, oy, w, h);
             g.drawImage(_t, 0, 0, w, h, ox, oy, w, h);
+        });
+    }
+
+    /* ============================ BEIRADA ============================
+       Relevo baixo pintado no chão, no lugar das fileiras de pedra que fechavam os mapas (mapedge.js tira as pedras e marca m.c12 = 2): dunas na areia,
+       montes de neve no gelo, cascalho na serra e no vulcão, capim alto no resto. Fica no cache do chão, não pesa ao andar, e some onde há passagem.
+       Só depende de campos simples do mapa (c12, edges, cor, tamanho): o chão também é montado fora da página. */
+    const RELIEF = { deserto: 'mound', canion: 'mound', litoral: 'mound', gelo: 'mound', serra: 'scree', vulcao: 'scree', fortaleza: 'scree', encosta: 'scree' };
+    const MOUND = { gelo: ['255,255,255', '112,142,184'], canion: ['255,206,160', '92,34,14'], deserto: ['255,242,200', '122,84,36'], litoral: ['255,246,212', '118,92,48'] };
+    const mixc = (c, t, k) => c.map((v, i) => Math.round(v + (t[i] - v) * k)), css = (c, a) => 'rgba(' + c.join() + ',' + a + ')';
+    const _r = new WeakMap(), hasRim = (m) => !!m && m.c12 === 2;
+    function rimList(m) {
+        const W = m.width || 800, H = m.height || 600, key = W + 'x' + H + sig(m) + (m.edges || []).map((e) => e.d + e.a).join(), was = _r.get(m); if (was && was.key === key) return was.L;
+        const L = [], own = biomeOf(m), seed = h2(W + (m.id || '').length * 7, H) * 90; let i = 0;
+        ['n', 's', 'w', 'e'].forEach((d, q) => {
+            const hz = d === 'n' || d === 's', len = hz ? W : H, gaps = (m.edges || []).filter((e) => e && e.d === d);
+            for (let r = 0; r < 4; r++) for (let k = 0; k * 24 < len + 24; k++) {
+                const s = k * 24 + (h2(k + q * 71, r + 3) - 0.5) * 20 + (r % 2) * 12, far = r * 19 + 4 + h2(k, r * 9 + q) * 12; let deep = 16 + 74 * vn(s / 96 + q * 31 + seed, 4.5);
+                gaps.forEach((e) => { deep *= smooth(8, 90, Math.max(e.a - s, s - e.b)); }); if (far > deep) continue;
+                const x = d === 'w' ? far : d === 'e' ? W - far : s, y = d === 'n' ? far + 8 : d === 's' ? H - far + 8 : s;
+                L.push({ x, y, k: i++, t: 1 - far / 95, b: soilAt(m, x, y) || own });
+            }
+        });
+        L.sort((a, b) => a.y - b.y); _r.set(m, { key, L }); return L;
+    }
+    function rim(g, m, ox, oy, w, h) {
+        const base = rgb(colorOf(m)); g.lineCap = 'round';
+        const L = rimList(m).filter((o) => o.x > ox - 70 && o.x < ox + w + 70 && o.y > oy - 40 && o.y < oy + h + 60);
+        L.forEach((o) => { const c = MOUND[o.b] ? MOUND[o.b][1] : '14,18,10'; g.fillStyle = 'rgba(' + c + ',' + (0.09 * o.t + 0.02).toFixed(3) + ')'; g.beginPath(); g.ellipse(o.x, o.y - 4, 34, 22, 0, 0, 6.3); g.fill(); });
+        L.forEach((o) => {
+            const r = (n) => h2(o.k * 1.7 + n, n * 3.1 + 5), kind = RELIEF[o.b] || 'grass', x = o.x, y = o.y;
+            if (kind === 'mound') {
+                if (r(1) > 0.62) return; const c = MOUND[o.b], a = 30 + r(2) * 34, t = 11 + r(3) * 13, px = x + (r(4) - 0.6) * a * 0.5;
+                const top = () => { g.beginPath(); g.moveTo(x - a, y); g.quadraticCurveTo(x - a * 0.45, y - t * 0.7, px, y - t); g.quadraticCurveTo(x + a * 0.5, y - t * 0.75, x + a, y); };
+                top(); g.quadraticCurveTo(x, y + 6, x - a, y); let q = g.createLinearGradient(0, y - t, 0, y + 4); q.addColorStop(0, 'rgba(' + c[0] + ',0.62)'); q.addColorStop(1, 'rgba(' + c[0] + ',0.05)'); g.fillStyle = q; g.fill();
+                g.beginPath(); g.moveTo(px, y - t); g.quadraticCurveTo(x + a * 0.5, y - t * 0.75, x + a, y); g.quadraticCurveTo(x + a * 0.4, y + 4, x + a * 0.1, y + 2); g.quadraticCurveTo(px + a * 0.22, y - t * 0.4, px, y - t); q = g.createLinearGradient(0, y - t, 0, y + 4); q.addColorStop(0, 'rgba(' + c[1] + ',0.34)'); q.addColorStop(1, 'rgba(' + c[1] + ',0.06)'); g.fillStyle = q; g.fill();
+                top(); g.strokeStyle = 'rgba(' + c[1] + ',0.26)'; g.lineWidth = 1.6; g.stroke();
+            } else if (kind === 'scree') {
+                const n = 2 + Math.floor(r(1) * 4 * o.t + 0.5); for (let i = 0; i < n; i++) {
+                    const sx = x + (r(i + 10) - 0.5) * 34, sy = y + (r(i + 20) - 0.5) * 20, s = 2.5 + r(i + 30) * r(i + 31) * 9, c = mixc(base, r(i + 40) > 0.5 ? [150, 146, 142] : [34, 30, 32], 0.4);
+                    g.fillStyle = 'rgba(0,0,0,0.28)'; g.beginPath(); g.ellipse(sx + 1.5, sy + s * 0.35, s * 1.1, s * 0.6, 0, 0, 6.3); g.fill();
+                    g.fillStyle = css(c, 1); g.beginPath(); g.ellipse(sx, sy, s, s * 0.68, 0, 0, 6.3); g.fill(); g.fillStyle = css(mixc(c, [255, 255, 255], 0.3), 0.8); g.beginPath(); g.ellipse(sx - s * 0.25, sy - s * 0.25, s * 0.5, s * 0.28, 0, 0, 6.3); g.fill();
+                }
+            } else {
+                const n = 7 + Math.floor(r(1) * 5); for (let i = 0; i < n; i++) {
+                    const bx = x + (r(i + 10) - 0.5) * 30, by = y + (r(i + 20) - 0.5) * 12, l = 8 + r(i + 30) * 13 * (0.5 + 0.5 * o.t), c = i % 3 ? mixc(base, [10, 30, 8], 0.28 + r(i + 40) * 0.25) : mixc(base, [220, 235, 120], 0.24);
+                    g.strokeStyle = css(c, 0.95); g.lineWidth = 2; g.beginPath(); g.moveTo(bx, by); g.quadraticCurveTo(bx, by - l * 0.6, bx + (r(i + 50) - 0.5) * 12, by - l); g.stroke();
+                }
+            }
         });
     }
 
@@ -226,5 +278,7 @@
         try { return await op.apply(this, arguments); } finally { try { await run(); } catch (e) { console.error('[biomas]', e); } finally { root._worldHold--; } }
     }; Object.assign(PA.run, op, { _biomes: true }); }
 
-    root.Biomes = { VER, B, biomeOf, zones, weights, ground, sig, snow, pending, apply, run };
+    /* a planta natural do lugar (mapedge.js) */
+    const nativeAt = (m, x, y) => B[soilAt(m, x, y) || biomeOf(m)] || B.temperado;
+    root.Biomes = { VER, B, biomeOf, zones, weights, ground, sig: groundSig, snow, become, nativeAt, pending, apply, run };
 })(window);
