@@ -22,7 +22,8 @@
     "test:wings": "node tests/wings.js",
     "test:royal": "node tests/royal.js",
     "test:walk": "node tests/walk.js",
-    "test:house": "node tests/house.js"
+    "test:house": "node tests/house.js",
+    "test:decor": "node tests/decor.js"
   },
   "keywords": [],
   "author": "",
