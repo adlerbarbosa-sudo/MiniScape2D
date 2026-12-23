@@ -1,12 +1,12 @@
 /* ============================================================
    MiniScape 2D - PIXEL ART dos objetos que ainda eram desenho liso:
-   canteiro da horta, caldeirão, mesa de encantamento,
+   caldeirão, mesa de encantamento,
    ponto de pesca, portais e a Fenda Instável.
    Usa o MESMO desenho (e a mesma animação) de cada objeto e converte em pixel
    art na hora: 1 pixel da arte = 2 px do mundo, cores em degraus, contorno escuro
    e brilho/ondas em meia-transparência de um degrau só. O quadro é refeito poucas
    vezes por segundo (animação em "passos", como nos jogos de pixel).
-   Textos (nome do portal, Fenda Instável, estrela da colheita) ficam nítidos por cima.
+   Textos (nome do portal, Fenda Instável) ficam nítidos por cima.
    Tamanho, posição, clique e o modo construção não mudam. Modo Clássico: nada muda.
    ============================================================ */
 (function (root) {
@@ -98,11 +98,6 @@
         const f = function (ctx, o, T) {
             if (!on() || !o) return o0.apply(this, arguments);
             const w = o.w || 40, h = o.h || 40;
-            if (o.type === 'farm_plot') {
-                let st = null; try { st = C.cropState ? C.cropState(o) : null; } catch (e) { }
-                const sx = st ? [st.crop || '', Math.round((st.k || 0) * 12), st.ready ? 1 : 0].join('|') : '-';
-                return live(ctx, o, T, 4, [8, 34, 8, 8], sx, (g, t) => o0.call(C, g, o, t));
-            }
             if (o.type === 'cauldron') return live(ctx, o, T, 6, [w * 0.2 + 6, 26, w * 0.2 + 6, 10], '', (g, t) => o0.call(C, g, o, t));
             if (o.type === 'enchant_table') return live(ctx, o, T, 6, [Math.max(8, 26 - w / 2), 24, Math.max(8, 26 - w / 2), 10], '', (g, t) => o0.call(C, g, o, t));
             return o0.apply(this, arguments);
