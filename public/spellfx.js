@@ -120,6 +120,7 @@
             if (o.net && window.RemoteFx) RemoteFx.out('sp', o.c, o.x, o.y, o.tx, o.ty, o.r, name);
             try { fn(o, F); } catch (e) { console.error('SpellFx ' + name, e); } return true;
         },
+        shake: F.shake, shakeAt: F.shakeAt,   // tremor de fora das magias (Fenda Instável)
         frame: tick,   // uma vez por quadro, no começo do draw()
         shakeCam(off) { if (!shk) return off; const k = shk * (1 - shkT / shkM), t = shkT / 1000; off.x += Math.round(Math.sin(t * 71) * k); off.y += Math.round(Math.cos(t * 87) * k * 0.8); return off; },
         drawGround(ctx, V) {

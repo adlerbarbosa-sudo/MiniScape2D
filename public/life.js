@@ -66,9 +66,10 @@
     ach('a_rare', 'Sortudo', 'Sortudo', 'Pesque um peixe raro.', () => P().rarefish | 0, 1, 250);
     const rf = () => (player.rift && typeof player.rift === 'object') ? player.rift : {};
     const topRar = () => { let m = 0; try { (player.inventory || []).concat(Object.values(player.equipment || {})).forEach((it) => { if (it && (it.rar | 0) > m) m = it.rar | 0; }); } catch (e) { } return m; };
-    ach('a_rift1', 'Selador de Fendas', 'Selador de Fendas', 'Sele uma Fenda Instável (vença os 6 andares).', () => rf().clr | 0, 1, 300);
-    ach('a_rift10', 'Domador de Fendas', 'Domador de Fendas', 'Sele 10 Fendas Instáveis.', () => rf().clr | 0, 10, 1000);
-    ach('a_riftlv', 'Abismo Adentro', 'Abismo Adentro', 'Sele uma Fenda de nível 10 ou mais.', () => rf().bl | 0, 10, 2000);
+    ach('a_rift1', 'Selador de Fendas', 'Selador de Fendas', 'Vença um guardião da Fenda Instável.', () => rf().clr | 0, 1, 300);
+    ach('a_rift10', 'Domador de Fendas', 'Domador de Fendas', 'Vença 10 guardiões da Fenda Instável.', () => rf().clr | 0, 10, 1000);
+    ach('a_riftlv', 'Abismo Adentro', 'Abismo Adentro', 'Alcance o nível 50 da Fenda Instável.', () => rf().bl | 0, 50, 2000);
+    ach('a_riftcor', 'Coração da Fenda', 'Coração da Fenda', 'Vença o guardião do nível 100 da Fenda Instável.', () => rf().bl | 0, 100, 5000);
     ach('a_epic', 'Forjador de Lendas', 'Forjador de Lendas', 'Reforje uma peça até a raridade Lendária.', topRar, 4, 800);
     ach('a_dead', 'Teimoso', 'Teimoso', 'Seja derrotado 10 vezes. Ninguém disse que era fácil.', () => P().deaths | 0, 10, 100);
 

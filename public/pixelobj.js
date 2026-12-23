@@ -114,8 +114,7 @@
         const o0 = F.drawEntity;
         const f = function (ctx, o, T) {
             if (!on() || !o) return o0.apply(this, arguments);
-            const w = o.w || 60, h = o.h || 80, r = Math.max(w, h) * 0.9;
-            return live(ctx, o, T, 8, [r - w / 2 + 2, Math.max(28, r - h / 2 + 2), r - w / 2 + 2, r - h / 2 + 2], '', (g, t) => o0.call(F, g, o, t));
+            return live(ctx, o, T, 10, o.type === 'rift_gate' ? [16, 26, 16, 10] : [10, 40, 10, 10], '', (g, t) => o0.call(F, g, o, t));
         };
         f._px = true; F.drawEntity = f; return true;
     }

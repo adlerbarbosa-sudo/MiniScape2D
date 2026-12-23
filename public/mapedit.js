@@ -33,7 +33,7 @@
 
     /* ---------- tamanho: campos L/A; vazios = tamanho natural da peça ---------- */
     function size(val) {
-        if (val.startsWith('i_')) return { w: 20, h: 20 };
+        if (val.startsWith('i_')) return { w: 20, h: 20 }; if (val === 'rift_gate') return { w: root.RiftArt.GW, h: root.RiftArt.GH };
         const d = devDefaultSize(val) || { w: G, h: G }, f = (id, n) => { const v = parseInt(($(id) || {}).value); return v > 0 ? Math.max(8, Math.min(2000, v)) : n; };
         return { w: f('spawn-w', d.w), h: f('spawn-h', d.h) };
     }
@@ -48,6 +48,7 @@
         else if (val === 'tree' || val.startsWith('tree_')) { n.type = 'tree'; n.name = 'Tree'; n.hp = 3; n.maxHp = 3; if (val !== 'tree') n.tk = val.slice(5); }
         else if (val.startsWith('rock_')) { const r = (root.Content && Content.ROCKS[val]) || {}; n.type = val; n.name = val; n.hp = r.hp || (val === 'rock_iron' ? 3 : 2); n.maxHp = n.hp; n.color = r.color || (val === 'rock_copper' ? '#d35400' : val === 'rock_iron' ? '#7f8c8d' : '#bdc3c7'); }
         else if (val === 'house_door') { n.type = val; n.name = 'Casa'; n.owner = ''; }
+        else if (val === 'rift_gate') { n.type = val; n.name = 'Fenda Instável'; }
         else {
             const nm = { portal: 'Portal', fishing_spot: 'Ponto de Pesca', house: 'House', farm_plot: 'Canteiro', cauldron: 'Caldeirão', enchant_table: 'Mesa de Encantamento', furnace: 'Fornalha', anvil: 'Bigorna', bank: 'Banco' }[val];
             if (!nm) return null; n.type = val; n.name = nm; if (val === 'farm_plot') n.id = 'plot_' + id;
@@ -86,7 +87,7 @@
         const o = ghostObj; o.x = x; o.y = y; o.w = s.w; o.h = s.h; if (NV[val]) setV(o, look.v); if (o._a) { o._a.x = x; o._a.y = y; }   // arrastar a prévia não é "andar"
         return o;
     }
-    function fits(o) { const m = map(), cx = o.x + o.w / 2, by = o.y + o.h; return !!m && cx >= 0 && cx <= (m.width || 800) && by >= 0 && by <= (m.height || 600); }
+    function fits(o) { if (o.type === 'rift_gate') return Fendas.canPlace(map(), o); const m = map(), cx = o.x + o.w / 2, by = o.y + o.h; return !!m && cx >= 0 && cx <= (m.width || 800) && by >= 0 && by <= (m.height || 600); }
     let gc = null;
     function drawGhost(ctx, o) {   // tela à parte: a peça fica translúcida por inteiro (sem mostrar uma camada através da outra)
         const c = ctx.canvas; if (!gc) gc = document.createElement('canvas'); if (gc.width !== c.width || gc.height !== c.height) { gc.width = c.width; gc.height = c.height; }
@@ -114,7 +115,7 @@
         if (isPaint(val)) { zone(brush(p), eraser || !colOf(val) ? '#ff6a5a' : '#fff'); return; }
         if (eraser) { const t = pick(p); if (t) { box(t, '#ff6a5a', [6, 4]); tag(t, 'Apagar: ' + label(t), '#ffb4a8'); } return; }
         const wi = val && val.startsWith('i_') ? findWorldItemAt(map(), p.x, p.y) : null; if (wi) { box(wi, '#f1c40f'); tag(wi, 'Clique para editar', '#f1c40f'); return; }
-        const o = ghost(); if (!o) return; const okk = fits(o); box(o, okk ? 'rgba(255,255,255,.85)' : '#ff6a5a', [4, 4]); if (!okk) tag(o, 'Fora do mapa', '#ffb4a8');
+        const o = ghost(); if (!o) return; const okk = fits(o); box(o, okk ? 'rgba(255,255,255,.85)' : '#ff6a5a', [4, 4]); if (!okk) tag(o, o.type === 'rift_gate' ? 'Não cabe aqui' : 'Fora do mapa', '#ffb4a8');
     }
     function label(o) {
         if (o.type === 'tree') { let k = ''; try { k = Econ.treeKind(o, currentMap); } catch (e) { } return (root.Econ && Econ.TREES[k] && Econ.TREES[k].n) || 'Árvore'; }
@@ -197,6 +198,7 @@
         if (isPaint(val)) { stroke = { col: colOf(val), map: currentMap, ops: [], last: '' }; strokeAt(p); return; }
         if (val.startsWith('i_')) { const ex = findWorldItemAt(m, p.x, p.y); if (ex) { openWorldItemModal(ex); return; } }
         const g = build(val, p); if (!g) return;
+        if (val === 'rift_gate') { Fendas.putAt(currentMap, g.x, g.y); return; }   // o lugar da Fenda fica com o evento (fendas.js), não no mapa
         if (!fits(g)) { setActionText('Fora do mapa.', '#e74c3c'); return; }
         if ((m.entities || []).some((o) => o && o.active !== false && o.type === g.type && o.x === g.x && o.y === g.y && o.kind === g.kind && o.style === g.style && o.dbKey === g.dbKey && o.type !== 'enemy')) return;   // clique duplo não empilha duas iguais
         if (val === 'portal') {
@@ -217,7 +219,7 @@
     }
     function erase(p) {
         if (putting() && isPaint(selectedDevEntity)) { stroke = { col: null, map: currentMap, ops: [], last: '' }; strokeAt(p); return; }
-        const o = pick(p); if (!o) return; removeAll([o]); addFloatingText(p.x, p.y, 'Apagado', '#e74c3c');
+        const o = pick(p); if (!o) return; if (o.type === 'rift_gate') { removeAll([o]); return; } removeAll([o]); addFloatingText(p.x, p.y, 'Apagado', '#e74c3c');
     }
     function click(p, right) {
         if (right) { if (mode === 'paste') setMode('sel'); else erase(p); return; }
@@ -259,7 +261,8 @@
             const r = rectOf(d.p, p), L = (map().entities || []).filter((o) => editable(o) && o.x + (o.w || 30) / 2 >= r.x && o.x + (o.w || 30) / 2 <= r.x + r.w && o.y + (o.h || 30) >= r.y && o.y + (o.h || 30) / 2 <= r.y + r.h); setSel(d.keep.concat(L.filter((o) => !d.keep.includes(o)))); return;
         }
         if (!d.moved || !d.d || d.map !== currentMap) return; const L = d.items.map((it) => ({ it, o: find(it.q) })).filter((k) => k.o);
-        if (L.some((k) => !fits(k.o))) { L.forEach((k) => put(k.o, k.it.x, k.it.y)); setActionText('Fora do mapa: voltou para o lugar.', '#e74c3c'); return; }
+        if (L.some((k) => !fits(k.o))) { L.forEach((k) => put(k.o, k.it.x, k.it.y)); setActionText((L.some((k) => k.o.type === 'rift_gate') ? 'A fenda não cabe aí' : 'Fora do mapa') + ': voltou para o lugar.', '#e74c3c'); return; }
+        const rg = L.find((k) => k.o.type === 'rift_gate'); if (rg) { const x = rg.o.x, y = rg.o.y; put(rg.o, rg.it.x, rg.it.y); L.splice(L.indexOf(rg), 1); Fendas.putAt(currentMap, x, y); }
         const cur = map().entities, ops = []; L.forEach((k) => { ops.push({ i: cur.indexOf(k.o), del: [k.it.was], add: [k.o] }); if (k.o.gx !== undefined && L.some((q) => q.o.type === 'house')) { k.o.gx += d.d[0]; k.o.gy += d.d[1]; } follow(k.o, k.it.x, k.it.y, d.d[0], d.d[1], ops); });
         done(ops);
     }
@@ -275,13 +278,14 @@
         const L = picked(); if (!L.length) return; const k = shift ? 10 : 1; begin(L, { x: 0, y: 0 }); drag.moved = true; dragTo({ x: dx * k, y: dy * k }); endDrag();
     }
     function removeAll(L) {
+        if (L.some((o) => o.type === 'rift_gate')) { L = L.filter((o) => o.type !== 'rift_gate'); setActionText('Para tirar a Fenda Instável, desligue em Dev > Eventos.', '#c88aff'); if (!L.length) return; }
         const cur = map().entities, ops = []; let soilBox = [];
         L.forEach((o) => { const i = cur.indexOf(o); if (i < 0) return; cur.splice(i, 1); ops.push({ i, del: [o], add: [] }); if (o.type === 'paint') soilBox.push(o); });
         if (soilBox.length) { prev = null; if (Art.patchGround) Art.patchGround(map(), soilBox); } done(ops);
     }
     function removeSel() { const f = soil1(), L = f ? [f] : picked(); if (!L.length) return; removeAll(L); setSel([]); setActionText(L.length > 1 ? L.length + ' peças apagadas. Ctrl+Z desfaz.' : 'Apagado. Ctrl+Z desfaz.', '#f1c40f'); }
     function change(o, props) {   // troca campos de uma peça (undefined = tira o campo)
-        const m = map(), i = m.entities.indexOf(o); if (i < 0) return; const was = clean(o), old = { x: o.x, y: o.y, w: o.w, h: o.h }, more = withDoors([o]).slice(1);
+        const m = map(), i = m.entities.indexOf(o); if (i < 0) return; if (o.type === 'rift_gate') { Fendas.putAt(currentMap, props.x === undefined ? o.x : props.x, props.y === undefined ? o.y : props.y); return; } const was = clean(o), old = { x: o.x, y: o.y, w: o.w, h: o.h }, more = withDoors([o]).slice(1);
         Object.keys(props).forEach((k) => { if (props[k] === undefined) delete o[k]; else o[k] = props[k]; }); if (props.x !== undefined || props.y !== undefined) { const x = o.x, y = o.y; o.x = old.x; o.y = old.y; put(o, x, y); }
         const ops = [{ i, del: [was], add: [o] }]; if (o.x !== old.x || o.y !== old.y) {
             const dx = o.x - old.x, dy = o.y - old.y; follow(o, old.x, old.y, dx, dy, ops);
@@ -300,7 +304,7 @@
         done(ops);
     }
     /* copiar e colar: a cópia guarda as distâncias entre as peças e vale também em outro mapa */
-    function copySel() { const L = withDoors(picked()).filter((o) => o.gx === undefined); if (!L.length) return; const b = bounds(L); clip = L.map((o) => { const c = clean(o); delete c.pk; if (c.type === 'house_door') { c.owner = ''; c.name = 'Casa'; } return { o: c, dx: Math.round(o.x - b.x - b.w / 2), dy: Math.round(o.y - b.y - b.h / 2), x0: o.x, y0: o.y }; }); renew(); setMode('paste'); }
+    function copySel() { const L = withDoors(picked()).filter((o) => o.gx === undefined && o.type !== 'rift_gate'); if (!L.length) return; const b = bounds(L); clip = L.map((o) => { const c = clean(o); delete c.pk; if (c.type === 'house_door') { c.owner = ''; c.name = 'Casa'; } return { o: c, dx: Math.round(o.x - b.x - b.w / 2), dy: Math.round(o.y - b.y - b.h / 2), x0: o.x, y0: o.y }; }); renew(); setMode('paste'); }
     function renew() { const used = new Set((map().entities || []).map((o) => o && o.id)); clip.forEach((c) => { const min = newEntId(); let n = typeof c.o.id === 'number' ? c.o.id + PERIOD * Math.max(1, Math.ceil((min - c.o.id) / PERIOD)) : min; while (used.has(n)) n += PERIOD; used.add(n); c.o = Object.assign({}, c.o, { id: c.o.type === 'farm_plot' ? 'plot_' + n : n }); delete c.o._a; }); }   // id novo, mesmo desenho
     function clipAt(p) { return p && clip ? clip.map((c) => { const o = c.o, x = Math.round(p.x) + c.dx, y = Math.round(p.y) + c.dy; if (o._a) { o._a.x += x - o.x; o._a.y += y - o.y; } o.x = x; o.y = y; return o; }) : []; }
     function paste(p) {
@@ -345,7 +349,7 @@
         }
         const v = selectedDevEntity, L = act ? picked() : [], f = act ? soil1() : null, sig = [act, v, mode, eraser, undo.length > 0, L.map((o) => o.id), f && f.id, L[0] && L[0].name].join('|'); if (sig === barSig) return; barSig = sig;
         bar.style.display = act ? '' : 'none'; const el = document.querySelector('.dev-ent-item.selected'), one = L.length === 1, any = L.length > 0;
-        bar.querySelector('.n').textContent = mode === 'paste' ? 'Clique para colocar a cópia' : mode === 'sel' ? (any ? (one ? label(L[0]) : L.length + ' peças') : f ? 'Chão: ' + (FNAME[f.color] || 'cor livre') : touch ? 'Toque numa peça' : 'Clique numa peça ou arraste uma área') : eraser ? (isPaint(v) ? 'Apagando chão' : 'Apagando objetos') : (el && el.dataset.name) || (isPaint(v) ? 'Chão copiado' : 'Árvore');
+        bar.querySelector('.n').textContent = mode === 'paste' ? 'Clique para colocar a cópia' : mode === 'sel' ? (any ? (one ? label(L[0]) : L.length + ' peças') : f ? 'Chão: ' + (FNAME[f.color] || 'cor livre') : touch ? 'Toque numa peça' : 'Clique numa peça ou arraste uma área') : eraser ? (isPaint(v) ? 'Apagando chão' : 'Apagando objetos') : (el && el.dataset.name) || (isPaint(v) ? 'Chão copiado' : v === 'rift_gate' ? 'Clique onde a fenda deve ficar' : 'Árvore');
         const show = { p: 1, s: 1, x: 1, u: 1, q: 1, r: mode === 'sel' ? L.some((o) => varies(valOf(o))) : putting() && !eraser && varies(v), e: one || f, c: any, f: f, d: any || f };
         BTN.forEach((b) => { bar.querySelector(`[data-a=${b[0]}]`).style.display = show[b[0]] ? '' : 'none'; }); const lit = (a, k) => bar.querySelector(`[data-a=${a}]`).classList.toggle('on', !!k);
         lit('p', putting() && !eraser); lit('s', mode === 'sel'); lit('x', eraser); bar.querySelector('[data-a=u]').disabled = !undo.length;

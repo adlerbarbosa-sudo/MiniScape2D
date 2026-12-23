@@ -192,7 +192,7 @@
     <script src="fishing.js"></script>
     <script src="riftitems.js"></script>
     <script src="reforja.js"></script>
-    <script src="fendas.js"></script>
+    <script src="riftdata.js"></script>
     <script src="packs.js"></script>
     <script src="packauto.js"></script>
     <script src="towns.js"></script>
@@ -218,6 +218,8 @@
     <script src="artworld.js"></script>
     <script src="townart.js"></script>
     <script src="castleart.js"></script>
+    <script src="riftart.js"></script>
+    <script src="fendas.js"></script>
     <script src="spellfx.js"></script>
     <script src="draconic.js"></script>
     <script src="vaultart.js"></script>
@@ -1006,7 +1008,7 @@
             }
             const sendWorld = sendWorldNow; if (sendWorld) worldDirty = false;
             try {
-                const body = { playerData: pd, seq: nextSaveSeq() }; if (sendWorld) { body.worldData = tempMaps; body.itemDB = itemDB; body.npcDB = npcDB; }
+                const body = { playerData: pd, seq: nextSaveSeq() }; if (sendWorld) { body.worldData = tempMaps; body.itemDB = itemDB; body.npcDB = window.Fendas ? Fendas.cleanDB(Object.assign({}, npcDB)) : npcDB; }
                 if (userRole === 'admin' && !window._itemNamesSent) { body.itemNames = Object.keys(itemDB); window._itemNamesSent = true; }   // o servidor aprende os nomes do catálogo completo (lista de itens válidos)
                 const data = await api('/save', body);
                 if (data.code === 'session_replaced') return false;
@@ -1333,12 +1335,12 @@
             let cont = document.getElementById('dev-entity-list'); if(!cont) return; let html = ''; 
             let list = [ 
                 { cat: '🌲 Ambiente', items: [ { v: 'tree', n: 'Árvore (sorteia pelo mapa)', ic: '🌲' }, { v: 'tree_normal', n: 'Árvore comum (nv 1)', ic: '🌳' }, { v: 'tree_oak', n: 'Carvalho (nv 15)', ic: '🌳' }, { v: 'tree_willow', n: 'Salgueiro (nv 30)', ic: '🌿' }, { v: 'tree_maple', n: 'Bordo (nv 45)', ic: '🍁' }, { v: 'tree_yew', n: 'Teixo (nv 60)', ic: '🌲' }, { v: 'tree_magic', n: 'Árvore Mágica (nv 75)', ic: '🔮' }, { v: 'tree_palm', n: 'Palmeira (nv 1)', ic: '🌴' }, { v: 'tree_pine', n: 'Pinheiro (nv 1)', ic: '🌲' }, { v: 'tree_birch', n: 'Bétula (nv 1)', ic: '🌳' }, { v: 'tree_dead', n: 'Árvore seca (nv 1)', ic: '🪵' }, { v: 'tree_cherry', n: 'Cerejeira (nv 15)', ic: '🌸' }, { v: 'fishing_spot', n: 'Lagos', ic: '🐟' }, { v: 'rock_copper', n: 'Minério (Copper)', ic: '🪨' }, { v: 'rock_coal', n: 'Carvão', ic: '⚫' }, { v: 'rock_mithril', n: 'Mithril', ic: '🔷' }, { v: 'farm_plot', n: 'Canteiro', ic: '🌱' }, { v: 'cauldron', n: 'Caldeirão', ic: '🧪' }, { v: 'enchant_table', n: 'Mesa de Encantamento', ic: '✨' }, { v: 'rock_tin', n: 'Minério (Tin)', ic: '🪨' }, { v: 'rock_iron', n: 'Minério (Iron)', ic: '🪨' } ]}, 
-                { cat: '🏠 Estações', items: [ { v: 'furnace', n: 'Fornalha', ic: '♨️' }, { v: 'anvil', n: 'Bigorna', ic: '🔨' }, { v: 'bank', n: 'Bank', ic: '🏦' }, { v: 'house_door', n: 'Porta de Casa (dono)', ic: '🚪' }, { v: 'portal', n: 'Portal', ic: '🚪' }, { v: 'house', n: 'Casa (Sapê)', ic: '🏠' } ]}, 
+                { cat: '🏠 Estações', items: [ { v: 'furnace', n: 'Fornalha', ic: '♨️' }, { v: 'anvil', n: 'Bigorna', ic: '🔨' }, { v: 'bank', n: 'Bank', ic: '🏦' }, { v: 'house_door', n: 'Porta de Casa (dono)', ic: '🚪' }, { v: 'portal', n: 'Portal', ic: '🚪' }, { v: 'rift_gate', n: 'Fenda Instável (evento)', ic: '🔮' }, { v: 'house', n: 'Casa (Sapê)', ic: '🏠' } ]}, 
                 { cat: '🏰 Construções Medievais', items: Object.keys((window.CATALOG && CATALOG.BUILDINGS) || {}).map(k => ({ v: 'b_'+k, n: CATALOG.BUILDINGS[k].name, ic: '🏰' })) }, 
                 { cat: '🪑 Decoração', items: Object.keys((window.CATALOG && CATALOG.DECOR) || {}).map(k => ({ v: 'd_'+k, n: CATALOG.DECOR[k].name, ic: '🪑' })) }, 
                 { cat: '🎨 Chão e Pintura', items: [ { v: 'paint_dirt', n: 'Estrada de Terra', ic: '🟫' }, { v: 'paint_stone', n: 'Piso de Pedra', ic: '⬜' }, { v: 'paint_grass', n: 'Grama Escura', ic: '🟩' }, { v: 'paint_water', n: 'Água', ic: '🟦' }, { v: 'paint_none', n: 'Tirar o piso (volta o terreno do mapa)', ic: '🧹' }, { v: 'paint_custom', n: 'Cor livre (escolha abaixo)', ic: '🎨' } ].concat(((window.MapEdit && MapEdit.FLOORS) || []).map(f => ({ v: 'paint_' + f[0], n: f[1], ic: f[2] }))).concat(Object.values((window.Art && Art.FLOORS) || {})) }, 
                 { cat: '🐄 Animais de Recurso', items: Object.keys(npcDB).filter(k => npcDB[k].group === 'recurso').map(k => ({ v: 'e_'+k, n: npcDB[k].name, ic: '🐄' })) }, 
-                { cat: '👹 Monstros e Chefes', items: Object.keys(npcDB).filter(k => npcDB[k].group !== 'recurso' && npcDB[k].group !== 'npc' && npcDB[k].hp > 0).map(k => ({ v: 'e_'+k, n: npcDB[k].name, ic: npcDB[k].group === 'chefe' ? '🐉' : '👹' })) }, 
+                { cat: '👹 Monstros e Chefes', items: Object.keys(npcDB).filter(k => !/^rf_/.test(k) && npcDB[k].group !== 'recurso' && npcDB[k].group !== 'npc' && npcDB[k].hp > 0).map(k => ({ v: 'e_'+k, n: npcDB[k].name, ic: npcDB[k].group === 'chefe' ? '🐉' : '👹' })) }, 
                 { cat: '🧙 NPCs', items: Object.keys(npcDB).filter(k => npcDB[k].group === 'npc' || !(npcDB[k].hp > 0)).map(k => ({ v: 'e_'+k, n: npcDB[k].name, ic: '🧙' })) }, 
                 { cat: '📦 Itens', items: Object.keys(itemDB).map(k => ({ v: 'i_'+k, n: itemDB[k].name, ic: itemDB[k].icon })) } 
             ]; 
@@ -2143,7 +2145,8 @@
                 let cur = mapObj.entities || [];
                 // chão + pintura ficam num cache (refeito só quando o mapa muda); enquanto o admin edita, a pintura é desenhada ao vivo
                 const _ground = (g) => {
-                if (Art.drawGround(g, mapObj, T, VW)) Art.drawWaterAnim(g, T, VW);
+                if (currentMap === 'fenda' && window.Fendas && Fendas.drawFloor(g, VW, T, mapObj)) { /* ilhas no vazio (riftart.js) */ }
+                else if (Art.drawGround(g, mapObj, T, VW)) Art.drawWaterAnim(g, T, VW);
                 else {
                     Art.paintAdjacency(cur);
                     cur.forEach(o => { 
@@ -2156,6 +2159,7 @@
                 if (window.SpellTerrain) SpellTerrain.ground(g, VW);   // crateras e marcas das magias
                 if (isDevBuildMode && window.MapEdit) MapEdit.drawGround(g, VW);
                 if (window.SpellFx) SpellFx.drawGround(g, VW);   // marcas e ondas das magias no chão
+                if (currentMap === 'fenda' && window.Fendas) Fendas.drawGround(g, VW, T);   // golpes no chão e marca das criaturas da Fenda
                 };
                 if (TL) Tilt.ground(ctx, _ground); else _ground(ctx);   // a sala da casa é desenhada ao vivo (fogo, luz) por cima do cache do chão
                 const HR = currentMap === 'casa'; if (HR) { HouseRoom.begin(canvas, offset, LW, LH); HouseRoom.back(ctx, T); }   // paredes da casa em pé (houseroom.js)
@@ -2239,6 +2243,7 @@
 
                 ctx.restore(); 
                 if (window.Env) Env.draw(ctx, canvas, offset, mapObj, VW, { x: player.x, y: player.y, renderX: renderPX, renderY: renderPY }, T);
+                if (currentMap === 'fenda' && window.Fendas) Fendas.drawTop(ctx, LW, LH, offset);
                 if (window.MapEdit && isDevBuildMode) { ctx.save(); ctx.translate(offset.x, offset.y); MapEdit.drawOverlay(ctx); ctx.restore(); }   // contorno e aviso do editor por cima da noite
                 if (window.Edges) Edges.drawFade(ctx, LW, LH);
                 Art.drawVeil(ctx, LW, LH, Warm.step(mapObj, VW, T));
@@ -2259,7 +2264,7 @@
                 if(curM.entities) {
                     curM.entities.forEach(o => {
                         if(!o || !o.active || !o.type || o.type === 'paint' || (o.type === 'decor' && !(window.CATALOG && CATALOG.DECOR[o.kind] && CATALOG.DECOR[o.kind].solid))) return;
-                        mCtx.fillStyle = o.type === 'house' ? '#b08a5a' : o.type === 'decor' ? '#7a6a55' : o.type === 'enemy' ? '#e74c3c' : o.type === 'npc' ? '#f1c40f' : o.type === 'tree' ? '#27ae60' : (typeof o.type==='string' && o.type.startsWith('rock')) ? '#7f8c8d' : o.type === 'portal' ? '#8e44ad' : o.type === 'fishing_spot' ? '#3498db' : '#95a5a6';
+                        mCtx.fillStyle = o.mm ? o.mm : o.type === 'rift_gate' || o.type === 'rift_next' ? '#c060ff' : o.type === 'house' ? '#b08a5a' : o.type === 'decor' ? '#7a6a55' : o.type === 'enemy' ? '#e74c3c' : o.type === 'npc' ? '#f1c40f' : o.type === 'tree' ? '#27ae60' : (typeof o.type==='string' && o.type.startsWith('rock')) ? '#7f8c8d' : o.type === 'portal' ? '#8e44ad' : o.type === 'fishing_spot' ? '#3498db' : '#95a5a6';
                         mCtx.fillRect(o.x * scaleX, o.y * scaleY, Math.max(2, (o.w||30) * scaleX), Math.max(2, (o.h||30) * scaleY));
                     });
                 }

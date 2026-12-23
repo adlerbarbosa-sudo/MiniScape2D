@@ -66,7 +66,8 @@ async function run(label, extraEnv) {
             const bad = [], save = saveDataLogic; saveDataLogic = () => Promise.resolve(); buildDevEntityList(); toggleDevBuild(); const r = canvas.getBoundingClientRect(), x = Math.round(r.left + r.width * 0.4), y = Math.round(r.top + r.height * 0.6), ents = () => gameMaps[currentMap].entities;
             canvas.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: x, clientY: y }));
             for (const el of document.querySelectorAll('.dev-ent-item')) {
-                const v = el.getAttribute('onclick').split("'")[1]; if (/^(i_|portal|house_door|paint_)/.test(v)) continue; el.click(); const g = MapEdit.ghost(), n = ents().length; if (!g) { bad.push(v + ': sem prévia'); continue; }
+                const v = el.getAttribute('onclick').split("'")[1]; if (/^(i_|portal|house_door|paint_|rift_gate)/.test(v)) continue;   // a fenda fica com o evento, não no mapa (tests/rift.js)
+                el.click(); const g = MapEdit.ghost(), n = ents().length; if (!g) { bad.push(v + ': sem prévia'); continue; }
                 const want = JSON.stringify([g.id, g.type, g.x, g.y, g.w, g.h, g.tk, g.kind, g.style, g.dbKey]); MapEdit.click(getCoords({ clientX: x, clientY: y }), false); const o = ents()[ents().length - 1];
                 if (ents().length !== n + 1 || JSON.stringify([o.id, o.type, o.x, o.y, o.w, o.h, o.tk, o.kind, o.style, o.dbKey]) !== want) bad.push(v + ': diferente da prévia'); MapEdit.undo(); if (ents().length !== n) bad.push(v + ': desfazer');
             }

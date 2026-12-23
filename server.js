@@ -98,6 +98,8 @@ const DB_FILE = path.join(DATA_DIR, 'database.json');
 const ROLES = ['player', 'vip_light', 'vip_full', 'admin'];
 const NAME_RE = /^[\p{L}\p{N}_.\- ]{2,20}$/u;
 const MAP_RE = /^[\w\-]{1,40}$/;
+/* lugar da Fenda Instável escolhido pelo admin: fica com o evento, não no mapa (mudar de lugar não regrava o mundo) */
+function cleanSpot(a) { return a && typeof a === 'object' && typeof a.m === 'string' && MAP_RE.test(a.m) && !['casa', 'fenda', '__proto__', 'constructor', 'prototype'].includes(a.m) && Number.isFinite(a.x) && Number.isFinite(a.y) && a.x >= 0 && a.y >= 0 && a.x <= 20000 && a.y <= 20000 ? { m: a.m, x: Math.round(a.x), y: Math.round(a.y) } : null; }
 
 function emptyDB() {
     return {
@@ -139,6 +141,7 @@ function normalizeDB(d) {
     if (d.specialClaims && typeof d.specialClaims === 'object') for (const id of Object.keys(d.specialClaims)) { const c = d.specialClaims[id]; if (out.specialQuests[id] && c && typeof c === 'object' && !Array.isArray(c)) { const o = Object.create(null); for (const u of Object.keys(c)) if (Number.isFinite(c[u])) o[u] = c[u]; out.specialClaims[id] = o; } }
     if (d.specialProg && typeof d.specialProg === 'object') for (const id of Object.keys(d.specialProg)) { const c = d.specialProg[id]; if (out.specialQuests[id] && c && typeof c === 'object' && !Array.isArray(c)) { const o = Object.create(null); for (const u of Object.keys(c)) if (Number.isFinite(c[u]) && c[u] >= 0) o[u] = Math.min(1e6, Math.floor(c[u])); out.specialProg[id] = o; } }
     out.toggles = { fenda: !!(d.toggles && d.toggles.fenda === true), especiais: !(d.toggles && d.toggles.especiais === false), pixel: !(d.toggles && d.toggles.pixel === false) };   // eventos ligados/desligados pelo admin (painel Dev > Eventos)
+    { const at = cleanSpot(d.toggles && d.toggles.fendaEm); if (at) out.toggles.fendaEm = at; }   // onde o admin deixou a Fenda Instável
     out.guilds = Object.create(null);   // guildas (social.js): só nome, líder, membros e XP
     if (d.guilds && typeof d.guilds === 'object') for (const id of Object.keys(d.guilds).slice(0, 2000)) { const g = d.guilds[id]; if (!g || typeof g !== 'object' || typeof g.name !== 'string' || !Array.isArray(g.members)) continue; const ms = g.members.filter((m) => typeof m === 'string' && hasOwn(out.users, m)).slice(0, 20); if (!ms.length) continue; out.guilds[String(id).slice(0, 40)] = { name: g.name.slice(0, 16), leader: ms.includes(g.leader) ? g.leader : ms[0], members: ms, xp: Math.max(0, Math.min(2e9, Math.floor(Number(g.xp) || 0))), t: Number(g.t) || 0 }; }
     out.draco = createDraco.cleanDB(d.draco, out.users);   // contas draconianas
@@ -768,6 +771,7 @@ app.post('/api/save', (req, res) => {
     let wv = null, iv = null, nv = null;
     if (isAdmin) {
         if (itemDB !== undefined && itemDB !== null) { iv = vetCatalog(itemDB, 'itemDB', (o) => { delete o['Caixa Mímica']; }); if (iv.error) return res.status(400).json({ error: iv.error }); }
+        if (npcDB && typeof npcDB === 'object') for (const k of Object.keys(npcDB)) if (k.startsWith('rf_')) delete npcDB[k];   // criaturas da Fenda só existem na memória de quem está lá dentro
         if (npcDB !== undefined && npcDB !== null) { nv = vetCatalog(npcDB, 'npcDB'); if (nv.error) return res.status(400).json({ error: nv.error }); }
         if (iv && !Object.keys(iv.cat).length && db.itemDB && Object.keys(db.itemDB).length) return res.status(400).json({ error: 'itemDB vazio: recusado para não apagar o catálogo.' });
         if (nv && !Object.keys(nv.cat).length && db.npcDB && Object.keys(db.npcDB).length) return res.status(400).json({ error: 'npcDB vazio: recusado para não apagar o catálogo.' });
@@ -1215,7 +1219,9 @@ app.post('/api/admin/worldbackups', auth, adminOnly, userLimit('wbakr', 6, 60000
 app.get('/api/admin/events', auth, adminOnly, userLimit('evadm', 60, 60000), (req, res) => res.json({ ok: true, toggles: db.toggles }));
 app.post('/api/admin/events', auth, adminOnly, userLimit('evadm', 60, 60000), (req, res) => {
     const b = req.body || {}; if (b.k !== 'fenda' && b.k !== 'especiais' && b.k !== 'pixel') return res.json({ ok: false, error: 'Evento desconhecido.' });
-    db.toggles = db.toggles || { fenda: false, especiais: true, pixel: true }; db.toggles[b.k] = b.on === true; sec.slog('EVENT', req.user, SEC_IP(req), b.k + ' = ' + db.toggles[b.k]); persistNow(); res.json({ ok: true, toggles: db.toggles });
+    db.toggles = db.toggles || { fenda: false, especiais: true, pixel: true };
+    if (b.at !== undefined) { const at = b.k === 'fenda' ? cleanSpot(b.at) : null; if (!at || !db.worldData || !hasOwn(db.worldData, at.m)) return res.json({ ok: false, error: 'Lugar inválido.' }); db.toggles.fendaEm = at; }
+    db.toggles[b.k] = b.on === true; sec.slog('EVENT', req.user, SEC_IP(req), b.k + ' = ' + db.toggles[b.k]); persistNow(); res.json({ ok: true, toggles: db.toggles });
 });
 app.get('/api/admin/specialquest', auth, adminOnly, userLimit('sqadm', 60, 60000), (req, res) => res.json({ ok: true, quests: sq.adminList(req.user) }));
 app.post('/api/admin/specialquest', auth, adminOnly, userLimit('sqadm', 60, 60000), (req, res) => res.json(sq.adminAct(req.user, req.body, SEC_IP(req))));
