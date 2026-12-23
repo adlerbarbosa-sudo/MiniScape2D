@@ -130,6 +130,7 @@
         if (!PX.on()) return callOrig('drawDecor', this, arguments);
         const d = CAT().DECOR[o.kind]; if (!d) return callOrig('drawDecor', this, arguments);
         if (d.frame) { const fr = d.frame(o); if (fr) o = Object.assign({}, o, { tone: fr }); }   // peça com estado (porta aberta/fechada): cada estado é um desenho guardado
+        if (o.kind === 'statue' && PX.Decor) { const v = PX.Decor.look(o); if (v !== o.v) o = Object.assign({}, o, { v }); }   // qual herói (pixeldecor.js)
         const ow = o.w || d.w, oh = o.h || d.h, ML = 14 * ow / d.w, MT = 26 * oh / d.h, W = ow + 28 * ow / d.w, H = oh + 34 * oh / d.h;
         if (ow * oh > 200000) return callOrig('drawDecor', this, arguments);
         // anima? (fogueira, chafariz, bandeira, lírios na água…): continua no desenho ao vivo, mas pixelizado a cada poucos quadros
@@ -137,7 +138,10 @@
         const tk = live ? Math.floor((t + (live.ph ? (o.x || 0) * 0.013 : 0)) / live.per * live.n) % live.n : 0;
         const n = Number(o.id), vr = (isFinite(n) ? Math.abs(Math.floor(n)) : 0) % (o.kind === 'flowers' ? 12 : 3) + 1;   // o desenho sai do mesmo número da chave: a cor da flor não depende mais de qual foi desenhada primeiro
         const fo = Object.assign({}, o, { _px: 1, id: vr }), dk = 'd|' + o.kind + '|' + rnd(ow) + 'x' + rnd(oh) + '|' + (o.v || 0) + '|' + vr + '|' + (o.tone || '');
-        const cv = cached(dk + '|' + tk, () => pixelize(W, H, (g) => { g.translate(ML - o.x, MT - o.y); callOrig('drawDecor', null, [g, fo, live ? tk / live.n * live.per : 0]); }));
+        const cv = cached(dk + '|' + tk, () => {
+            const N = PX.Decor; if (N && N.has(o.kind)) return N.make(o.kind, ow, oh, d, fo, tk, W, H, ML, MT);   // móveis e enfeites pintados direto na grade (pixeldecor.js)
+            const c = pixelize(W, H, (g) => { g.translate(ML - o.x, MT - o.y); callOrig('drawDecor', null, [g, fo, live ? tk / live.n * live.per : 0]); }); return N ? N.ground(c, o.kind, d, ow, oh, ML, MT) : c;
+        });
         if (!cv) { const old = live && lastPart.get(dk); if (old) blit(ctx, old, o.x - ML, o.y - MT); else if (!later(ctx)) callOrig('drawDecor', this, arguments); return; }
         if (live) lastPart.set(dk, cv);
         blit(ctx, cv, o.x - ML, o.y - MT);

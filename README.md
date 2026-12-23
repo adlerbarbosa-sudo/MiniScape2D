@@ -39,6 +39,8 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 
 `npm run test:house` (`tests/house.js`, aceita `editor`, `treino` ou `visita` para rodar só uma parte) confere o interior das casas e o editor com mouse e dedo de verdade nas duas câmeras: o fantasma fica debaixo do cursor e gira no lugar, clicar pega a peça que se vê, cancelar e guardar não perdem nada, a cama barra o jogador nos 4 lados, os treinos não são interrompidos, a saída leva para a rua e recarregar dentro da casa de outro continua nela.
 
+`npm run test:decor` (`tests/decor.js`) confere os móveis e enfeites dos mapas (`public/pixeldecor.js`): cada banco, mesa, vaso, barril, arbusto ou poste desenha inteiro e com os pés no chão em qualquer tamanho, fica guardado depois de pintado e não muda o mapa. Para polir outra peça, acrescente o desenho dela em `D`.
+
 ## Variáveis de ambiente
 | Nome | Para quê |
 |---|---|
