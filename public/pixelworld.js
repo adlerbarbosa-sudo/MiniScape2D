@@ -338,6 +338,11 @@
         ctx.imageSmoothingEnabled = pre;
     }
 
+    /* caixa em que o banco ou a fornalha aparece desenhado (tiltwalls.js); null se outra peça o desenha */
+    PX.station = (o) => {
+        const w = o.w || 30, by = o.y + (o.h || 30); if (o.type === 'furnace') { if (kitOf(o)) return null; const s = U * max(w, 34) / 36; return { x: o.x + w / 2 - 9 * s, y: by - 15 * s, w: 18 * s, h: 15 * s }; }
+        const q = bankGroup(o); if (!q) return null; const W = Math.max(30, rnd(q.w / U)), H = bankCv(W).H * U; return { x: q.x + q.w / 2 - W * U / 2, y: by - H, w: W * U, h: H };
+    };
     Object.assign(Art, { drawTree, drawStump, drawRock, drawStation });
     PX.World = { buildTree, buildRock, kindOf, LEAF, flames, kitOf };
 })(typeof window !== 'undefined' ? window : globalThis);

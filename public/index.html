@@ -247,6 +247,7 @@
     <script src="pixelobj.js"></script>
     <script src="tilt.js"></script>
     <script src="tiltwalls.js"></script>
+    <script src="roundtowers.js"></script>
     <script src="housesign.js"></script>
     <script src="houseroom.js"></script>
     <script src="housefurn.js"></script>
@@ -2038,7 +2039,7 @@
             if (!isHologram && window.SpellTerrain && SpellTerrain.draw(ctx, o, T)) return;   // quebrado por magia ou se remontando
             if (t === 'paint') { if (o.room && window.World2) World2.drawRoom(ctx, o, T); else if (!HouseRoom.rug(ctx, o)) Art.drawPaint(ctx, o, T); }
             else if (t === 'house_wall') { /* invisível: a sala é desenhada pelo World2 */ }
-            else if (t === 'house') Art.drawBuilding(ctx, o, T);
+            else if (t === 'house') { if (isHologram || !window.RoundTowers || !RoundTowers.draw(ctx, o, T)) Art.drawBuilding(ctx, o, T); }   // moinho e torre do mago redondos na câmera inclinada
             else if (t === 'decor') { Art.drawDecor(ctx, o, T); if (o.kind === 'royal_window' && !isHologram && window.WindowView) WindowView.over(ctx, o); }   // vista de fora pela janela (windowview.js)
             else if (t === 'tree') { if (o.active === false) Art.drawStump(ctx, o); else Art.drawTree(ctx, o, T); }
             else if (typeof t === 'string' && t.startsWith('rock')) Art.drawRock(ctx, o, T);

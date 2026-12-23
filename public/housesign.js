@@ -39,7 +39,7 @@
     /* onde fica o prego */
     function nail(o) {
         const h = home(o), cx = o.x + (o.w || 44) / 2; if (!h) return { x: cx, y: o.y - 24 };
-        const st = DOOR[h.style] ? h.style : 'cottage', d = CATALOG.BUILDINGS[st], kx = h.w / d.w, ky = h.h / d.h, x = h.x + DOOR[st][0] * kx;
+        const st = DOOR[h.style] ? h.style : 'cottage', d = CATALOG.BUILDINGS[st], kx = h.w / d.w, ky = h.h / d.h, x = h.x + DOOR[st][0] * kx + (root.RoundTowers ? RoundTowers.doorShift(h) : 0);   // porta que dá a volta na torre redonda
         return { x: Math.abs(x - cx) < 60 ? x : cx, y: h.y + DOOR[st][1] * ky - ROPE - BH + 3 };
     }
     /* logo à frente da própria casa: quem passa na rua cobre a plaquinha, a casa não */
