@@ -33,8 +33,8 @@
         lobinho: ['Lobinho', 2, { dmg: 5, crit: 3 }, 0, 'Lobos e trolls'],
         fada: ['Fada', 2, { luck: 5, mregen: 10, regen: 4 }, 1, 'Fantasmas e baús de pesca'],
         golem: ['Golem Mini', 2, { dmg: 4, regen: 8 }, 0, 'Golens de pedra'],
-        dragao_gelo: ['Dragãozinho de Gelo', 3, { xp: 6, regen: 10, crit: 2 }, 0, 'Filhotes de dragão e o Lich Rei'],
-        dragao_fogo: ['Dragãozinho de Fogo', 3, { dmg: 7, crit: 4, xp: 3 }, 0, 'Filhotes de dragão e o Dragão Ancestral'],
+        dragao_gelo: ['Dragãozinho de Gelo', 3, { xp: 6, regen: 10, crit: 2 }, 1, 'Filhotes de dragão e o Lich Rei'],
+        dragao_fogo: ['Dragãozinho de Fogo', 3, { dmg: 7, crit: 4, xp: 3 }, 1, 'Filhotes de dragão e o Dragão Ancestral'],
         fenix: ['Fênix Filhote', 4, { xp: 8, luck: 6, coins: 8, regen: 10 }, 1, 'Dragão Ancestral, Colosso e peixes lendários']
     };
     // id: [nome, raridade, velocidade %, voa?, dica]
@@ -216,10 +216,10 @@
     function equipPet(id, silent) {
         ensure(); if (!PETS[id] || !player.pets[id]) return false; if (player.pet) commitPet();
         const s = player.pets[id], keep = player.pet && player.pet.mode;
-        P.pm = false; player.pet = { id, name: s.name || '', lvl: clamp(s.lvl | 0 || 1, 1, MAXLVL), xp: Math.max(0, s.xp | 0), mode: MODES[keep] ? keep : 'follow' };
-        P.tgt = null; delete P.fol.me; bump(); if (!silent) say(PETS[id][0] + ' equipado.', RARC[PETS[id][1]]); afterChange(); return true;
+        const wasPm = P.pm; P.pm = false; player.pet = { id, name: s.name || '', lvl: clamp(s.lvl | 0 || 1, 1, MAXLVL), xp: Math.max(0, s.xp | 0), mode: MODES[keep] ? keep : 'follow' };
+        P.tgt = null; delete P.fol.me; bump(); if (wasPm) land(); if (!silent) say(PETS[id][0] + ' equipado.', RARC[PETS[id][1]]); afterChange(); return true;
     }
-    function unequipPet() { ensure(); if (!player.pet) return; commitPet(); const n = PETS[player.pet.id][0]; P.pm = false; player.pet = null; P.tgt = null; delete P.fol.me; bump(); say(n + ' guardado.', '#bdc3c7'); afterChange(); }
+    function unequipPet() { ensure(); if (!player.pet) return; commitPet(); const n = PETS[player.pet.id][0]; P.pm = false; player.pet = null; P.tgt = null; delete P.fol.me; bump(); land(); say(n + ' guardado.', '#bdc3c7'); afterChange(); }
     function setMode(m) { ensure(); if (!player.pet || !MODES[m]) return; player.pet.mode = m; P.tgt = null; bump(); try { saveDataLogic(); } catch (e) { } renderChips(); if (P.ui.open) renderPanel(true); }
     function rename(n) { ensure(); if (!player.pet) return; n = String(n || '').replace(/[^\p{L}\p{N} '\-]/gu, '').trim().slice(0, 14); player.pet.name = n; commitPet(); try { saveDataLogic(); } catch (e) { } renderChips(); if (P.ui.open) renderPanel(true); }
     function renameMount(n) { ensure(); const id = player.mount; if (!id || !player.mounts[id]) return; n = String(n || '').replace(/[^\p{L}\p{N} '\-]/gu, '').trim().slice(0, 14); if (n) player.mounts[id].name = n; else delete player.mounts[id].name; try { saveDataLogic(); } catch (e) { } renderChips(); if (P.ui.open) renderPanel(true); }
@@ -261,7 +261,7 @@
         return g;
     }
     function setMountPct(v) { if (!ensure()) return 0; const n = Math.floor(Number(v)); player.mountPct = Number.isFinite(n) ? Math.floor(clamp(n, 0, MPCT_MAX) / 5) * 5 : 0; P.xacc = 0; try { saveDataLogic(); } catch (e) { } if (P.ui.open) renderPanel(true); return player.mountPct; }
-    function chooseMount(id) { ensure(); if (!MOUNTS[id] || !player.mounts[id]) return; player.mount = id; if (P.mounted) { bump(); } try { saveDataLogic(); } catch (e) { } renderChips(); if (P.ui.open) renderPanel(true); }
+    function chooseMount(id) { ensure(); if (!MOUNTS[id] || !player.mounts[id]) return; player.mount = id; if (P.mounted) { bump(); land(); } try { saveDataLogic(); } catch (e) { } renderChips(); if (P.ui.open) renderPanel(true); }
 
     /* ---- XP do pet (ganha quando o jogador ganha XP) ---- */
     function onXP(a) {
@@ -283,7 +283,7 @@
         return '';
     }
     function mount() { const why = mountBlock(); if (why) { if (why !== 'x') say(why, '#e74c3c'); return false; } if (P.mounted) return true; if (P.pm) dismountPet(); P.mounted = true; bump(); puffAt(player.x, player.y + 6, 7); sfx('click'); say('Montou: ' + mountName(player.mount) + ' (Nv ' + mLvl(player.mount) + ', +' + String(mountSpd(player.mount, mLvl(player.mount))).replace('.', ',') + '% velocidade).', '#6ff09a'); renderChips(); return true; }
-    function dismount(msg) { if (!P.mounted) return; P.mounted = false; bump(); puffAt(player.x, player.y + 6, 6); if (msg) say(msg, '#e67e22'); renderChips(); }
+    function dismount(msg) { if (!P.mounted) return; P.mounted = false; bump(); land(); puffAt(player.x, player.y + 6, 6); if (msg) say(msg, '#e67e22'); renderChips(); }
     function toggleMount() { ensure(); if (P.mounted) dismount('Desmontou.'); else mount(); }
     /* ---- montar no PET (nível 10+): o jogador senta no pet (que cresce), os atributos dele sobem (x PM_MUL) + velocidade extra, e o jogador PODE lutar montado (corpo a corpo, arco, magia e habilidades); desmontado o pet segue/coleta/ataca e continua dando o atributo base ---- */
     function mountPet() {
@@ -291,7 +291,7 @@
         if (P.mounted) dismount(); P.pm = true; P.tgt = null; delete P.fol.me; bump(); puffAt(player.x, player.y + 6, 7); sfx('click');
         const id = player.pet.id; say('Montou em ' + (player.pet.name || PETS[id][0]) + '! Atributos x' + String(PM_MUL).replace('.', ',') + ' e +' + pmSpd(id) + '% de velocidade. Dá para lutar montado!', '#6ff09a'); renderChips(); if (P.ui.open) renderPanel(true); return true;
     }
-    function dismountPet(msg) { if (!P.pm) return; P.pm = false; delete P.fol.me; bump(); puffAt(player.x, player.y + 6, 6); if (msg) say(msg, '#e67e22'); renderChips(); if (P.ui.open) renderPanel(true); }   // o seguidor reaparece ao lado no próximo tick
+    function dismountPet(msg) { if (!P.pm) return; P.pm = false; delete P.fol.me; bump(); land(); puffAt(player.x, player.y + 6, 6); if (msg) say(msg, '#e67e22'); renderChips(); if (P.ui.open) renderPanel(true); }   // o seguidor reaparece ao lado no próximo tick
     function togglePetMount() { ensure(); if (P.pm) dismountPet('Desmontou do pet.'); else mountPet(); }
     function ride() {   // tecla V / botão: desmonta o que estiver montado; senão monta a montaria comum (se houver) ou o pet nível 10+
         ensure(); if (P.mounted) return dismount('Desmontou.'); if (P.pm) return dismountPet('Desmontou do pet.');
@@ -307,20 +307,42 @@
         const now = performance.now();
         if (P.solidsMap !== currentMap || now - P.solidsT > 400) {
             P.solidsMap = currentMap; P.solidsT = now; const out = [];
-            for (const o of (m.entities || [])) { if (!o || !o.type || !o.active || NOSOLID.indexOf(o.type) >= 0) continue; let hb = null; try { hb = getHitbox(o); } catch (e) { } if (hb && hb.w > 0 && hb.h > 0) out.push(hb); }
+            for (const o of (m.entities || [])) { if (!o || !o.type || !o.active || NOSOLID.indexOf(o.type) >= 0) continue; let hb = null; try { hb = getHitbox(o); } catch (e) { } if (hb && hb.w > 0 && hb.h > 0) { hb.low = typeof canFlyOver === 'function' && canFlyOver(o); hb.o = o; out.push(hb); } }
             P.solids = out;
         }
         return P.solids;
     }
     const PR = 5;
+    /* batidas de asa por segundo: [pairando, voando, correndo]. O contador (wp) é contínuo: mudar de ritmo não dá pulo na asa. */
+    const FLAP = { dragao: [0.85, 1.2, 1.7], dragao_fogo: [1.7, 2.3, 3], dragao_gelo: [1.7, 2.3, 3], coruja: [1.4, 2, 2.7], fenix: [1.3, 1.9, 2.6], fada: [4, 5, 6] };
+    function flapStep(S, id, mv, run) { const f = FLAP[id]; if (!f) return; const n = performance.now(), dt = Math.min(0.1, S.wt ? (n - S.wt) / 1000 : 0); S.wt = n; S.wp = (S.wp || 0) + dt * f[mv ? (run ? 2 : 1) : 0]; }
+    // andar ou correr: com folga entre ligar e desligar, para não ficar trocando de passo
+    const gait = (S, v) => { if (S.run) { if (v < 2.75) S.run = false; } else if (v > 3.15) S.run = true; return S.run; };
     function blocked(x, y, fly) {
         const m = gameMaps[currentMap]; if (!m) return false; const W = m.width || 800, H = m.height || 600;
         if (x < 8 || y < 8 || x > W - 8 || y > H - 8) return true;
         const S = P.solids;
-        for (let i = 0; i < S.length; i++) { const h = S[i]; if (x + PR > h.x && x - PR < h.x + h.w && y + PR > h.y && y - PR < h.y + h.h) return true; }
+        for (let i = 0; i < S.length; i++) { const h = S[i]; if (fly && h.low) continue; if (x + PR > h.x && x - PR < h.x + h.w && y + PR > h.y && y - PR < h.y + h.h) return true; }
         if (!fly) { try { if (window.Art && Art.isWater && Art.isWater(m, x, y)) return true; } catch (e) { } }
         return false;
     }
+    /* o que está embaixo de quem voa: { h: altura para passar por cima, sy: profundidade do que é sobrevoado }. pad = meia largura extra de quem voa. */
+    function under(x, y, pad) {
+        let h = 0, sy = -1e9;
+        for (const q of solids()) {
+            if (!q.low) continue; const o = q.o, w = o.w || 30, oh = o.h || 30;
+            if (x < o.x - pad || x > o.x + w + pad || y < o.y - 4 || y > q.y + q.h + 10) continue;
+            h = Math.max(h, oh > 66 ? 26 : oh > 40 ? 16 : 8); sy = Math.max(sy, o.y + oh + 0.5);
+        }
+        return { h, sy };
+    }
+    const overAt = (x, y, pad) => under(x, y, pad || 8).h;
+    const liftStep = (cur, to) => { cur = cur || 0; return Math.abs(to - cur) < 0.3 ? to : cur + (to - cur) * 0.12; };   // sobe e desce suave
+    // profundidade de quem voa: por cima de tudo o que está sobrevoando
+    const topOf = (x, y, base, pad) => Math.max(base, under(x, y, pad).sy);
+    function land() { try { if (!flying() && typeof ensurePlayerFree === 'function') ensurePlayerFree(); } catch (e) { } }   // pousou em cima de uma árvore ou pedra: vai para o chão livre mais perto
+    const flying = () => { try { return !!(gameOn() && ((P.mounted && player.mount && MOUNTS[player.mount] && MOUNTS[player.mount][3]) || (P.pm && player.pet && PETS[player.pet.id] && PETS[player.pet.id][3]))); } catch (e) { return false; } };
+    function flyingOther(u) { const i = P.others[u]; if (!i) return false; if (i.pet && i.pet.m && i.pet.l >= PET_MLVL) return !!PETS[i.pet.id][3]; return !!(i.mount && MOUNTS[i.mount][3]); }
     function freeSpot(ox, oy, hx, hy, fly) {
         const base = Math.atan2(-hy, -hx);
         for (const r of [28, 36, 46, 58]) for (const da of [0, 0.7, -0.7, 1.4, -1.4, 2.1, -2.1, 3.1]) { const a = base + da, x = ox + Math.cos(a) * r, y = oy + Math.sin(a) * r; if (!blocked(x, y, fly)) return { x, y }; }
@@ -372,7 +394,7 @@
         if (blocked(F.x, F.y, fly)) { F.stuck += dt * 2; if (F.stuck > 40) { teleport(F, ox, oy, fly); return; } }   // preso dentro de um sólido
         if (dist > 26 && (!moved || blockedNow)) F.stuck += dt; else F.stuck = Math.max(0, F.stuck - dt * 2);
         if (F.stuck > 120) { if (goal) { F.stuck = 0; F.giveUp = true; } else { teleport(F, ox, oy, fly); return; } }
-        const sp1 = hyp(F.vx, F.vy); F.mv += ((sp1 > 0.2 ? 1 : 0) - F.mv) * Math.min(1, 0.2 * dt); F.ph += sp1 * 0.14 * dt;
+        const sp1 = hyp(F.vx, F.vy); F.mv += ((sp1 > 0.2 ? 1 : 0) - F.mv) * Math.min(1, 0.2 * dt); gait(F, sp1); F.ph += sp1 * (F.run ? 0.085 : 0.125) * dt; F.lift = liftStep(F.lift, fly && !F.sleep ? overAt(F.x, F.y) : 0);
         // direção para onde olha: movimento; parado, olha para o dono
         let lx = F.vx, ly = F.vy; if (sp1 < 0.25) { lx = ox - F.x; ly = oy - F.y; }
         if (hyp(lx, ly) > 0.01) { F.fx += (lx / hyp(lx, ly) - F.fx) * 0.15; F.fy += (ly / hyp(lx, ly) - F.fy) * 0.15; }
@@ -473,7 +495,9 @@
     function drawFollower(ctx, F, id, key, T, lvlScale) {
         const sleep = !!F.sleep && F.mv < 0.1, flash = F.tp > 0;
         if (flash) { ctx.save(); ctx.globalAlpha = 0.55 + 0.45 * (1 - F.tp / 18); }
-        PetArt.pet(ctx, id, F.x, F.y, { view: sleep ? 'side' : F.view, flip: F.flip, t: T + (key.length * 0.7), ph: F.ph, mv: F.mv, sleep: sleep, scale: 1.08 + (lvlScale || 0) });
+        flapStep(F, id, F.mv > 0.3, F.run);
+        const up = PETS[id][3] ? Math.round((F.lift || 0) / 2) * 2 : 0;
+        PetArt.pet(ctx, id, F.x, F.y - up, { run: F.run, wp: F.wp, view: sleep ? 'side' : F.view, flip: F.flip, t: T + (key.length * 0.7), ph: F.ph, mv: F.mv, sleep: sleep, scale: 1.08 + (lvlScale || 0) });
         if (flash) ctx.restore();
         if (sleep) { const z = (T * 0.8) % 1; ctx.save(); ctx.font = 'bold 9px Arial'; ctx.fillStyle = 'rgba(255,255,255,' + (0.9 - z * 0.8) + ')'; ctx.strokeStyle = 'rgba(0,0,0,' + (0.5 - z * 0.4) + ')'; ctx.lineWidth = 2; const zx = F.x + 8 + z * 6, zy = F.y - 18 - z * 10; ctx.strokeText('z', zx, zy); ctx.fillText('z', zx, zy); ctx.restore(); }
         if (F.atk > 0) { ctx.save(); ctx.strokeStyle = 'rgba(255,240,170,' + (F.atk / 14) + ')'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(F.x + F.flip * 8, F.y - 9, 7 + (14 - F.atk) * 0.7, -0.9, 0.9); ctx.stroke(); ctx.restore(); }
@@ -483,7 +507,7 @@
         if (!gameOn() || typeof window.PetArt === 'undefined') return; const T = performance.now() / 1000;
         try {
             const F = P.fol.me;
-            if (F && player.pet && PETS[player.pet.id] && inView(VW, F.x, F.y, 70)) { const id = player.pet.id, lv = player.pet.lvl; rq.push({ type: 'fn', sortY: F.y + 3, fn: (c) => drawFollower(c, F, id, 'me', T, lv >= MAXLVL ? 0.06 : 0) }); }
+            if (F && player.pet && PETS[player.pet.id] && inView(VW, F.x, F.y, 70)) { const id = player.pet.id, lv = player.pet.lvl; rq.push({ type: 'fn', sortY: PETS[id][3] ? topOf(F.x, F.y, F.y + 3, 14) : F.y + 3, fn: (c) => drawFollower(c, F, id, 'me', T, lv >= MAXLVL ? 0.06 : 0) }); }
             if (typeof otherPlayers !== 'undefined') {
                 let n = 0;
                 for (const u of Object.keys(otherPlayers)) {
@@ -496,7 +520,7 @@
                     const osp = hyp(ox - Fo.lox, oy - Fo.loy) / dt;
                     stepFol(Fo, ox, oy, !!PETS[inf.pet.id][3], dt, null, osp);
                     if (Fo.idle > 540) Fo.sleep = true; else if (Fo.idle < 20) Fo.sleep = false;
-                    const id = inf.pet.id; rq.push({ type: 'fn', sortY: Fo.y + 3, fn: (c) => drawFollower(c, Fo, id, u, T, 0) });
+                    const id = inf.pet.id; rq.push({ type: 'fn', sortY: PETS[id][3] ? topOf(Fo.x, Fo.y, Fo.y + 3, 14) : Fo.y + 3, fn: (c) => drawFollower(c, Fo, id, u, T, 0) });
                 }
                 for (const k of Object.keys(P.fol)) if (k.charAt(0) === 'o' && k.charAt(1) === ':' && !otherPlayers[k.slice(2)]) delete P.fol[k];
             }
@@ -512,7 +536,7 @@
     }
     function viewOf(st, px, py, facing, anim, now) {
         const dx = px - st.lx, dy = py - st.ly, sp = hyp(dx, dy); let moving = false;
-        if (sp > 60 || st.view === null) { st.ph = st.ph; } else { moving = sp > 0.08; st.mv += ((moving ? 1 : 0) - st.mv) * 0.2; st.ph += sp * 0.062; }
+        if (sp > 60 || st.view === null) { st.ph = st.ph; } else { moving = sp > 0.08; st.mv += ((moving ? 1 : 0) - st.mv) * 0.2; st.ph += sp * (st.run ? 0.055 : 0.076); }
         st.lx = px; st.ly = py; if (moving || anim > 0) st.still = now;
         const wv = facing.y < 0 ? 'back' : facing.y > 0 ? 'front' : 'side', wf = facing.x < 0 ? -1 : facing.x > 0 ? 1 : st.face;   // igual ao Art.drawPlayer: parado continua voltado para onde andou (cavalo e cavaleiro iguais)
         if (!st.view) st.view = wv; else if (wv !== st.view) { if (++st.vc >= 4) { st.view = wv; st.vc = 0; } } else st.vc = 0;
@@ -521,10 +545,11 @@
     }
     function drawMounted(ctx, item, mid, equip, extra, T, mapObj) {
         const key = item.isMain ? 'me' : item.name, st = mstate(key), px = item.px, py = item.py, facing = item.op.facing || { x: 0, y: 1 }, now = T;
-        viewOf(st, px, py, facing, item.op.actionAnim || 0, now);
-        const onP = mid.charAt(0) === '@', mk = onP ? mid.slice(1) : mid, gy = py + 8, fly = onP ? !!PETS[mk][3] : !!MOUNTS[mid][3];
+        st.run = item.isMain ? !!(window.Stats && Stats.running) : !!(P.others[key] && P.others[key].rn); viewOf(st, px, py, facing, item.op.actionAnim || 0, now);
+        const onP = mid.charAt(0) === '@', mk = onP ? mid.slice(1) : mid, gy = py + 8, fly = onP ? !!PETS[mk][3] : !!MOUNTS[mid][3], T0 = T + (item.isMain ? 0 : key.length);
+        flapStep(st, mk, st.mv > 0.3, st.run); st.lift = liftStep(st.lift, fly ? overAt(px, py, 24) : 0); const up = Math.round(st.lift / 2) * 2;   // por cima de uma árvore ou pedra: ganha altura
         const draw = () => {
-            (onP ? PetArt.petMount : PetArt.mount)(ctx, mk, px, gy, { view: st.view, flip: st.face, t: T + key.length, ph: st.ph, mv: st.mv, scale: 1, stage: item.isMain ? mStage(mLvl(mid)) : ((P.others[item.name] && P.others[item.name].ms) | 0) }, (seat) => {
+            (onP ? PetArt.petMount : PetArt.mount)(ctx, mk, px, gy - (up && !(window.PX && PX.on && PX.on() && mk === 'dragao') ? up : 0), { run: st.run, wp: st.wp, lift: up, view: st.view, flip: st.face, t: T0, ph: st.ph, mv: st.mv, scale: 1, stage: item.isMain ? mStage(mLvl(mid)) : ((P.others[item.name] && P.others[item.name].ms) | 0) }, (seat) => {
                 const sit = Object.assign({}, extra, { sit: true });
                 const rpy = seat.y + 12 - 8;   // pés do cavaleiro = quadril + 12 (o quadril fica a ~12px acima dos pés)
                 const info = Art.drawPlayer(ctx, seat.x, rpy, facing, item.op.actionAnim || 0, equip, item.name, item.isMain, sit);
@@ -543,11 +568,11 @@
 
     /* ============================ SINCRONIA (multiplayer) ============================ */
     function fill(payload) {
-        if (!gameOn()) return; payload.pet = (player.pet && PETS[player.pet.id]) ? { id: player.pet.id, l: player.pet.lvl, m: (P.pm && petCan()) ? 1 : 0 } : null; payload.mount = mountOfMe(); payload.ms = payload.mount ? mStage(mLvl(payload.mount)) : 0;
+        if (!gameOn()) return; payload.pet = (player.pet && PETS[player.pet.id]) ? { id: player.pet.id, l: player.pet.lvl, m: (P.pm && petCan()) ? 1 : 0 } : null; payload.mount = mountOfMe(); payload.ms = payload.mount ? mStage(mLvl(payload.mount)) : 0; payload.rn = window.Stats && Stats.running ? 1 : 0;
     }
     function onSync(data) {
         if (!data || !data.players) return;
-        for (const u of Object.keys(data.players)) { const p = data.players[u]; if (!p) continue; const o = P.others[u] || (P.others[u] = {}); o.pet = p.pet && PETS[p.pet.id] ? { id: p.pet.id, l: p.pet.l | 0 || 1, m: p.pet.m ? 1 : 0 } : null; o.mount = p.mount && MOUNTS[p.mount] ? p.mount : null; o.ms = clamp(p.ms | 0, 0, 3); }
+        for (const u of Object.keys(data.players)) { const p = data.players[u]; if (!p) continue; const o = P.others[u] || (P.others[u] = {}); o.pet = p.pet && PETS[p.pet.id] ? { id: p.pet.id, l: p.pet.l | 0 || 1, m: p.pet.m ? 1 : 0 } : null; o.mount = p.mount && MOUNTS[p.mount] ? p.mount : null; o.ms = clamp(p.ms | 0, 0, 3); o.rn = p.rn ? 1 : 0; }
         for (const u of Object.keys(P.others)) if (!data.players[u]) { delete P.others[u]; delete P.mst[u]; }
     }
 
@@ -792,7 +817,7 @@ html.touch #pet-row .mnt{display:none}
         PETS, MOUNTS, PET_IDS, MOUNT_IDS, MODES, RARN, RARC, cfg: { dropMul, DROP_CH, LUCK_CAP, LEG_HALF, COLLECT_R, SPD_CAP, MAXLVL },
         bonus, speedFactor, merge, tick, queue, mountOf, drawMounted, itemIcon, fill, onSync, onXP, useItem, equip: equipPet, unequip: unequipPet, setMode, rename, renameMount, mountSpd, mStage, mNeed, mLvl, mount, dismount, toggleMount, choose: chooseMount,
         open: openPanel, close: closePanel, petBase, petItem, mountItem, petStats, grant, rollSource, onKill, postKill, dropTable, capItemChance,
-        mountPet, dismountPet, togglePetMount, ride, petCan, PET_MLVL, PM_MUL, mixInfo, xpShare, setMountPct, mountPct: () => (gameOn() && ensure() ? player.mountPct : 0), isMounted: () => P.mounted, flying: () => { try { return !!(gameOn() && ((P.mounted && player.mount && MOUNTS[player.mount] && MOUNTS[player.mount][3]) || (P.pm && player.pet && PETS[player.pet.id] && PETS[player.pet.id][3]))); } catch (e) { return false; } }, isPetMounted: () => P.pm, state: () => ({ mounted: P.mounted, pm: P.pm, pet: player && player.pet, fol: P.fol.me && { x: P.fol.me.x, y: P.fol.me.y, view: P.fol.me.view, sleep: !!P.fol.me.sleep, mv: P.fol.me.mv }, tgt: !!P.tgt, others: P.others }),
+        mountPet, dismountPet, togglePetMount, ride, petCan, PET_MLVL, PM_MUL, mixInfo, xpShare, setMountPct, mountPct: () => (gameOn() && ensure() ? player.mountPct : 0), isMounted: () => P.mounted, flying, flyingOther, topOf, runningOf: (u) => !!(P.others[u] && P.others[u].rn), isPetMounted: () => P.pm, state: () => ({ mounted: P.mounted, pm: P.pm, pet: player && player.pet, fol: P.fol.me && { x: P.fol.me.x, y: P.fol.me.y, view: P.fol.me.view, sleep: !!P.fol.me.sleep, mv: P.fol.me.mv }, tgt: !!P.tgt, others: P.others }),
         _P: P
     };
 })();

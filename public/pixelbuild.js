@@ -157,23 +157,29 @@
     function wrapPets() {
         const PA = root.PetArt; if (!PA || PA._px) return; PA._px = true;
         const o0 = { pet: PA.pet, mount: PA.mount, petMount: PA.petMount, portrait: PA.portrait };
-        const qk = (o) => [o.view || 'side', o.flip < 0 ? -1 : 1, (o.scale || 1).toFixed(2), o.mv > 0.3 ? (Math.floor((o.ph || 0) * 4 / Math.PI) & 7) : 'i', Math.floor((o.t || 0) * 5) % 10, o.sleep ? 1 : 0, o.stage | 0].join('|');
-        const q = (o) => Object.assign({}, o, { t: Math.floor((o.t || 0) * 5) / 5, ph: o.mv > 0.3 ? (Math.floor((o.ph || 0) * 4 / Math.PI) + 0.5) * Math.PI / 4 : (o.ph || 0) });
+        /* quadros em laço: andando/correndo, a pose sai da passada (NG quadros por ciclo, pela distância); parado, de uma respiração de TAU segundos (NI quadros).
+           Quem voa segue a batida da asa (o.wp, contínuo): 12 quadros por batida em movimento, FL batidas por laço parado. */
+        const TAU = Math.PI * 2, NG = 12, NI = 48, FL = { coruja: 3, fenix: 3, fada: 5, dragao_fogo: 3, dragao_gelo: 3 }, mod = (a, n) => ((a % n) + n) % n;
+        const pose = (id, o) => {
+            const mv = o.mv > 0.3, run = mv && !!o.run, fl = FL[id] && !o.sleep, n = fl ? (mv ? 12 : 12 * FL[id]) : mv ? NG : NI;
+            const f = fl ? mod(Math.floor((o.wp == null ? (o.t || 0) * 1.6 : o.wp) * 12), n) : mv ? mod(Math.floor((o.ph || 0) / TAU * NG), NG) : mod(Math.floor((o.t || 0) / TAU * NI), NI), a = (f + 0.5) / n * TAU;
+            return { k: [o.view || 'side', o.flip < 0 ? -1 : 1, (o.scale || 1).toFixed(2), mv ? (run ? 'r' : 'w') : o.sleep ? 's' : 'i', f, o.stage | 0].join('|'), o: Object.assign({}, o, { t: a, ph: mv ? a : 0, mv: mv ? 1 : 0, run, u: fl ? (f % 12) / 12 : 0.3, loop: true }) };
+        };
         PA.pet = function (ctx, id, x, y, o) {
             if (!PX.on()) return o0.pet.apply(this, arguments);
-            o = o || {}; const sc = o.scale || 1, W = 130 * sc, H = 120 * sc, fx = W / 2, fy = H - 12 * sc; let r = 0;
-            const cv = pget('p|' + id + '|' + qk(o), () => pixelize(W, H, (g) => { r = o0.pet(g, id, fx, fy, q(o)); }));
+            o = o || {}; const sc = o.scale || 1, W = 130 * sc, H = 120 * sc, fx = W / 2, fy = H - 12 * sc; let r = 0; const q = pose(id, o);
+            const cv = pget('p|' + id + '|' + q.k, () => pixelize(W, H, (g) => { r = o0.pet(g, id, fx, fy, q.o); }));
             blit(ctx, cv, x - fx, y - fy); return r;
         };
         const mountLike = (fn) => function (ctx, id, x, y, o, rider) {
             if (!PX.on()) return fn.apply(this, arguments);
             o = o || {}; const sc = o.scale || 1, W = 260 * sc, H = 240 * sc, fx = W / 2, fy = H - 30 * sc; let seat = null, ret;
-            const key = (fn === o0.mount ? 'm|' : 'pm|') + id + '|' + qk(o);
+            const q = pose(id, o), key = (fn === o0.mount ? 'm|' : 'pm|') + id + '|' + q.k;
             // duas camadas: o que a montaria desenha ANTES do cavaleiro (atrás dele) e o que desenha DEPOIS (na frente: cabeça e pescoço quando ela vem para a tela)
             let cv = pcache.get(key);
             if (!cv) {
                 let snap = null;   // foto da tela no instante em que a montaria chama o cavaleiro
-                const full = pixelize(W, H, (g) => { ret = fn(g, id, fx, fy, q(o), (s) => { seat = { x: s.x - fx, y: s.y - fy }; if (!snap) { snap = document.createElement('canvas'); snap.width = g.canvas.width; snap.height = g.canvas.height; snap.getContext('2d').drawImage(g.canvas, 0, 0); } }); });
+                const full = pixelize(W, H, (g) => { ret = fn(g, id, fx, fy, q.o, (s) => { seat = { x: s.x - fx, y: s.y - fy }; if (!snap) { snap = document.createElement('canvas'); snap.width = g.canvas.width; snap.height = g.canvas.height; snap.getContext('2d').drawImage(g.canvas, 0, 0); } }); });
                 const back = snap ? pixelize(W, H, (g) => { g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(snap, 0, 0); }) : full;
                 cv = back; cv._front = seat ? frontOf(back, full) : null; cv._seat = seat; if (!seat) { cv = full; cv._seat = null; }
                 pget(key, () => cv);
@@ -184,9 +190,9 @@
             if (cv._front) blit(ctx, cv._front, x - fx, y - fy);
             return st;
         };
-        PA.mount = mountLike(o0.mount); PA.petMount = mountLike(o0.petMount);
+        const ground = mountLike(o0.mount); PA.mount = function (ctx, id, x, y, o, rider) { return PX.on() && id === 'dragao' && PX.Drake ? PX.Drake.mount(ctx, x, y, o || {}, rider) : ground.apply(this, arguments); }; PA.petMount = mountLike(o0.petMount);
         PA.portrait = function (id, kind, size, stage) {
-            const c0 = o0.portrait.apply(this, arguments); if (!PX.on()) return c0;
+            const c0 = o0.portrait.apply(this, arguments); if (!PX.on()) return c0; if (id === 'dragao' && PX.Drake) return PX.Drake.portrait(c0.width, stage);
             const k = 'pt|' + id + '|' + kind + '|' + size + '|' + (stage | 0); let v = pcache.get(k); if (v) return v;
             const S = c0.width, sm = pixelize(S, S, (g) => g.drawImage(c0, 0, 0)), out = document.createElement('canvas'); out.width = out.height = S;
             const og = out.getContext('2d'); og.imageSmoothingEnabled = false; og.drawImage(sm, 0, 0, sm.width * U, sm.height * U); pcache.set(k, out); return out;
