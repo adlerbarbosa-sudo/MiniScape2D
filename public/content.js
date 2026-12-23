@@ -208,23 +208,7 @@
     /* ============================ DESENHO ============================ */
     function drawEntity(ctx, o, T) {
         const t = o.type, x = o.x, y = o.y, w = o.w || 40, h = o.h || 40;
-        if (t === 'farm_plot') {
-            ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(x + 2, y + 4, w, h);
-            const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, '#6b4a2b'); g.addColorStop(1, '#4a3019'); ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
-            ctx.strokeStyle = '#2c1c0e'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
-            ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1.5; for (let i = 1; i < 4; i++) { ctx.beginPath(); ctx.moveTo(x + 4, y + i * h / 4); ctx.lineTo(x + w - 4, y + i * h / 4); ctx.stroke(); }
-            const st = typeof player !== 'undefined' ? cropState(o) : null;
-            if (st) {
-                const c = st.c, k = st.k, cols = 3, rows = 2;
-                for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) {
-                    const px = x + w * (q + 0.5) / cols, py = y + h * (r + 0.75) / rows, hgt = 4 + k * 15 + Math.sin(T * 2 + q + r) * (st.ready ? 0.6 : 0.3);
-                    ctx.strokeStyle = '#3f8a4a'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(px, py); ctx.quadraticCurveTo(px + 2, py - hgt * 0.6, px + (k > 0.5 ? 2 : 0), py - hgt); ctx.stroke();
-                    if (k > 0.35) { ctx.fillStyle = '#4da85a'; ctx.beginPath(); ctx.ellipse(px - 3, py - hgt * 0.5, 3.4, 1.8, -0.6, 0, 6.3); ctx.ellipse(px + 3, py - hgt * 0.65, 3.4, 1.8, 0.6, 0, 6.3); ctx.fill(); }
-                    if (st.ready) { ctx.fillStyle = c.col; ctx.strokeStyle = 'rgba(30,20,5,.8)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(px, py - hgt, 3.6, 0, 6.3); ctx.fill(); ctx.stroke(); }
-                }
-                if (st.ready) { ctx.fillStyle = 'rgba(255,240,150,' + (0.5 + 0.4 * Math.sin(T * 5)).toFixed(2) + ')'; ctx.font = 'bold 14px serif'; ctx.textAlign = 'center'; ctx.fillText('✦', x + w / 2, y - 4 + Math.sin(T * 3) * 2); ctx.textAlign = 'start'; }
-            }
-        } else if (t === 'cauldron') {
+        if (t === 'cauldron') {
             const cx = x + w / 2, by = y + h; ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(cx, by, w * 0.55, 6, 0, 0, 6.3); ctx.fill();
             ctx.strokeStyle = '#5a3a1a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx - w * .3, by); ctx.lineTo(cx - w * .36, by - 6); ctx.moveTo(cx + w * .3, by); ctx.lineTo(cx + w * .36, by - 6); ctx.stroke();
             const g = ctx.createLinearGradient(x, y, x + w, by); g.addColorStop(0, '#5b5f68'); g.addColorStop(1, '#22242a'); ctx.fillStyle = g; ctx.strokeStyle = '#111'; ctx.lineWidth = 2;
