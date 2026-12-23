@@ -27,6 +27,8 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 
 `npm run test:window` (`tests/window.js`) confere a vista das janelas (`public/windowview.js`): de dentro da casa ou do castelo aparece uma cena animada do lugar onde a porta fica, com clima, hora do dia e as casas de perto, sem pesar; o castelo dá para o jardim dele. Para uma região nova, acrescente uma linha em `T`.
 
+`npm run test:housesign` (`tests/housesign.js`) confere a plaquinha com o nick do dono (`public/housesign.js`): aparece em cima da porta quando o Admin define o dono, balança de leve, não recebe clique e não pesa.
+
 ## Variáveis de ambiente
 | Nome | Para quê |
 |---|---|

@@ -247,6 +247,7 @@
     <script src="pixelobj.js"></script>
     <script src="tilt.js"></script>
     <script src="tiltwalls.js"></script>
+    <script src="housesign.js"></script>
     <script src="warm.js"></script>
     <script src="groundwork.js"></script>
     <script src="skillnodes.js"></script>
@@ -2085,7 +2086,7 @@
         function houses(cur) { return cur.filter(h => h && h.active !== false && h.type === 'house' && h.w); }
         function sortYOf(o, hs) {
             let sy = depthY(o);
-            if (o.type === 'house_door') sy = 1e7;   // plaquinha "Casa de fulano": sempre por cima de tudo (antes ficava atrás do prédio)
+            if (o.type === 'house_door') sy = HouseSign.sortY(o, hs);   // plaquinha com o nick do dono: logo à frente da casa dela (housesign.js)
             else if (o.type === 'decor' && o.kind === 'sign') { for (const hh of hs) { if (o.x + (o.w || 20) > hh.x && o.x < hh.x + hh.w && o.y < hh.y + hh.h && o.y + (o.h || 20) > hh.y - 40) { sy = Math.max(sy, hh.y + hh.h + 0.5); } } }   // placa na frente da casa, não atrás
             return sy;
         }
@@ -2138,7 +2139,7 @@
                 let renderQueue = []; const TW = TL && window.TiltWalls; const _houses = houses(cur); const _flyNow = isFlying(), _mx = renderPX || player.x, _my = renderPY || player.y; let _mSort = _my + FEET_DY; if (_flyNow) _mSort = Pets.topOf(_mx, _my, _mSort, 52);   // voando: por cima da árvore, pedra ou cerca, nunca por baixo
                 cur.forEach(o => {
                     if (!o || !o.type || o.type === 'ground_item' || o.type === 'paint') return;
-                    if (!inView(o, (o.type === 'enemy' || o.type === 'npc') ? 120 : 60)) return;
+                    if (!inView(o, (o.type === 'enemy' || o.type === 'npc') ? 120 : o.type === 'house_door' ? 170 : 60)) return;   // porta: a plaquinha fica acima dela
                     if (!o.active && !(o.type === 'tree' || (typeof o.type === 'string' && o.type.startsWith('rock')))) return;   // árvore/rocha esgotada ficam como toco/pedra vazia
                     let sy = sortYOf(o, _houses);
                     if (_flyNow && (o.type === 'enemy' || o.type === 'npc') && Math.abs(o.x + (o.w || 30) / 2 - _mx) < (o.w || 30) / 2 + 30 && Math.abs(o.y + (o.h || 30) - _my) < 40 && flyOver(o)) _mSort = Math.max(_mSort, sy + 0.5);   // sobrevoando um monstro: quem voa aparece por cima
