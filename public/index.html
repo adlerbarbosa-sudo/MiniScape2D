@@ -243,6 +243,7 @@
     <script src="pixelground.js"></script>
     <script src="pixelobj.js"></script>
     <script src="tilt.js"></script>
+    <script src="tiltwalls.js"></script>
     <script src="skillnodes.js"></script>
     <script src="skilltree.js"></script>
     <script src="setskills.js"></script>
@@ -2116,17 +2117,18 @@
                 _ghs.forEach(gh => { if (gh.type === 'ground_item') { ctx.save(); if (TL) Tilt.at(ctx, gh.y + gh.h); MapEdit.drawGhost(ctx, gh); ctx.restore(); } });
 
                 // === Y-SORTING ===
-                let renderQueue = []; const _houses = houses(cur); const _flyNow = isFlying(), _mx = renderPX || player.x, _my = renderPY || player.y; let _mSort = _my + FEET_DY; if (_flyNow) _mSort = Pets.topOf(_mx, _my, _mSort, 52);   // voando: por cima da árvore, pedra ou cerca, nunca por baixo
+                let renderQueue = []; const TW = TL && window.TiltWalls; const _houses = houses(cur); const _flyNow = isFlying(), _mx = renderPX || player.x, _my = renderPY || player.y; let _mSort = _my + FEET_DY; if (_flyNow) _mSort = Pets.topOf(_mx, _my, _mSort, 52);   // voando: por cima da árvore, pedra ou cerca, nunca por baixo
                 cur.forEach(o => {
                     if (!o || !o.type || o.type === 'ground_item' || o.type === 'paint') return;
                     if (!inView(o, (o.type === 'enemy' || o.type === 'npc') ? 120 : 60)) return;
                     if (!o.active && !(o.type === 'tree' || (typeof o.type === 'string' && o.type.startsWith('rock')))) return;   // árvore/rocha esgotada ficam como toco/pedra vazia
                     let sy = sortYOf(o, _houses);
                     if (_flyNow && (o.type === 'enemy' || o.type === 'npc') && Math.abs(o.x + (o.w || 30) / 2 - _mx) < (o.w || 30) / 2 + 30 && Math.abs(o.y + (o.h || 30) - _my) < 40 && flyOver(o)) _mSort = Math.max(_mSort, sy + 0.5);   // sobrevoando um monstro: quem voa aparece por cima
+                    if (TW && TW.queue(renderQueue, o, sy)) return;   // parede com volume (tiltwalls.js)
                     renderQueue.push({ type: 'entity', obj: o, sortY: sy });
                 });
                 
-                _ghs.forEach(gh => { if (gh.type !== 'ground_item') renderQueue.push({ type: 'entity', obj: gh, ghost: true, sortY: sortYOf(gh, _houses) + 0.01 }); });   // visão fantasma: entra na mesma fila, atrás/na frente do que a peça ficaria
+                _ghs.forEach(gh => { if (gh.type !== 'ground_item' && !(TW && TW.queue(renderQueue, gh, sortYOf(gh, _houses) + 0.01, true))) renderQueue.push({ type: 'entity', obj: gh, ghost: true, sortY: sortYOf(gh, _houses) + 0.01 }); });   // visão fantasma: entra na mesma fila, atrás/na frente do que a peça ficaria
 
                 if (typeof otherPlayers !== 'undefined') {
                     Object.keys(otherPlayers).forEach(u => {
@@ -2142,7 +2144,8 @@
                 renderQueue.sort((a, b) => a.sortY - b.sortY);
                 
                 renderQueue.forEach(item => {
-                    if (TL) { ctx.save(); Tilt.at(ctx, item.type === 'entity' ? item.obj.y + (item.obj.h || 30) : item.type === 'fn' ? item.sortY : item.py); }
+                    if (item.type === 'w3') { ctx.save(); try { item.fn(ctx); } catch (e) { console.error('[tilt] parede', e); } ctx.restore(); return; }
+                    if (TL) { ctx.save(); if (TW) { const b = item.obj; if (item.type === 'entity' && b.type !== 'house') TW.clip(ctx, b.x + (b.w || 30) / 2, b.w || 30, b.y + (b.h || 30)); else if (item.type === 'player' && !item.isMain) TW.clip(ctx, item.px, 30, item.py + FEET_DY); } if (!(item.type === 'entity' && TW && TW.place(ctx, item.obj))) Tilt.at(ctx, item.type === 'entity' ? item.obj.y + (item.obj.h || 30) : item.type === 'fn' ? item.sortY : item.py); }
                     try {
                     if (item.type === 'entity') {
                         if (item.ghost) MapEdit.drawGhost(ctx, item.obj); else renderEntity(ctx, item.obj, false);
