@@ -5,7 +5,8 @@
    • Só o desenho muda: posição, tamanho, colisão e mundo salvo são os mesmos.
    • Parede comprida entra na fila de profundidade em trechos (SEG), senão quem anda ao lado dela ficaria todo atrás ou todo na frente.
    • O que está pendurado numa parede (quadro, tocha, janela, porta) acompanha a perspectiva da frente dela (place).
-   API: is(o) · queue(fila, o, sortY, fantasma) · place(ctx, o) · clip(ctx, x, largura, pés) · point(o, alturaRelativa)
+   • Casas: a fachada é a mesma; atrás dela entram a lateral e as águas do telhado (HOUSE), 2 a 6 desenhos pequenos já prontos por casa.
+   API: house(ctx, o) · is(o) · queue(fila, o, sortY, fantasma) · place(ctx, o) · clip(ctx, x, largura, pés) · point(o, alturaRelativa)
    ============================================================ */
 (function (root) {
     'use strict';
@@ -72,7 +73,7 @@
     function index() {
         const map = gameMaps[currentMap], E = (map && map.entities) || [], now = performance.now(), edit = typeof isDevBuildMode !== 'undefined' && isDevBuildMode;
         if (idx && idx.E === E && idx.n === E.length && now - idx.t < (edit ? 250 : 4000)) return idx;
-        const all = E.filter((o) => is(o) && o.active !== false); idx = { E, n: E.length, t: now, H: all.filter((o) => KIND[o.kind] === 'h'), V: all.filter((o) => KIND[o.kind] === 'v'), info: new WeakMap() }; return idx;
+        const all = E.filter((o) => is(o) && o.active !== false); idx = { E, n: E.length, t: now, B: E.filter((o) => o && o.type === 'house' && o.active !== false), H: all.filter((o) => KIND[o.kind] === 'h'), V: all.filter((o) => KIND[o.kind] === 'v'), info: new WeakMap() }; return idx;
     }
     function info(o) {
         const I = index(); let r = I.info.get(o); if (r && r.k === o.x + ',' + o.y + ',' + o.w + ',' + o.h) return r;
@@ -138,6 +139,74 @@
         return true;
     }
 
+    /* ---------- casas ---------- */
+    const HLEAN = 0.6;
+    /* plano em pé na linha do chão yl: (x, y) do desenho plano -> tela. k = quanto o alto da casa abre para fora */
+    function plane(o, yl) { const cx = o.x + o.w / 2, p = P(cx, yl, 0); return { cx, base: o.y + o.h, x: p.x, y: p.y, f: p.f, k: (p.x - S.cx) / S.d * HLEAN }; }
+    const on = (m, x, y) => ({ x: m.x + (x - m.cx) * m.f + (m.base - y) * m.k, y: m.y - (m.base - y) * m.f });
+    /* por estilo, nas medidas de catalog.js: p = [parede esquerda, direita, alto da parede, chão], r = contorno do telhado visto de frente,
+       c = cor do telhado e das variações (as mesmas de artworld.js), m = material da parede, t = tipo de telhado */
+    const G = (l, r2, top, base, r, x) => Object.assign({ p: [l, r2, top, base], r }, x);
+    const HOUSE = {
+        cottage: [G(10, 94, 52, 94, [-3, 57, 52, 6, 107, 57], { t: 'thatch', m: 'plaster', w: ['#ecdcb6', '#f0c9a4', '#dfe8d2', '#e9d0c6'], c: ['#d1a94e', '#c98a45', '#a9ad58', '#dcbf6a'] })],
+        townhouse: [G(5, 111, 44, 130, [-3, 48, 58, 4, 119, 48], { m: 'plaster', w: ['#e6d3a8', '#e4e8ea', '#f0d9b0', '#ecd0d8', '#f4e6b4'], c: ['#b5453a', '#3f6fa8', '#4f8a5a', '#8a4f9a', '#c9852f'] })],
+        tavern: [G(12, 148, 54, 126, [-4, 58, 80, 8, 164, 58], { m: 'plaster', w: ['#e8d5a6'], c: ['#6a4030', '#9a4630', '#3f5a7a', '#4f6a42'] })],
+        stone_house: [G(8, 104, 48, 102, [-2, 54, 56, 10, 114, 54], { m: 'brick', w: ['#9a9da2'], c: ['#4e5a70', '#8a4a3a', '#4a7a68', '#7a6a9a'] })],
+        cabin: [G(10, 78, 38, 80, [-2, 42, 44, 7, 90, 42], { m: 'log', w: ['#8a5f30'], c: ['#7a5a3a', '#8a4a34', '#4f7050', '#56687e'] })],
+        longhouse: [G(10, 142, 44, 96, [-4, 50, 76, 10, 156, 50], { t: 'thatch', m: 'plank', w: ['#94703f'], c: ['#c9a24c', '#b5843f', '#9aa35a', '#a8764a'] })],
+        barn: [G(10, 138, 56, 114, [-4, 60, 22, 22, 74, 6, 126, 22, 152, 60], { m: 'plank', w: ['#9a2c22'], c: ['#5a5560'] })],
+        smithy: [G(8, 130, 46, 106, [-4, 50, 26, 20, 136, 20, 142, 50], { t: 'plank', m: 'brick', w: ['#7b7e85'], c: ['#64421f'] })],
+        church: [G(20, 130, 98, 174, [10, 100, 38, 74, 112, 74, 140, 100], { m: 'brick', w: ['#cfc6b0'], c: ['#4a5f8a'] }), G(52, 98, 28, 76, [46, 30, 75, 2, 104, 30], { m: 'brick', w: ['#d8cfb8'], c: ['#3f5580'], blind: 1 })],
+        manor: [G(6, 72, 84, 148, [0, 86, 38, 52, 78, 86], { m: 'plaster', w: ['#f0e4c8'], c: ['#6a4a3a', '#a8452f', '#3f6fa8', '#4f7a5a'] }), G(112, 178, 84, 148, [106, 86, 146, 52, 184, 86], { m: 'plaster', w: ['#f0e4c8'], c: ['#6a4a3a', '#a8452f', '#3f6fa8', '#4f7a5a'] }), G(66, 118, 54, 100, [58, 56, 92, 6, 126, 56], { m: 'plaster', w: ['#f4e8cc'], c: ['#4e3a5a', '#8a3428', '#2f4f7a', '#3a5f45'], blind: 1 })],
+        watchtower: [G(14, 62, 42, 148, null, { m: 'brick', w: ['#a8a49a'], blind: 1 }), G(8, 68, 17, 45, [8, 17, 68, 17], { t: 'flat', m: 'brick', w: ['#b8b4aa'], c: ['#8a867c'], blind: 1 })],
+        castle: [G(88, 172, 36, 100, [88, 36, 172, 36], { t: 'flat', m: 'brick', w: ['#c4bfb2'], c: ['#9a958a'], blind: 1 }), G(8, 68, 58, 186, [2, 58, 38, 6, 74, 58], { m: 'brick', w: ['#b8b3a6'], c: ['#3a5fa8'], blind: 1 }), G(192, 252, 58, 186, [186, 58, 222, 6, 258, 58], { m: 'brick', w: ['#b8b3a6'], c: ['#a83a3a'], blind: 1 })],
+        tent: [G(0, 0, 0, 0, [4, 64, 42, 4, 80, 64], { t: 'cloth', c: ['#d0bc8c', '#c8543c', '#3a92a2', '#d8983a'] })]
+    };
+    let made = 0, madeAt = -1;
+    /* poucas texturas novas por quadro: entrar numa cidade não engasga (a lateral que faltar entra nos quadros seguintes) */
+    function lazy(key, w, h, draw, dark) { const id = key + '|' + (root.PX && PX.on && PX.on() && PX.pixelize ? 1 : 0) + '|' + (dark ? 1 : 0); if (!tex.has(id)) { const f = Math.floor(performance.now() / 16); if (f !== madeAt) { madeAt = f; made = 0; } if (made >= 2) return null; made++; } return make(key, w, h, draw, dark); }
+    const K = Art.kit;
+    function roofTex(q, col, w, h) {
+        return (g) => {
+            const path = (c) => c.rect(0, 0, w, h);
+            if (q.t === 'thatch') K.thatch(g, path, [0, 0, w, h], col); else if (!q.t) K.tilesRoof(g, path, [0, 0, w, h], col, 10, 15);
+            else { g.fillStyle = col; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(0,0,0,0.25)'; const st = q.t === 'cloth' ? 26 : 12; for (let x = st; x < w; x += st) g.fillRect(x, 0, 2, h); if (q.t === 'flat') for (let y = st; y < h; y += st) g.fillRect(0, y, w, 2); }
+            g.fillStyle = 'rgba(18,10,8,0.8)'; g.fillRect(w - 2, 0, 2, h); if (q.t !== 'flat') g.fillRect(0, h - 2, w, 2); g.fillRect(0, 0, w, 2);
+        };
+    }
+    function wallTex(q, col, w, h) {
+        return (g) => {
+            if (q.m === 'plaster') { const b = Math.min(40, h * 0.34); g.fillStyle = col; g.fillRect(0, 0, w, h); K.bricks(g, 0, h - b, w, b, '#8d8f94', 19, 10); [0, h - b - 6, h * 0.36].forEach((y) => K.beam(g, 0, y, w, 6)); [0, w - 6].forEach((x) => K.beam(g, x, 0, 6, h - b)); }
+            else if (q.m === 'brick') K.bricks(g, 0, 0, w, h, col, 21, 12);
+            else { g.fillStyle = col; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(20,10,4,0.45)'; if (q.m === 'log') for (let y = 9; y < h; y += 11) g.fillRect(0, y, w, 2); else for (let x = 8; x < w; x += 10) g.fillRect(x, 0, 2, h); }
+            if (!q.blind && w > 36) K.win(g, w / 2 - 9, h * 0.42, 18, 24, { lit: true });
+            g.fillStyle = 'rgba(18,10,8,0.8)'; g.fillRect(w - 2, 0, 2, h);
+        };
+    }
+    /* desenha o volume atrás da fachada e deixa o ctx pronto para ela. Devolve false se a peça não é casa */
+    function house(g, o) {
+        if (o.type !== 'house') return false; const style = HOUSE[o.style] ? o.style : Art.B && Art.B[o.style] ? null : 'cottage';   // sem estilo conhecido o jogo desenha a casinha; moinho, torre do mago e barraca só acompanham a inclinação
+        if (style && !(root.SpellTerrain && SpellTerrain.isBroken(o.id))) {
+            const d = CATALOG.BUILDINGS[style], kx = o.w / d.w, ky = o.h / d.h, D = Math.round(Math.min(72, o.h * (1 - d.foot[1]) * 0.85)), base = o.y + o.h, F = plane(o, base), N = plane(o, base - D), v = o.v || 0;
+            const px = renderPX || player.x, py = (renderPY || player.y) + 8, ga = g.globalAlpha; g.imageSmoothingEnabled = !(root.PX && PX.on && PX.on());
+            if (o._ghost || (py < base - D && py > base - o.h - D && px > o.x - 10 && px < o.x + o.w + 10)) g.globalAlpha = ga * 0.45;   // jogador atrás da casa: o telhado de trás não o esconde
+            HOUSE[style].forEach((q, n) => {
+                const key = 'h' + style + n + '|' + v + '|' + Math.round(o.w) + 'x' + Math.round(o.h) + '|', c = (l) => (v && l.length > 1 ? l[1 + (v - 1) % (l.length - 1)] : l[0]), X = (x) => o.x + x * kx, Y = (y) => o.y + y * ky, w = q.p;
+                /* face que vai de a a b na fachada e recua D: só se o recuo apontar para fora dela */
+                const quad = (k, ax, ay, bx, by, fn, dark) => {
+                    const a = on(F, X(ax), Y(ay)), b = on(F, X(bx), Y(by)), e = on(N, X(ax), Y(ay)), vx = e.x - a.x, vy = e.y - a.y; if ((b.x - a.x) * vy - (b.y - a.y) * vx >= -1) return;
+                    const len = Math.round(Math.hypot((bx - ax) * kx, (by - ay) * ky)), t = lazy(key + k, D, len, fn(D, len), dark); if (t) affine(g, t, 0, 0, D, len, a, e, b);
+                };
+                if (w[1] > w[0]) { const side = (a, b) => wallTex(q, c(q.w), a, b); quad('L', w[0], w[3], w[0], w[2], (a, b) => (gg) => { gg.translate(0, b); gg.scale(1, -1); side(a, b)(gg); }, 1); quad('R', w[1], w[2], w[1], w[3], side, 1); }
+                if (q.r) for (let i = 0; i + 3 < q.r.length; i += 2) {   // contorno da esquerda para a direita; a textura tem a cumeeira em cima
+                    const col = c(q.c), up = q.r[i + 3] < q.r[i + 1]; quad('r' + i, q.r[i], q.r[i + 1], q.r[i + 2], q.r[i + 3], (a, b) => (gg) => { if (up) { gg.translate(0, b); gg.scale(1, -1); } roofTex(q, col, a, b)(gg); }, up === (F.x < S.cx) && q.r.length > 4 && q.r[i + 3] !== q.r[i + 1]);
+                }
+            });
+            g.globalAlpha = ga;
+        }
+        place(g, o); return true;
+    }
+
     /* ---------- o que fica preso na frente de uma parede ---------- */
     const LOOKS = new Set(['door', 'gate', 'vault', 'cellar']);
     /* [linha do chão da parede, quanto o desenho sobe, escala da altura] ou null */
@@ -149,6 +218,8 @@
     }
     /* põe o ctx na frente da parede: o desenho continua usando as coordenadas planas da peça */
     function place(g, o) {
+        const b = o.type === 'house' ? o : (o.type === 'portal' && LOOKS.has(o.look)) || o.type === 'house_door' ? index().B.find((q) => o.x + o.w / 2 > q.x && o.x + o.w / 2 < q.x + q.w && o.y + o.h > q.y + q.h * 0.5 && o.y + o.h < q.y + q.h + 24) : null;
+        if (b) { const m = plane(b, b.y + b.h); g.setTransform(S.sx * m.f, 0, -S.sx * m.k, S.sy * m.f, S.sx * (m.x - m.cx * m.f + m.base * m.k), S.sy * (m.y - m.base * m.f)); return true; }   // casa e a porta dela: a mesma inclinação
         const h = hung(o); if (!h) return false; const cx = o.x + (o.w || 30) / 2, A = P(cx, h[0], 0), B = P(cx, h[0], CASTLE_H), X = (A.x - B.x) / CASTLE_H * h[2], Y = (A.y - B.y) / CASTLE_H * h[2], f = (A.f + B.f) / 2, y0 = h[0] + h[1];
         g.setTransform(S.sx * f, 0, S.sx * X, S.sy * Y, S.sx * (A.x - cx * f - y0 * X), S.sy * (A.y - y0 * Y)); return true;
     }
@@ -166,5 +237,5 @@
             g.setTransform(S.sx, 0, 0, S.sy, 0, 0); g.beginPath(); g.moveTo(a.x + k * (-400 - a.y), -400); g.lineTo(a.x + k * (S.LH + 400 - a.y), S.LH + 400); g.lineTo(far, S.LH + 400); g.lineTo(far, -400); g.closePath(); g.clip();
         }
     }
-    root.TiltWalls = { is, queue, place, clip, point, info, P };
+    root.TiltWalls = { house, is, queue, place, clip, point, info, P };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -2152,7 +2152,7 @@
                 
                 renderQueue.forEach(item => {
                     if (item.type === 'w3') { ctx.save(); try { item.fn(ctx); } catch (e) { console.error('[tilt] parede', e); } ctx.restore(); return; }
-                    if (TL) { ctx.save(); if (TW) { const b = item.obj; if (item.type === 'entity' && b.type !== 'house') TW.clip(ctx, b.x + (b.w || 30) / 2, b.w || 30, b.y + (b.h || 30)); else if (item.type === 'player' && !item.isMain) TW.clip(ctx, item.px, 30, item.py + FEET_DY); } if (!(item.type === 'entity' && TW && TW.place(ctx, item.obj))) Tilt.at(ctx, item.type === 'entity' ? item.obj.y + (item.obj.h || 30) : item.type === 'fn' ? item.sortY : item.py); }
+                    if (TL) { ctx.save(); if (TW) { const b = item.obj; if (item.type === 'entity' && b.type !== 'house') TW.clip(ctx, b.x + (b.w || 30) / 2, b.w || 30, b.y + (b.h || 30)); else if (item.type === 'player' && !item.isMain) TW.clip(ctx, item.px, 30, item.py + FEET_DY); } if (!(item.type === 'entity' && TW && (TW.house(ctx, item.obj) || TW.place(ctx, item.obj)))) Tilt.at(ctx, item.type === 'entity' ? item.obj.y + (item.obj.h || 30) : item.type === 'fn' ? item.sortY : item.py); }
                     try {
                     if (item.type === 'entity') {
                         if (item.ghost) MapEdit.drawGhost(ctx, item.obj); else renderEntity(ctx, item.obj, false);
