@@ -64,6 +64,14 @@
     const later = (ctx) => !!(root.Warm && ctx.canvas && ctx.canvas._lw);   // na tela do jogo, a peça que não coube no tempo deste quadro aparece alguns quadros depois (o desenho vetorial no lugar dela custava mais que tudo e travava a chegada nas cidades)
     function blit(ctx, cv, x, y) { const pre = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.drawImage(cv, rnd(x), rnd(y), cv.width * U, cv.height * U); ctx.imageSmoothingEnabled = pre; }
 
+    /* fachada na câmera inclinada: a escala é quebrada, e sem suavizar uns pixels saem mais largos que outros. Cópia com o dobro do tamanho, desenhada suavizada: pixels iguais e borda limpa */
+    const big = new Map(), BIG = 48;
+    function front(ctx, cv, x, y) {
+        if (!(root.Tilt && Tilt.on() && root.TiltWalls && TiltWalls.smooth()) || !ctx.canvas._lw) return blit(ctx, cv, x, y);
+        let c = big.get(cv); if (c) big.delete(cv); else { c = document.createElement('canvas'); c.width = cv.width * 2; c.height = cv.height * 2; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(cv, 0, 0, c.width, c.height); if (big.size >= BIG) big.delete(big.keys().next().value); }
+        big.set(cv, c); const pre = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true; ctx.drawImage(c, x, y, cv.width * U, cv.height * U); ctx.imageSmoothingEnabled = pre;
+    }
+
     function drawBuilding(ctx, o, t) {
         if (busy) return callOrig('drawBuilding', this, arguments);
         if (!PX.on()) return callOrig('drawBuilding', this, arguments);
@@ -75,7 +83,7 @@
         const cv = cached(base + '|' + ((o.id || 1) % 3), () => { let rec = []; const c = pixelize(W, H, (g) => { g.translate(ML * sx, MT * sy); g.scale(sx, sy); rec = Art.recBuild(() => B[style](g, 0, Object.assign({}, o, { x: 0, y: 0 }))); }); c._rec = rec; return c; });
         if (!cv) { if (!later(ctx)) callOrig('drawBuilding', this, arguments); return; }
         ctx.fillStyle = 'rgba(0,0,0,0.24)'; ctx.beginPath(); ctx.ellipse(o.x + ow / 2 + 6, o.y + oh - 2, ow * 0.5, Math.max(6, oh * 0.06), 0, 0, TAU); ctx.fill();
-        const X = rnd(o.x - ML * sx), Y = rnd(o.y - MT * sy); blit(ctx, cv, X, Y);
+        const X = rnd(o.x - ML * sx), Y = rnd(o.y - MT * sy); front(ctx, cv, X, Y);
         const seed = (typeof o.id === 'number' ? o.id : 1) % 97;
         cv._rec.forEach((r, i) => {   // o que se mexe na casa, por cima do desenho parado
             if (r.k === 'win') windowLight(ctx, X, Y, r, t, seed);

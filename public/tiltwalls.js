@@ -26,12 +26,17 @@
 
     /* ---------- texturas: um pedaço que se repete, em pixel ou liso conforme a opção do jogador ---------- */
     const tex = new Map();
+    const texId = (key, dark) => key + '|' + (root.PX && PX.on && PX.on() && PX.pixelize ? (smooth() ? 2 : 1) : 0) + '|' + (dark ? 1 : 0);
     function make(key, w, h, draw, dark) {
-        const px = root.PX && PX.on && PX.on() && PX.pixelize, id = key + '|' + (px ? 1 : 0) + '|' + (dark ? 1 : 0); let t = tex.get(id); if (t) return t;
-        let c; if (px) c = PX.pixelize(w, h, draw); else { c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2; const g = c.getContext('2d'); g.scale(2, 2); draw(g); }
+        const px = root.PX && PX.on && PX.on() && PX.pixelize, id = texId(key, dark); let t = tex.get(id); if (t) return t;
+        let c; if (px) { c = PX.pixelize(w, h, draw); if (smooth()) c = sharp(c, 3); } else { c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2; const g = c.getContext('2d'); g.scale(2, 2); draw(g); }
         if (dark) { const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = 'rgba(18,10,26,' + SIDE + ')'; g.fillRect(0, 0, c.width, c.height); }
         t = { c, k: c.width / w, w, h, px: !!px }; tex.set(id, t); return t;
     }
+    /* na perspectiva os pixels da arte caem em posições quebradas: sem suavizar, uns saem mais largos que outros e a telha vira um risco que cintila;
+       aumentada antes (sem suavizar) e reduzida suavizando, cada pixel fica do mesmo tamanho e com a borda limpa */
+    const smooth = () => !(root.PX && PX.on && PX.on()) || !root.Quality || Quality.level > 1;   // suavizar custa cerca de 1 ms por quadro sem placa de vídeo: só nos gráficos em Alto
+    function sharp(c, n) { const o = document.createElement('canvas'); o.width = c.width * n; o.height = c.height * n; const g = o.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(c, 0, 0, o.width, o.height); return o; }
     const castle = (kind, v, w, h, dy) => (g) => { g.translate(0, -(dy || 0)); Art.drawDecor(g, { type: 'decor', kind, id: 1, v: v || 0, x: 0, y: 0, w, h, active: true }, 0); };
     const face = (m, dark) => (m.stone
         ? make('sf', TILE, STONE_H, (g) => { Art.kit.bricks(g, 0, 0, TILE, STONE_H, '#a5a29a', 26, 13.5); g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(0, 0, TILE, 4); g.fillStyle = 'rgba(30,22,16,0.3)'; g.fillRect(0, STONE_H - 6, TILE, 6); }, dark)
@@ -127,7 +132,7 @@
 
     function queue(q, o, sortY, ghost) {
         if (!is(o)) return false; if (o.kind === 'fence_v' && root.SpellTerrain && SpellTerrain.isBroken(o.id)) return false;
-        const m = info(o), k = KIND[o.kind], add = (sy, fn) => q.push({ type: 'w3', sortY: sy, fn: (g) => { g.imageSmoothingEnabled = !(root.PX && PX.on && PX.on()); if (ghost) g.globalAlpha = 0.72; fn(g); } });
+        const m = info(o), k = KIND[o.kind], add = (sy, fn) => q.push({ type: 'w3', sortY: sy, fn: (g) => { g.imageSmoothingEnabled = smooth(); if (ghost) g.globalAlpha = 0.72; fn(g); } });
         if (k === 'h') { add(sortY, (g) => wallH(g, m)); return true; }
         if (m.low) { add(sortY, (g) => { roof(g, capOf(m, 0), m.x, m.x + m.w, m.y0, m.y1, LOW_H, m.x); front(g, face(m), m.x, m.x + m.w, m.y1, 0, LOW_H, m.x); }); return true; }   // parede de baixo da sala: mureta, para não tapar quem está atrás
         const top = S.cy + S.Ytop - S.off.y - 40, bot = S.cy + S.Ybot - S.off.y + 150, step = k === 'fence' ? 26 : SEG;
@@ -209,13 +214,12 @@
     }
     let made = 0, madeAt = -1;
     /* poucas texturas novas por quadro: entrar numa cidade não engasga (a lateral que faltar entra nos quadros seguintes) */
-    function lazy(key, w, h, draw, dark) { const id = key + '|' + (root.PX && PX.on && PX.on() && PX.pixelize ? 1 : 0) + '|' + (dark ? 1 : 0); if (!tex.has(id)) { const f = Math.floor(performance.now() / 16); if (f !== madeAt) { madeAt = f; made = 0; } if (made >= 2) return null; made++; } return make(key, w, h, draw, dark); }
+    function lazy(key, w, h, draw, dark) { const id = texId(key, dark); if (!tex.has(id)) { const f = Math.floor(performance.now() / 16); if (f !== madeAt) { madeAt = f; made = 0; } if (made >= 2) return null; made++; } return make(key, w, h, draw, dark); }
     const K = Art.kit;
     function roofTex(q, col, w, h) {
         return (g) => {
-            const path = (c) => c.rect(0, 0, w, h);
             if (q.t === 'awn') { g.fillStyle = '#fff1d6'; g.fillRect(0, 0, w, h); g.fillStyle = col; for (let x = 0; x < w; x += 26) g.fillRect(x, 0, 13, h); }
-            else if (q.t === 'thatch') K.thatch(g, path, [0, 0, w, h], col); else if (!q.t) K.tilesRoof(g, path, [0, 0, w, h], col, 10, 15);
+            else if (q.t === 'thatch' || !q.t) { const p = (c) => c.rect(0, 0, w / 2, h / 2), b = [0, 0, w / 2, h / 2]; g.save(); g.scale(2, 2); q.t ? K.thatch(g, p, b, col) : K.tilesRoof(g, p, b, col, 7, 10); g.restore(); }   // traço dobrado: telha fina some na inclinação
             else if (q.t === 'rock') { g.fillStyle = col; g.fillRect(0, 0, w, h); for (let i = 0, n = Math.ceil(w * h / 260); i < n; i++) { const a = (i * 67.3) % w, b = (i * 41.9) % h; g.fillStyle = i % 2 ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.16)'; g.fillRect(a, b, 6 + (i * 5) % 9, 4 + (i * 3) % 5); } }
             else { g.fillStyle = col; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(0,0,0,0.25)'; const st = q.t === 'cloth' ? 26 : 12; for (let x = st; x < w; x += st) g.fillRect(x, 0, 2, h); if (q.t === 'flat') for (let y = st; y < h; y += st) g.fillRect(0, y, w, 2); }
             g.fillStyle = 'rgba(18,10,8,0.8)'; g.fillRect(w - 2, 0, 2, h); if (q.t !== 'flat' && q.t !== 'rock') g.fillRect(0, h - 2, w, 2); if (q.t !== 'rock') g.fillRect(0, 0, w, 2);
@@ -237,16 +241,16 @@
         }
         if (!(root.SpellTerrain && SpellTerrain.isBroken(o.id))) {
             const d = sp.d, B = sp.b, T = sp.T, kx = B.w / d.w, ky = B.h / d.h, base = B.y + B.h, F = plane(B, base), v = o.v || 0, z = room(o, sp), foot = base - B.h * (1 - d.foot[1]), dk = d === PCT ? 1 : kx; if (F.x < -B.w * 2 || F.x > S.LW + B.w * 2) return place(g, o);
-            const px = renderPX || player.x, py = (renderPY || player.y) + 8, ga = g.globalAlpha; g.imageSmoothingEnabled = !(root.PX && PX.on && PX.on());
+            const px = renderPX || player.x, py = (renderPY || player.y) + 8, ga = g.globalAlpha; g.imageSmoothingEnabled = smooth();
             /* o contorno de trás do telhado desce da cumeeira até o beiral: só esconde o jogador se os pés dele estiverem abaixo dessa linha */
             const covers = () => { const h = T[0], N = plane(B, base - z.d), p = P(px, py, 0), hi = on(N, F.cx, B.y + (h.r ? Math.min.apply(null, h.r.filter((n, i) => i % 2)) : h.p[2]) * ky).y, lo = on(N, F.cx, B.y + (h.r ? h.r[1] : h.p[2]) * ky).y; return p.y > hi + (lo - hi) * Math.min(1, Math.abs(px - F.cx) / (B.w / 2)) + 8; };
             const hid = !o._ghost && py < foot + 2 && py > base - B.h - z.d && Math.abs(px - F.cx) < B.w / 2 && covers(); if (o._ghost || hid) g.globalAlpha = ga * 0.4;   // jogador atrás da casa: o telhado de trás não o esconde
             T.forEach((q, n) => {
                 const D = Math.max(8, Math.min(z.d, Math.round(q.d * dk / 8) * 8)), N = plane(B, base - D);
                 const key = 'h' + sp.k + n + '|' + v + '|' + Math.round(B.w) + 'x' + Math.round(B.h) + 'x' + D + '|', c = (l) => (v && l.length > 1 ? l[1 + (v - 1) % (l.length - 1)] : l[0]), X = (x) => B.x + x * kx, Y = (y) => B.y + y * ky, w = q.p;
-                /* face que vai de a a b na fachada e recua D: só se o recuo apontar para fora dela */
+                /* face que vai de a a b na fachada e recua D: só se o recuo apontar para fora dela. O recuo é medido na ponta mais alta: as duas águas do telhado se encontram certinho na cumeeira */
                 const quad = (k, ax, ay, bx, by, fn, dark) => {
-                    const a = on(F, X(ax), Y(ay)), b = on(F, X(bx), Y(by)), e = on(N, X(ax), Y(ay)), vx = e.x - a.x, vy = e.y - a.y; if ((b.x - a.x) * vy - (b.y - a.y) * vx >= -1 || Math.min(a.y, b.y) + vy > S.LH || Math.max(a.y, b.y) < 0 || Math.max(a.x, b.x, a.x + vx, b.x + vx) < 0 || Math.min(a.x, b.x, a.x + vx, b.x + vx) > S.LW) return;
+                    const a = on(F, X(ax), Y(ay)), b = on(F, X(bx), Y(by)), hi = ay <= by, t0 = hi ? a : b, t1 = on(N, X(hi ? ax : bx), Y(hi ? ay : by)), vx = t1.x - t0.x, vy = t1.y - t0.y, e = { x: a.x + vx, y: a.y + vy }; if ((b.x - a.x) * vy - (b.y - a.y) * vx >= -1 || Math.min(a.y, b.y) + vy > S.LH || Math.max(a.y, b.y) < 0 || Math.max(a.x, b.x, a.x + vx, b.x + vx) < 0 || Math.min(a.x, b.x, a.x + vx, b.x + vx) > S.LW) return;
                     const len = Math.round(Math.hypot((bx - ax) * kx, (by - ay) * ky)), t = lazy(key + k, D, len, fn(D, len), dark); if (t) affine(g, t, 0, 0, D, len, a, e, b);
                 };
                 if (w[1] > w[0]) { const side = (a, b) => wallTex(q, c(q.w), a, b); quad('L', w[0], w[3], w[0], w[2], (a, b) => (gg) => { gg.translate(0, b); gg.scale(1, -1); side(a, b)(gg); }, 1); quad('R', w[1], w[2], w[1], w[3], side, 1); }
@@ -299,5 +303,5 @@
         }
         return best;
     }
-    root.TiltWalls = { house, houseAt, room, beside, is, queue, place, clip, point, info, P };
+    root.TiltWalls = { house, houseAt, smooth, room, beside, is, queue, place, clip, point, info, P };
 })(typeof window !== 'undefined' ? window : globalThis);
