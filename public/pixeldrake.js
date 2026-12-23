@@ -19,17 +19,19 @@
         { c: '#1c6a4a', bel: '#dcb85c', wm: '#d2822c', horn: '#f2dc98', sp: '#f0c040', eye: '#ff9a2a' }
     ];
     const SZ = [0.8, 0.9, 1.02, 1.16], HORN = [3, 5, 7, 9.5], WR = [20, 24, 29, 35], SPK = [1.6, 2, 2.5, 3];
+    // cabeça de lado: testa alta, arcada sobre o olho, focinho que desce até a narina, boca comprida com presas e queixo fino
     const HS = M(`
-|...aaaa........|
-|.aaCCCCaa......|
-|aCCCCCCCCaa....|
-|aCCCCaaaCCCaa..|
-|cCCCCYeCCCCCCa.|
-|cCCCCCCCCCCCCzC|
-|.ccCCCCCCCCCCCa|
-|..aqqqqqqqqqqa.|
-|...aqqwqqwqqa..|
-|....aaaaaaaa...|`);
+|...LLLL..........|
+|.LLCCCCLL........|
+|LCCCCCCCaaL......|
+|CCCCCCaaYeCLL....|
+|cCCCCCCYYeCCCLLL.|
+|cCCCCCCCCCCCCCaCL|
+|.cCCCcCCCCCCCCCCC|
+|.ccCCcaaaaaaaaaac|
+|..ccCCcwqqwqqqw..|
+|...ccCCqqqqqqq...|
+|....ccqqqqq......|`);
     const HF = M(`
 |...aaaaaaa...|
 |..aCCCCCCCa..|
@@ -50,12 +52,13 @@
 |.acCCC6CCCca.|
 |..acCC6CCca..|
 |...aaaaaaa...|`);
+    const SD = { m: '#8e2a2e', m2: '#5e181e', g: '#e8bc4a', l: '#7a4520', L: '#b87838', st: '#4a2a16' };   // cores da sela
     const BW = 200, BH = 170, OX = 100, OY = 122;   // tela do sprite e o ponto do chão
 
     function build(view, u, mode, st) {
         const k = SZ[st], P = PAL[st], R1 = PX.ramp(P.c), R2 = PX.ramp(P.bel), RS = PX.ramp(P.sp), RH = PX.ramp(P.horn), F1 = PX.ramp(R1[1]);
         const pal = PX.pal({ c1: P.c, c2: P.bel, extra: { Y: P.eye, z: '#140c10', w: '#fbf6e6', '6': P.sp } });
-        const run = mode === 'run', idle = mode === 'idle', p = TAU * u, amp = run ? 3 : idle ? 1.6 : 2.4;
+        pal.L = R1[3]; pal.C = R1[2]; pal.c = R1[1]; pal.a = R1[0]; const run = mode === 'run', idle = mode === 'idle', p = TAU * u, amp = run ? 3 : idle ? 1.6 : 2.4;
         const lift = -cos(p - 0.5) * amp, cy = OY - rnd((15 + (run ? 3 : idle ? 0 : 1.5)) * k + lift), cx = OX;   // mais alto logo depois da batida para baixo
         const lag = (a) => sin(p - 0.5 - a);
         const back = new PX.Buf(BW, BH), front = new PX.Buf(BW, BH); let B = back;
@@ -68,7 +71,8 @@
         const spikes = (L, m, x0, x1, stp) => { const s = mk(); for (let x = x0; x <= x1; x += stp) { const xx = rnd(x); let y = 0; while (y < BH && !m.has(xx, y)) y++; if (y < BH) s.tri(xx - 1.3, y + 1, xx + 1.3, y + 1, xx - 1.4, y - SPK[st]); } paint(L, s, RS, { top: 0 }); };
 
         if (view === 'side') {
-            wing(-1, X(5), Y(-3.5), true);
+            const sx = rnd(X(5.5)), sy = rnd(Y(-6.2)), wx = Math.min(X(-3), sx - 8);   // o cavaleiro senta na base do pescoço e as asas nascem atrás da sela: nunca passam por dentro dele
+            wing(-1, wx + 2, Y(-4), true);
             const leg = (hx, hy, kx, ky, fx, fy, w, R) => put((L) => { const m = mk(); m.cap(X(hx), Y(hy), K(w), X(kx), Y(ky), K(w * 0.62)).cap(X(kx), Y(ky), K(w * 0.6), X(fx), Y(fy), Math.max(1, K(w * 0.42))); paint(L, m, R); claws(L, X(fx) - 1, Y(fy) + K(w * 0.42) + 0.6); });
             const sw = lag(0.6) * 0.9, hl = run ? [-14, 6.4, -20, 7.6] : [-5.5, 9, -10.5, 11.5];
             leg(-6, 3, hl[0] + 2, hl[1] - 1 + sw, hl[2] + 3, hl[3] - 1 + sw, 3.4, F1); leg(9, 3, run ? 6 : 12, 7, run ? 1 : 9.5, (run ? 8 : 10.5) - sw, 2.6, F1);
@@ -76,45 +80,51 @@
                 const t = (i) => lag(0.5 + i * 0.75) * (1 + i * 0.9), dn = run ? 0.4 : 1, tl = [[-9, 0, 5], [-16, 2.4 * dn + t(0) * 0.6, 3.7], [-23, 4 * dn + t(1) * 0.8, 2.7], [-30, 3.4 * dn + t(2), 1.9], [-36, 1 * dn + t(3), 1.1]];
                 const m = mk(); m.chain(tl.map((q) => [X(q[0]), Y(q[1]), Math.max(0.9, K(q[2]))]));
                 m.ell(X(-6), Y(0.6), K(7), K(5.8)); m.ell(X(1), Y(0.2), K(8), K(5.9)); m.ell(X(7.5), Y(-0.8), K(6.4), K(6.2));
-                const nb = lag(1.1) * 0.8, nk = run ? [[9, -2, 5], [15, -5, 3.9], [20.5, -7 + nb * 0.5, 3.3], [25, -8.5 + nb, 3]] : [[9, -2.5, 5], [14, -7, 3.9], [16, -12 + nb * 0.5, 3.3], [18, -16.5 + nb, 3]];
+                const nb = lag(1.1) * 0.8, nk = run ? [[10, -1.5, 5], [17, -4, 4], [23, -6 + nb * 0.5, 3.4], [28, -7.5 + nb, 3]] : [[10, -1.5, 5], [17, -4.5, 4], [21, -9.5 + nb * 0.5, 3.4], [23, -15 + nb, 3]];
                 m.chain(nk.map((q) => [X(q[0]), Y(q[1]), K(q[2])]));
                 paint(L, m, R1, { fn: (x, y, col, up, dn2) => {
                     const px = (x - cx) / k, low = dn2 <= (px > 0 ? 2 : 1); if (low && px > -9) return dn2 === 0 ? R2[1] : ((x + (y & 1)) % 3 === 0 ? R2[1] : R2[2]);
                     return up === 0 ? R1[3] : scale(x, y, col, up, dn2); } });
-                spikes(L, m, X(-27), X(run ? 21 : 13.5), Math.max(3, K(3.6)));
+                spikes(L, m, X(-27), sx - 8, Math.max(3, K(3.6))); spikes(L, m, sx + 8, X(run ? 25 : 20), Math.max(3, K(3.6)));
                 { const e = tl[4], q = tl[3], tx = X(e[0]), ty = Y(e[1]), a = Math.atan2(e[1] - q[1], e[0] - q[0]), s = mk(), r = K(4.6); s.tri(tx + cos(a) * r, ty + sin(a) * r, tx + cos(a + 2.1) * r * 0.75, ty + sin(a + 2.1) * r * 0.75, tx + cos(a - 2.1) * r * 0.75, ty + sin(a - 2.1) * r * 0.75); paint(L, s, RS); }
                 const h = nk[3], hx = rnd(X(h[0])) - 5, hy = rnd(Y(h[1])) - 6;
                 horn(L, hx + 3, hy + 2, -1, run ? -0.18 : -0.5, run ? -0.5 : 0.8); L.map(HS, hx, hy, pal); if (st >= 2) horn(L, hx + 2, hy + 6, -0.55, -0.05, 0.3);
             });
             leg(-6, 3.4, hl[0], hl[1] + sw, hl[2], hl[3] + sw, 4, R1); leg(8, 3.6, run ? 5 : 11, 7.6, run ? -1 : 8, (run ? 9 : 11.4) - sw, 2.9, R1);
-            wing(1, X(4), Y(-3), false);
-            put((L) => { L.rect(rnd(X(-1)) - 6, rnd(Y(-6.6)), 11, 2, '#7a4520'); L.rect(rnd(X(-1)) - 5, rnd(Y(-6.6)), 9, 1, '#c8923f'); });   // sela
-            return { back, front: null, seat: { x: (X(-1) - OX) * U, y: (rnd(Y(-6.6)) - OY) * U } };
+            put((L) => {   // sela: cilha por baixo da barriga, manta com franja dourada, assento de couro com encosto e pomo
+                const by = rnd(Y(6)); L.rect(sx - 1, sy + 4, 2, Math.max(1, by - sy - 4), SD.st); L.rect(sx - 1, by - 2, 2, 1, SD.g);
+                L.rect(sx - 6, sy + 1, 13, 4, SD.m); L.rect(sx - 5, sy + 5, 11, 1, SD.m2); L.rect(sx - 6, sy + 4, 13, 1, SD.g); for (let i = -5; i < 6; i += 2) L.set(sx + i, sy + 5, SD.g);
+                L.rect(sx - 5, sy, 11, 2, SD.l); L.rect(sx - 4, sy, 9, 1, SD.L); L.rect(sx - 7, sy - 3, 2, 5, SD.l); L.set(sx - 7, sy - 3, SD.g); L.set(sx - 6, sy - 3, SD.g); L.rect(sx + 6, sy - 2, 2, 4, SD.l); L.set(sx + 6, sy - 3, SD.g); L.set(sx + 7, sy - 3, SD.g);
+            });
+            B = front; wing(1, wx, Y(-3), false);   // asa de perto: na frente de tudo, com a raiz atrás do encosto
+            return { back, front, seat: { x: (sx - OX) * U, y: (sy - OY) * U } };
         }
-        const bk = view === 'back', tw = lag(1) * 2.2, fl = lag(0.6) * 0.7;
+        const rw = Math.max(7, K(6.5)), bk = view === 'back', tw = lag(1) * 2.2, fl = lag(0.6) * 0.7;
         const leg = (s, x0, y0, x1, y1, w, R) => put((L) => { const m = mk().cap(X(s * x0), Y(y0), K(w), X(s * x1), Y(y1), Math.max(1.2, K(w * 0.6))); paint(L, m, R); claws(L, X(s * x1), Y(y1) + K(w * 0.6) + 0.4, 1); });
         if (bk) {   // de costas: cabeça lá na frente (atrás de tudo), a cauda vem na direção da tela
             put((L) => { const m = mk().chain([[X(0), Y(-3), K(4.4)], [X(0), Y(run ? -9 : -11), K(3.4)]]); paint(L, m, R1); const hy = rnd(Y(run ? -13 : -17)); [-1, 1].forEach((s) => horn(L, cx + s * 4 + (s < 0 ? 0 : -1), hy, s * 0.5, -0.8, -0.4)); L.map(HB, cx - 6, hy - 1, pal); });
-            wing(-1, X(-4), Y(-3), false); wing(1, X(4), Y(-3), false);
             [-1, 1].forEach((s) => leg(s, 6, 3, 8, 9 + fl * s, 3.2, R1));
             put((L) => {
                 const m = mk(); m.ell(cx, Y(-1), K(7), K(5.6)); m.ell(cx, Y(2.4), K(7.6), K(5.4)); paint(L, m, R1, { fn: (x, y, c, up, dn) => scale(x, y, c, up, dn) });
                 const t = mk().chain([[cx, Y(4), K(4.2)], [X(tw * 0.5), Y(9), K(3.2)], [X(tw), Y(14), K(2.3)], [X(tw * 1.5), Y(18.5), Math.max(0.9, K(1.3))]]); paint(L, t, R1);
                 for (let i = 0; i < 7; i++) { const q = i / 6, y = Y(-5 + q * 19), x = X(q < 0.4 ? 0 : tw * (q - 0.4) * 1.7), s = mk().tri(x - 1.5, y + 1, x + 1.5, y + 1, x, y - SPK[st] * (1.2 - q * 0.5)); paint(L, s, RS, { top: 0 }); }
                 const s = mk(), sx = X(tw * 1.5), sy = Y(19.5), r = K(4); s.tri(sx, sy + r, sx - r * 0.8, sy - r * 0.2, sx + r * 0.8, sy - r * 0.2); paint(L, s, RS);
-                L.rect(cx - 6, rnd(Y(-6.4)), 12, 2, '#7a4520'); L.rect(cx - 5, rnd(Y(-6.4)), 10, 1, '#c8923f');
             });
+            const sy = rnd(Y(-6.4)); put((L) => { L.rect(cx - 8, sy + 1, 16, 5, SD.m); L.rect(cx - 8, sy + 5, 16, 1, SD.g); });   // manta
+            B = front; wing(-1, cx - rw, Y(-3), false); wing(1, cx + rw, Y(-3), false);   // de costas, as asas estão mais perto da tela que o cavaleiro, e nascem dos lados dele
+            put((L) => { L.rect(cx - 5, sy - 1, 10, 4, SD.l); L.rect(cx - 4, sy - 1, 8, 1, SD.L); L.rect(cx - 5, sy + 2, 10, 1, SD.g); });   // encosto da sela
         } else {   // de frente: a cabeça vem para a tela, abaixo do cavaleiro
             put((L) => { const t = mk().chain([[cx, Y(2), K(3)], [X(-tw), Y(8), K(2.2)], [X(-tw * 1.6), Y(12.5), Math.max(0.9, K(1.2))]]); paint(L, t, F1); const s = mk(), sx = X(-tw * 1.6), sy = Y(13), r = K(3); s.tri(sx, sy + r, sx - r * 0.8, sy, sx + r * 0.8, sy); paint(L, s, RS); });
-            wing(-1, X(-4), Y(-3), false); wing(1, X(4), Y(-3), false);
+            wing(-1, cx - rw, Y(-3), false); wing(1, cx + rw, Y(-3), false);
             [-1, 1].forEach((s) => leg(s, 5.5, 3, 8.5, 8.5 - fl * s, 3, F1));
             put((L) => { const m = mk(); m.ell(cx, Y(0.4), K(8), K(6.4)); m.ell(cx, Y(-2.6), K(6.6), K(4.6)); paint(L, m, R1); });
+            { const sy = rnd(Y(-6.4)); put((L) => { L.rect(cx - 8, sy + 1, 16, 6, SD.m); L.rect(cx - 8, sy + 6, 16, 1, SD.g); L.rect(cx - 6, sy, 12, 2, SD.l); L.rect(cx - 5, sy, 10, 1, SD.L); }); }   // manta e assento
             B = front;
             put((L) => { const m = mk(); m.ell(cx, Y(0.6), K(6.8), K(6.6)); m.chain([[cx, Y(-1), K(5.4)], [cx, Y(run ? 2 : -3), K(4.4)]]); paint(L, m, R1, { fn: (x, y, c, up, dn) => (Math.abs(x + 0.5 - cx) < K(4) && up > 1 ? ((y - cy) % 3 === 0 ? R2[1] : R2[2]) : null) }); });
             [-1, 1].forEach((s) => leg(s, 5, 4, 5.4, 9.5 + fl * s, 2.5, R1));
             put((L) => { const hy = rnd(Y(run ? 1.5 : -3.5) + lag(1.1) * 0.8) - 5; [-1, 1].forEach((s) => { horn(L, cx + s * 4 + (s < 0 ? 0 : -1), hy + 1, s * 0.75, -0.6, -0.5); if (st >= 2) horn(L, cx + s * 5 + (s < 0 ? 0 : -1), hy + 6, s * 0.5, 0.05, 0.2); }); L.map(HF, cx - 6, hy, pal); if (st >= 1) { const s = mk().tri(cx - 1.4, hy + 1, cx + 1.4, hy + 1, cx, hy - SPK[st]); paint(L, s, RS, { top: 0 }); } });
         }
-        return { back, front: bk ? null : front, seat: { x: 0, y: (rnd(Y(-6.4)) - OY) * U } };
+        return { back, front, seat: { x: 0, y: (rnd(Y(-6.4)) - OY) * U } };
     }
 
     function crop(B) {   // guarda só a área usada
@@ -136,7 +146,9 @@
     /* retrato (ícone da sela, painel): o dragão inteiro, em pixel, do maior tamanho inteiro que cabe */
     function portrait(S, stage) {
         return PX.cached('drp|' + S + '|' + (stage | 0), () => {
-            const q = frame('side', 1, 'idle', Math.max(0, Math.min(3, stage | 0))).back, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+            const r = frame('side', 1, 'idle', Math.max(0, Math.min(3, stage | 0))), ps = [r.back, r.front], x0 = Math.min(...ps.map((v) => v.x)), y0 = Math.min(...ps.map((v) => v.y)), q = { cv: document.createElement('canvas') };   // corpo e asa de perto juntos
+            q.cv.width = Math.max(...ps.map((v) => v.x + v.cv.width)) - x0; q.cv.height = Math.max(...ps.map((v) => v.y + v.cv.height)) - y0; ps.forEach((v) => q.cv.getContext('2d').drawImage(v.cv, v.x - x0, v.y - y0));
+            const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
             const k = S / Math.max(q.cv.width, q.cv.height), z = k >= 2 ? Math.floor(k) : k; g.imageSmoothingEnabled = z < 1; g.drawImage(q.cv, Math.round((S - q.cv.width * z) / 2), Math.round((S - q.cv.height * z) / 2), q.cv.width * z, q.cv.height * z); return c;
         });
     }
