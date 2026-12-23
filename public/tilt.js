@@ -38,11 +38,11 @@
         /* chão: draw(g) desenha o chão em coordenadas do mundo; aqui vira perspectiva */
         ground(ctx, draw) {
             const w = Math.ceil(S.Xh * 2), h = Math.ceil(S.Ybot - S.Ytop) + 2;
-            if (!S.G || S.G.width !== w || S.G.height !== h) { S.G = document.createElement('canvas'); S.G.width = w; S.G.height = h; S.g = S.G.getContext('2d'); }
+            if (!S.G || S.G.width !== w || S.G.height !== h) { S.G = document.createElement('canvas'); S.G.width = w; S.G.height = h; S.g = S.G.getContext('2d', { alpha: false }); }
             const g = S.g; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
             g.setTransform(1, 0, 0, 1, S.Xh - S.cx + S.off.x, -S.Ytop - S.cy + S.off.y);
             try { draw(g); } catch (e) { console.error('[tilt] chão', e); }
-            const c = Math.cos(S.th), s = Math.sin(S.th), step = 2;
+            const c = Math.cos(S.th), s = Math.sin(S.th), step = root.Quality ? [4, 3, 2][root.Quality.level] : 2;   // faixas mais altas nos gráficos Médio e Baixo: menos desenhos por quadro
             ctx.save(); ctx.setTransform(S.sx, 0, 0, S.sy, 0, 0); ctx.imageSmoothingEnabled = true;
             for (let sy = 0; sy < S.LH; sy += step) {
                 const Y = this.rowY(sy + step / 2), f = S.d / (S.d - Y * s);

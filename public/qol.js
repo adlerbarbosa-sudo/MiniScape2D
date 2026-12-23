@@ -12,16 +12,16 @@
     window.Quality = Quality;
     /* mede o fps logo depois de entrar no jogo: abaixo de 40 passa para Médio; se ainda ficar abaixo de 26, para Baixo (só se o jogador nunca escolheu) */
     function watchFps() {
-        let frames = 0, t0 = 0, checks = 0;
+        let frames = 0, t0 = 0, checks = 0, slow = 0;
         function loop(t) {
             if (!t0) t0 = t; frames++;
             if (t - t0 >= 3000) {
                 const fps = frames * 1000 / (t - t0); frames = 0; t0 = t;
                 if (auto && ok() && !document.hidden) {
-                    checks++;
-                    if (level > 0 && fps < (level === 2 ? 40 : 26)) { Quality.set(level - 1); try { setActionText('Gráficos ajustados para ' + NAMES[level] + ' (muda em Menu > Gráficos).', '#f1c40f'); } catch (e) { } const sel = $('qual-sel'); if (sel) sel.value = level; }
+                    checks++; slow = level > 0 && fps < (level === 2 ? 40 : 26) ? slow + 1 : 0;
+                    if (slow >= (checks <= 4 ? 1 : 4)) { slow = 0; Quality.set(level - 1); try { setActionText('Gráficos ajustados para ' + NAMES[level] + ' (muda em Menu > Gráficos).', '#f1c40f'); } catch (e) { } const sel = $('qual-sel'); if (sel) sel.value = level; }
                 }
-                if (checks >= 4 || !auto) return;
+                if (!auto) return;   // continua medindo: lugar pesado mais adiante também conta, mas aí só depois de ~12 s seguidos lento
             }
             requestAnimationFrame(loop);
         }
