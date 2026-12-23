@@ -534,8 +534,9 @@
 
     /* ============================ DESENHO ============================ */
     /* ---------- a sala (desenhada uma vez em um canvas e reaproveitada; só fogo, brasas e poeira animam) ---------- */
-    let _room = null;
+    let _room = null; const WINX = [110, 686];   // janelas da parede do fundo
     function buildRoom() {
+        const WV = window.WindowView;
         const c = document.createElement('canvas'); c.width = 900; c.height = 640; const g = c.getContext('2d'); let seed = 7; const R = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
         g.fillStyle = '#1a120c'; g.fillRect(0, 0, 900, 640);
         // piso de tábuas
@@ -560,9 +561,10 @@
         // janelas com cortinas
         const win = (wx) => {
             const wy = 54, ww = 104, wh = 66;
+            if (WV) g.clearRect(wx, wy, ww, wh); else {   // vidro vazado: a vista de fora (windowview.js) é desenhada por trás
             gr = g.createLinearGradient(0, wy, 0, wy + wh); gr.addColorStop(0, '#9fd4f4'); gr.addColorStop(0.7, '#d8efe0'); gr.addColorStop(1, '#9ccf86'); g.fillStyle = gr; g.fillRect(wx, wy, ww, wh);
             g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(wx + 30, wy + 18, 14, 5, 0, 0, 6.3); g.ellipse(wx + 42, wy + 15, 10, 5, 0, 0, 6.3); g.fill(); g.fillStyle = '#ffe9a0'; g.beginPath(); g.arc(wx + 84, wy + 14, 6, 0, 6.3); g.fill();
-            g.fillStyle = '#5f9a4a'; g.beginPath(); g.moveTo(wx, wy + wh); g.quadraticCurveTo(wx + 30, wy + wh - 22, wx + 62, wy + wh - 8); g.quadraticCurveTo(wx + 86, wy + wh - 16, wx + ww, wy + wh - 6); g.lineTo(wx + ww, wy + wh); g.fill();
+            g.fillStyle = '#5f9a4a'; g.beginPath(); g.moveTo(wx, wy + wh); g.quadraticCurveTo(wx + 30, wy + wh - 22, wx + 62, wy + wh - 8); g.quadraticCurveTo(wx + 86, wy + wh - 16, wx + ww, wy + wh - 6); g.lineTo(wx + ww, wy + wh); g.fill(); }
             g.strokeStyle = '#4a2f16'; g.lineWidth = 5; g.strokeRect(wx, wy, ww, wh); g.lineWidth = 3; g.beginPath(); g.moveTo(wx + ww / 2, wy); g.lineTo(wx + ww / 2, wy + wh); g.moveTo(wx, wy + wh / 2); g.lineTo(wx + ww, wy + wh / 2); g.stroke();
             g.strokeStyle = 'rgba(255,255,255,.28)'; g.lineWidth = 2; g.beginPath(); g.moveTo(wx + 8, wy + wh - 8); g.lineTo(wx + 22, wy + 8); g.stroke();
             g.fillStyle = '#6b4a2b'; g.fillRect(wx - 7, wy + wh, ww + 14, 6); g.fillStyle = 'rgba(255,255,255,.15)'; g.fillRect(wx - 7, wy + wh, ww + 14, 1.5);
@@ -570,10 +572,10 @@
             g.beginPath(); g.moveTo(wx + ww + 9, wy - 6); g.lineTo(wx + ww - 16, wy - 6); g.quadraticCurveTo(wx + ww - 22, wy + 30, wx + ww - 10, wy + wh + 2); g.lineTo(wx + ww + 9, wy + wh + 2); g.closePath(); g.fill();
             g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 1; for (const sx of [-1, 1]) for (let k = 1; k < 4; k++) { const bx = sx < 0 ? wx - 9 + k * 5 : wx + ww + 9 - k * 5; g.beginPath(); g.moveTo(bx, wy - 4); g.lineTo(bx + sx * 1, wy + wh); g.stroke(); }
             g.fillStyle = '#d9a93a'; g.fillRect(wx - 12, wy - 9, ww + 24, 4); g.beginPath(); g.arc(wx - 12, wy - 7, 3, 0, 6.3); g.arc(wx + ww + 12, wy - 7, 3, 0, 6.3); g.fill();
-            // feixe de luz no piso
-            g.save(); g.globalAlpha = 0.11; g.fillStyle = '#fff0b0'; g.beginPath(); g.moveTo(wx + 4, 158); g.lineTo(wx + ww - 4, 158); g.lineTo(wx + ww + 120, 330); g.lineTo(wx + 60, 330); g.closePath(); g.fill(); g.restore();
+            // feixe de luz no piso (com a vista de fora ele muda com a hora do dia: fica em drawRoom)
+            if (!WV) { g.save(); g.globalAlpha = 0.11; g.fillStyle = '#fff0b0'; g.beginPath(); g.moveTo(wx + 4, 158); g.lineTo(wx + ww - 4, 158); g.lineTo(wx + ww + 120, 330); g.lineTo(wx + 60, 330); g.closePath(); g.fill(); g.restore(); }
         };
-        win(110); win(686);
+        WINX.forEach(win);
         // quadros
         const frame = (qx, qy, qw, qh, kind) => { g.fillStyle = '#4a2f16'; g.fillRect(qx - 4, qy - 4, qw + 8, qh + 8); g.fillStyle = '#d9a93a'; g.fillRect(qx - 2, qy - 2, qw + 4, qh + 4); gr = g.createLinearGradient(0, qy, 0, qy + qh); gr.addColorStop(0, kind ? '#f3c78a' : '#a8d8f0'); gr.addColorStop(1, kind ? '#8a4a3a' : '#7fb06a'); g.fillStyle = gr; g.fillRect(qx, qy, qw, qh); g.fillStyle = kind ? '#3a2a4a' : '#4a7a5a'; g.beginPath(); g.moveTo(qx, qy + qh); g.lineTo(qx + qw * .35, qy + qh * .45); g.lineTo(qx + qw * .6, qy + qh * .75); g.lineTo(qx + qw * .8, qy + qh * .5); g.lineTo(qx + qw, qy + qh); g.fill(); };
         frame(274, 66, 46, 34, 0); frame(580, 66, 46, 34, 1);
@@ -603,7 +605,10 @@
         return c;
     }
     function drawRoom(ctx, o, T) {
-        if (!_room) _room = buildRoom(); ctx.drawImage(_room, o.x, o.y);
+        if (!_room) _room = buildRoom(); const WV = window.WindowView;
+        if (WV) WINX.forEach((x) => WV.pane(ctx, o.x + x, o.y + 54, 104, 66, (x - WINX[0]) / 576 * 68));   // cada janela mostra uma ponta da mesma vista
+        ctx.drawImage(_room, o.x, o.y);
+        if (WV) { const L = WV.light(); ctx.save(); ctx.beginPath(); ctx.rect(o.x + 62, o.y + 154, 776, 402); ctx.clip(); ctx.globalAlpha *= L[1]; ctx.fillStyle = L[0]; WINX.forEach((x) => { ctx.beginPath(); ctx.moveTo(o.x + x + 4, o.y + 158); ctx.lineTo(o.x + x + 100, o.y + 158); ctx.lineTo(o.x + x + 224, o.y + 330); ctx.lineTo(o.x + x + 60, o.y + 330); ctx.closePath(); ctx.fill(); }); ctx.restore(); }
         const t = T || 0;
         // brilho quente da lareira no piso
         const fl = 0.16 + 0.05 * Math.sin(t * 7) + 0.03 * Math.sin(t * 13.3);
