@@ -11,6 +11,7 @@
     "test:maps": "node tests/maps.js",
     "test:castle": "node tests/castle.js",
     "test:draconic": "node tests/draconic.js",
+    "test:tilt": "node tests/tilt.js",
     "test:spells": "node tests/spells.js",
     "test:wings": "node tests/wings.js",
     "test:royal": "node tests/royal.js"

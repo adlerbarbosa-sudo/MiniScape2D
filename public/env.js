@@ -161,13 +161,13 @@
         /* 2) luzes: só aparecem quando está escuro o bastante */
         const lightK = clamp((d - 0.18) / 0.5, 0, 1);
         if (lightK > 0.02 && mapObj && mapObj.entities && (!window.Quality || Quality.level > 0)) {
-            ctx.save(); ctx.globalCompositeOperation = 'lighter';
+            ctx.save(); ctx.globalCompositeOperation = 'lighter'; const TW = window.Tilt && Tilt.on() && window.TiltWalls;   // câmera inclinada: a luz sai de onde a peça aparece
             const flick = (x) => 0.85 + 0.15 * Math.sin(T * 9 + x * 0.13) * Math.sin(T * 5.3 + x);
             for (const o of mapObj.entities) {
                 if (!o || o.active === false || !o.type) continue;
                 const ow = o.w || 30, oh = o.h || 30;
                 if (o.x + ow + 140 < view.x || o.x - 140 > view.x + view.w || o.y + oh + 140 < view.y || o.y - 140 > view.y + view.h) continue;
-                const sx = o.x + offset.x, sy = o.y + offset.y;
+                let sx = o.x + offset.x, sy = o.y + offset.y; if (TW) { const q = TW.point(o, 0.4); sx = q.x - (o.w || 30) / 2; sy = q.y - (o.h || 30) * 0.4; }
                 if (o.type === 'decor') {
                     if (o.kind === 'lamp') glowAt(ctx, sx + ow / 2, sy + oh * 0.22, 118, WARM, 0.75 * lightK * flick(o.x));
                     else if (o.kind === 'campfire') glowAt(ctx, sx + ow / 2, sy + oh * 0.5, 150, FIRE, 0.85 * lightK * flick(o.y));
