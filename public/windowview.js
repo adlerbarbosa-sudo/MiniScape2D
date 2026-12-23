@@ -131,7 +131,7 @@
     const LAKES = [23];
     function miniDecor(o) {
         const A = root.Art, d = ((root.CATALOG || {}).DECOR || {})[o.kind], fn = A && A.D && A.D[o.kind]; if (!d || !fn) return null;
-        const k = Math.min(0.44, 34 / d.h, 40 / d.w), w = (d.w + 8) * k, h = (d.h + 14) * k, paint = (g) => { g.scale(k, k); g.translate(4, 10); fn(g, 0, Object.assign({}, o, { x: 0, y: 0, w: d.w, h: d.h, id: 1 })); };
+        const k = Math.min(0.44, 34 / d.h, 40 / d.w), w = (d.w + 8) * k, h = (d.h + 14) * k, paint = (g) => { g.scale(k, k); g.translate(4, 10); if (o.kind === 'statue' && root.PX && PX.on && PX.on() && PX.Decor) { const c = PX.Decor.make('statue', d.w * 1.3, d.h * 1.3, d, { v: PX.Decor.look(o) }, 0, d.w * 1.3 + 36, d.h * 1.3 + 44, 18, 34); g.drawImage(c, -18 / 1.3, -34 / 1.3, c.width * 2 / 1.3, c.height * 2 / 1.3); return; } fn(g, 0, Object.assign({}, o, { x: 0, y: 0, w: d.w, h: d.h, id: 1 })); };
         if (root.PX && PX.pixelize) return { c: PX.pixelize(w, h, paint), foot: Math.round((d.h + 10) * k / U) }; const c = canvas(Math.ceil(w / U), Math.ceil(h / U)), g = c.getContext('2d'); g.scale(1 / U, 1 / U); paint(g); return { c, foot: Math.round((d.h + 10) * k / U) };
     }
 

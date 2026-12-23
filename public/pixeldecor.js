@@ -5,7 +5,7 @@
    à vista, a mesma paleta das árvores e sombra no chão.
    • Só o desenho muda: tamanho, posição, colisão e mundo salvo são os mesmos. Modo Clássico: nada muda.
    • Não pesa: cada peça é pintada uma vez e fica guardada no cache do pixelbuild.js, como antes.
-   API: PX.Decor.has(tipo) · make(tipo, larg, alt, medidas, peça, quadro, W, H, ox, oy) · ground(canvas, ...) = sombra de contato das demais peças
+   API: PX.Decor.has(tipo) · look(peça) = modelo dela · make(tipo, larg, alt, medidas, peça, quadro, W, H, ox, oy) · ground(canvas, ...) = sombra de contato das demais peças
    ============================================================ */
 (function (root) {
     'use strict';
@@ -163,6 +163,56 @@
         }
     };
 
+    /* ---------- estátuas: 1 = Sir Aldren, que derrubou Kharzul, o Dragão Negro (a cabeça dele está sob o pé); 2 = Rei Teodoro ----------
+       Contornos em pontos, e não pixel a pixel: a mesma figura sai nítida no tamanho comum e no monumento de Pedralta. */
+    const MARB = ['#565a72', '#8a8fa6', '#bfc3d0', '#f0f1f5'], VEIL = ['#3a3d54', '#5a5f78', '#7c829a', '#a4a9be'], ONYX = ['#0e0c18', '#231f38', '#423a60', '#7a70a4'], BONE = ['#5a4a42', '#a08c74', '#d8c8a4', '#fbf2d8'], STEEL = ['#3a4a6a', '#7c93b4', '#b8cbe0', '#f8fcff'], ROBE = ['#4a4e66', '#747990', '#9da2b4', '#c6cad6'], GILT = ['#74461a', '#b47a26', '#e6b444', '#fdeaa0'], SLATE = ['#22325e', '#36508c', '#5478b8', '#8fb0e0'];
+    function statue(b, o, f, k) {
+        const S = (v) => v * k, px = (x, y, c, w, h) => b.rect(rnd(S(x)), rnd(S(y)), max(1, rnd(S(w || 1))), max(1, rnd(S(h || 1))), c);
+        /* chapa: polígono com luz da esquerda; o que já estava atrás ganha um fio escuro na beirada, para cada peça se destacar */
+        const part = (pts, P, bias) => {
+            const n = pts.length / 2, ys = pts.filter((_, i) => i % 2).map(S), rows = [];
+            for (let y = Math.floor(min(...ys)); y <= Math.ceil(max(...ys)); y++) { const X = []; for (let i = 0; i < n; i++) { const x0 = S(pts[i * 2]), y0 = S(pts[i * 2 + 1]), j = (i + 1) % n, x1 = S(pts[j * 2]), y1 = S(pts[j * 2 + 1]), c = y + 0.5; if ((y0 <= c) !== (y1 <= c)) X.push(x0 + (c - y0) / (y1 - y0) * (x1 - x0)); } X.sort((p, q) => p - q); for (let i = 0; i + 1 < X.length; i += 2) if (rnd(X[i + 1]) > rnd(X[i])) rows.push([y, rnd(X[i]), rnd(X[i + 1])]); }
+            const edge = (x, y) => { if (b.get(x, y)) b.set(x, y, P[0]); }; rows.forEach(([y, a, z]) => { edge(a - 1, y); edge(z, y); }); if (rows.length) { const t = rows[0], e = rows[rows.length - 1]; for (let x = t[1]; x < t[2]; x++) edge(x, t[0] - 1); for (let x = e[1]; x < e[2]; x++) edge(x, e[0] + 1); }
+            rows.forEach(([y, a, z]) => { for (let x = a; x < z; x++) { const u = (x + 0.5 - a) / (z - a) + (bias || 0); b.set(x, y, P[z - a < 2 ? 2 : u < 0.36 ? 3 : u < 0.68 ? 2 : u < 0.9 ? 1 : 0]); } });
+        };
+        const ball = (cx, cy, rx, ry, P) => { const p = []; for (let i = 0; i < 14; i++) p.push(cx + Math.cos(i / 14 * 6.2832) * rx, cy + Math.sin(i / 14 * 6.2832) * ry); part(p, P); };
+        const seam = (x0, y0, x1, y1, c) => b.line(S(x0), S(y0), S(x1), S(y1), c);
+        // pedestal: degrau, bloco com placa e tampo visto de cima
+        const slab = (x0, x1, y0, y1, top) => { for (let y = rnd(S(y0)); y < rnd(S(y1)); y++) for (let x = rnd(S(x0)); x < rnd(S(x1)); x++) { const t = y < rnd(S(y0 + top)), u = (x - S(x0)) / S(x1 - x0); b.set(x, y, t ? (y === rnd(S(y0)) ? '#ffffff' : STONE[3]) : y === rnd(S(y1)) - 1 ? STONE[0] : STONE[u < 0.12 ? 3 : u < 0.66 ? 2 : u < 0.9 ? 1 : 0]); } };
+        slab(0, 26, 43, 48, 2); slab(3, 23, 36, 44, 0); slab(1.4, 24.6, 32, 36.6, 3);
+        px(7, 38, GILT[0], 12, 5); px(7, 38, GILT[1], 12, 4); px(8, 38, GILT[2], 10, 4); px(8, 38, GILT[3], 10, 0.8); seam(10, 40, 15, 40, GILT[0]); if (k > 1.4) seam(9, 41, 13.4, 41, GILT[0]); [[1, 46.6], [2, 47], [3, 46], [22, 47], [23, 46.4], [24, 47]].forEach((p, i) => px(p[0], p[1], LEAF[1 + i % 3]));
+        if (o.v === 2) {
+            part([6.4, 10.4, 19.6, 10.4, 22, 22, 23.2, 34, 2.8, 34, 4, 22], VEIL); part([8.4, 12, 17.6, 12, 18.6, 34, 7.4, 34], ROBE);   // manto e túnica
+            [[10, 22, 9.4, 33], [16, 22, 16.6, 33]].forEach((q) => seam(q[0], q[1], q[2], q[3], ROBE[0])); [[5.4, 17, 4.6, 32], [20.6, 17, 21.4, 32]].forEach((q) => seam(q[0], q[1], q[2], q[3], VEIL[0])); part([3, 32.2, 7.4, 32.2, 7.4, 34.2, 2.8, 34.2], MARB); part([18.6, 32.2, 23, 32.2, 23.2, 34.2, 18.6, 34.2], MARB);
+            part([11.6, 21, 14.6, 21, 14.6, 32, 13.1, 35, 11.6, 32], STEEL); seam(13, 22, 13, 32, STEEL[1]);   // espada
+            part([5.4, 11.4, 9, 11.4, 9.4, 17, 12.6, 18, 12.4, 21, 7, 20.6, 5, 17], MARB); part([20.6, 11.4, 17, 11.4, 16.6, 17, 13.4, 18, 13.6, 21, 19, 20.6, 21, 17], MARB, 0.15);
+            part([8.6, 21.4, 17.6, 21.4, 17.6, 23, 8.6, 23], GILT); ball(13, 19.2, 2.4, 2, MARB); px(12, 19.4, MARB[1], 2.6, 0.6); ball(13, 16, 1.5, 1.4, GILT);
+            part([5.8, 10, 9, 8.4, 17, 8.4, 20.2, 10, 19.6, 13.4, 15.4, 15.4, 10.6, 15.4, 6.4, 13.4], ['#8a8fa6', '#d6d9e2', '#f6f7fa', '#ffffff']); [[7.6, 11.6], [9.6, 13.4], [16.4, 13.4], [18.4, 11.6]].forEach((p) => px(p[0], p[1], ONYX[2], 0.7, 1));   // arminho
+            part([8.8, 2.6, 17.2, 2.6, 17.4, 8.4, 15.6, 10, 10.4, 10, 8.6, 8.4], VEIL); ball(13, 5, 3.2, 3.6, MARB); part([9.8, 7.2, 11.6, 6.6, 14.4, 6.6, 16.2, 7.2, 15.8, 10.6, 13, 13.6, 10.2, 10.6], ['#7a7f96', '#c0c4d2', '#e6e8ee', '#ffffff']); seam(12, 8, 14, 8, VEIL[0]); seam(12, 9.4, 12.4, 11, '#a4a9be'); seam(14.4, 9, 14, 11, '#a4a9be');
+            px(11, 4.9, ONYX[1]); px(14, 4.9, ONYX[1]); px(12.7, 5.2, MARB[1], 0.7, 1.2);
+            part([9, 3.4, 8.2, -2, 10.6, 0.4, 13, -3.4, 15.4, 0.4, 17.8, -2, 17, 3.4], GILT); seam(9, 2.6, 16.6, 2.6, GILT[0]); px(12.6, 0.4, '#d8324a', 1, 1.4); [[8.2, -2.4], [12.6, -3.8], [17.2, -2.4]].forEach((p) => px(p[0], p[1], GILT[3])); return;
+        }
+        part([8, 10, 18, 10, 20.6, 17, 24.6, 23, 21.6, 25, 22, 30, 18, 28, 8, 32, 4.6, 30, 6, 20], VEIL); seam(7.6, 20, 6.6, 29, VEIL[0]); seam(20, 20, 20, 26, VEIL[0]);   // capa ao vento
+        part([8.6, 21, 12.8, 21, 12.4, 33.6, 7, 33.6, 7.6, 31.6, 8.4, 30], MARB); part([13, 21, 17.2, 20.6, 19.4, 23.5, 19.4, 26, 22, 26.6, 22, 28.4, 16, 28.4, 15.8, 25], MARB, 0.1); seam(8.6, 26.4, 12.2, 26.4, MARB[0]); px(9.6, 25, '#ffffff', 1.4, 1); px(15.6, 23.6, '#ffffff', 1.4, 1);   // pernas
+        // cabeça de Kharzul, de lado, com a bota em cima: chifre, crânio, boca aberta com presas e olho aceso
+        part([23, 29.5, 24.6, 24, 29.6, 19.6, 28.8, 25, 27, 30], BONE); part([15, 36.4, 19, 35, 26, 35.4, 23.4, 39.2, 15.6, 38.8], ONYX, 0.2); part([14.6, 34, 20, 34, 22, 36, 15.4, 36.8], ['#3a0e18', '#5a1624', '#7a2030', '#9a2c3a']);
+        part([12.8, 33.6, 13.6, 31.2, 17.6, 30.4, 20, 28, 25.4, 28, 28, 31.4, 27, 36.6, 21.6, 36, 19, 34.4, 13, 34.6], ONYX); [14, 16.4].forEach((x) => { px(x, 34.6, '#fff6e0', 1, 1.5); }); px(17, 36.2, '#fff6e0', 0.9, 1); px(19, 31, '#ffd23a', 2, 1.3); px(19.9, 31, ONYX[0], 0.6, 1.3); px(13.6, 32.2, ONYX[0]); seam(18.6, 30, 21.6, 30, ONYX[3]); [[24, 31], [25.4, 33], [23.4, 33.6]].forEach((p) => px(p[0], p[1], ONYX[3]));
+        part([8, 10, 18, 10, 17.6, 15, 16.6, 19.4, 9.4, 19.4, 8.4, 15], MARB); part([8.8, 19.6, 17.2, 19.6, 18, 24, 15.4, 23, 13, 25, 10.6, 23, 8, 24], MARB); seam(13, 11.4, 13, 18, MARB[1]); seam(9.6, 15.6, 16.4, 15.6, MARB[1]); part([9, 18.4, 17, 18.4, 17, 20.2, 9, 20.2], GILT);
+        part([3.9, 0.4, 3.9, -11, 5.3, -13.4, 6.6, -11, 6.6, 0.4], ['#8a8fa6', '#cfd6e2', '#f4f7fb', '#ffffff'], 0.1); part([5.2, 12.6, 9.4, 11, 7.4, 3, 3.8, 3.4], MARB); ball(5.5, 3.4, 1.9, 1.7, MARB); part([2, 0.2, 8.6, 0.2, 8.6, 1.7, 2, 1.7], GILT); px(4.8, 5, GILT[1], 1, 1);   // braço e espada
+        ball(8, 11.4, 2.9, 2.5, MARB); ball(18.2, 11.4, 2.9, 2.5, MARB);
+        part([15.6, 12.6, 20.4, 11.8, 25, 12.6, 25, 18, 23.4, 21.6, 20.3, 24.2, 17.2, 21.6, 15.6, 18], GILT); part([16.8, 13.8, 20.4, 13, 23.8, 13.8, 23.8, 17.8, 22.6, 20.8, 20.3, 22.6, 18, 20.8, 16.8, 17.8], SLATE); px(19.8, 13.6, GILT[3], 1.2, 8.4); px(17.2, 16.2, GILT[3], 6.4, 1.2);   // escudo
+        part([13, 1.4, 13.4, -2.4, 16.4, -3.2, 19.4, -0.6, 20.4, 4.6, 18.4, 6.6, 17.6, 2.8, 15, 1], ['#6a1a24', '#a02c34', '#cc4644', '#f08a78']);   // penacho
+        part([9.6, 4, 10.8, 1, 13, 0, 15.2, 1, 16.6, 4, 16.2, 9, 13, 10.6, 10, 9], MARB); px(10.4, 5, '#1c1a2a', 5, 1.1); px(12.4, 5, MARB[2], 0.8, 1); seam(13, 6.6, 13, 9.6, MARB[1]); [[11, 7.6], [14.6, 7.6]].forEach((p) => px(p[0], p[1], MARB[0], 0.7, 0.7)); seam(10.6, 3.6, 15.4, 3.6, GILT[2]);
+    }
+    D.statue = statue;
+    /* sem modelo escolhido no editor (tecla R): Sir Aldren; nas cidades, par de estátuas na mesma linha tem o cavaleiro à esquerda e o rei à direita */
+    const looks = new WeakMap();
+    function look(o) {
+        if (o.kind !== 'statue') return o.v || 0; if (o.v) return (o.v - 1) % 2 + 1; let c = looks.get(o); if (c && c.x === o.x && c.y === o.y) return c.v; let v = 1;
+        try { if (root.Towns && Towns.H && Towns.H[currentMap] && (o.w || 0) < 80) for (const q of gameMaps[currentMap].entities) if (q && q !== o && q.kind === 'statue' && q.active !== false && abs(q.y - o.y) < 12 && o.x > q.x && o.x - q.x < 400) { v = 2; break; } } catch (e) { }
+        looks.set(o, { x: o.x, y: o.y, v }); return v;
+    }
+
     /* ---------- acabamento ---------- */
     const FLAT = { flowers: 1, mushrooms: 1 };
     /* sombra de contato: só pinta onde está vazio, um degrau só, como a das casas e árvores */
@@ -170,20 +220,21 @@
         const ry = max(2, min(4.5, rx * 0.2)), cy = base - 0.5; for (let y = max(0, Math.floor(cy - ry)); y < min(h, cy + ry + 1); y++) for (let x = max(0, Math.floor(cx - rx)); x < min(w, cx + rx + 1); x++) { const i = (y * w + x) * 4, u = (x + 0.5 - cx) / rx, v = (y + 0.5 - cy) / ry; if (!d[i + 3] && u * u + v * v < 1) { d[i] = 16; d[i + 1] = 10; d[i + 2] = 26; d[i + 3] = 84; } }
     }
     function make(kind, ow, oh, d, o, f, W, H, ox, oy) {
-        const w = max(1, Math.ceil(W / 2)), h = max(1, Math.ceil(H / 2)), kx = ow / 2 / (d.w * K), ky = oh / 2 / (d.h * K), same = abs(kx - 1) < 0.06 && abs(ky - 1) < 0.06, X = rnd(ox / 2), Y = rnd(oy / 2), M = 8;
-        const s = new PX.Buf(rnd(d.w * K) + M * 2, rnd(d.h * K) + M * 2), set = s.set, off = Object.create(s);   // pinta com folga em volta (galho e flor passam um pouco da caixa)
-        off.set = (x, y, c) => set.call(s, rnd(x) + M, rnd(y) + M, c); off.get = (x, y) => s.get(rnd(x) + M, rnd(y) + M); D[kind](off, o, f);
-        const b = new PX.Buf(w, h), base = Y + rnd(oh / 2), sb = rnd(d.h * K);
+        const w = max(1, Math.ceil(W / 2)), h = max(1, Math.ceil(H / 2)), z = kind === 'statue' ? max(0.5, min(ow / d.w, oh / d.h) / 2 / K) : 1, dw = d.w * K * z, dh = d.h * K * z,   // z: peça de contornos é pintada já no tamanho final
+            kx = ow / 2 / dw, ky = oh / 2 / dh, same = abs(kx - 1) < 0.06 && abs(ky - 1) < 0.06, X = rnd(ox / 2), Y = rnd(oy / 2), M = Math.ceil((kind === 'statue' ? 15 : 8) * z);
+        const s = new PX.Buf(rnd(dw) + M * 2, rnd(dh) + M * 2), set = s.set, off = Object.create(s);   // pinta com folga em volta (galho e flor passam um pouco da caixa)
+        off.set = (x, y, c) => set.call(s, rnd(x) + M, rnd(y) + M, c); off.get = (x, y) => s.get(rnd(x) + M, rnd(y) + M); D[kind](off, o, f, z);
+        const b = new PX.Buf(w, h), base = Y + rnd(oh / 2), sb = rnd(dh);
         if (same) { for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) b.set(x - M + X, y - M - sb + base, s.p[y * s.w + x]); }
         else for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) b.set(x, y, s.get(Math.floor((x + 0.5 - X) / kx) + M, Math.floor((y + 0.5 - base) / ky) + sb + M));   // peça esticada no editor
         const c = document.createElement('canvas'), im = b.outline().canvas().getContext('2d').getImageData(0, 0, w, h); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true });   // mesmo tipo de canvas do pixelize: o OffscreenCanvas do Buf custava mais para copiar na tela a cada quadro
         if (!FLAT[kind]) shade(im.data, w, h, X + ow / 4 + 1, base, ow / 4 + 2); g.putImageData(im, 0, 0); return c;
     }
     /* peças que seguem com o desenho convertido também ganham a sombra; muros, bocas de caverna e o que fica na água, não */
-    const NOSHADE = new Set(['wall_h', 'wall_v', 'fence_h', 'fence_v', 'castle_wall', 'castle_top', 'tomb', 'minegate', 'cavemouth', 'ruinarch', 'craterrim', 'boat', 'lava', 'reeds', 'bunting', 'clothesline', 'well', 'noticeboard']);
+    const NOSHADE = new Set(['wall_h', 'wall_v', 'fence_h', 'fence_v', 'castle_wall', 'castle_top', 'tomb', 'minegate', 'cavemouth', 'ruinarch', 'craterrim', 'boat', 'lava', 'reeds', 'bunting', 'clothesline', 'well', 'noticeboard', 'fountain']);
     function ground(c, kind, d, ow, oh, ox, oy) {
         if (!d.solid || d.wall || NOSHADE.has(kind)) return c; const f = d.foot || [0, 0, 1, 1], g = c.getContext('2d'), im = g.getImageData(0, 0, c.width, c.height);
         shade(im.data, c.width, c.height, (ox + ow * (f[0] + f[2]) / 2) / 2 + 1, (oy + oh * min(1, f[3])) / 2, ow * (f[2] - f[0]) / 4 + 2); g.putImageData(im, 0, 0); return c;
     }
-    PX.Decor = { has: (k) => !!D[k], make, ground, KINDS: Object.keys(D) };
+    PX.Decor = { has: (k) => !!D[k], look, make, ground, KINDS: Object.keys(D) };
 })(typeof window !== 'undefined' ? window : globalThis);

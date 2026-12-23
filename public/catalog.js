@@ -133,7 +133,7 @@
         flowers:   { name: 'Flores', w: 30, h: 22, solid: false },
         bush:      { name: 'Arbusto', w: 36, h: 28, solid: true, foot: [0.15, 0.5, 0.85, 1] },
         stump:     { name: 'Toco', w: 26, h: 22, solid: true, foot: [0.05, 0.4, 0.95, 1] },
-        statue:    { name: 'Estátua de Cavaleiro', w: 40, h: 74, solid: true, foot: [0.1, 0.7, 0.9, 1] },
+        statue:    { name: 'Estátua de Herói', w: 40, h: 74, solid: true, nv: 2, foot: [0.1, 0.7, 0.9, 1] },
         gravestone:{ name: 'Lápide', w: 26, h: 34, solid: true, foot: [0.1, 0.6, 0.9, 1] },
         banner:    { name: 'Estandarte', w: 24, h: 64, solid: true, foot: [0.35, 0.85, 0.65, 1] },
         cart:      { name: 'Carroça', w: 66, h: 46, solid: true, foot: [0.05, 0.5, 0.95, 1] },

@@ -33,6 +33,8 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FALHOU ') + m); if (!c) f
         });
         ok(!r.bad.length, r.n + ' peças desenham inteiras e com os pés no chão' + (r.bad.length ? ': ' + r.bad.slice(0, 8).join(' | ') : ''));
         ok(r.novo < r.velho * 1.5 + 10, 'pintar todas uma vez: ' + r.novo.toFixed(1) + ' ms (o desenho convertido levava ' + r.velho.toFixed(1) + ' ms)');
+        const h = await page.evaluate(async () => { switchMap('vila_real', 1476, 520); await new Promise((q) => setTimeout(q, 500)); draw(); const L = gameMaps.vila_real.entities.filter((e) => e.kind === 'statue').sort((p, q) => p.y - q.y || p.x - q.x); return { cidade: L.map(PX.Decor.look).join(), rei: PX.Decor.look({ kind: 'statue', v: 2, x: 0, y: 0 }), salvo: L.some((e) => e.v) }; });
+        ok(/^(1,2,?)+$/.test(h.cidade) && h.rei === 2 && !h.salvo, 'par de estátuas da cidade: Sir Aldren à esquerda e o rei à direita, sem gravar nada no mundo (' + h.cidade + ')');
         const s = await page.evaluate(async () => {
             const wait = (ms) => new Promise((q) => setTimeout(q, ms)), m = gameMaps.vila_alta, pick = () => JSON.stringify(m.entities.filter((e) => e.type === 'decor')); switchMap('vila_alta', 1195, 1035); const before = pick();
             for (const c of ['flat', 'tilt']) { Tilt.set(c); await wait(700); draw(); } const real = PX.Decor.make; let n = 0; PX.Decor.make = function () { n++; return real.apply(this, arguments); };
