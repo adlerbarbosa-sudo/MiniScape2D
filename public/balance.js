@@ -76,7 +76,7 @@
     const weaponMult = (rating) => 1 + RATING_W * Math.max(0, Number(rating) || 0);
     const dmgBase = (level, rating) => LEVEL_POWER(level) * weaponMult(rating);
     const rangeOf = (base) => { const lo = Math.max(1, Math.floor(base * LO)); return { base, lo, hi: Math.max(lo + 1, Math.ceil(base * HI)) }; };
-    function playerDmgRange(level, rating, style) { return rangeOf(dmgBase(level, rating)); }   // style ('melee'|'ranged'|'magic') só documenta: todas usam a mesma fórmula
+    function playerDmgRange(level, rating, style, mult) { return rangeOf(dmgBase(level, rating) * (mult > 0 ? mult : 1)); }   // style ('melee'|'ranged'|'magic') só documenta: todas usam a mesma fórmula; mult = ataque básico do mago
     function rollDmg(range, rnd) { const r = rnd || Math.random; return range.lo + Math.floor(r() * (range.hi - range.lo + 1)); }
     const avgOf = (range) => (range.lo + range.hi) / 2;
 

@@ -577,11 +577,10 @@
         }
         if (w && w.tool === 'magic' && capOn('m_fonte_cap')) {   // Fonte Arcana
             let sp = null; try { sp = spellbookDB.find((x) => x.id === player.activeSpell); } catch (e) { }
-            if (!sp || lv('magic') < sp.lvl) return undefined;
+            if (!sp || sp.basic || lv('magic') < sp.lvl) return undefined;   // o ataque básico já paga a própria mana
             const cost = spellMp(sp), req = sp.req || {}, hasRunes = Object.keys(req).every((k) => getInvCount(k) >= req[k]);
             if (st.mp >= cost) { const pn = pj(); S.noRune = req; return () => { S.noRune = null; if (pj() > pn) { mana(-cost); try { Art.burst(player.x, player.y - 16, '#b88aff', 4, 0.8); } catch (e) { } } }; }
-            if (!hasRunes) { say1('Sem mana! A Fonte Arcana precisa de ' + cost + ' de mana (ou use runas).'); return false; }
-            noteOnce('fa', 'Sem mana: usando as runas.'); return undefined;
+            if (hasRunes) noteOnce('fa', 'Sem mana: usando as runas.'); return undefined;   // sem runas também: o jogo usa o Dardo Arcano
         }
         if ((!w || (w.tool !== 'ranged' && w.tool !== 'magic')) && capOn('w_vigor_cap')) {   // Vigor Inabalável
             if (st.mp >= vigorMp()) return () => { if (player.attackCooldown > 0 && player.stats.mp >= vigorMp()) { mana(-vigorMp()); heal(Math.max(1, Math.round(st.maxHp * vigorHeal() / 100)), '#ff8a7a'); } };
@@ -593,7 +592,7 @@
         const out = [], on = capOn(n.id);
         if (n.tree === SN.DRACO_ID) Draco.capLines(n.id).forEach((l) => out.push(l));
         else if (n.id === 'a_aljava_cap') { const w = wpn(), tw = w && w.tool === 'ranged' ? w : null; out.push('Ligado: seus disparos de arco (comuns e das habilidades) não gastam flechas.'); out.push('Custo: ' + (tw ? shotMp(tw) + ' de mana por disparo (seu arco atual)' : '2 a 6 de mana por disparo (conforme o arco: arcos melhores custam mais)') + '.'); out.push('Sem mana, volta a usar flechas; sem nenhuma das duas, avisa "Sem mana".'); }
-        else if (n.id === 'm_fonte_cap') { out.push('Ligado: suas magias básicas não gastam runas.'); out.push('Custo: um pouco mais de mana por magia (6 a 12, conforme a magia).'); out.push('Sem mana, volta a usar runas; sem nenhuma das duas, avisa "Sem mana".'); }
+        else if (n.id === 'm_fonte_cap') { out.push('Ligado: as magias com runas deixam de gastá-las.'); out.push('Custo: um pouco mais de mana por magia (6 a 12, conforme a magia).'); out.push('Com pouca mana, volta a usar runas; sem runas, usa o Dardo Arcano.'); }
         else { out.push('Ligado: cada golpe corpo a corpo cura ' + String(vigorHeal()).replace('.', ',') + '% da sua vida máxima.'); out.push('Custo: ' + vigorMp() + ' de mana por golpe. Sem mana, o vigor descansa e você luta normalmente.'); }
         out.push(TT('Alternável: tecla X, botão na barra de habilidades ou aqui no painel.')); out.push('Estado: ' + (rankOf(n.id) > 0 ? (on ? 'LIGADO' : 'desligado') : 'ainda não aprendido')); return out;
     }
