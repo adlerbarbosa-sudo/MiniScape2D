@@ -248,6 +248,7 @@
     <script src="tilt.js"></script>
     <script src="tiltwalls.js"></script>
     <script src="housesign.js"></script>
+    <script src="houserent.js"></script>
     <script src="warm.js"></script>
     <script src="groundwork.js"></script>
     <script src="skillnodes.js"></script>
@@ -871,6 +872,7 @@
                 if (data.lock) noteSaveLock(data.lock); else if (_saveLockUntil && _saveWhy === 'LOCKED') { _saveLockUntil = 0; _saveWhy = ''; }
                 if (data.irev && data.irev !== (player.irev | 0)) adminInvResync();   // o admin mexeu no inventário desta conta (Dev > Inventários)
                 try { if (window.Net) Net.onSync(data); } catch (e) { console.error(e); }
+                try { if (window.HouseRent) HouseRent.onSync(data); } catch (e) { console.error(e); }   // aluguel da casa
                 try { if (window.RoyalFavor) RoyalFavor.onSync(data); } catch (e) { console.error(e); }   // favores do Rei
 
                 if (window.DropSync && data.drops) { DropSync.onSync(data.drops, data.dmine); DropSync.onDep(data.dep); }
