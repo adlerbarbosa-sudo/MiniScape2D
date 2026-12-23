@@ -76,5 +76,5 @@ function rules() {
         const w = await page.evaluate(() => { SkillTree.open(); const miss = Object.values(SkillNodes.NODES).filter((n) => !Icons.skillUrl(n.ic)).map((n) => n.id); SkillTree.close(); return miss; }); ok(!w.length, 'todo nó tem ícone', w);
         ok(!errs.length, 'sem erros na página', errs.slice(0, 4));
     } catch (e) { ok(false, 'exceção: ' + (e.stack || e)); }
-    await browser.close(); srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); console.log(failed ? '\n' + failed + ' falha(s)' : '\nTudo certo'); process.exit(failed ? 1 : 0);
+    await browser.close(); srv.kill(); await new Promise((r) => { if (srv.exitCode !== null || srv.signalCode) r(); else srv.once('exit', r); }); fs.rmSync(dir, { recursive: true, force: true }); console.log(failed ? '\n' + failed + ' falha(s)' : '\nTudo certo'); process.exit(failed ? 1 : 0);
 })();

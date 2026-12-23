@@ -324,7 +324,7 @@
         }
         window.onSessionReplaced = onSessionReplaced;
         async function api(path, body, method) {
-            const opts = { method: method || (body === undefined ? 'GET' : 'POST'), headers: {} };
+            const opts = { method: method || (body === undefined ? 'GET' : 'POST'), headers: {} }, sent = authToken;
             if (authToken) opts.headers['Authorization'] = 'Bearer ' + authToken;
             if (body !== undefined) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
             const ac = new AbortController(); const to = setTimeout(() => ac.abort(), 8000); opts.signal = ac.signal;
@@ -332,7 +332,8 @@
             let res; try { res = await fetch(API_BASE + path, opts); } finally { clearTimeout(to); }
             let data = {}; try { data = await res.json(); } catch (e) {}
             if (res.status === 401 && data.code === 'session_replaced') { onSessionReplaced(); data._status = 401; return data; }
-            if (res.status === 401 && data.code === 'AUTH' && authToken) { authToken = null; gameAlert('Sua sessão expirou. Entre novamente.').then(() => location.reload()); }
+            if (res.status === 401 && data.code === 'AUTH' && sent && sent === authToken) {   // só vale para a sessão que fez o pedido: um pedido feito antes do login respondia depois dele e derrubava a sessão nova
+                authToken = null; gameAlert('Sua sessão expirou. Entre novamente.').then(() => location.reload()); }
             data._status = res.status; return data;
         }
 

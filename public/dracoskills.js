@@ -102,6 +102,7 @@
     });
 
     /* ============================ REGRAS DOS PODERES ============================ */
+    const zm = (o) => zone(Object.assign(o, { ms: 1, every: o.every * 1000 / FR, first: (o.first || 0) * 1000 / FR }));   // golpes em pulsos seguem o relógio (como o desenho), não os quadros: em aparelho lento o dano cai na hora certa
     const skNow = () => { const w = A.wpn(); return !w ? 'combat' : w.tool === 'ranged' ? 'ranged' : w.tool === 'magic' ? 'magic' : 'combat'; };   // os poderes "de qualquer arma" usam a perícia da arma na mão
     const any = (id) => Object.defineProperty(ST.ACT[id], 'sk', { get: skNow, enumerable: true });
     const fdmg = (sk, m) => sdmg(sk, m * D.fireMul()), NO = () => (S.blocked ? 'Sem linha de visão: contorne a parede.' : 'Nenhum alvo ao alcance.');
@@ -116,13 +117,13 @@
         info: (r) => [at(P('d_rajada').n, r) + ' golpes seguidos no inimigo mais perto (salta até ele)', 'O último golpe acerta em cheio (crítico garantido)'],
         run(r) {
             const t = pickTarget(130, true); if (!t) return NO(); face(ex(t), ey(t)); const v = A.dirToward(t), gap = Math.hypot(ex(t) - px(), ey(t) - py()) - er(t) - 24; if (gap > 8) startDash(v[0], v[1], gap, 14, '#ffb45a'); const n = at(P('d_rajada').n, r), m = at(P('d_rajada').mult, r); let k = 0;
-            zone({ every: 6, left: n, first: 0, fn: () => { if (!alive(t)) return; k++; player.actionAnim = 12; play('d_garra', { tx: ex(t) + (rnd() - 0.5) * 12, ty: ey(t) + (rnd() - 0.5) * 12, r: k >= n ? 62 : 40 }); D.sound('garra'); hit(t, sdmg('combat', m), 'combat', k >= n ? 'crit' : '', 1); if (k >= n) { stun(t, 30); SF.F.shake(2.5, 140); } } }); callout('Rajada de Garras!', '#ffb45a'); return true;
+            zm({ every: 6, left: n, first: 0, fn: () => { if (!alive(t)) return; k++; player.actionAnim = 12; play('d_garra', { tx: ex(t) + (rnd() - 0.5) * 12, ty: ey(t) + (rnd() - 0.5) * 12, r: k >= n ? 62 : 40 }); D.sound('garra'); hit(t, sdmg('combat', m), 'combat', k >= n ? 'crit' : '', 1); if (k >= n) { stun(t, 30); SF.F.shake(2.5, 140); } } }); callout('Rajada de Garras!', '#ffb45a'); return true;
         } });
     def('d_rasante', { sk: 'combat', need: 'claw', col: '#ff8a3a', mp: [12, 13, 14], cd: [11, 10, 9], mult: [1.3, 1.6, 1.9], len: [180, 215, 250], inv: 0.5,
         info: (r) => ['Avança ' + Math.round(at(P('d_rasante').len, r)) + ' px pelo ar, intocável', 'Atinge até 5 inimigos e deixa o caminho em chamas por 2 s'],
         run(r) {
             let v = moveDir(); if (!v) { const t = pickTarget(280, false); v = t ? A.dirToward(t) : A.facingVec(); } const len = at(P('d_rasante').len, r), m = at(P('d_rasante').mult, r), x0 = px(), y0 = py(), done = []; face(x0 + v[0] * 50, y0 + v[1] * 50); S.invuln = Math.max(S.invuln, S.frame + 30); D.leap(null, 300, 16);
-            const end = () => { const x1 = px(), y1 = py(), L = Math.hypot(x1 - x0, y1 - y0); zone({ every: 30, left: 4, first: 10, fn: () => { const seen = []; for (let d = 0; d <= L; d += 40) for (const o of aoe(x0 + (x1 - x0) * d / (L || 1), y0 + (y1 - y0) * d / (L || 1), 26, 3, false).slice()) if (seen.indexOf(o) < 0 && seen.length < 4) { seen.push(o); hit(o, fdmg('combat', 0.25), 'combat', 'none', 0); } } }); };
+            const end = () => { const x1 = px(), y1 = py(), L = Math.hypot(x1 - x0, y1 - y0); zm({ every: 30, left: 4, first: 10, fn: () => { const seen = []; for (let d = 0; d <= L; d += 40) for (const o of aoe(x0 + (x1 - x0) * d / (L || 1), y0 + (y1 - y0) * d / (L || 1), 26, 3, false).slice()) if (seen.indexOf(o) < 0 && seen.length < 4) { seen.push(o); hit(o, fdmg('combat', 0.25), 'combat', 'none', 0); } } }); };
             play('d_rasante', { tx: x0 + v[0] * len, ty: y0 + v[1] * len }); startDash(v[0], v[1], len, 16, '#ff9a4a', () => { const l = A.enemies(); for (let i = 0; i < l.length && done.length < 5; i++) { const t = l[i]; if (!alive(t) || done.indexOf(t) >= 0 || Math.hypot(ex(t) - px(), ey(t) - py() + 6) > er(t) + 26) continue; done.push(t); const d = fdmg('combat', m); hit(t, d, 'combat', '', 0); D.burn(t, d * 0.4, 'combat'); stun(t, 24); play('d_punho', { x: ex(t), y: ey(t) }); } });
             SF.F.after(320, end); callout('Voo Rasante!', '#ffb45a'); return true;
         } });
@@ -137,7 +138,7 @@
         run(r) {
             const no = calm(); if (no) return no; const t = pickTarget(260, true); if (!t) return NO(); face(ex(t), ey(t)); const x0 = px(), y0 = py(), dx = ex(t) - x0, dy = t.y + (t.h || 30) - y0, L = Math.max(1, Math.hypot(dx, dy) - er(t) - 8), R = at(P('d_queda').rad, r), m = at(P('d_queda').mult, r), d = Math.hypot(dx, dy) || 1, tx = x0 + dx / d * L, ty = y0 + dy / d * L, pr = S.prcur;
             S.invuln = Math.max(S.invuln, S.frame + 40); play('d_queda', { tx, ty, r: R }); if (L > 12) startDash(dx, dy, L, Math.max(5, L / 26), '#ff9a4a');
-            zone({ every: 1, left: 1, first: 28, fn: () => { const l = aoe(px(), py(), R, 8, false).slice(); l.forEach((o, i) => { const q = fdmg('combat', m); hit(o, q, 'combat', '', i); stun(o, 72); D.burn(o, q * 0.4, 'combat'); }); quake(px(), py(), R, 3); } }); callout('QUEDA DO DRAGÃO!', '#ff8a3a'); return true;
+            zm({ every: 1, left: 1, first: 28, fn: () => { const l = aoe(px(), py(), R, 8, false).slice(); l.forEach((o, i) => { const q = fdmg('combat', m); hit(o, q, 'combat', '', i); stun(o, 72); D.burn(o, q * 0.4, 'combat'); }); quake(px(), py(), R, 3); } }); callout('QUEDA DO DRAGÃO!', '#ff8a3a'); return true;
         } });
 
     /* ----- Sangue Ancestral ----- */
@@ -145,7 +146,7 @@
         info: (r) => ['Cone de ' + Math.round(at(P('d_sopro').len, r)) + ' px: 5 pulsos de fogo em até 6 inimigos (dano por pulso)', 'Deixa queimando por 3 s', 'Usa a perícia da arma na mão'],
         run(r) {
             const t = pickTarget(230, true), v = t ? A.dirToward(t) : A.facingVec(), a = Math.atan2(v[1], v[0]), R = at(P('d_sopro').len, r), m = at(P('d_sopro').mult, r), sk = skNow(); if (t) face(ex(t), ey(t));
-            play('d_sopro', { tx: px() + v[0] * R, ty: py() + v[1] * R, r: R }); zone({ every: 10, left: 5, first: 12, fn: (z) => { player.actionAnim = 10; const l = inCone(px(), py(), a, R, 0.62, 6); l.forEach((o, i) => { const q = fdmg(sk, m); hit(o, q, sk, i ? 'none' : '', i); if (z.left === 1) D.burn(o, q * 1.2, sk); }); if (z.left === 3) quake(px() + v[0] * R * 0.6, py() + v[1] * R * 0.6, R * 0.35, 1); } }); callout('SOPRO DE FOGO!', '#ff9a4a'); return true;
+            play('d_sopro', { tx: px() + v[0] * R, ty: py() + v[1] * R, r: R }); zm({ every: 10, left: 5, first: 12, fn: (z) => { player.actionAnim = 10; const l = inCone(px(), py(), a, R, 0.62, 6); l.forEach((o, i) => { const q = fdmg(sk, m); hit(o, q, sk, i ? 'none' : '', i); if (z.left === 1) D.burn(o, q * 1.2, sk); }); if (z.left === 3) quake(px() + v[0] * R * 0.6, py() + v[1] * R * 0.6, R * 0.35, 1); } }); callout('SOPRO DE FOGO!', '#ff9a4a'); return true;
         } });
     def('d_adamante', { sk: 'combat', need: 'any', col: '#e0a060', mp: [22, 24, 26], cd: [30, 27, 24], pct: [30, 42, 55], drp: [8, 11, 14], dur: [10, 11, 12],
         info: (r) => ['Barreira de ' + Math.round(at(P('d_adamante').pct, r)) + '% da vida máxima (+80)', '+' + at(P('d_adamante').drp, r) + '% de redução de dano por ' + Math.round(at(P('d_adamante').dur, r)) + ' s'],
@@ -157,7 +158,7 @@
         info: (r) => ['Vira um dragão por ' + Math.round(at(P('d_forma').dur, r)) + ' s: +' + at(P('d_forma').dmgp, r) + '% de dano, +20% de redução de dano, +20% de velocidade', 'Cospe fogo sozinho a cada 1,5 s no inimigo mais perto (alcance 190 px)', 'Cura 20% da vida ao se transformar'],
         run(r) {
             const s = at(P('d_forma').dur, r), m = at(P('d_forma').mult, r); A.addBuff('d_forma', s, { dmg: at(P('d_forma').dmgp, r), st: { dr: 20, moveSpd: 20 }, name: 'Forma de Dragão', col: D.col(), ic: 'dragon' }); A.heal(player.stats.maxHp * 0.2, '#ffb45a'); play('d_forma', { r: s }); SF.F.after(s * 1000, () => { if (D.on()) play('d_volta', {}); });
-            zone({ every: 90, left: Math.max(1, Math.floor(s / 1.5) - 1), first: 60, fn: () => { const t = pickTarget(190, true); if (!t) return; const v = A.dirToward(t), a = Math.atan2(v[1], v[0]), sk = skNow(); face(ex(t), ey(t)); player.actionAnim = 15; play('d_sopro', { tx: px() + v[0] * 170, ty: py() + v[1] * 170, r: 170 }); inCone(px(), py(), a, 190, 0.6, 6).forEach((o, i) => { const q = fdmg(sk, m); hit(o, q, sk, '', 14 + i * 3); D.burn(o, q * 0.4, sk); }); } }); callout('FORMA DE DRAGÃO!', '#ff8a3a'); return true;
+            zm({ every: 90, left: Math.max(1, Math.floor(s / 1.5) - 1), first: 60, fn: () => { const t = pickTarget(190, true); if (!t) return; const v = A.dirToward(t), a = Math.atan2(v[1], v[0]), sk = skNow(); face(ex(t), ey(t)); player.actionAnim = 15; play('d_sopro', { tx: px() + v[0] * 170, ty: py() + v[1] * 170, r: 170 }); inCone(px(), py(), a, 190, 0.6, 6).forEach((o, i) => { const q = fdmg(sk, m); hit(o, q, sk, '', 14 + i * 3); D.burn(o, q * 0.4, sk); }); } }); callout('FORMA DE DRAGÃO!', '#ff8a3a'); return true;
         } });
 
     /* ----- Sábio Dracônico ----- */
@@ -182,8 +183,8 @@
         info: (r) => [at(P('d_meteoro').n, r) + ' meteoros numa área de ' + Math.round(at(P('d_meteoro').rad, r)) + ' px (alcance 320 px)', 'Cada um explode em até 4 inimigos e deixa queimando', 'Só fora da cidade, das casas e do castelo'],
         run(r) {
             const no = calm(); if (no) return no; const t = pickTarget(320, true); if (!t) return NO(); face(ex(t), ey(t)); const cx = ex(t), cy = t.y + (t.h || 30) * 0.8, R = at(P('d_meteoro').rad, r), m = at(P('d_meteoro').mult, r), n = at(P('d_meteoro').n, r); let k = 0; A.sfx('thunder');
-            zone({ every: 15, left: n, first: 4, fn: () => { const l = aoe(cx, cy, R, 8, false), o = l.length && k % 3 !== 2 ? l[k % l.length] : null, a = rnd() * TAU, d = Math.sqrt(rnd()) * R, x = o ? ex(o) : cx + cos(a) * d, y = o ? o.y + (o.h || 30) * 0.85 : cy + sin(a) * d * 0.6; k++; play('d_meteoro', { tx: x, ty: y, r: 52 });
-                zone({ every: 1, left: 1, first: 29, fn: () => { aoe(x, y, 60, 4, false).slice().forEach((e, i) => { const q = fdmg('magic', m); hit(e, q, 'magic', '', i); D.burn(e, q * 0.25, 'magic'); }); quake(x, y, 52, 2); } }); } }); callout('CHUVA DE METEOROS!', '#ff9a4a'); return true;
+            zm({ every: 15, left: n, first: 4, fn: () => { const l = aoe(cx, cy, R, 8, false), o = l.length && k % 3 !== 2 ? l[k % l.length] : null, a = rnd() * TAU, d = Math.sqrt(rnd()) * R, x = o ? ex(o) : cx + cos(a) * d, y = o ? o.y + (o.h || 30) * 0.85 : cy + sin(a) * d * 0.6; k++; play('d_meteoro', { tx: x, ty: y, r: 52 });
+                zm({ every: 1, left: 1, first: 29, fn: () => { aoe(x, y, 60, 4, false).slice().forEach((e, i) => { const q = fdmg('magic', m); hit(e, q, 'magic', '', i); D.burn(e, q * 0.25, 'magic'); }); quake(x, y, 52, 2); } }); } }); callout('CHUVA DE METEOROS!', '#ff9a4a'); return true;
         } });
     ['d_sopro', 'd_adamante', 'd_rugido', 'd_forma'].forEach(any);
     if (SN.ORDER.dragon.some((id) => SN.NODES[id].kind === 'a' && !ST.ACT[id])) console.error('dracoskills: faltou definir uma habilidade');
