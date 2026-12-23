@@ -42,6 +42,7 @@
         estepe: { sky: ['#84b4dc', '#e8ecdc'], far: '#a8b084', mid: '#a4a860', near: '#989c54', form: 'hills', tree: 'oak', n: 2, who: ['eagle', 'horse'] },
         caverna: { sky: ['#17141f', '#2a2434'], far: '#2c2638', mid: '#383044', near: '#443a50', form: 'peaks', tree: 'crystal', n: 7, cave: 1, who: ['glow'] }
     };
+    T.jardim = Object.assign({}, T.temperado, { tree: 'oak', n: 6, near: '#5fa84a', garden: 1, who: ['bird', 'fly', 'swan'] });   // área do castelo: muro, lagos, chafarizes, canteiros
     T.estrada_areias = Object.assign({}, T.deserto, { n: 3 }); T.interior = T.temperado;
 
     /* ---------- de onde é a vista ---------- */
@@ -116,13 +117,33 @@
         return { c, foot: Math.round((d.h + MT) * k / U), lit: rec.filter((r) => r.k === 'win').map((r) => [r.m.a * r.a[0] + r.m.e, r.m.d * r.a[1] + r.m.f, Math.max(1, Math.round(r.m.a * r.a[2])), Math.max(1, Math.round(r.m.d * r.a[3]))]) };
     }
 
+    /* jardim do castelo: o fundo (muro, cerca viva, lago, caminho e roseiras) e, na frente, miniaturas das peças que estão mesmo no jardim */
+    const GARDEN = ['fountain', 'statue', 'flowerarch', 'flowerbed', 'bench', 'flagpole'], SPOTS = [['fountain', 10], ['statue', 54], ['flowerarch', 73], ['flowerbed', 93], ['fountain', 112]];   // peça e posição; entre a 1ª e a 2ª fica o lago
+    const castleBy = (P) => P.map && P.map.entities.find((o) => o && o.type === 'house' && o.style === 'castle' && o.active !== false && Math.hypot(o.x + (o.w || 455) / 2 - P.x, o.y + (o.h || 333) - P.y) < 400);
+    function gardenLand(L, seed) {
+        for (let i = 0; i < 7; i++) TREE.oak(L, 8 + i * 18, 19 + i % 2, 1, i);   // copas por cima do muro
+        px(L, '#8f8c86', 0, 18, W, 5); px(L, '#b9b6ad', 0, 17, W, 1); for (let x = 0; x < W; x += 6) { px(L, '#6f6c68', x, 20, 1, 1); px(L, '#6f6c68', x + 3, 18, 1, 1); px(L, '#a5a29a', x, 16, 3, 1); }
+        for (let x = 0; x < W; x++) { const h = 3 + (rnd(fl(x / 4) + seed) > 0.5 ? 1 : 0); px(L, x % 4 === 3 ? '#2a6a34' : '#38843f', x, 25 - h, 1, h); px(L, '#5aa854', x, 25 - h, 1, 1); if (x % 7 === 2) px(L, ['#ff6a8a', '#ffffff', '#ffd84a'][x % 3], x, 23, 1, 1); }   // cerca viva florida
+        px(L, '#5fa84a', 0, 25, W, H); LAKES.forEach((x) => { for (let y = 0; y < 5; y++) { const e = [3, 1, 0, 1, 4][y]; px(L, '#d8c890', x + e - 1, 26 + y, 24 - e * 2, 1); px(L, '#4aa0d8', x + e, 26 + y, 22 - e * 2, 1); } [[4, 28], [15, 29]].forEach((q) => { px(L, '#3f9a4a', x + q[0], q[1], 3, 1); px(L, '#ff9ac0', x + q[0] + 1, q[1] - 1, 1, 1); }); });
+        px(L, '#cbbf9e', 0, 33, W, 2); for (let x = 0; x < W; x += 5) px(L, '#b0a480', x + 1, 33 + x % 2, 2, 1);   // caminho de pedra
+        for (let i = 0; i < 40; i++) px(L, ['#ff7a9a', '#ffe06a', '#ffffff', '#b48aff'][i % 4], rnd(i * 3 + seed) * W, 31 + (i % 2) * 4, 1, 1);
+    }
+    const LAKES = [23];
+    function miniDecor(o) {
+        const A = root.Art, d = ((root.CATALOG || {}).DECOR || {})[o.kind], fn = A && A.D && A.D[o.kind]; if (!d || !fn) return null;
+        const k = Math.min(0.44, 34 / d.h, 40 / d.w), w = (d.w + 8) * k, h = (d.h + 14) * k, paint = (g) => { g.scale(k, k); g.translate(4, 10); fn(g, 0, Object.assign({}, o, { x: 0, y: 0, w: d.w, h: d.h, id: 1 })); };
+        if (root.PX && PX.pixelize) return { c: PX.pixelize(w, h, paint), foot: Math.round((d.h + 10) * k / U) }; const c = canvas(Math.ceil(w / U), Math.ceil(h / U)), g = c.getContext('2d'); g.scale(1 / U, 1 / U); paint(g); return { c, foot: Math.round((d.h + 10) * k / U) };
+    }
+
     /* ---------- cena de um lugar ---------- */
     const scenes = new Map();
     function sceneOf(P) {
-        const key = P.id + '|' + fl(P.x / 60) + '|' + fl(P.y / 60) + '|' + (P.map && P.map.entities ? P.map.entities.length : 0); let s = scenes.get(key); if (s) return s;
-        const reg = !P.map ? 'temperado' : kindOf(P.map) !== 'open' ? 'caverna' : root.Env && Env.regionOf ? Env.regionOf(P.map) : 'temperado', th = Object.assign({ id: reg }, T[reg] || T.temperado);
+        const key = (currentMap === 'casa' ? 'c|' : '') + P.id + '|' + fl(P.x / 60) + '|' + fl(P.y / 60) + '|' + (P.map && P.map.entities ? P.map.entities.length : 0); let s = scenes.get(key); if (s) return s;
+        const castle = castleBy(P) && typeof currentMap !== 'undefined' && currentMap !== 'casa' && castleBy(P), reg = !P.map ? 'temperado' : kindOf(P.map) !== 'open' ? 'caverna' : root.Env && Env.regionOf ? Env.regionOf(P.map) : 'temperado', th = castle ? Object.assign({ id: 'jardim' }, T.jardim, { sky: (T[reg] || T.temperado).sky }) : Object.assign({ id: reg }, T[reg] || T.temperado);   // o clima continua o da região
         const seed = (P.x * 0.013 + P.y * 0.007) % 9, near = around(P), jobs = []; s = { th, reg, seed, land: landOf(th, seed), lit: [], people: near.people, houses: near.houses.length, jobs, sky: null, skyK: '', out: canvas(W, H), t: -1 }; s.g = s.out.getContext('2d');
-        const L = s.land.getContext('2d'), n = near.houses.length, trees = [];
+        const L = s.land.getContext('2d'), n = near.houses.length, trees = []; s.jets = [];
+        if (castle) { gardenLand(L, seed); s.houses = 0; const cx = castle.x + (castle.w || 455) / 2, cy = castle.y + (castle.h || 333), has = {}; P.map.entities.forEach((o) => { if (o && o.type === 'decor' && o.active !== false && GARDEN.includes(o.kind) && !has[o.kind] && Math.abs(o.x - cx) < 480 && o.y < cy + 260) has[o.kind] = o; }); s.garden = Object.keys(has);
+            SPOTS.forEach(([k, x], i) => { const o = has[k] || has[s.garden[i % (s.garden.length || 1)]]; if (o) jobs.push(() => { const m = miniDecor(o); if (!m) return; L.drawImage(m.c, Math.round(x - m.c.width / 2), 32 - m.foot); if (o.kind === 'fountain') s.jets.push([x, 33 - m.foot]); }); }); scenes.set(key, s); if (scenes.size > 4) scenes.delete(scenes.keys().next().value); return s; }
         for (let i = 0; i < th.n; i++) trees.push([(i + 0.2 + rnd(i + seed) * 0.6) * W / th.n, 25 + fl(rnd(i * 7 + seed) * 4), i]);
         const plant = (front) => trees.forEach((q) => { if ((q[1] > 27) === front) TREE[th.tree](L, fl(q[0]), th.form === 'sea' ? 31 : q[1], 1, q[2]); });
         plant(false); if (th.graves) for (let i = 0; i < th.graves; i++) { const x = fl((i + rnd(i + 4)) * W / th.graves), y = 28 + i % 3; px(L, '#8a8e98', x, y - 3, 3, 4); px(L, '#a8acb4', x, y - 4, 2, 1); px(L, '#5a5e68', x + 2, y - 2, 1, 3); }
@@ -161,6 +182,7 @@
         goat: (g, t) => beast(g, fl(pass(t, 3, 30, 40)), 31, t, '#e8e4dc', { l: 5, h: 3, neck: 1, horn: 1 }),
         horse: (g, t) => beast(g, fl(pass(t, 13, 0, 90)), 33, t * 2, '#7a4a2c', { l: 8, h: 4, neck: 3, tail: '#2c1c14' }),
         camel: (g, t) => { for (let i = 0; i < 2; i++) beast(g, fl(pass(t, 4, 60 - i * 14, 30)), 32, t + i * 0.3, '#c08a4a', { l: 7, h: 4, neck: 3, hump: 1 }); },
+        swan: (g, t) => LAKES.forEach((x, i) => { const a = t * 0.25 + i * 2, r = Math.cos(a) > 0, X = x + 9 + fl(Math.sin(a) * 6), Y = 28; px(g, '#ffffff', X, Y, 4, 2); px(g, '#ffffff', r ? X + 4 : X - 1, Y - 2, 1, 3); px(g, '#ff9a3a', r ? X + 5 : X - 2, Y - 2, 1, 1); px(g, '#c8d8e8', X, Y + 2, 4, 1); }),
         weed: (g, t) => { const x = pass(t, 16, 20, 80), y = 31 - Math.abs(Math.sin(t * 3)) * 4; px(g, '#a07a40', x, y, 3, 3); px(g, '#7a5a2c', x + fl(t * 8) % 3, y + 1, 1, 1); },
         boat: (g, t) => { const x = fl(pass(t, 2.2, 40, 14)), y = 23 + Math.round(Math.sin(t * 1.4) * 0.6); px(g, '#7a4628', x, y, 11, 2); px(g, '#5a3018', x + 1, y + 2, 9, 1); px(g, '#4a2c16', x + 5, y - 9, 1, 9); px(g, '#fff6e4', x + 6, y - 8, 4, 6); px(g, '#e8dcc4', x + 2, y - 6, 3, 4); px(g, '#d8404a', x + 5, y - 10, 3, 1); },
         ember: (g, t) => { for (let i = 0; i < 9; i++) { const q = mod(t * 0.16 + i / 9, 1); g.globalAlpha = 1 - q; px(g, i % 2 ? '#ffb040' : '#ff6a2a', 62 + Math.sin(i * 5 + t * 0.6) * (6 + q * 26), 8 - q * 8 + (i % 3) * 5, 1, 1); } g.globalAlpha = 1; },
@@ -183,6 +205,8 @@
         if (!th.cave) { const cc = mix(mix('#4a5486', '#ffffff', D), '#8a94a6', wet * 0.7); for (let i = 0; i < 4 + (wet > 0.3 ? 3 : 0); i++) { const x = fl(pass(t, 1.2 + rnd(i) * 1.1, i * 31, 20)), y = 2 + fl(rnd(i + 8) * 9); g.globalAlpha = 0.85; px(g, cc, x, y + 2, 15, 2); px(g, cc, x + 3, y, 7, 3); px(g, cc, x + 8, y + 1, 5, 2); } g.globalAlpha = 1; }
         g.drawImage(s.land, 0, 0);
         if (th.water) { g.globalAlpha = 0.6; const hot = s.reg === 'vulcao', y0 = th.form === 'sea' ? HZ - 2 : 26, n = th.form === 'sea' ? 8 : 3; for (let i = 0; i < 16; i++) { const y = y0 + i % n; px(g, hot ? '#ffd860' : '#d8f2ff', fl(rnd(i + 5) * W + Math.sin(t * 0.9 + i) * 3), y, 2 + i % 3, 1); } g.globalAlpha = 1; }
+        if (th.garden) LAKES.forEach((x) => { for (let i = 0; i < 4; i++) px(g, '#c8ecff', x + 4 + fl(rnd(i + x) * 12 + Math.sin(t + i) * 2), 27 + i, 2, 1); });
+        s.jets.forEach((q) => { for (let i = 0; i < 8; i++) { const a = mod(t * 1.3 + i / 8, 1), d = i % 2 ? 1 : -1; px(g, i % 3 ? '#e4f6ff' : '#9ad8f8', q[0] + d * a * 5, q[1] + 2 - Math.sin(a * Math.PI) * 4 + a * 6, 1, 1); } });   // água do chafariz
         const calm = wet < 0.45, night = D < 0.35; for (const k of th.who) { if ((k === 'bird' || k === 'gull' || k === 'parrot' || k === 'fly' || k === 'eagle') && (night || !calm)) continue; if (k === 'ghost' && !night) continue; if (k !== 'glow' && k !== 'ember') WHO[k](g, t, s); }
         const ppl = night ? Math.min(1, s.people.length) : s.people.length; for (let i = 0; i < ppl; i++) person(g, i, s.people[i].c, t);
         if (D < 0.98) { g.fillStyle = 'rgba(14,18,58,' + (0.5 * (1 - D)).toFixed(2) + ')'; g.fillRect(0, 0, W, H); }
