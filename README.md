@@ -35,6 +35,8 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 
 `npm run test:housesign` (`tests/housesign.js`) confere a plaquinha com o nick do dono (`public/housesign.js`): aparece em cima da porta quando o Admin define o dono, balança de leve, não recebe clique e não pesa.
 
+`npm run test:house` (`tests/house.js`, aceita `editor`, `treino` ou `visita` para rodar só uma parte) confere o interior das casas e o editor com mouse e dedo de verdade nas duas câmeras: o fantasma fica debaixo do cursor e gira no lugar, clicar pega a peça que se vê, cancelar e guardar não perdem nada, a cama barra o jogador nos 4 lados, os treinos não são interrompidos, a saída leva para a rua e recarregar dentro da casa de outro continua nela.
+
 ## Variáveis de ambiente
 | Nome | Para quê |
 |---|---|
@@ -121,6 +123,7 @@ O cliente (`public/index.html`, `hub.js`, `net.js`) fala exatamente este protoco
 - `content.js`: carvão e mithril, aço e mithril (fornalha), agricultura (canteiros, sementes do Fazendeiro, crescimento em tempo real), alquimia (caldeirão) e encantamento (mesa). Os itens/peças são colocados uma única vez por mapa (`m.c3`), sem sobrescrever o que o admin editou.
 - `world2.js`: Bestiário (aba Ofícios), Casa do Aventureiro e Catacumbas com o Lich Rei Ossian.
   - A casa é o mapa `casa`: cada jogador decora a sua (guardada em `playerData.house`); os móveis são reconstruídos localmente e nunca vão para o mundo salvo.
+  - **Desenho da casa:** `houseroom.js` (sala, paredes, lareira, janelas, tapetes, porta de saída, fantasma do editor e clique por aquilo que se vê) e `housefurn.js` (cada móvel, com os 4 lados, banheira com quem está dentro e miniaturas do editor). O chão que a peça ocupa no editor (`o.base`) é o mesmo de antes; `o.foot` é a parte sólida e só pode ser menor, então casas já decoradas não precisam de ajuste.
   - **Aluguel (Dev > Casas):** o Admin recebe por fora e libera a casa por um tempo; renovar soma ao que falta. Os prazos ficam em `db.rent` (`houserent.js`; a tela é `public/houserent.js`), nunca no save do jogador.
     - Vencida: a casa fecha para o dono e os convidados, com tudo guardado, e quem está dentro sai. O Admin sempre entra.
     - 15 dias depois (`GRACE_MS`, contados de quando o servidor viu vencer): móveis, estoque e convidados são apagados e as portas ficam sem dono. O que havia vai para `casas-removidas.log` na pasta de dados, fora do banco; sem conseguir gravar esse registro, nada é apagado.

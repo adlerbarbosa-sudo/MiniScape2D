@@ -186,6 +186,7 @@
                     glowAt(ctx, sx + ow * 0.5, sy + oh * 0.97, ow * 0.2, TORCH, a * 0.8);
                 }
             }
+            if (window.HouseRoom && mapObj.id === 'casa') HouseRoom.glow((x, y, r, c, a) => glowAt(ctx, x, y, r, c, a), lightK, T);   // lareira e velas da sala
             const px = (player.renderX != null ? player.renderX : player.x) + offset.x, py = (player.renderY != null ? player.renderY : player.y) + offset.y;
             if (window.SpellFx) { SpellFx.lights((x, y, r, c, a) => glowAt(ctx, x + offset.x, y + offset.y, r, c, 0.75 * a * lightK)); ctx.save(); ctx.translate(offset.x, offset.y); SpellFx.drawTop(ctx, null, 0.7 * lightK); ctx.restore(); }   // clarão das magias e o fogo por cima da noite
             glowAt(ctx, px, py - 14, 72, TORCH, 0.24 * lightK);    // o herói carrega uma tocha
