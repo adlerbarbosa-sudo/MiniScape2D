@@ -143,8 +143,9 @@
 
     /* ---------- casas ---------- */
     const HLEAN = 0.6;
+    const round = (o) => !!(o.type === 'house' && root.RoundTowers && RoundTowers.KIND[o.style]);   // torre redonda e alta fica sempre em pé: inclinada parecia cair
     /* plano em pé na linha do chão yl: (x, y) do desenho plano -> tela. k = quanto o alto da casa abre para fora */
-    function plane(o, yl) { const cx = o.x + o.w / 2, p = P(cx, yl, 0); return { cx, base: o.y + o.h, x: p.x, y: p.y, f: p.f, k: (p.x - S.cx) / S.d * HLEAN }; }
+    function plane(o, yl) { const cx = o.x + o.w / 2, p = P(cx, yl, 0); return { cx, base: o.y + o.h, x: p.x, y: p.y, f: p.f, k: round(o) ? 0 : (p.x - S.cx) / S.d * HLEAN }; }
     const on = (m, x, y) => ({ x: m.x + (x - m.cx) * m.f + (m.base - y) * m.k, y: m.y - (m.base - y) * m.f });
     /* por estilo, nas medidas de catalog.js: p = [parede esquerda, direita, alto da parede, chão], r = contorno do telhado visto de frente,
        d = comprimento para trás (cada construção tem o seu: igreja comprida, torre quadrada, barraca rasa),
@@ -231,7 +232,7 @@
     }
     /* desenha o volume atrás da fachada e deixa o ctx pronto para ela. Devolve false se a peça não é casa */
     function house(g, o) {
-        const sp = solid(o); if (!sp) {   // moinho e torre do mago são redondos (roundtowers.js): só acompanham a inclinação; com o jogador atrás, ficam translúcidos
+        const sp = solid(o); if (!sp) {   // moinho e torre do mago são redondos (roundtowers.js) e ficam sempre em pé; com o jogador atrás, ficam translúcidos
             if (o.type !== 'house') return false; const px = renderPX || player.x, py = (renderPY || player.y) + 8, base = o.y + o.h; if (!o._ghost && py < base - o.w * 0.2 && py > base - o.h && Math.abs(px - o.x - o.w / 2) < o.w * 0.35) g.globalAlpha *= 0.55; return place(g, o);
         }
         if (!(root.SpellTerrain && SpellTerrain.isBroken(o.id))) {

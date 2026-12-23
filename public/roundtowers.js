@@ -10,7 +10,7 @@
 (function (root) {
     'use strict';
     const Art = root.Art, Tilt = root.Tilt; if (!Art || !Art.kit || !Tilt) return;
-    const K = Art.kit, S = Tilt.S, PI = Math.PI, TAU = PI * 2, sin = Math.sin, cos = Math.cos, E = 0.36, OUT = '#1a120e', STEPS = 8, MAX = 0.6, PAD = 26, BLADES = 24;
+    const K = Art.kit, S = Tilt.S, PI = Math.PI, TAU = PI * 2, sin = Math.sin, cos = Math.cos, E = 0.36, OUT = '#1a120e', STEPS = 8, MAX = 0.5, PAD = 26, BLADES = 24;
     const hash = (n) => { const s = sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
     const lg = (g, x0, x1, l) => { const q = g.createLinearGradient(x0, 0, x1, 0); l.forEach((c, i) => q.addColorStop(i / (l.length - 1), c)); return q; };
     const lerp = (a, b, k) => a + (b - a) * k;
@@ -37,9 +37,9 @@
     }
     /* desenha algo preso na parede, no ângulo a (0 = de frente): estreita e desce com a curva */
     function stick(g, c, y, r, a, fn) { const k = cos(a); if (k < 0.18) return; g.save(); g.transform(k, -sin(a) * E, 0, 1, c + sin(a) * r, y + k * r * E); fn(g); g.restore(); }
-    /* telhado em cone com fileiras de telha; tip = [x, y] da ponta, bend entorta o chapéu */
-    function hat(g, c, y, r, tip, bend, cols, row) {
-        const path = () => { g.beginPath(); g.moveTo(c - r, y); g.quadraticCurveTo(c - r * 0.42 + bend * 0.2, lerp(y, tip[1], 0.42), tip[0], tip[1]); g.quadraticCurveTo(c + r * 0.42 + bend, lerp(y, tip[1], 0.42), c + r, y); g.ellipse(c, y, r, r * E, 0, 0, PI); g.closePath(); };
+    /* telhado em cone com fileiras de telha; tip = [x, y] da ponta */
+    function hat(g, c, y, r, tip, cols, row) {
+        const path = () => { g.beginPath(); g.moveTo(c - r, y); g.quadraticCurveTo(c - r * 0.42, lerp(y, tip[1], 0.42), tip[0], tip[1]); g.quadraticCurveTo(c + r * 0.42, lerp(y, tip[1], 0.42), c + r, y); g.ellipse(c, y, r, r * E, 0, 0, PI); g.closePath(); };
         path(); g.fillStyle = lg(g, c - r, c + r, cols); g.fill(); g.save(); path(); g.clip();
         for (let i = 1, n = Math.floor((y - tip[1]) / row); i < n; i++) { const k = i / n, q = r * Math.pow(1 - k, 1.25) + 2, cx = lerp(c, tip[0], k * k), yy = lerp(y, tip[1], k); g.strokeStyle = 'rgba(8,4,16,0.32)'; g.lineWidth = 1.3; g.beginPath(); g.ellipse(cx, yy, q, q * E, 0, 0, PI); g.stroke(); }
         g.restore(); path(); g.strokeStyle = OUT; g.lineWidth = 1.8; g.stroke();
@@ -58,7 +58,7 @@
         stick(g, c, 100, R(100), rot, (q) => K.win(q, -6, -7, 12, 15, { arch: true, lit: true, shut: '#a83a3a' }));
         stick(g, c, by, R(by) + 1.5, rot, (q) => { q.fillStyle = '#6e685c'; q.fillRect(-13, -36, 26, 36); q.fillStyle = 'rgba(255,255,255,0.18)'; q.fillRect(-13, -36, 26, 3); K.door(q, -9, -32, 18, 32, '#7a4a26'); });
         ring(g, c, 70, 23, 5, WOOD);   // beiral de madeira
-        hat(g, c, 70, 25, [c, 30], 0, ['#7a3a1e', '#c86a3a', '#a04e28', '#562612'], 6.5);
+        hat(g, c, 70, 25, [c, 30], ['#7a3a1e', '#c86a3a', '#a04e28', '#562612'], 6.5);
         g.beginPath(); g.arc(c, 29, 2.6, 0, TAU); g.fillStyle = '#e8c04a'; g.fill(); g.strokeStyle = OUT; g.lineWidth = 1; g.stroke();
         stick(g, c, HUB[1], 15, rot, (q) => { q.fillStyle = OUT; q.fillRect(-7, -8, 14, 13); q.fillStyle = '#6a4424'; q.fillRect(-5.6, -6.6, 11.2, 10.2); q.fillStyle = '#8a5c34'; q.fillRect(-5.6, -6.6, 11.2, 2.4); });   // caixa do eixo
     }
@@ -84,9 +84,9 @@
         for (let i = 0; i < 14; i++) { const a = i / 14 * TAU + rot; if (cos(a) > 0) stick(g, c, 88, 20, a, (q) => { q.fillStyle = OUT; q.beginPath(); q.moveTo(-2.6, -2); q.lineTo(2.6, -2); q.lineTo(1.6, 9); q.lineTo(-1.6, 9); q.fill(); q.fillStyle = '#5a4a8a'; q.fillRect(-1.4, -1, 2.8, 8); }); }
         drum(g, c, 66, 25, 86, 25, BLUE, 6.6, 10, rot); ring(g, c, 85, 26, 3, GOLD);
         for (let i = 0; i < 8; i++) stick(g, c, 76, 25, i / 8 * TAU + rot, (q) => K.win(q, -4.5, -7, 9, 13, RUNE));
-        hat(g, c, 64, 33, [62, 4], 10, NIGHT, 9); ring(g, c, 62, 33, 3, GOLD);
-        [[-0.75, 52, 20], [0.1, 48, 17], [0.8, 54, 21], [-0.3, 36, 11], [0.55, 32, 9], [0, 22, 5]].forEach((s, i) => { const a = s[0] + rot * 0.6, x = lerp(c, 56, (64 - s[1]) / 60) + sin(a) * s[2], y = s[1] + cos(a) * s[2] * E, z = i < 3 ? 3.4 : 2.4; g.fillStyle = '#ffe36a'; g.beginPath(); for (let k = 0; k < 10; k++) { const q = k * PI / 5 - PI / 2, m = k % 2 ? z * 0.42 : z; g.lineTo(x + cos(q) * m, y + sin(q) * m); } g.closePath(); g.fill(); });
-        g.beginPath(); g.arc(62, 4, 3, 0, TAU); g.fillStyle = '#ffe27a'; g.fill(); g.strokeStyle = OUT; g.lineWidth = 1; g.stroke();
+        hat(g, c, 64, 33, [c, 0], NIGHT, 9); ring(g, c, 62, 33, 3, GOLD);
+        [[-0.75, 52, 20], [0.1, 48, 17], [0.8, 54, 21], [-0.3, 36, 11], [0.55, 32, 9], [0, 22, 5]].forEach((s, i) => { const a = s[0] + rot * 0.6, x = c + sin(a) * s[2], y = s[1] + cos(a) * s[2] * E, z = i < 3 ? 3.4 : 2.4; g.fillStyle = '#ffe36a'; g.beginPath(); for (let k = 0; k < 10; k++) { const q = k * PI / 5 - PI / 2, m = k % 2 ? z * 0.42 : z; g.lineTo(x + cos(q) * m, y + sin(q) * m); } g.closePath(); g.fill(); });
+        g.beginPath(); g.arc(c, 0, 3, 0, TAU); g.fillStyle = '#ffe27a'; g.fill(); g.strokeStyle = OUT; g.lineWidth = 1; g.stroke();
     }
 
     /* ---------- imagens prontas ---------- */
@@ -115,7 +115,7 @@
         if (o.style === 'windmill') {
             put(); const f = Math.floor((t * 0.7 / (PI / 2) % 1) * BLADES), w = Math.round(132 * kx), h = Math.round(132 * ky), kk = 'sails|' + w + 'x' + h + '|';
             const c = image(kk + f, w, h, (g) => { g.translate(w / 2, h / 2); g.scale(kx, ky); sails(g, f / BLADES * PI / 2); }, lastSail), k = cos(rot); lastSail = kk + f;
-            ctx.transform(k, -sin(rot) * E, 0, 1, (HUB[0] + sin(rot) * 24) * kx, (HUB[1] + k * 24 * E - 4) * ky); ctx.drawImage(c, -w / 2, -h / 2, w, h);
+            ctx.transform(k, 0, 0, 1, (HUB[0] + sin(rot) * 24) * kx, (HUB[1] + k * 24 * E - 4) * ky); ctx.drawImage(c, -w / 2, -h / 2, w, h);
         } else {   // luzes mágicas em volta da torre: passam por trás e pela frente
             const L = [0, 1, 2].map((i) => { const a = t * 0.9 + i * TAU / 3; return { x: (43 + sin(a) * 38) * kx, y: (112 + i * 9 + cos(a) * 38 * E + sin(t * 1.7 + i) * 3) * ky, z: cos(a) }; }), orb = glowOrb();
             const light = (l) => ctx.drawImage(orb, l.x - 24, l.y - 24, 48, 48); L.forEach((l) => { if (l.z < 0) light(l); }); put(); L.forEach((l) => { if (l.z >= 0) light(l); });
