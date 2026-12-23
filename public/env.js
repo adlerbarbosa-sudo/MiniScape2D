@@ -135,7 +135,8 @@
         const px0 = player.renderX != null ? player.renderX : player.x, py0 = player.renderY != null ? player.renderY : player.y;
         if (forced) { CHS.forEach((c) => TG[c] = forced[c] || 0); } else targets(mapObj, kind, { x: px0, y: py0 }, wnow());
         let dT = 1 - daylight();                                           // escuridão externa
-        if (kind === 'dark') dT = Math.max(dT, 0.62); else if (kind === 'dim') dT = Math.max(dT, 0.38); else if (kind === 'home') dT = 0.14; else if (kind === 'castle') dT = 0.32;   // salão à luz de velas, dia e noite
+        if (mapKey === 'fenda') dT = 0.46;                                 // no vazio não há dia nem noite: o chão da Fenda já é escuro e a luta precisa se ver
+        else if (kind === 'dark') dT = Math.max(dT, 0.62); else if (kind === 'dim') dT = Math.max(dT, 0.38); else if (kind === 'home') dT = 0.14; else if (kind === 'castle') dT = 0.32;   // salão à luz de velas, dia e noite
         else dT = clamp(dT + S.gloom * 0.22 + S.ash * 0.08 + S.storm * 0.08, 0, 1);
         const kT = kind === 'dark' ? 1 : 0, oT = kind === 'open' ? 1 : 0;
         const snap = !initDone; initDone = true;
