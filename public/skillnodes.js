@@ -142,7 +142,7 @@
         A(t, 'm_meteoro', 'Meteoro', 7, 0.5, [['m_fissura', 1]], 'meteor', 0, 'Chama uma rocha em chamas do céu. Onde ela cai, sobra uma cratera.');
         A(t, 'm_colapso', 'Colapso Arcano', 7, 1.9, [['m_tornado', 1]], 'blackhole', 0, 'Abre um vazio que suga tudo em volta e depois implode.');
         A(t, 'm_glacial', 'Era Glacial', 7, 3.2, [['m_maestria', 1]], 'glacial', 1, 'Uma nevasca de lanças de gelo que termina em cristais gigantes.');
-        C(t, 'm_fonte_cap', 'Fonte Arcana', 6, 2.5, [['m_sabedoria', 1], ['m_arquimago', 1]], 'fountain', 1, 'Capstone. Ligado: suas magias básicas não gastam runas; custam mais mana. Sem mana, volta a exigir runas.');
+        C(t, 'm_fonte_cap', 'Fonte Arcana', 6, 2.5, [['m_sabedoria', 1], ['m_arquimago', 1]], 'fountain', 1, 'Capstone. Ligado: as magias com runas deixam de gastá-las; custam mais mana. Com pouca mana, volta a exigir runas.');
     })();
 
     /* ============================ DRACONIANO (Combate + Arquearia + Magia) ============================ */
@@ -178,7 +178,7 @@
         P(t, 'd_sabio', 'Sabedoria das Eras', 5, 5, [['d_tempo', 2]], 4, { skd: 4, mpc: 3 }, 'book', 2, 'Saber mais é gastar menos.');
         C(t, 'd_chama_cap', 'Punhos em Chamas', 6, 0.5, [['d_queda', 1], ['d_sede', 1]], 'fire', 0, 'Capstone. Ligado: cada golpe corpo a corpo explode em fogo e queima quem estiver perto. Custa 4 de mana por golpe.');
         P(t, 'd_rei', 'Rei dos Céus', 6, 2.5, [['d_forma', 1], ['d_ancestral', 1]], 3, { dmg: 4, brt: 5 }, 'crown', 1, 'Não há nada acima de você.');
-        C(t, 'd_eras_cap', 'Magia Sem Palavras', 6, 4.5, [['d_meteoro', 1], ['d_sabio', 1]], 'fountain', 2, 'Capstone. Ligado: suas magias básicas não gastam runas, custam só um pouco de mana e saltam para um segundo inimigo.');
+        C(t, 'd_eras_cap', 'Magia Sem Palavras', 6, 4.5, [['d_meteoro', 1], ['d_sabio', 1]], 'fountain', 2, 'Capstone. Ligado: as magias com runas deixam de gastá-las, custam só um pouco de mana e saltam para um segundo inimigo.');
     })();
 
     /* ============================ HABILIDADES DE SET (ids usados pelo servidor para validar recargas salvas) ============================ */

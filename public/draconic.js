@@ -92,10 +92,10 @@
     function capPre(t, w, st, pj, spellMp) {   // mesmo contrato de capPre em skilltree.js
         const A = SkillTree.api, half = (id, v) => (A.prOn(id) ? Math.max(1, Math.round(v / 2)) : v);
         if (w && w.tool === 'magic' && A.capOn('d_eras_cap')) {
-            let sp = null; try { sp = spellbookDB.find((x) => x.id === player.activeSpell); } catch (e) { } if (!sp || player.stats.skills.magic.level < sp.lvl) return undefined;
+            let sp = null; try { sp = spellbookDB.find((x) => x.id === player.activeSpell); } catch (e) { } if (!sp || sp.basic || player.stats.skills.magic.level < sp.lvl) return undefined;
             const cost = half('d_eras_cap', Math.max(2, Math.round(spellMp(sp) * 0.6 * manaMul()))), req = sp.req || {};
             if (st.mp >= cost) { const n = pj(); A.S.noRune = req; return () => { A.S.noRune = null; if (pj() > n) { A.mana(-cost); const l = A.aoe(A.ex(t), A.ey(t), 120, 6, false).filter((o) => o !== t); if (l[0]) { const d = A.sdmg('magic', 0.45 * (A.prOn('d_eras_cap') ? 2 : 1)); const p = A.shoot({ col: col(), r: 4, sp: 7, tgt: l[0], maxDist: 600, life: 100, walls: true }); p.onHit = (q, o) => { A.hit(o, d, 'magic', '', 0); play('d_faisca', { x: A.ex(o), y: A.ey(o), c: col() }); }; } } }; }
-            if (!Object.keys(req).every((k) => getInvCount(k) >= req[k])) { A.say1('Sem mana! Magia Sem Palavras precisa de ' + cost + ' de mana (ou use runas).'); return false; } A.noteOnce('ec', 'Sem mana: usando as runas.'); return undefined;
+            if (Object.keys(req).every((k) => getInvCount(k) >= req[k])) A.noteOnce('ec', 'Sem mana: usando as runas.'); return undefined;
         }
         if ((!w || (w.tool !== 'ranged' && w.tool !== 'magic')) && A.capOn('d_chama_cap')) {
             const c = half('d_chama_cap', FIST_MP); if (st.mp < c) { A.noteOnce('cc', 'Sem mana: os punhos esfriaram.'); return undefined; }
@@ -106,7 +106,7 @@
     function capLines(id) {
         const pr = window.SkillTree && SkillTree.prOn(id);
         return id === 'd_chama_cap' ? ['Ligado: cada golpe corpo a corpo explode em fogo (×0,35 do dano) em até 4 inimigos perto do alvo e os deixa queimando.', 'Funciona com as garras e com armas corpo a corpo.', 'Custo: ' + (pr ? FIST_MP / 2 : FIST_MP) + ' de mana por golpe. Sem mana, os punhos esfriam e você luta normalmente.']
-            : ['Ligado: suas magias básicas não gastam runas e uma faísca salta para um segundo inimigo (×0,45 do dano).', 'Custo: 2 a 7 de mana por magia, conforme a magia.', 'Sem mana, volta a usar runas.'];
+            : ['Ligado: as magias com runas deixam de gastá-las e uma faísca salta para um segundo inimigo (×0,45 do dano).', 'Custo: 2 a 7 de mana por magia, conforme a magia.', 'Com pouca mana, volta a usar runas; sem runas, usa o Dardo Arcano.'];
     }
     const play = (n, o) => { try { if (window.SpellFx) SpellFx.play(n, o); } catch (e) { } };
 
