@@ -53,7 +53,7 @@
     /* ============================ HP, MANA E REGENERAÇÃO ============================ */
     const HP_BASE = 100, HP_PER_LEVEL = 10, MP_BASE = 50, MP_PER_LEVEL = 5, MIN_MP = 30;
     const CLASS_BONUS = { warrior: { hp: 30, mp: 0 }, archer: { hp: 0, mp: 0 }, mage: { hp: 0, mp: 40 } };
-    const RACE_BONUS = { human: { hp: 0, mp: 0 }, elf: { hp: 0, mp: 20 }, dwarf: { hp: 40, mp: 0 }, orc: { hp: 20, mp: -10 } };
+    const RACE_BONUS = { human: { hp: 0, mp: 0 }, elf: { hp: 0, mp: 20 }, dwarf: { hp: 40, mp: 0 }, orc: { hp: 20, mp: -10 }, dragon: { hp: 60, mp: 30 } };
     const lv1 = (v) => Math.max(1, Math.min(MAX_LEVEL, Math.floor(Number(v)) || 1));
     const maxHpForLevel = (vit) => HP_BASE + HP_PER_LEVEL * (lv1(vit) - 1);
     const maxMpForLevel = (mag) => MP_BASE + MP_PER_LEVEL * (lv1(mag) - 1);

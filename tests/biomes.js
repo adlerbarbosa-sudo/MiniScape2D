@@ -5,7 +5,7 @@ const { spawn } = require('child_process'); const fs = require('fs'), os = requi
 const ROOT = path.join(__dirname, '..'), PW = 'Smoke-Teste-Forte-123'; let failed = 0;
 const ok = (c, m) => { console.log((c ? '  ok   ' : '  FALHOU ') + m); if (!c) failed++; };
 
-function compare(old) {   // roda no navegador
+function compare(old) {   // roda no navegador. Chefe de mundo e invasores (o.wb) aparecem sozinhos durante o jogo e não contam
     const out = [], now = gameMaps, NAT = ['tree', 'decor'], SKIP = ['ground_item', 'fishing_spot', 'farm_plot', 'rift_gate', 'rift_next', 'portal', 'fire', 'paint', 'enemy', 'npc', 'house_door'];
     let links = 0, changed = 0;
     const flood = (m) => {   // onde dá para chegar a pé a partir da primeira saída
@@ -17,11 +17,11 @@ function compare(old) {   // roda no navegador
         return { e: (e) => [e.a + 14, (e.a + e.b) / 2, e.b - 14].map((k) => { const p = at(e, k); return reach(p[0] - 5, p[1] - 5, p[0] + 5, p[1] + 5); }), o: (o) => reach(o.x - 12, o.y - 4, o.x + (o.w || 30) + 12, o.y + (o.h || 30) + 22) };
     };
     Object.keys(now).forEach((id) => {
-        const m = now[id], w = old[id]; if (!w) { out.push('mapa novo: ' + id); return; } if (!m.c10) { if (JSON.stringify(m.entities.map((o) => o.id)) !== JSON.stringify(w.entities.map((o) => o.id))) out.push(id + ' mudou sem marca'); return; }
+        const m = now[id], w = old[id]; if (!w) { out.push('mapa novo: ' + id); return; } if (!m.c10) { if (JSON.stringify(m.entities.filter((o) => !o.wb).map((o) => o.id)) !== JSON.stringify(w.entities.map((o) => o.id))) out.push(id + ' mudou sem marca'); return; }
         const z = Biomes.zones(m), W = m.width, H = m.height; links += z.length;
         z.forEach((q) => { const p = q.d === 'w' ? [0, q.c] : q.d === 'e' ? [W, q.c] : q.d === 'n' ? [q.c, 0] : [q.c, H], f = Biomes.weights(m, p[0], p[1]).find((r) => r[0] === q); if (!f || f[1] < 0.35 || f[1] > 0.51) out.push(id + ' > ' + q.to + ': peso na fronteira ' + (f && f[1].toFixed(2))); if (!Biomes.zones(now[q.to]).some((r) => r.to === id)) out.push(id + ' > ' + q.to + ': só um lado muda'); });
         const by = new Map(w.entities.map((o) => [String(o.id), o])), ids = m.entities.map((o) => String(o.id)); if (new Set(ids).size !== ids.length && new Set(w.entities.map((o) => String(o.id))).size === w.entities.length) out.push(id + ': ids repetidos');
-        m.entities.forEach((o) => { const a = by.get(String(o.id)); if (!a) { if (!/^c10_/.test(o.id) && o.type !== 'ground_item') out.push(id + ': surgiu ' + (o.kind || o.type)); return; } if (o.type !== a.type || o.kind !== a.kind || o.tk !== a.tk || (o.type === 'decor' && o.tone !== a.tone)) { changed++; if (!NAT.includes(a.type) || !NAT.includes(o.type) || (a.type === 'decor' && !/^(palm|cactus|icespire|deadtree|boulder|flowers|bush|mushrooms|bones|stump|reeds)$/.test(a.kind))) out.push(id + ': trocou ' + (a.kind || a.type) + ' por ' + (o.kind || o.type)); } });
+        m.entities.forEach((o) => { const a = by.get(String(o.id)); if (!a) { if (!/^c10_/.test(o.id) && o.type !== 'ground_item' && !o.wb) out.push(id + ': surgiu ' + (o.kind || o.type)); return; } if (o.type !== a.type || o.kind !== a.kind || o.tk !== a.tk || (o.type === 'decor' && o.tone !== a.tone)) { changed++; if (!NAT.includes(a.type) || !NAT.includes(o.type) || (a.type === 'decor' && !/^(palm|cactus|icespire|deadtree|boulder|flowers|bush|mushrooms|bones|stump|reeds)$/.test(a.kind))) out.push(id + ': trocou ' + (a.kind || a.type) + ' por ' + (o.kind || o.type)); } });
         const has = new Set(ids); w.entities.forEach((o) => { if (!has.has(String(o.id)) && o.type !== 'paint') out.push(id + ': sumiu ' + (o.name || o.type)); });
         if (!m.edges || !m.edges.length) return; const A = flood(w), B = flood(m);
         m.edges.forEach((e) => { const a = A.e(e), b = B.e(e); a.forEach((v, i) => { if (v && !b[i]) out.push(id + ': saída para ' + e.to + ' ficou bloqueada'); }); });

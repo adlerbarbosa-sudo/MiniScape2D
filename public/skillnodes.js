@@ -17,12 +17,18 @@
         archer: { id: 'archer', name: 'Arqueiro', skill: 'ranged', skillName: 'Arquearia', color: '#4fbf6a', color2: '#a8f0a8', branches: ['Precisão', 'Caçada', 'Sombra'], blurb: 'À distância: críticos, caça e mobilidade.' },
         mage: { id: 'mage', name: 'Mago', skill: 'magic', skillName: 'Magia', color: '#7b8cff', color2: '#c4ccff', branches: ['Fogo Arcano', 'Gelo e Mana', 'Luz Serena'], blurb: 'Magia: fogo, gelo, escudos e cura.' }
     };
-    const NODES = Object.create(null), ORDER = { warrior: [], archer: [], mage: [] };
+    /* Árvore exclusiva da raça draconiana (public/draconic.js): substitui as três comuns. Só vale para quem ascendeu (o servidor guarda isso em db.draco). */
+    const DRACO_ID = 'dragon', ALL_IDS = TREE_IDS.concat(DRACO_ID), DRACO_START = 3;
+    TREES.dragon = { id: 'dragon', name: 'Draconiana', skill: 'combat', skillName: 'Combate, Arquearia e Magia', ic: 'dragon', color: '#d0402a', color2: '#ffb45a', branches: ['Punho do Dragão', 'Sangue Ancestral', 'Sábio Dracônico'], blurb: 'Garras, fogo e sabedoria: o caminho de quem deixou de ser mortal.' };
+    TREES.warrior.ic = 'sword'; TREES.archer.ic = 'bow'; TREES.mage.ic = 'wand';
+    const idsFor = (draco) => (draco ? [DRACO_ID] : TREE_IDS);
+    const NODES = Object.create(null), ORDER = { warrior: [], archer: [], mage: [], dragon: [] };
     const EFF_LABEL = {
         dmg: (v) => '+' + v + '% de dano', skd: (v) => '+' + v + '% de dano das habilidades', crit: (v) => '+' + v + '% de chance de crítico', critDmg: (v) => '+' + v + '% de dano crítico',
         atkSpd: (v) => '+' + v + '% de velocidade de ataque', dr: (v) => '+' + v + '% de redução de dano', lifesteal: (v) => '+' + v + '% de roubo de vida', luck: (v) => '+' + v + '% de sorte nos drops',
         moveSpd: (v) => '+' + v + '% de velocidade de movimento', save: (v) => '+' + v + '% de chance de poupar munição/runas', spellDmg: (v) => '+' + v + ' de dano mágico',
-        maxHp: (v) => '+' + v + ' de vida máxima', maxMp: (v) => '+' + v + ' de mana máxima', hpRegen: (v) => '+' + v + ' de vida a cada 10 s', mpRegen: (v) => '+' + v + ' de mana a cada 10 s', cdr: (v) => '-' + v + '% de recarga das habilidades'
+        maxHp: (v) => '+' + v + ' de vida máxima', maxMp: (v) => '+' + v + ' de mana máxima', hpRegen: (v) => '+' + v + ' de vida a cada 10 s', mpRegen: (v) => '+' + v + ' de mana a cada 10 s', cdr: (v) => '-' + v + '% de recarga das habilidades',
+        mpc: (v) => '-' + v + '% de custo de mana', brt: (v) => '+' + v + '% de dano de fogo dracônico'
     };
     const EFF_KEYS = Object.keys(EFF_LABEL);
     const r1 = (v) => Math.round(v * 10) / 10;
@@ -139,6 +145,42 @@
         C(t, 'm_fonte_cap', 'Fonte Arcana', 6, 2.5, [['m_sabedoria', 1], ['m_arquimago', 1]], 'fountain', 1, 'Capstone. Ligado: suas magias básicas não gastam runas; custam mais mana. Sem mana, volta a exigir runas.');
     })();
 
+    /* ============================ DRACONIANO (Combate + Arquearia + Magia) ============================ */
+    (function () {
+        const t = DRACO_ID;
+        P(t, 'd_root', 'Coração de Dragão', 0, 2.5, [], 5, { dmg: 2 }, 'dragon', 1, 'Ele bate devagar, e cada batida é um tambor de guerra.');
+        P(t, 'd_garras', 'Garras Vivas', 1, 0.5, ['d_root'], 5, { dmg: 2 }, 'claw', 0, 'De mãos vazias, suas garras já valem uma arma. Afie-as.');
+        P(t, 'd_escamas', 'Escamas Espessas', 1, 2.5, ['d_root'], 5, { dr: 1.4 }, 'scale', 1, 'A pele endurece em placas que o aço não morde.');
+        P(t, 'd_mente', 'Mente Antiga', 1, 4.5, ['d_root'], 5, { maxMp: 6, mpc: 3 }, 'dragoneye', 2, 'Você lembra de magias que nunca aprendeu.');
+        A(t, 'd_rajada', 'Rajada de Garras', 2, 0, [['d_garras', 2]], 'claw', 0, 'Uma sequência de golpes rápidos demais para contar.');
+        P(t, 'd_punho', 'Punho Pesado', 2, 1, ['d_garras'], 5, { crit: 1.4 }, 'fist', 0, 'Um soco no lugar certo vale por dez.');
+        A(t, 'd_sopro', 'Sopro de Fogo', 2, 2, [['d_escamas', 2]], 'breath', 1, 'O sopro que deu nome às lendas. Queima tudo à frente.');
+        P(t, 'd_sangue', 'Sangue Quente', 2, 3, ['d_escamas'], 5, { maxHp: 5 }, 'drop', 1, 'Seu sangue ferve, e feridas pequenas nem chegam a abrir.');
+        A(t, 'd_orbe', 'Orbe Dracônico', 2, 4, [['d_mente', 2]], 'orb', 2, 'Uma esfera de fogo antigo que persegue o alvo e salta para outro.');
+        P(t, 'd_lingua', 'Língua dos Dragões', 2, 5, ['d_mente'], 5, { spellDmg: 1.2 }, 'rune', 2, 'Cada palavra é um feitiço.');
+        A(t, 'd_rasante', 'Voo Rasante', 3, 0, [['d_rajada', 1]], 'wing', 0, 'Abre as asas e atravessa os inimigos, deixando o chão em chamas.');
+        P(t, 'd_furia', 'Fúria Escamada', 3, 1, [['d_punho', 2]], 4, { critDmg: 8, skd: 2 }, 'rage', 0, 'A raiva do dragão sabe esperar.');
+        A(t, 'd_adamante', 'Escamas de Adamante', 3, 2, [['d_sopro', 1]], 'scale', 1, 'Placas de escama fecham em volta de você e absorvem os golpes.');
+        P(t, 'd_fornalha', 'Fornalha Interior', 3, 3, [['d_sangue', 2]], 5, { brt: 6, hpRegen: 2 }, 'flame', 1, 'O fogo que arde no peito fica mais quente.');
+        A(t, 'd_serpente', 'Dragão Espectral', 3, 4, [['d_orbe', 1]], 'serpent', 2, 'Solta o espírito de um dragão que voa por entre os inimigos.');
+        P(t, 'd_medita', 'Meditação do Ninho', 3, 5, [['d_lingua', 1]], 5, { mpRegen: 3, mpc: 2 }, 'mpregen', 2, 'Mil anos de sono ensinam paciência.');
+        A(t, 'd_cauda', 'Varredura de Cauda', 4, 0, [['d_rasante', 1]], 'tail', 0, 'Gira e varre todos em volta com a cauda.');
+        P(t, 'd_veloz', 'Instinto de Caça', 4, 1, [['d_furia', 2]], 4, { atkSpd: 3, moveSpd: 1 }, 'speed', 0, 'O corpo se move antes do pensamento.');
+        A(t, 'd_rugido', 'Rugido Ancestral', 4, 2, [['d_adamante', 1]], 'shout', 1, 'Um rugido que paralisa os inimigos e acende o seu fogo.');
+        P(t, 'd_tesouro', 'Faro de Tesouro', 4, 3, [['d_fornalha', 2]], 4, { luck: 4, cdr: 1.5 }, 'clover', 1, 'Todo dragão sabe onde está o ouro.');
+        A(t, 'd_olho', 'Olho do Sábio', 4, 4, [['d_serpente', 1]], 'dragoneye', 2, 'Por alguns segundos a mana volta depressa e as magias custam metade.');
+        P(t, 'd_tempo', 'Tempo de Dragão', 4, 5, [['d_medita', 2]], 4, { cdr: 3 }, 'hourglass', 2, 'Para quem vive eras, um segundo é bastante.');
+        A(t, 'd_queda', 'Queda do Dragão', 5, 0, [['d_cauda', 1]], 'dive', 0, 'Salta alto e cai como um meteoro, abrindo uma cratera.');
+        P(t, 'd_sede', 'Fome de Batalha', 5, 1, [['d_veloz', 2]], 4, { lifesteal: 1.2, dmg: 2 }, 'fang', 0, 'Cada golpe alimenta a chama.');
+        A(t, 'd_forma', 'Forma de Dragão', 5, 2, [['d_rugido', 1]], 'dragon', 1, 'Por um tempo curto, você é um dragão de verdade.');
+        P(t, 'd_ancestral', 'Couraça Ancestral', 5, 3, [['d_tesouro', 2]], 4, { dr: 1.5, maxHp: 7 }, 'tower', 1, 'As escamas mais velhas são as mais duras.');
+        A(t, 'd_meteoro', 'Chuva de Meteoros', 5, 4, [['d_olho', 1]], 'meteor', 2, 'O céu atende ao seu chamado.');
+        P(t, 'd_sabio', 'Sabedoria das Eras', 5, 5, [['d_tempo', 2]], 4, { skd: 4, mpc: 3 }, 'book', 2, 'Saber mais é gastar menos.');
+        C(t, 'd_chama_cap', 'Punhos em Chamas', 6, 0.5, [['d_queda', 1], ['d_sede', 1]], 'fire', 0, 'Capstone. Ligado: cada golpe corpo a corpo explode em fogo e queima quem estiver perto. Custa 4 de mana por golpe.');
+        P(t, 'd_rei', 'Rei dos Céus', 6, 2.5, [['d_forma', 1], ['d_ancestral', 1]], 3, { dmg: 4, brt: 5 }, 'crown', 1, 'Não há nada acima de você.');
+        C(t, 'd_eras_cap', 'Magia Sem Palavras', 6, 4.5, [['d_meteoro', 1], ['d_sabio', 1]], 'fountain', 2, 'Capstone. Ligado: suas magias básicas não gastam runas, custam só um pouco de mana e saltam para um segundo inimigo.');
+    })();
+
     /* ============================ HABILIDADES DE SET (ids usados pelo servidor para validar recargas salvas) ============================ */
     const SET_IDS = ['mimic_guerreiro', 'mimic_arqueiro', 'mimic_mago', 'bronze', 'iron', 'steel', 'gold', 'mithril', 'dragonscale', 'ranger', 'dragonhide', 'mystic', 'arcane'];
     const ACTIVE_IDS = Object.keys(NODES).filter((k) => NODES[k].kind === 'a');
@@ -150,6 +192,8 @@
     const PF_STEPS = [10, 30, 60, 100, 150, 220, 310, 420, 550, 700], PF_MAX = PF_STEPS[PF_STEPS.length - 1], PF_AREA = 4;
     const pfLevel = (uses) => { let l = 0; while (l < PF_STEPS.length && uses >= PF_STEPS[l]) l++; return l; }, pfArea = (uses) => pfLevel(uses) * PF_AREA;
     const pointsFor = (level) => { level = Math.floor(Number(level)); return Number.isFinite(level) && level > 1 ? Math.floor((Math.min(level, 99) - 1) / 2) : 0; };
+    /* pontos de uma árvore: as comuns usam uma perícia; a draconiana soma as três e já começa com alguns (o draconiano volta ao nível 1) */
+    const pointsOf = (tree, lv) => (tree === DRACO_ID ? DRACO_START + TREE_IDS.reduce((a, t) => a + pointsFor(lv && lv[TREES[t].skill]), 0) : pointsFor(lv && lv[TREES[tree].skill]));
     const rankOf = (ranks, id) => (ranks && ranks[id]) | 0;
     const reqOk = (n, ranks) => n.req.every((r) => rankOf(ranks, r[0]) >= r[1]);
     const costOf = (n, rank) => n.cost * rank;
@@ -160,9 +204,9 @@
         for (const id of Object.keys(ranks)) { const n = NODES[id]; if (!n || !n.eff) continue; const r = ranks[id] | 0, m = (pr && pr[id] === 1 && r >= n.max) ? 2 : 1; for (const k of Object.keys(n.eff)) o[k] = r1((o[k] || 0) + n.eff[k] * r * m); }
         return o;
     }
-    function bonusAll(st) {   // soma das três árvores (st = skillTree)
-        const o = {}; const out = { warrior: {}, archer: {}, mage: {} };
-        for (const t of TREE_IDS) { out[t] = bonusOf(st && st.pts && st.pts[t], st && st.pr); for (const k of Object.keys(out[t])) o[k] = r1((o[k] || 0) + out[t][k]); }
+    function bonusAll(st) {   // soma de todas as árvores do personagem (st = skillTree)
+        const o = {}; const out = { warrior: {}, archer: {}, mage: {}, dragon: {} };
+        for (const t of ALL_IDS) { out[t] = bonusOf(st && st.pts && st.pts[t], st && st.pr); for (const k of Object.keys(out[t])) o[k] = r1((o[k] || 0) + out[t][k]); }
         o.byTree = out; return o;
     }
     function canLearn(ranks, id, free) {   // free = pontos livres da árvore; devolve '' (pode) ou o motivo
@@ -172,15 +216,16 @@
         if (free < n.cost) return 'Pontos insuficientes (custa ' + n.cost + ').';
         return '';
     }
-    /* limpeza usada pelo servidor (e pelo cliente ao carregar). raw = skillTree enviado; lv = {combat, ranged, magic}; now = Date.now().
+    /* limpeza usada pelo servidor (e pelo cliente ao carregar). raw = skillTree enviado; lv = {combat, ranged, magic}; now = Date.now(); draco = personagem draconiano (só a árvore draconiana vale; para os outros ela é apagada).
        Devolve { tree, forged, trimmed } — forged = nós inexistentes / ranks impossíveis / tipos errados (indício de edição manual); trimmed = ranks removidos por pré-requisito ou excesso de pontos. */
-    function clean(raw, lv, now) {
-        now = now || Date.now(); let forged = 0, trimmed = 0;
-        const out = { pts: { warrior: {}, archer: {}, mage: {} }, pr: {}, bar: [], hint: false, rs: { warrior: 0, archer: 0, mage: 0 }, cd: {}, ap: { hp: 0, mp: 0 }, tg: {}, pf: {} };
+    function clean(raw, lv, now, draco) {
+        now = now || Date.now(); let forged = 0, trimmed = 0; const ids = idsFor(draco), each = (v) => { const o = {}; for (const t of ids) o[t] = v(); return o; };
+        const out = { pts: each(() => ({})), pr: {}, bar: [], hint: false, rs: each(() => 0), cd: {}, ap: { hp: 0, mp: 0 }, tg: {}, pf: {} };
         const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
         if (!isObj(raw)) return { tree: out, forged: raw === undefined || raw === null ? 0 : 1, trimmed };
         const rp = isObj(raw.pts) ? raw.pts : {};
-        for (const t of TREE_IDS) {
+        for (const t of ALL_IDS) if (ids.indexOf(t) < 0 && isObj(rp[t])) trimmed += Object.keys(rp[t]).length;   // árvore que este personagem não tem
+        for (const t of ids) {
             const src = isObj(rp[t]) ? rp[t] : {}, kept = {};
             for (const id of Object.keys(src)) {
                 const n = Object.prototype.hasOwnProperty.call(NODES, id) ? NODES[id] : null, r = src[id];
@@ -193,7 +238,7 @@
                 let again = true; while (again) { again = false; for (const id of sorted(Object.keys(kept))) if (!reqOk(NODES[id], kept)) { trimmed += kept[id]; delete kept[id]; again = true; } }
             };
             prune();
-            const lvl = lv && Number.isFinite(lv[TREES[t].skill]) ? lv[TREES[t].skill] : 1, allowed = pointsFor(lvl);
+            const allowed = pointsOf(t, lv);
             let guard = 0;
             while (spentOf(kept) > allowed && guard++ < 400) {   // excesso: tira dos nós mais altos primeiro
                 const ids = sorted(Object.keys(kept)); if (!ids.length) break;
@@ -205,13 +250,13 @@
         if (Array.isArray(raw.bar)) { const seen = new Set(); for (let i = 0; i < BAR_SLOTS; i++) { const v = raw.bar[i]; if (typeof v === 'string' && learned(v) && !seen.has(v)) { out.bar.push(v); seen.add(v); } else out.bar.push(null); } }
         else out.bar = [null, null, null, null];
         out.hint = raw.hint === true;
-        if (isObj(raw.rs)) for (const t of TREE_IDS) { const v = raw.rs[t]; if (typeof v === 'number' && Number.isFinite(v)) out.rs[t] = Math.max(0, Math.min(9999, Math.floor(v))); }
+        if (isObj(raw.rs)) for (const t of ids) { const v = raw.rs[t]; if (typeof v === 'number' && Number.isFinite(v)) out.rs[t] = Math.max(0, Math.min(9999, Math.floor(v))); }
         if (isObj(raw.cd)) { let n = 0; for (const id of Object.keys(raw.cd)) { if (n >= 40) break; if (!(Object.prototype.hasOwnProperty.call(NODES, id) ? NODES[id].kind === 'a' : SET_IDS.indexOf(id) >= 0)) continue; const v = raw.cd[id]; if (typeof v === 'number' && Number.isFinite(v) && v > now - 1000 && v <= now + 900000) { out.cd[id] = Math.floor(v); n++; } } }
         if (isObj(raw.tg)) for (const id of CAP_IDS) if (raw.tg[id] === true && rankOf(out.pts[NODES[id].tree], id) > 0) out.tg[id] = true;   // capstone ligado (só se aprendido)
-        out.pr = {}; if (isObj(raw.pr)) for (const id of Object.keys(raw.pr)) { const n = Object.prototype.hasOwnProperty.call(NODES, id) ? NODES[id] : null; if (n && raw.pr[id] === 1) out.pr[id] = 1; }   // Prestígio: o servidor confere se foi conquistado (security.js)
-        if (isObj(raw.pf)) for (const id of ACTIVE_IDS) { const v = Object.prototype.hasOwnProperty.call(raw.pf, id) ? raw.pf[id] : 0; if (typeof v === 'number' && Number.isFinite(v) && v >= 1) out.pf[id] = Math.min(PF_MAX, Math.floor(v)); }   // proficiência: inteiro de 0 a PF_MAX
+        out.pr = {}; if (isObj(raw.pr)) for (const id of Object.keys(raw.pr)) { const n = Object.prototype.hasOwnProperty.call(NODES, id) ? NODES[id] : null; if (n && raw.pr[id] === 1 && ids.indexOf(n.tree) >= 0) out.pr[id] = 1; }   // Prestígio: o servidor confere se foi conquistado (security.js)
+        if (isObj(raw.pf)) for (const id of ACTIVE_IDS) { if (ids.indexOf(NODES[id].tree) < 0) continue; const v = Object.prototype.hasOwnProperty.call(raw.pf, id) ? raw.pf[id] : 0; if (typeof v === 'number' && Number.isFinite(v) && v >= 1) out.pf[id] = Math.min(PF_MAX, Math.floor(v)); }   // proficiência: inteiro de 0 a PF_MAX
         const b = bonusAll(out); out.ap = { hp: Math.round(b.maxHp || 0), mp: Math.round(b.maxMp || 0) };
         return { tree: out, forged, trimmed };
     }
-    return { PF_STEPS, PF_MAX, pfLevel, pfArea, prOn, TREE_IDS, TREES, NODES, ORDER, EFF_LABEL, EFF_KEYS, SET_IDS, ACTIVE_IDS, CAP_IDS, BAR_SLOTS, pointsFor, rankOf, reqOk, costOf, spentOf, bonusOf, bonusAll, canLearn, clean };
+    return { PF_STEPS, PF_MAX, pfLevel, pfArea, prOn, TREE_IDS, ALL_IDS, DRACO_ID, DRACO_START, idsFor, pointsOf, TREES, NODES, ORDER, EFF_LABEL, EFF_KEYS, SET_IDS, ACTIVE_IDS, CAP_IDS, BAR_SLOTS, pointsFor, rankOf, reqOk, costOf, spentOf, bonusOf, bonusAll, canLearn, clean };
 });

@@ -350,6 +350,15 @@ Evento que só o admin habilita, em **Dev > Eventos > Favores do Rei**. "Habilit
 - **Ligação com outros módulos**: vitrines são decorações com `relic:'<id>'`; `RoyalFavor.hasVault()` no navegador e `royal.hasVault(user)` no servidor dizem quem entra no porão. O admin sempre entra.
 - **Teste**: `npm run test:royal` (`SHOTS=pasta` grava fotos).
 
+## Raça draconiana (`dracosrv.js`, `public/draconic.js`, `public/dracoskills.js`)
+No porão do castelo fica o **Altar do Sangue Antigo** (decoração `dragon_altar`, `ascend:1`). Quem tem o favor do rei (`royal.hasVault`) pode ascender: todas as perícias voltam ao nível 1, as três árvores comuns somem e entra só a Árvore Draconiana. O equipamento usado vai para o banco. Itens, moedas, banco, missões, favores, pets, casa e estrelas de Prestígio ficam. A janela lista o que se perde e só confirma com a caixa marcada e o botão segurado por 2,5 s.
+- **Quem decide é o servidor**: `db.draco[conta] = {at, c, snap}`. `stamp()` corrige raça, escamas (`look.dr`) e árvore de todo save, então a marca não pode ser forjada, e o `irev` novo recusa saves de antes da ascensão. `POST /api/ascend {c}`; `POST /api/ascend/undo` é só do admin e devolve as perícias e árvores de antes.
+- **Árvore** (`TREES.dragon` em `skillnodes.js`): Punho do Dragão (mãos vazias, a garra acompanha o nível), Sangue Ancestral (qualquer arma) e Sábio Dracônico (cajado, gasta menos mana). Os pontos somam Combate, Arquearia e Magia, e começam em 3. O custo total passa do máximo de pontos: é preciso escolher.
+- **Magias**: regra e desenho em `dracoskills.js`. O fogo usa a cor das escamas. Queda do Dragão, Sopro e Chuva de Meteoros chamam `SpellTerrain.blast`.
+- **Itens**: ataque e defesa valem igual, e cada peça ganha um efeito passivo só para draconianos (`passives()` em `draconic.js`: por material, por nome e por lugar do corpo). Três peças do mesmo conjunto aumentam esses efeitos em 50% no lugar do bônus comum de conjunto.
+- **Aparência**: chifres, asas, cauda e escamas são desenhados por cima do personagem do jogador (`draconic()` em `pixelhum.js`). `look.race` continua a raça original.
+- **Teste**: `npm run test:draconic` (`SHOTS=pasta` grava fotos).
+
 ## Balanceamento (v2): XP do RuneScape, vida 100+10/nível, dano em faixa fixa (`public/balance.js`)
 
 Toda a matemática do jogo mora em **um único arquivo**, `public/balance.js` (UMD: `window.Balance` no navegador e `require('./public/balance.js')` no servidor). O cliente (`index.html`, `skilltree.js`, `pets.js`...), o servidor (`security.js`, `server.js`) e o simulador usam as mesmas funções. As chaves internas de itens/perícias não mudaram (a Defesa é a única perícia nova: `defence`).

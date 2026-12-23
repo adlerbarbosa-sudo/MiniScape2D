@@ -225,7 +225,7 @@ module.exports = function createSecurity(opts) {
         if (pd.skillTree === undefined) return { hp: 0, mp: 0 };
         const src = skillsOverride || (pd.stats && pd.stats.skills) || {}, lv = {};
         for (const k of ['combat', 'ranged', 'magic']) lv[k] = int(src[k] && src[k].level, 1, 99, 1);
-        const r = SN.clean(pd.skillTree, lv, Date.now());
+        const r = SN.clean(pd.skillTree, lv, Date.now(), !!pd.draco);   // pd.draco é carimbado pelo servidor (dracosrv.js)
         if (r.forged > 0) { if (role !== 'admin') strike(user, ip, 'skilltree', 1, 'skillTree forjada: ' + r.forged + ' entrada(s) inválida(s) (nó inexistente, rank impossível ou tipo errado)'); else slog('SKILLTREE', user, ip, 'admin: ' + r.forged + ' entrada(s) inválida(s) descartada(s)'); }
         else if (r.trimmed > 0) slog('SKILLTREE', user, ip, 'árvore ajustada: ' + r.trimmed + ' rank(s) removido(s) (pré-requisito ou pontos acima do permitido pelas perícias)');
         try {   // Prestígio de habilidade: só se já estava no save anterior ou se o rank máximo foi atingido (neste save ou no anterior)

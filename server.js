@@ -25,6 +25,7 @@ const createSecurity = require('./security');
 const BAL = require('./public/balance.js');        // balanceamento v2 (XP, vida, dano, monstros): mesma fonte do cliente
 const SKILLNODES = require('./public/skillnodes.js');
 const createSQ = require('./specialquests');
+const createDraco = require('./dracosrv');   // raça draconiana: quem ascendeu e o reset do personagem (dracosrv.js + public/draconic.js)
 const createEngageSrv = require('./engagesrv');   // engajamento: recompensa diária, missões, Códice, maestria, eventos (engagesrv.js + public/engage.js)
 const { cleanSQ } = createSQ;
 const createRoyal = require('./royalfavor');      // favores do Rei: provas, relíquias e acesso ao porão (royalfavor.js + public/royalfavor.js)
@@ -102,7 +103,7 @@ function emptyDB() {
         users: Object.create(null), worldData: null, itemDB: null, npcDB: null,
         chat: [{ sender: 'Sistema', msg: 'O reino está aberto. Boa aventura!', color: '#2ecc71' }], chatVer: 1,
         mapVersion: Date.now(), sessions: Object.create(null),
-        mobDeaths: Object.create(null), specialQuests: Object.create(null), specialClaims: Object.create(null), specialProg: Object.create(null), engage: createEngageSrv.cleanDB(null), royal: createRoyal.cleanDB(null), toggles: { fenda: false, especiais: true, pixel: true }
+        mobDeaths: Object.create(null), specialQuests: Object.create(null), specialClaims: Object.create(null), specialProg: Object.create(null), draco: Object.create(null), engage: createEngageSrv.cleanDB(null), royal: createRoyal.cleanDB(null), toggles: { fenda: false, especiais: true, pixel: true }
     };
 }
 function normalizeDB(d) {
@@ -139,6 +140,7 @@ function normalizeDB(d) {
     out.toggles = { fenda: !!(d.toggles && d.toggles.fenda === true), especiais: !(d.toggles && d.toggles.especiais === false), pixel: !(d.toggles && d.toggles.pixel === false) };   // eventos ligados/desligados pelo admin (painel Dev > Eventos)
     out.guilds = Object.create(null);   // guildas (social.js): só nome, líder, membros e XP
     if (d.guilds && typeof d.guilds === 'object') for (const id of Object.keys(d.guilds).slice(0, 2000)) { const g = d.guilds[id]; if (!g || typeof g !== 'object' || typeof g.name !== 'string' || !Array.isArray(g.members)) continue; const ms = g.members.filter((m) => typeof m === 'string' && hasOwn(out.users, m)).slice(0, 20); if (!ms.length) continue; out.guilds[String(id).slice(0, 40)] = { name: g.name.slice(0, 16), leader: ms.includes(g.leader) ? g.leader : ms[0], members: ms, xp: Math.max(0, Math.min(2e9, Math.floor(Number(g.xp) || 0))), t: Number(g.t) || 0 }; }
+    out.draco = createDraco.cleanDB(d.draco, out.users);   // contas draconianas
     out.engage = createEngageSrv.cleanDB(d.engage);   // estado de engajamento por conta (diária, missões, Códice, placar)
     out.royal = createRoyal.cleanDB(d.royal);   // favores do Rei: desafios, andamento e o que cada jogador já ganhou
     if (out.worldData) healWorld(out.worldData);
@@ -775,7 +777,7 @@ app.post('/api/save', (req, res) => {
         let pdLen = 0; try { pdLen = (playerData && typeof playerData === 'object' && !Array.isArray(playerData)) ? JSON.stringify(playerData).length : -1; } catch (e) { pdLen = -1; }   // JSON profundo demais estoura a pilha: tratado como inválido
         if (pdLen < 0 || pdLen > 1500000) { sec.slog('SAVE-REJECT', req.user, ip, 'playerData inválido/grande (' + pdLen + ')', true); return res.status(400).json({ error: 'Não foi possível salvar o seu progresso agora. Tente de novo em instantes.', code: 'INVALID' }); }
         if (playerData && typeof playerData === 'object' && !Array.isArray(playerData) && !(playerData.balV >= BAL.VERSION)) { sec.slog('SAVE-OUTDATED', req.user, ip, 'save sem balV (cliente desatualizado)'); return res.status(409).json({ error: 'O jogo foi atualizado (novo balanceamento). Recarregue a página (Ctrl+F5) para continuar.', code: 'OUTDATED' }); }
-        const r = sec.checkSave(req.user, req.role, playerData, ip);
+        const r = sec.checkSave(req.user, req.role, draco.stamp(req.user, playerData), ip);
         if (r.error) { sec.slog('SAVE-REJECT', req.user, ip, r.error, true); return res.status(400).json({ error: r.error, code: 'INVALID' }); }
         const pd = r.pd; const pendSig = (x) => x ? JSON.stringify([x.mkt || null, x.escrow || null, (x.mailDone || []).length, (x.tradeDone || []).length, (x.mailDone || []).slice(-1)[0] || '', (x.tradeDone || []).slice(-1)[0] || '']) : '';
         pendChanged = pendSig(pd) !== pendSig(u.playerData);
@@ -834,6 +836,12 @@ function cleanLook(l) {
 
 const invRev = (u) => (u && u.playerData && typeof u.playerData === 'object' && Number.isInteger(u.playerData.irev) && u.playerData.irev > 0) ? u.playerData.irev : 0;   // versão do inventário mexido pelo admin (0 = nunca)
 function savedLook(user) { const u = hasOwn(db.users, user) ? db.users[user] : null; return u && u.playerData && typeof u.playerData === 'object' ? cleanLook(u.playerData.look) : null; }
+/* raça draconiana. O porão é liberado pelos favores do rei (royalfavor.js, instância "royal"); sem esse módulo, só o admin alcança o altar */
+const draco = createDraco({ getDB: () => db, sec, invRev, persistNow, playerAt: (user) => (hasOwn(activePlayers, user) ? activePlayers[user] : null), hasVault: (user) => { try { return typeof royal !== 'undefined' && !!royal.hasVault(user); } catch (e) { return false; } },
+    say: (msg, color) => { db.chat.push({ sender: 'Sistema', msg, color }); if (db.chat.length > 50) db.chat.shift(); db.chatVer++; } });
+const dracoReply = (res, r) => (r.ok ? res.json(r) : res.status(r.status).json({ error: r.error }));
+app.post('/api/ascend', auth, userLimit('ascend', 6, 60000), (req, res) => { if (sec.lockedUntil(req.user)) return res.status(423).json({ error: 'Seu progresso está em pausa por alguns minutos. Tente mais tarde.' }); dracoReply(res, draco.ascend(req.user, req.role, req.body, SEC_IP(req))); });
+app.post('/api/ascend/undo', auth, adminOnly, userLimit('ascend', 6, 60000), (req, res) => dracoReply(res, draco.undo(req.user, SEC_IP(req))));
 /* casa_<dono>: só o dono, convidados e admin entram (o mesmo critério de /api/house) */
 const houseKeyOf = (n) => 'casa_' + String(n).toLowerCase().replace(/[^\w\-]/g, '_').slice(0, 34);
 /* dono da casa pela chave do mapa: índice refeito só quando o conjunto de contas muda (antes cada sync dentro de uma casa percorria todas as contas) */
@@ -902,7 +910,7 @@ function doSync(user, b, ip) {
     const mv = sec.checkMove(user, role, prev, map, px, py, now, ip, b.tp === 1);   // tp: o cliente avisa um teleporte do próprio jogo (portal/renascer) px = mv.x; py = mv.y;
     activePlayers[user] = { x: px, y: py, map, facing: fc, actionAnim: Math.max(0, Math.min(60, num(b.actionAnim) | 0)), equipment: eq, hp: Math.max(0, Math.min(99999, num(b.hp) | 0)), maxHp: Math.max(0, Math.min(99999, num(b.maxHp) | 0)), lastSeen: now,
         title: typeof b.title === 'string' ? extras.cleanTitle(b.title) : (prev ? prev.title : ''), emote: prev ? prev.emote : null,
-        look: (b.look !== undefined && cleanLook(b.look)) || (prev ? prev.look : null) || savedLook(user),
+        look: draco.look(user, (b.look !== undefined && cleanLook(b.look)) || (prev ? prev.look : null) || savedLook(user)),
         pet: b.pet !== undefined ? extras.cleanPetSync(b.pet) : (prev ? prev.pet : null), mount: b.mount !== undefined ? extras.cleanMountId(b.mount) : (prev ? prev.mount : null), ms: b.ms !== undefined ? extras.cleanMountStage(b.ms) : (prev ? prev.ms : 0) };
     if (typeof b.emote === 'string' && /^[a-z]{2,10}$/.test(b.emote) && (!prev || !prev.emote || now - prev.emote.t > 1500)) activePlayers[user].emote = { k: b.emote, t: now };
     try { if (b.au !== undefined) { const a = b.au, hx = (v) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v)) ? v : null; activePlayers[user].au = (a && typeof a === 'object' && (hx(a.b) || hx(a.f))) ? { b: hx(a.b), f: hx(a.f) } : null; } else if (prev && prev.au) activePlayers[user].au = prev.au; } catch (e) { }

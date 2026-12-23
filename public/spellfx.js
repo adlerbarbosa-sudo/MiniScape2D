@@ -132,7 +132,7 @@
         queue(q) { for (const s of stands) q.push({ type: 'fn', sortY: s.y, fn: (ctx) => safe(ctx, () => s.fn(ctx, s.t / s.ms, s)) }); },
         /* gl (0..1): segunda passada por cima da noite, só do que brilha, para o fogo não apagar no escuro */
         drawTop(ctx, V, gl) {
-            if (!parts.length && !tops.length && !lights.length) return;
+            if ((!parts.length && !tops.length && !lights.length) || (gl && window.Tilt && Tilt.on())) return;
             safe(ctx, () => {
                 const m = gl || 1; if (!gl && lvl() > 0) { ctx.globalCompositeOperation = 'lighter'; for (const l of lights) if (seen(V, l.x, l.y, l.r)) { ctx.globalAlpha = 0.2 * l.a * lk(l); ctx.drawImage(glow(l.c), l.x - l.r, l.y - l.r * 0.8, l.r * 2, l.r * 1.6); } ctx.globalCompositeOperation = 'source-over'; }
                 for (const p of parts) {
