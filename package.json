@@ -17,6 +17,7 @@
     "test:rent": "node tests/rent.js",
     "test:draconic": "node tests/draconic.js",
     "test:tilt": "node tests/tilt.js",
+    "test:farm": "node tests/farm.js",
     "test:spells": "node tests/spells.js",
     "test:basic": "node tests/basicattack.js",
     "test:wings": "node tests/wings.js",
