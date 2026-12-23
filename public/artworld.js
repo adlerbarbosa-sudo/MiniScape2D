@@ -527,14 +527,15 @@
        montados sob demanda só para o que aparece na tela e guardados num cache LRU (TILE_MAX blocos no total, liberados com width=0). */
     /* TPAD: a placa de vídeo suaviza a borda da imagem desenhada em posição quebrada (câmera andando); sem o vizinho opaco por baixo, o fundo escuro vazava
        como uma linha fina. Precisa ser par (a grade de pixel é de 2 px: com 1 px a última coluna saía meio transparente) e cobrir 1 pixel de tela na menor escala (0,5). */
-    const TS = 512, TPAD = 4, TILE_MAX = 48, _tiles = new Map();
+    const TS = 512, TPAD = 4, TILE_MAX = 56, _tiles = new Map();
+    const freeTile = (c) => { if (!c) return; if (c.close) c.close(); else c.width = c.height = 0; };   // bloco montado em segundo plano é ImageBitmap; na hora, canvas
     function tileGet(ek, kind, tx, ty, make) {
         const k = ek + '#' + kind + tx + ',' + ty; let c = _tiles.get(k); if (c) { _tiles.delete(k); _tiles.set(k, c); return c; }
         c = make(); _tiles.set(k, c);
-        while (_tiles.size > TILE_MAX) { const f = _tiles.keys().next().value; if (f === k) break; const old = _tiles.get(f); _tiles.delete(f); if (old) old.width = old.height = 0; }
+        while (_tiles.size > TILE_MAX) { const f = _tiles.keys().next().value; if (f === k) break; const old = _tiles.get(f); _tiles.delete(f); freeTile(old); }
         return c;
     }
-    function tilesDrop(prefix) { for (const k of Array.from(_tiles.keys())) if (k.startsWith(prefix)) { const c = _tiles.get(k); _tiles.delete(k); if (c) c.width = c.height = 0; } }
+    function tilesDrop(prefix) { for (const k of Array.from(_tiles.keys())) if (k.startsWith(prefix)) { const c = _tiles.get(k); _tiles.delete(k); _stale.delete(k); freeTile(c); } }
     function buildBaseTile(m, W, H, tx, ty) {
         const ox = tx * TS, oy = ty * TS, tw = Math.min(TS + TPAD, W - ox), th = Math.min(TS + TPAD, H - oy);
         const c = document.createElement('canvas'); c.width = tw; c.height = th; const g = c.getContext('2d'); g.translate(-ox, -oy); const base = m.color || '#4a6b2d';
@@ -561,9 +562,13 @@
         else for (const o of cur) { if (!o || o.type !== 'paint' || !PAINT_KIND[o.color]) continue; try { drawPaint(g, o, 0, true); } catch (er) { } }
         edgeShade(g, W, H);
     }
+    function buildTile(m, tx, ty) {   // bloco completo de uma vez só (usado pelo worker: groundwork.js)
+        const W = m.width || 800, H = m.height || 600, bt = buildBaseTile(m, W, H, tx, ty), c = buildCompTile(null, m, m.entities || [], W, H, tx, ty, bt); freeTile(bt); return c;
+    }
     function prepPaint(e, m, cur, sig, ek) {   // pintura mudou (ou primeira vez): refaz adjacências/lista de água e descarta os blocos "com pintura"
         paintAdjacency(cur); e.water = []; for (const o of cur) if (o && o.type === 'paint' && PAINT_KIND[o.color] === 'water') e.water.push(o);
-        tilesDrop(ek + '#c'); e.psig = sig; e.dirty = 0;
+        if (bgOn()) { for (const k of _tiles.keys()) if (k.startsWith(ek + '#c')) _stale.add(k); } else tilesDrop(ek + '#c');   // em segundo plano: o bloco antigo fica na tela até o novo chegar
+        e.psig = sig; e.dirty = 0; e.gen = 0;
     }
     /* mapa mais estreito que a tela: em vez do vazio preto, o mesmo chão segue escurecido para os lados */
     function outside(ctx, m, W, H, vw, ek) {
@@ -576,9 +581,9 @@
     function drawGround(ctx, m, t, vw) {
         const W = m.width || 800, H = m.height || 600, ek = groundKey(m); let e = _bg[ek]; const cur = m.entities || [];
         if (!e) {
-            Object.keys(_bg).forEach(k => { delete _bg[k]; tilesDrop(k + '#'); });   // guarda só o mapa atual
-            e = _bg[ek] = { psig: null, dirty: 0, water: [], sigSeen: null };
+            e = _bg[ek] = { psig: null, dirty: 0, water: [], sigSeen: null, gen: 0 };
         }
+        if (_cur !== ek) { _cur = ek; Object.keys(_bg).forEach(k => { if (k !== ek) { delete _bg[k]; tilesDrop(k + '#'); } }); }   // guarda só o mapa atual (e, mais adiante, a chegada dos vizinhos)
         let baked = false; const sig = paintSig(cur);
         if (e.psig === sig) baked = true;
         else if (e.psig === null) { prepPaint(e, m, cur, sig, ek); baked = true; }   // primeira vez neste mapa
@@ -587,12 +592,76 @@
         const x0 = vw ? Math.max(0, Math.floor(vw.x)) : 0, y0 = vw ? Math.max(0, Math.floor(vw.y)) : 0, x1 = vw ? Math.min(W, Math.ceil(vw.x + vw.w) + 2) : W, y1 = vw ? Math.min(H, Math.ceil(vw.y + vw.h) + 2) : H;
         if (x1 > x0 && y1 > y0) { ctx.fillStyle = m.color || '#4a6b2d'; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); }   // garantia: atrás dos blocos fica a cor do mapa, nunca o fundo escuro
         if (vw && m.c12 === 2) outside(ctx, m, W, H, vw, ek);
+        if (baked && bgOn()) { bgTiles(ctx, e, m, cur, ek, W, H, x0, y0, x1, y1, vw || { w: x1 - x0, h: y1 - y0 }); return baked; }
+        _missing = 0;
         if (x1 > x0 && y1 > y0) for (let ty = Math.floor(y0 / TS); ty <= Math.floor((y1 - 1) / TS); ty++) for (let tx = Math.floor(x0 / TS); tx <= Math.floor((x1 - 1) / TS); tx++) {
             const bt = tileGet(ek, 'b', tx, ty, () => buildBaseTile(m, W, H, tx, ty));
             const src = baked ? tileGet(ek, 'c', tx, ty, () => buildCompTile(e, m, cur, W, H, tx, ty, bt)) : bt;
             if (src.width > 0) ctx.drawImage(src, tx * TS, ty * TS);
         }
         return baked;
+    }
+    /* ---- blocos montados em segundo plano (groundwork.js) ----
+       Cada quadro desenha o que já chegou e pede o que falta, do mais urgente ao menos: o que está na tela, a volta da tela (puxando para o lado
+       em que se anda) e, com isso pronto, a chegada dos mapas vizinhos quando se está perto da saída. */
+    const bgOn = () => !!(root.GroundWork && root.GroundWork.on), _stale = new Set(), _fly = new Map(); let _cur = '', _missing = 0, _want = [], _lv = null, _nearT = 0, _near = [];
+    function stub(ctx, m, cur, W, H, tx, ty) {   // enquanto o bloco não chega: cor e textura certas, sem as bordas trabalhadas
+        const x = tx * TS, y = ty * TS, w = Math.min(TS, W - x), h = Math.min(TS, H - y); ctx.fillStyle = patternOf(ctx, 'grass', m.color || '#4a6b2d'); ctx.fillRect(x, y, w, h);
+        for (const o of cur) { if (!o || o.type !== 'paint') continue; const l = max(x, o.x), t = max(y, o.y), r = min(x + w, o.x + (o.w || 40)), b = min(y + h, o.y + (o.h || 40)); if (r <= l || b <= t) continue; const k = PAINT_KIND[o.color]; ctx.fillStyle = k ? patternOf(ctx, k, PAINT_BASE[k]) : o.color || '#888'; ctx.fillRect(l, t, r - l, b - t); }
+    }
+    const touchTile = (k) => { const c = _tiles.get(k); if (c) { _tiles.delete(k); _tiles.set(k, c); } return c; };
+    function wantTile(e, m, ek, tx, ty) { const k = ek + '#c' + tx + ',' + ty, c = touchTile(k); if (!c || _stale.has(k)) _want.push({ e, m, k, tx, ty }); return c; }
+    function bgTiles(ctx, e, m, cur, ek, W, H, x0, y0, x1, y1, vw) {
+        _want = []; _missing = 0; if (x1 <= x0 || y1 <= y0) return; const a = Math.floor(x0 / TS), b = Math.floor(y0 / TS), c = Math.floor((x1 - 1) / TS), d = Math.floor((y1 - 1) / TS);
+        for (let ty = b; ty <= d; ty++) for (let tx = a; tx <= c; tx++) { const im = wantTile(e, m, ek, tx, ty); if (im && im.width > 0) ctx.drawImage(im, tx * TS, ty * TS); else { _missing++; stub(ctx, m, cur, W, H, tx, ty); } }
+        const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, vx = _lv ? cx - _lv.x : 0, vy = _lv ? cy - _lv.y : 0, vl = Math.hypot(vx, vy); if (!_lv || vl > 0.5) _lv = { x: cx, y: cy, dx: vl > 0.5 && vl < 60 ? vx / vl : 0, dy: vl > 0.5 && vl < 60 ? vy / vl : 0 };
+        const ring = [], mx = Math.ceil(W / TS) - 1, my = Math.ceil(H / TS) - 1; let used = (c - a + 1) * (d - b + 1);
+        for (let ty = max(0, b - 1); ty <= min(my, d + 1); ty++) for (let tx = max(0, a - 1); tx <= min(mx, c + 1); tx++) if (tx < a || tx > c || ty < b || ty > d) ring.push([Math.hypot((tx + 0.5) * TS - cx - _lv.dx * 700, (ty + 0.5) * TS - cy - _lv.dy * 700), tx, ty]);
+        ring.sort((p, q) => p[0] - q[0]); for (const q of ring) if (used < TILE_MAX) { used++; wantTile(e, m, ek, q[1], q[2]); }
+        if (!_want.length || _near.length) used = nearMaps(m, vw.w, vw.h, used);   // a tela inteira: num mapa estreito aparece menos chão que no vizinho
+        pump();
+    }
+    /* chegada dos vizinhos: perto de uma saída (borda ou portal), deixa pronto o chão que aparece do outro lado */
+    function nearMaps(m, vw, vh, used) {
+        const now = performance.now(), G = typeof gameMaps !== 'undefined' ? gameMaps : {}, P = typeof player !== 'undefined' ? player : null; if (!P) return used;
+        if (now - _nearT > 500) {
+            _nearT = now; _near = []; const W = m.width || 800, H = m.height || 600, add = (d, id, x, y) => { if (d < 800 && G[id] && G[id] !== m && id !== 'casa') _near.push({ d, id, x, y }); };
+            if (Array.isArray(m.edges)) for (const e of m.edges) { const q = e && G[e.to]; if (!q) continue; const hz = e.d === 'e' || e.d === 'w', lat = hz ? P.y : P.x, far = e.d === 'w' ? P.x : e.d === 'e' ? W - P.x : e.d === 'n' ? P.y : H - P.y, tl = e.ta + max(0, min(1, (lat - e.a) / max(1, e.b - e.a))) * (e.tb - e.ta), qw = q.width || 800, qh = q.height || 600; add(Math.hypot(far, max(0, e.a - lat, lat - e.b)), e.to, e.td === 'w' ? 72 : e.td === 'e' ? qw - 72 : tl, e.td === 'n' ? 72 : e.td === 's' ? qh - 72 : tl); }
+            for (const o of m.entities || []) if (o && o.type === 'portal' && o.destMap) add(Math.hypot(o.x + (o.w || 30) / 2 - P.x, o.y + (o.h || 30) / 2 - P.y), o.destMap, +o.destX || 0, +o.destY || 0);
+            _near.sort((p, q) => p.d - q.d); _near.length = min(_near.length, 2);
+            for (const n of _near) { const q = G[n.id]; if (!q.id) q.id = n.id; n.m = q; n.ek = groundKey(q); const sig = paintSig(q.entities || []); let e = _bg[n.ek]; if (!e || e.psig !== sig) { e = _bg[n.ek] = { psig: null, dirty: 0, water: [], sigSeen: null, gen: 0 }; prepPaint(e, q, q.entities || [], sig, n.ek); _adj = { key: '', map: null }; } n.e = e; }
+            for (const k of Object.keys(_bg)) if (k !== _cur && !_near.some((n) => n.ek === k)) { delete _bg[k]; tilesDrop(k + '#'); }
+        }
+        for (const n of _near) {
+            const W = n.m.width || 800, H = n.m.height || 600, x = max(0, min(W - vw, n.x - vw / 2)), y = max(0, min(H - vh, n.y - vh / 2)), a = Math.floor(x / TS), b = Math.floor(y / TS), c = Math.floor((min(W, x + vw) - 1) / TS), d = Math.floor((min(H, y + vh) - 1) / TS), k = (c - a + 1) * (d - b + 1);
+            if (used + k > TILE_MAX) break; used += k; for (let ty = b; ty <= d; ty++) for (let tx = a; tx <= c; tx++) wantTile(n.e, n.m, n.ek, tx, ty);
+        }
+        return used;
+    }
+    function pump() {   // entrega ao segundo plano o que é mais urgente, poucos de cada vez (a ordem muda conforme se anda)
+        const GW = root.GroundWork; if (!GW || !GW.on) return; GW.onTile = gotTile;
+        for (const [k, f] of _fly) if (performance.now() - f.t > 12000) { _fly.clear(); GW._kill('bloco ' + k + ' não chegou'); return; }
+        for (const q of _want) {
+            if (!GW.free()) return; if (!q.e.gen) q.e.gen = GW.map(q.m, q.m.id); const f = _fly.get(q.k); if (f && f.gen === q.e.gen) continue;
+            _fly.set(q.k, { gen: q.e.gen, e: q.e, t: performance.now() }); GW.tile(q.e.gen, q.tx, q.ty);
+        }
+    }
+    function gotTile(gen, tx, ty, im) {
+        for (const [k, f] of _fly) {
+            if (f.gen !== gen || !k.endsWith('#c' + tx + ',' + ty)) continue; _fly.delete(k); const ek = k.slice(0, k.lastIndexOf('#c')); if (!im) break;
+            if (_bg[ek] !== f.e || f.e.gen !== gen) break; freeTile(_tiles.get(k)); _tiles.delete(k); _stale.delete(k); tileGet(ek, 'c', tx, ty, () => im); im = null; _want = _want.filter((q) => q.k !== k); break;
+        }
+        if (im) im.close(); pump();
+    }
+    /* cortina curta ao entrar num mapa: fica fechada só enquanto falta chão na tela (ou desenho de casa e árvore: warm.js) e abre em ~0,2 s.
+       Fechada, a cena nem é desenhada (index.html): todo o tempo vai para aprontar o que falta */
+    let _vMap = null, _vT = 0, _vA = 0;
+    const veiled = () => _vA >= 1;
+    function veilFor(id) { if (_vMap !== id) { _vMap = id; _vT = performance.now(); _vA = 1; } }   // começo do quadro: mapa novo fecha a cortina
+    function drawVeil(ctx, cw, ch, busy) {
+        const now = performance.now();
+        if (_vA <= 0) return; if (_vA < 1 || !(_missing || busy) || now - _vT > 1200) _vA = max(0, _vA - 0.09);
+        if (_vA > 0) { ctx.save(); ctx.fillStyle = 'rgba(8,6,4,' + _vA.toFixed(3) + ')'; ctx.fillRect(0, 0, cw, ch); ctx.restore(); }
     }
     /* ---- editor de mapa: monta só um pedaço do chão ----
        groundRegion = o chão pronto (igual ao do jogo) em volta de r, com a lista de pinturas dada; serve de prévia e de remendo.
@@ -609,9 +678,9 @@
         const ek = groundKey(m), e = _bg[ek], cur = m.entities || []; if (!e || e.psig === null) return;
         for (const r of rects) {
             const im = groundRegion(m, cur, r); if (!im) continue;
-            for (const [k, t] of _tiles) { if (!k.startsWith(ek + '#c') || !t.width) continue; const q = k.slice(ek.length + 2).split(','), ox = q[0] * TS, oy = q[1] * TS; if (im.x < ox + t.width && im.x + im.c.width > ox && im.y < oy + t.height && im.y + im.c.height > oy) { const g = t.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(im.c, im.x - ox, im.y - oy); } }
+            for (const [k, t0] of _tiles) { if (!k.startsWith(ek + '#c') || !t0.width) continue; let t = t0; if (t0.close) { t = document.createElement('canvas'); t.width = t0.width; t.height = t0.height; t.getContext('2d').drawImage(t0, 0, 0); _tiles.set(k, t); t0.close(); } const q = k.slice(ek.length + 2).split(','), ox = q[0] * TS, oy = q[1] * TS; if (im.x < ox + t.width && im.x + im.c.width > ox && im.y < oy + t.height && im.y + im.c.height > oy) { const g = t.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(im.c, im.x - ox, im.y - oy); } }
         }
-        e.water = cur.filter((o) => o && o.type === 'paint' && PAINT_KIND[o.color] === 'water'); e.psig = e.sigSeen = paintSig(cur); _wg.t = -1e9;
+        e.water = cur.filter((o) => o && o.type === 'paint' && PAINT_KIND[o.color] === 'water'); e.psig = e.sigSeen = paintSig(cur); e.gen = 0; _wg.t = -1e9;
     }
     let _groundBaked = false, _waterList = null, _waterMap = null;
     function paintsBaked() { return _groundBaked; }
@@ -875,5 +944,5 @@
 
     function tickAll() { fxStep(); }
 
-    Object.assign(A, { _KIND: KIND, recBuild, winLevel, kit: { bricks, plaster, beam, tilesRoof, win, door, shadowBase, live, flag, pick }, isWater, nearestLand, drawSubmerged, cam, paintsBaked, drawWaterAnim, drawBuilding: drawBuildingC, drawDecor: drawDecorC, hitboxFor, drawGround, drawPaint, groundRegion, patchGround, paintSig, paintAdjacency, drawTree: drawTreeC, drawStump, drawRock, drawGroundItem, drawStation, burst, poof, puff, fxDraw, tickAll, drawAmbient, B, D });
+    Object.assign(A, { _KIND: KIND, recBuild, winLevel, kit: { bricks, plaster, beam, tilesRoof, win, door, shadowBase, live, flag, pick }, isWater, nearestLand, drawSubmerged, cam, paintsBaked, drawWaterAnim, drawBuilding: drawBuildingC, drawDecor: drawDecorC, hitboxFor, drawGround, buildTile, drawVeil, veilFor, veiled, groundMissing: () => _missing, drawPaint, groundRegion, patchGround, paintSig, paintAdjacency, drawTree: drawTreeC, drawStump, drawRock, drawGroundItem, drawStation, burst, poof, puff, fxDraw, tickAll, drawAmbient, B, D });
 })(typeof window !== 'undefined' ? window : globalThis);

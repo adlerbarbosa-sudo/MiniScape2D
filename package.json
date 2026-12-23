@@ -11,6 +11,7 @@
     "test:biomes": "node tests/biomes.js",
     "test:maps": "node tests/maps.js",
     "test:castle": "node tests/castle.js",
+    "test:window": "node tests/window.js",
     "test:draconic": "node tests/draconic.js",
     "test:tilt": "node tests/tilt.js",
     "test:spells": "node tests/spells.js",
