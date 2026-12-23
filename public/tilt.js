@@ -37,10 +37,13 @@
         },
         /* chão: draw(g) desenha o chão em coordenadas do mundo; aqui vira perspectiva */
         ground(ctx, draw) {
-            const w = Math.ceil(S.Xh * 2), h = Math.ceil(S.Ybot - S.Ytop) + 2;
+            const w = Math.ceil(S.Xh * 2), h = Math.ceil(S.Ybot - S.Ytop) + 5;
             if (!S.G || S.G.width !== w || S.G.height !== h) { S.G = document.createElement('canvas'); S.G.width = w; S.G.height = h; S.g = S.G.getContext('2d', { alpha: false }); }
             const g = S.g; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
-            g.setTransform(1, 0, 0, 1, S.Xh - S.cx + S.off.x, -S.Ytop - S.cy + S.off.y);
+            /* o chão entra em pixel inteiro (nítido e leve) e a fração do passo vai para o recorte das faixas: com fração nos dois, cada pixel do chão
+               era misturado duas vezes e a textura cintilava ao andar */
+            const ox = S.Xh - S.cx + S.off.x, oy = -S.Ytop - S.cy + S.off.y, ix = Math.ceil(ox), iy = Math.ceil(oy), dx = ix - ox, dy = iy - oy;
+            g.setTransform(1, 0, 0, 1, ix, iy);
             try { draw(g); } catch (e) { console.error('[tilt] chão', e); }
             const c = Math.cos(S.th), s = Math.sin(S.th), step = root.Quality ? [4, 3, 2][root.Quality.level] : 2;   // faixas mais altas nos gráficos Médio e Baixo: menos desenhos por quadro
             ctx.save(); ctx.setTransform(S.sx, 0, 0, S.sy, 0, 0); ctx.imageSmoothingEnabled = true;
@@ -48,7 +51,7 @@
                 const Y = this.rowY(sy + step / 2), f = S.d / (S.d - Y * s);
                 const srow = Y - S.Ytop, sw = S.LW / f, sx = S.Xh - S.cx / f, sh = Math.max(1, step / (c * f));
                 if (srow < 0 || srow >= h) continue;
-                ctx.drawImage(S.G, sx, srow - sh / 2, sw, sh, 0, sy, S.LW, step + 0.6);
+                ctx.drawImage(S.G, sx + dx, srow + dy - sh / 2, sw, sh * (step + 0.6) / step, 0, sy, S.LW, step + 0.6);   // a sobra de 0,6 (sem fresta entre faixas) leva o chão dela junto: sem isso cada faixa saía esticada e o chão andava aos degraus na vertical
             }
             ctx.restore();
         },
