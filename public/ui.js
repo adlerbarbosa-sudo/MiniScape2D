@@ -349,7 +349,7 @@
         if (o.type === 'anvil') return ['Bigorna', 'Estação de ferreiro'];
         if (o.type === 'bank') return ['Banco', 'Botão direito: abrir banco'];
         if (o.type === 'fire') return ['Fogueira', 'Espaço: cozinhar carne ou peixe crus'];
-        if (o.type === 'portal') return [o.name || 'Portal', 'Chegue perto para viajar'];
+        if (o.type === 'portal') return [o.name || 'Portal', 'Clique para entrar, ou chegue perto e aperte Espaço'];
         if (o.type === 'ground_item') return [(typeof o.item === 'string' ? o.item : (o.item && o.item.name)) || 'Item', (window.Rarity ? Rarity.name(o.item) + ' · ' : '') + 'Espaço: pegar'];
         if (o.type === 'enemy') { const d = npcDB[o.dbKey] || {}; const bc = behChip(d); return [`${o.name || d.name} (${bc[1]})`, 'Ctrl: atacar']; }
         if (o.type === 'npc') return [o.name, 'Botão direito: falar'];

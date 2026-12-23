@@ -204,16 +204,20 @@
         mergeFolk(); let n = follow(maps); const base = (i) => 600000 + (400 + i) * 5000;
         Object.keys(CASTLES).forEach((t, i) => {
             const m = maps[t], h = castleOf(m), C = CASTLES[t]; if (!m) return; const g = h && gateOf(h), land = g && [g[0], g[1] + 45], in0 = maps[C.id];
-            const exit = in0 && (in0.entities || []).find((o) => o && o.id === 'k_' + C.id + '_b'), door = m.entities.find((o) => o && o.id === 'k_' + C.id + '_a');
+            let exit = in0 && (in0.entities || []).find((o) => o && o.id === 'k_' + C.id + '_b');
+            const door = m.entities.find((o) => o && o.type === 'portal' && o.destMap === C.id), was = m.k1;
             if (V && in0 && in0.k1 >= VER) n += V.late(maps, base(i));
-            if (V && in0 && in0.k1 === 2) { V.patch(in0, base(i)); V.maps(maps, base(i), C.id); in0.k1 = VER; m.k1 = VER; n++; return; }   // o castelo grande já existe: só ganha a sala do tesouro e o porão, sem mexer no resto
-            if (in0 && !(in0.k1 >= VER)) {   // interior antigo: entra o castelo novo, e a porta passa a levar ao salão novo
-                maps[C.id] = upgrade(in0, build(i, C, t, exit ? [exit.destX, exit.destY] : land || [m.width / 2, m.height / 2]), i); if (door) { door.destX = CX; door.destY = ENTRY; } if (V) V.maps(maps, base(i), C.id); m.k1 = VER; n++; return;
+            if (V && in0 && in0.k1 === 2) { V.patch(in0, base(i)); V.maps(maps, base(i), C.id); in0.k1 = VER; m.k1 = VER; n++; }   // o castelo grande já existe: só ganha a sala do tesouro e o porão, sem mexer no resto
+            else if (in0 && !(in0.k1 >= VER)) {   // interior antigo: entra o castelo novo, e a porta passa a levar ao salão novo
+                maps[C.id] = upgrade(in0, build(i, C, t, exit ? [exit.destX, exit.destY] : land || [m.width / 2, m.height / 2]), i); if (door) { door.destX = CX; door.destY = ENTRY; } if (V) V.maps(maps, base(i), C.id); m.k1 = VER; n++;
+                exit = maps[C.id].entities.find((o) => o && o.id === 'k_' + C.id + '_b');
             }
-            if (!h || m.k1 >= VER) return;
-            if (!in0) { maps[C.id] = build(i, C, t, land); if (V) V.maps(maps, base(i), C.id); } else if (exit) { exit.destX = land[0]; exit.destY = land[1]; }   // a cidade voltou de uma cópia antiga, mas o interior já existe: só acerta a saída
+            /* A cidade pode ter sido refeita sem a porta (towns.js) no mesmo login em que o interior mudou de versão. m.kd = a porta já foi posta e conferida:
+               sem essa marca, ou sem k1 (cidade refeita ou de uma cópia), a porta que falta volta; com ela, porta apagada no editor continua apagada. */
+            if (!h || (was >= VER && m.kd)) return;
+            if (!maps[C.id]) { maps[C.id] = build(i, C, t, land); if (V) V.maps(maps, base(i), C.id); } else if (exit && !door) { exit.destX = land[0]; exit.destY = land[1]; }
             if (!door) m.entities.push({ id: 'k_' + C.id + '_a', type: 'portal', look: 'gate', name: C.name, x: g[0] - GATE[0] / 2, y: g[1] + 8 - GATE[1], w: GATE[0], h: GATE[1], active: true, destMap: C.id, destX: CX, destY: ENTRY, gx: g[0], gy: g[1] });
-            m.k1 = VER; n++;
+            m.k1 = VER; m.kd = 1; n++;
         }); return n;
     }
     let running = false;

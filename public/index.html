@@ -224,6 +224,7 @@
     <script src="vault.js"></script>
     <script src="castles.js"></script>
     <script src="biomes.js"></script>
+    <script src="mapfix.js"></script>
     <script src="townlife.js"></script>
     <script src="terrain.js"></script>
     <script src="petart.js"></script>
@@ -1804,6 +1805,11 @@
             o.active = false; saveDataLogic(); setTimeout(() => { o.active = true; if (o.maxHp !== undefined) o.hp = o.maxHp; saveDataLogic(); }, NODE_RESPAWN_MS);
         }
 
+        const TOUCH = new Set(['portal', 'npc', 'bank', 'furnace', 'anvil', 'cauldron', 'enchant_table']);
+        function nearRect(o, d) {   // o jogador está encostado no objeto (no desenho ou na base sólida)?
+            const near = (x, y, w, h) => Math.hypot(Math.max(x - player.x, 0, player.x - x - w), Math.max(y - player.y, 0, player.y - y - h)) < d; if (near(o.x, o.y, o.w || 30, (o.h || 30) + (o.sit || 0))) return true;
+            const b = getHitbox(o); return !!b && near(b.x, b.y, b.w, b.h);
+        }
         function update() {
             try {
                 let curM = gameMaps[currentMap]; if(!curM) return; let cur = curM.entities || []; let mapW = curM.width || 800; let mapH = curM.height || 600;
@@ -1850,6 +1856,7 @@
                         let tW = player.pendingAutoAction.w || 30; let pType = player.pendingAutoAction.type;
                         if (pType === 'enemy') { if (player.equipment && player.equipment.weapon && (player.equipment.weapon.tool === 'magic' || player.equipment.weapon.tool === 'ranged')) { sD = attackRange(player.equipment.weapon) - 40; } else { sD = (tW / 2) + 12; } } 
                         else if (pType === 'fishing_spot' && window.Fishing && Fishing.arrived && dist > 0 && Fishing.arrived(player.x, player.y, player.pendingAutoAction, Math.hypot(player.pendingAutoAction.x + (player.pendingAutoAction.w||46)/2 - player.x, player.pendingAutoAction.y + (player.pendingAutoAction.h||46)/2 - player.y), dx / dist, dy / dist)) sD = Infinity;
+                        else if (TOUCH.has(pType) && nearRect(player.pendingAutoAction, 14)) sD = Infinity;   // porta alta (castelo, cofre) alguém sentado (o Rei) ou fornalha dentro da ferraria: o meio fica fora do alcance dos pés, então vale encostar na beirada
                         else if (pType === 'ground_item') sD = 10; else if (['npc', 'tree', 'rock_copper', 'rock_tin', 'rock_iron', 'furnace', 'anvil', 'bank', 'house', 'furniture', 'rift_gate', 'rift_next'].includes(pType)) { sD = (tW / 2) + 15; }
                     }
 
