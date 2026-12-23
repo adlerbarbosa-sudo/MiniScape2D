@@ -246,6 +246,7 @@
     <script src="pixelbuild.js"></script>
     <script src="pixelground.js"></script>
     <script src="pixelobj.js"></script>
+    <script src="farmground.js"></script>
     <script src="tilt.js"></script>
     <script src="tiltwalls.js"></script>
     <script src="roundtowers.js"></script>
@@ -2048,6 +2049,7 @@
             const T = performance.now() / 1000; const t = o.type;
             if (!isHologram && window.SpellTerrain && SpellTerrain.draw(ctx, o, T)) return;   // quebrado por magia ou se remontando
             if (t === 'paint') { if (o.room && window.World2) World2.drawRoom(ctx, o, T); else if (!HouseRoom.rug(ctx, o)) Art.drawPaint(ctx, o, T); }
+            else if (FarmGround.is(o)) FarmGround.one(ctx, o, T);   // canteiro avulso (visão fantasma); os do mapa são desenhados com o chão
             else if (t === 'house_wall') { /* invisível: a sala é desenhada pelo World2 */ }
             else if (t === 'house') { if (isHologram || !window.RoundTowers || !RoundTowers.draw(ctx, o, T)) Art.drawBuilding(ctx, o, T); }   // moinho e torre do mago redondos na câmera inclinada
             else if (t === 'decor') { Art.drawDecor(ctx, o, T); if (o.kind === 'royal_window' && !isHologram && window.WindowView) WindowView.over(ctx, o); }   // vista de fora pela janela (windowview.js)
@@ -2056,7 +2058,7 @@
             else if (t === 'enemy' || t === 'npc') drawMonster(ctx, o);
             else if (t === 'portal' && currentMap === 'casa') HouseRoom.exit(ctx, o, T);
             else if (t === 'fire' || t === 'fishing_spot' || t === 'furnace' || t === 'anvil' || t === 'bank' || t === 'portal') Art.drawStation(ctx, o, T);
-            else if ((t === 'farm_plot' || t === 'cauldron' || t === 'enchant_table') && window.Content) Content.drawEntity(ctx, o, T);
+            else if ((t === 'cauldron' || t === 'enchant_table') && window.Content) Content.drawEntity(ctx, o, T);
             else if (t === 'house_door' && window.World2) World2.drawEntity(ctx, o, T);
             else if ((t === 'rift_gate' || t === 'rift_next') && window.Fendas) Fendas.drawEntity(ctx, o, T);
             else { ctx.fillStyle = 'rgba(200,200,200,0.5)'; ctx.fillRect(o.x, o.y, o.w || 30, o.h || 30); }
@@ -2142,6 +2144,7 @@
                 const inView = (o, m) => { const w = o.w || 30, h = o.h || 30; m = m || 90; return o.x + w * 1.6 + m >= VW.x && o.x - w * 0.6 - m <= VW.x + VW.w && o.y + h + m >= VW.y && o.y - h * 0.6 - m <= VW.y + VW.h; };
                 Art.cam(offset.x, offset.y); Art.veilFor(currentMap); Warm.begin(); const _veil = Art.veiled();
                 let cur = mapObj.entities || [];
+                const _ghs = isDevBuildMode && window.MapEdit ? MapEdit.ghosts() : [];
                 // chão + pintura ficam num cache (refeito só quando o mapa muda); enquanto o admin edita, a pintura é desenhada ao vivo
                 const _ground = (g) => {
                 if (Art.drawGround(g, mapObj, T, VW)) Art.drawWaterAnim(g, T, VW);
@@ -2154,6 +2157,8 @@
                 }
 
                 if (currentMap === 'casa') { for (let i = 0; i < cur.length; i++) { const o = cur[i]; if (o && o.room) renderEntity(g, o, false); } for (let i = 0; i < cur.length; i++) { const o = cur[i]; if (o && o.hf && o.type === 'paint' && !o.room) renderEntity(g, o, false); } }
+                FarmGround.draw(g, cur, VW, T, mapObj);   // plantações: parte do terreno (farmground.js)
+                _ghs.forEach(gh => { if (FarmGround.is(gh)) MapEdit.drawGhost(g, gh); });
                 if (window.SpellTerrain) SpellTerrain.ground(g, VW);   // crateras e marcas das magias
                 if (isDevBuildMode && window.MapEdit) MapEdit.drawGround(g, VW);
                 if (window.SpellFx) SpellFx.drawGround(g, VW);   // marcas e ondas das magias no chão
@@ -2166,13 +2171,12 @@
                     if (o && o.type === 'ground_item' && o.active && inView(o, 40)) { if (TL) { ctx.save(); Tilt.at(ctx, o.y + (o.h || 20)); } Art.drawGroundItem(ctx, o, T, itemDB[o.item] ? itemDB[o.item].icon : '?'); if (o.wi && isDevBuildMode && userRole === 'admin') drawWorldItemTag(ctx, o); if (TL) ctx.restore(); }
                 });
                 
-                const _ghs = isDevBuildMode && window.MapEdit ? MapEdit.ghosts() : [];
                 _ghs.forEach(gh => { if (gh.type === 'ground_item') { ctx.save(); if (TL) Tilt.at(ctx, gh.y + gh.h); MapEdit.drawGhost(ctx, gh); ctx.restore(); } });
 
                 // === Y-SORTING ===
                 let renderQueue = []; const TW = TL && window.TiltWalls; const _houses = houses(cur); const _flyNow = isFlying(), _mx = renderPX || player.x, _my = renderPY || player.y; let _mSort = _my + FEET_DY; if (_flyNow) _mSort = Pets.topOf(_mx, _my, _mSort, 52);   // voando: por cima da árvore, pedra ou cerca, nunca por baixo
                 cur.forEach(o => {
-                    if (!o || !o.type || o.type === 'ground_item' || o.type === 'paint') return;
+                    if (!o || !o.type || o.type === 'ground_item' || o.type === 'paint' || FarmGround.is(o)) return;
                     if (!inView(o, (o.type === 'enemy' || o.type === 'npc') ? 120 : o.type === 'house_door' ? 170 : 60)) return;   // porta: a plaquinha fica acima dela
                     if (!o.active && !(o.type === 'tree' || (typeof o.type === 'string' && o.type.startsWith('rock')))) return;   // árvore/rocha esgotada ficam como toco/pedra vazia
                     let sy = sortYOf(o, _houses);
@@ -2183,7 +2187,7 @@
                     renderQueue.push({ type: 'entity', obj: o, sortY: sy });
                 });
                 
-                _ghs.forEach(gh => { if (gh.type !== 'ground_item' && !(TW && TW.queue(renderQueue, gh, sortYOf(gh, _houses) + 0.01, true))) renderQueue.push({ type: 'entity', obj: gh, ghost: true, sortY: sortYOf(gh, _houses) + 0.01 }); });   // visão fantasma: entra na mesma fila, atrás/na frente do que a peça ficaria
+                _ghs.forEach(gh => { if (gh.type !== 'ground_item' && !FarmGround.is(gh) && !(TW && TW.queue(renderQueue, gh, sortYOf(gh, _houses) + 0.01, true))) renderQueue.push({ type: 'entity', obj: gh, ghost: true, sortY: sortYOf(gh, _houses) + 0.01 }); });   // visão fantasma: entra na mesma fila, atrás/na frente do que a peça ficaria
 
                 if (typeof otherPlayers !== 'undefined') {
                     Object.keys(otherPlayers).forEach(u => {
