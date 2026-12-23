@@ -178,6 +178,9 @@
         else if (shadowsOn() || true) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(px, py + 8, 10 * D.sx, 3.4, 0, 0, TAU); ctx.fill(); }
         root.__rodOut = !!(isMain && root.Fishing && root.Fishing.rodOut && root.Fishing.rodOut());
         const o = personOpts(view, walkFrame(p.mv, p.ph), anim, equip, L);
+        // batida das asas: contador contínuo por jogador (mudar de parado para correndo não dá pulo na asa)
+        const wt = Math.min(0.1, p.wt ? now - p.wt : 0), run = p.mv > 0.35 && !extra.sit && (isMain ? !!(root.Stats && root.Stats.running) : !!(root.Pets && root.Pets.runningOf && root.Pets.runningOf(key))); p.wt = now;
+        const wm = p.mv > 0.35 && !extra.sit ? (run ? 'fly' : 'walk') : 'idle'; p.wp = (p.wp || 0) + wt * WBEAT[wm]; o.wg = { u: p.wp, mode: wm };
         mimicFx('under', ctx, px, py + 8, 1, view, flip, equip, o, now);
         blit(ctx, { cv: PX.Hum.frameCanvas(o), fx: PX.Hum.FX, fy: PX.Hum.FY, alpha: 1 }, px, py + 8, 1, view === 'side' && flip < 0, 0);
         mimicFx('overlay', ctx, px, py + 8, 1, view, flip, equip, o, now);
@@ -190,6 +193,21 @@
         return { view: view, flip: flip, mv: p.mv, ph: p.ph, D: D };
     };
 
+    /* asas nas costas (item de asa de dragão ou de anjo, raça draconiana) e do elmo alado: base comum de wings.js.
+       layer 'under' = atrás do corpo; 'over' = por cima (de costas, e o elmo). x, y = pés. */
+    const WBEAT = { idle: 0.42, walk: 1.05, fly: 1.7 };   // batidas por segundo
+    function drawWings(layer, ctx, x, y, sc, view, flip, equip, o, now) {
+        const W = PX.Wings; if (!W) return; const w = root.Mimic && root.Mimic.wingsOf ? root.Mimic.wingsOf(equip, now) : null; if (!w && !o.draco) return;
+        const g = o.wg || { u: now * WBEAT.idle, mode: 'idle' }, back = view === 'back', side = view === 'side', bob = (o.frame === 1 || o.frame === 3) ? 2 : 0;
+        ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.scale((side && flip < 0 ? -1 : 1) * sc, sc);
+        if ((layer === 'over') === back) {
+            let k = null; if (w && w.body) { const dg = w.body === 'dragon'; k = { kind: w.body, R: dg ? 24 : 23, c1: w.bodyC[dg ? 0 : 1], c2: w.bodyC[dg ? 1 : 0] }; } else if (o.draco) { const Q = PX.dracoPal(o.draco); k = { kind: 'dragon', R: 17, c1: Q.c, c2: Q.h }; }
+            if (k) W.pair(ctx, side ? -4 : 0, -30 - bob, Object.assign(k, { view, u: g.u, mode: g.mode }));
+        }
+        if (layer === 'over' && w && w.head) W.pair(ctx, side ? -4 : 0, -46 - bob, { kind: 'feather', R: 9, gap: 5, view, u: g.u, mode: 'idle', c1: w.headC[1], c2: w.headC[0], only: side ? 1 : 0 });
+        ctx.restore();
+    }
+
     /* itens Mímicos (mimic.js): aura, olhos, runas e formas desenhados por cima do boneco em pixel.
        "info" traduz as posições do sprite (mãos, cabeça, tronco) para o mesmo sistema do desenho antigo (pés em 0,0; unidades do mundo). */
     function mimicInfo(view, o) {
@@ -200,10 +218,11 @@
         return { sx: 1, sy: 1.1, bob, hy: -40 - bob, hand: { x: back ? 12 : -11, y: -19 + raise - bob }, handL: { x: back ? -11 : 12, y: -19 - bob } };
     }
     function mimicFx(kind, ctx, x, y, sc, view, flip, equip, o, now) {
+        try { drawWings(kind === 'under' ? 'under' : 'over', ctx, x, y, sc, view, flip, equip, o, now); } catch (e) { console.error('[asas]', e); }
         const Mi = root.Mimic; if (!Mi || !equip) return;
         const has = (it) => it && it.mimic; if (!(has(equip.head) || has(equip.body) || has(equip.weapon) || has(equip.shield))) return;
         if (kind === 'under' && !(has(equip.body) && view !== 'back')) return;
-        const info = mimicInfo(view, o), fl = view === 'side' && flip < 0 ? -1 : 1;
+        const info = mimicInfo(view, o); info.pxWings = !!PX.Wings; const fl = view === 'side' && flip < 0 ? -1 : 1;
         // formas do Mímico em pixel: desenhadas numa tela de meia resolução (1 px = 1 pixel de arte), limpas e ampliadas sem suavizar
         if (Mi.forms && (has(equip.head) || has(equip.body))) {
             const g = _mfx.g; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, _MFX.w / 2, _MFX.h / 2);

@@ -375,6 +375,7 @@
     function bodyBack(ctx, view, B, info, now, TH) {
         const fb = fmOf(B, 'b_'); if (!fb || fb === 'b_spikes') return;
         const sx = info.sx || 1, sy = info.sy || 1, bob = info.bob || 0, cy = -22 * sy - bob, cA = colA(TH, now), cB = colB(TH, now), side = view === 'side';
+        if (info.pxWings && (fb === 'b_wings' || fb === 'b_dragon')) return;   // modo pixel: asas da base comum (wings.js), desenhadas pelo pixelhook.js
         const f = Math.sin(now * 7.2), sgs = side ? [-1] : [-1, 1], scl = side ? 0.95 : 1;
         ctx.save(); ctx.lineJoin = 'round';
         if (fb === 'b_wings') {
@@ -454,7 +455,7 @@
         else for (const sg of [-1, 1]) { spike(sg * 7 * sx, cy - 6.2, sg * 0.5, 8); spike(sg * 8.4 * sx, cy - 4.6, sg * 1.0, 5.5); }
     }
     function headForm(ctx, view, H, info, now, TH, hat) {
-        const fh = fmOf(H, 'h_'); if (!fh) return; const hy = info.hy, top = hy - 7.4 - (hat === 'wizard' ? 11 : 0), side = view === 'side', cA = colA(TH, now), cB = colB(TH, now);
+        const fh = fmOf(H, 'h_'); if (!fh || (info.pxWings && fh === 'h_wing')) return; const hy = info.hy, top = hy - 7.4 - (hat === 'wizard' ? 11 : 0), side = view === 'side', cA = colA(TH, now), cB = colB(TH, now);
         const col = TH.col || '#8a5ad0', acc = TH.acc, f = Math.sin(now * 5); ctx.save(); ctx.lineJoin = 'round';
         const fill = (c) => { ctx.fillStyle = c; ctx.fill(); ctx.strokeStyle = OUTC; ctx.lineWidth = 0.7; ctx.stroke(); };
         if (fh === 'h_horns') {
@@ -501,6 +502,14 @@
         } catch (e) { }
     }
     function under(ctx, view, equip, info, now) { if (info && info.noForms) return; const B = equip && equip.body && PIECES[equip.body.name] ? equip.body : null; if (B && view !== 'back') bodyBack(ctx, view, B, info, now, thOf(B)); }
+    // quais asas a roupa tem e de que cor (o modo pixel desenha com PX.Wings): { body: 'dragon' | 'feather' | null, head: bool, ... }
+    function wingsOf(equip, now) {
+        if (!equip) return null; const mm = (it) => (it && typeof it.name === 'string' && PIECES[it.name] ? it : null), B = mm(equip.body), H = mm(equip.head), fb = fmOf(B, 'b_');
+        const body = fb === 'b_dragon' ? 'dragon' : fb === 'b_wings' ? 'feather' : null, head = fmOf(H, 'h_') === 'h_wing'; if (!body && !head) return null;
+        const hx = (rgb) => '#' + String(rgb).split(',').map((v) => Math.max(0, Math.min(15, Math.round(Number(v) / 17))).toString(16).repeat(2)).join('');   // cor em degraus: tema que muda de cor não enche o cache
+        const pal = (it) => { const t = thOf(it); return [hx(colA(t, now)), hx(colB(t, now))]; };
+        return { body, bodyC: body ? pal(B) : null, head, headC: head ? pal(H) : null };
+    }
     // só as formas (asas, capa, ombreiras, armadura draconiana, elmos), para quem desenha o resto à parte (modo pixel): layer 'under' = atrás do corpo, 'over' = por cima
     function forms(ctx, view, equip, info, now, layer) {
         if (!equip || !info) return; const mm = (it) => (it && typeof it.name === 'string' && PIECES[it.name] ? it : null), H = mm(equip.head), B = mm(equip.body);
@@ -791,7 +800,7 @@ body.mimic-open #qb,html.touch body.mimic-open .eng-btn{display:none!important}`
     window.addEventListener('load', () => { wire(); setTimeout(() => { registerStats(); wrapTip(); }, 1500); });
 
     window.Mimic = {
-        PIECES, LIST, CLS, SETB, SK, SKIN_IDS, SPECIAL, MAXLVL, cfg, merge, grant, takeMail, setPct, addXp: addXpTo, need, statsAt, setInfo, bonus, equipped, where, is: isMimic, brief, tipHtml, iconOverlay, iconKey, overlay, under, forms, lights, FORMS, formOf, setForm, open, close, toggle, divert, syncAll,
+        PIECES, LIST, CLS, SETB, SK, SKIN_IDS, SPECIAL, MAXLVL, cfg, merge, grant, takeMail, setPct, addXp: addXpTo, need, statsAt, setInfo, bonus, equipped, where, is: isMimic, brief, tipHtml, iconOverlay, iconKey, overlay, under, forms, wingsOf, lights, FORMS, formOf, setForm, open, close, toggle, divert, syncAll,
         setSkin, setSkinAll, skinOf, skinUnlocked, stageOf, useSkinItem, previewEquip, drawPreviews,
         pct: () => (gameOn() ? player.mimicPct | 0 : 0), effPct: () => (gameOn() && ensure() && targets().length ? player.mimicPct | 0 : 0), lvl: (n) => (gameOn() ? lvlOf(n) : 1),
         state: () => ({ mimic: gameOn() ? player.mimic : null, skins: gameOn() ? player.mimicSkins : null, pct: gameOn() ? player.mimicPct : 0, acc: S.acc, open: S.ui.open }), _S: S

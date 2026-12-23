@@ -232,9 +232,11 @@
     <script src="pixel.js"></script>
     <script src="pixelicon.js"></script>
     <script src="pixelfont.js"></script>
+    <script src="wings.js"></script>
     <script src="pixelhum.js"></script>
     <script src="pixelmob.js"></script>
     <script src="pixelbeast.js"></script>
+    <script src="pixeldrake.js"></script>
     <script src="pixelhook.js"></script>
     <script src="pixelworld.js"></script>
     <script src="pixelbuild.js"></script>
@@ -1662,10 +1664,13 @@
         canvas.addEventListener('touchend', () => clearTimeout(_lpTimer));
         canvas.addEventListener('touchcancel', () => clearTimeout(_lpTimer));
 
-        // montaria voadora (dragão, fênix): sobrevoa objetos baixos (cercas, barris, arbustos...) e monstros/NPCs comuns; prédios, árvores, rochas, muros e chefes bloqueiam
-        const FLY_LOW = new Set(['fence_h', 'fence_v', 'barrel', 'crates', 'stump', 'bush', 'haystack', 'sign', 'campfire', 'mushrooms', 'lily', 'flowers', 'gravestone', 'bones', 'reeds', 'cactus', 'torch', 'banner', 'netrack']);
+        // quem voa (dragão, fênix, coruja, fada, dragõezinhos), montado ou seguindo o dono: passa por cima de árvores, pedras, minérios, cercas, móveis de rua e monstros/NPCs comuns; prédios, muros e chefes bloqueiam
+        const FLY_LOW = new Set(['fence_h', 'fence_v', 'barrel', 'crates', 'stump', 'bush', 'haystack', 'sign', 'campfire', 'mushrooms', 'lily', 'flowers', 'gravestone', 'bones', 'reeds', 'cactus', 'torch', 'banner', 'netrack',
+            'boulder', 'crystal', 'icespire', 'deadtree', 'palm', 'lamp', 'bench', 'planter', 'flowerbed', 'hedge', 'clothesline', 'woodpile', 'noticeboard', 'tavtable', 'scarecrow', 'jars', 'snowman', 'brazier', 'wheelbarrow', 'cart', 'well', 'sarcophagus', 'boat', 'lava']);
+        // só o objeto, sem olhar quem voa (os pets seguidores usam a mesma lista)
+        function canFlyOver(o) { return !!o && (o.type === 'decor' ? FLY_LOW.has(o.kind) : o.type === 'tree' || (typeof o.type === 'string' && o.type.startsWith('rock_'))); }
         function isBossMob(o) { const d = npcDB[o.dbKey]; return !!((d && d.group === 'chefe') || /boss/.test(o.dbKey || '') || (o.wb && !o.iv)); }
-        function flyOver(o) { if (!o || !window.Pets || !Pets.flying) return false; const low = o.type === 'decor' && FLY_LOW.has(o.kind), mob = (o.type === 'enemy' || o.type === 'npc') && !isBossMob(o); return (low || mob) && Pets.flying(); }   // voando: passa por cima de objetos baixos, monstros e NPCs comuns; chefes bloqueiam
+        function flyOver(o) { if (!o || !window.Pets || !Pets.flying) return false; const low = canFlyOver(o), mob = (o.type === 'enemy' || o.type === 'npc') && !isBossMob(o); return (low || mob) && Pets.flying(); }
         // pontes e píeres: a pé (ou em montaria terrestre) não se cai pela lateral; voando, passa por cima da água
         const isFlying = () => !!(window.Pets && Pets.flying && Pets.flying());
         function offBridge(x0, y0, x1, y1) { return !!(window.Art && Art.leavesDeck) && Art.leavesDeck(gameMaps[currentMap], x0, y0, x1, y1) && !isFlying(); }
@@ -2110,13 +2115,13 @@
                 _ghs.forEach(gh => { if (gh.type === 'ground_item') { ctx.save(); if (TL) Tilt.at(ctx, gh.y + gh.h); MapEdit.drawGhost(ctx, gh); ctx.restore(); } });
 
                 // === Y-SORTING ===
-                let renderQueue = []; const _houses = houses(cur); const _flyNow = !!(window.Pets && Pets.flying && Pets.flying());
+                let renderQueue = []; const _houses = houses(cur); const _flyNow = isFlying(), _mx = renderPX || player.x, _my = renderPY || player.y; let _mSort = _my + FEET_DY; if (_flyNow) _mSort = Pets.topOf(_mx, _my, _mSort, 52);   // voando: por cima da árvore, pedra ou cerca, nunca por baixo
                 cur.forEach(o => {
                     if (!o || !o.type || o.type === 'ground_item' || o.type === 'paint') return;
                     if (!inView(o, (o.type === 'enemy' || o.type === 'npc') ? 120 : 60)) return;
                     if (!o.active && !(o.type === 'tree' || (typeof o.type === 'string' && o.type.startsWith('rock')))) return;   // árvore/rocha esgotada ficam como toco/pedra vazia
                     let sy = sortYOf(o, _houses);
-                    if (_flyNow && flyOver(o)) sy -= 1000;   // sobrevoando: o dragão passa por cima da cerca, não por baixo
+                    if (_flyNow && (o.type === 'enemy' || o.type === 'npc') && Math.abs(o.x + (o.w || 30) / 2 - _mx) < (o.w || 30) / 2 + 30 && Math.abs(o.y + (o.h || 30) - _my) < 40 && flyOver(o)) _mSort = Math.max(_mSort, sy + 0.5);   // sobrevoando um monstro: quem voa aparece por cima
                     renderQueue.push({ type: 'entity', obj: o, sortY: sy });
                 });
                 
@@ -2125,11 +2130,11 @@
                 if (typeof otherPlayers !== 'undefined') {
                     Object.keys(otherPlayers).forEach(u => {
                         let op = otherPlayers[u]; let px = op.displayX !== undefined ? op.displayX : op.x; let py = op.displayY !== undefined ? op.displayY : op.y;
-                        renderQueue.push({ type: 'player', op: op, px: px, py: py, name: u, isMain: false, sortY: py + FEET_DY });
+                        renderQueue.push({ type: 'player', op: op, px: px, py: py, name: u, isMain: false, sortY: window.Pets && Pets.flyingOther(u) ? Pets.topOf(px, py, py + FEET_DY, 52) : py + FEET_DY });
                     });
                 }
                 
-                renderQueue.push({ type: 'player', op: player, px: renderPX || player.x, py: renderPY || player.y, name: currentUser || 'Player', isMain: true, sortY: (renderPY || player.y) + FEET_DY });
+                renderQueue.push({ type: 'player', op: player, px: _mx, py: _my, name: currentUser || 'Player', isMain: true, sortY: _mSort });
                 if (window.Pets) Pets.queue(renderQueue, VW);   // pets seguidores entram na ordenação por y
                 if (window.SpellTerrain) { SpellTerrain.tick(); SpellTerrain.queue(renderQueue); }   // árvores tombando e lascas
                 if (window.SpellFx) SpellFx.queue(renderQueue);   // peças em pé das magias

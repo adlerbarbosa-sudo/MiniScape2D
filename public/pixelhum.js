@@ -670,34 +670,19 @@
         B.outline();
         return B;
     }
-    /* raça draconiana (o.draco = cor das escamas): só acrescenta por cima da mesma pessoa. fase 0 = atrás do corpo, 1 = nas costas (vista de trás), 2 = por cima da cabeça */
-    const DWING = M(`
-|.H.......|
-|.Hd......|
-|dhDdd....|
-|DhmDhdd..|
-|DhmmDmhdd|
-|DmmmsDmmD|
-|DmmmsDmms|
-|dmmssDmms|
-|dmms.Dms.|
-|dms..Dms.|
-|dm...ds..|
-|ds...d...|
-|d........|`);
+    /* raça draconiana (o.draco = cor das escamas): só acrescenta por cima da mesma pessoa. fase 0 = atrás do corpo, 1 = nas costas (vista de trás), 2 = por cima da cabeça.
+       As asas são da base comum (wings.js) e quem desenha é o pixelhook.js, para baterem sem ficar presas aos 4 quadros da passada. */
     const DTAIL_S = [[-1, 17], [-2, 18], [-3, 19], [-4, 20], [-5, 20], [-6, 20], [-7, 19], [-8, 18]];
     function dracoPal(c) { return { D: PX.mix(c, '#1a0a10', 0.55), d: PX.mix(c, '#1a0a10', 0.25), c, m: PX.mix(c, '#2a0c14', 0.4), s: PX.mix(c, '#1a0a10', 0.62), h: PX.mix(c, '#ffd9a0', 0.3), l: PX.mix(c, '#fff0c0', 0.55), H: '#f4e6c4', G: '#cdb488', K: '#8c7450' }; }
     function draconic(B, o, view, x, y, legTop, fase) {
-        const c = o.draco; if (!c) return; const Q = dracoPal(c), f = o.frame | 0, sw = f === 1 ? 1 : f === 3 ? -1 : 0, fl = f % 2 ? -1 : 0, put = (a, b, k) => B.set(a, b, k);
+        const c = o.draco; if (!c) return; const Q = dracoPal(c), f = o.frame | 0, sw = f === 1 ? 1 : f === 3 ? -1 : 0, put = (a, b, k) => B.set(a, b, k);
         const tail = (pts, w) => pts.forEach((p, i) => { const k = i / pts.length; put(p[0], p[1], Q.c); if (k < 0.7) put(p[0], p[1] + 1, Q.d); if (k < 0.35 && w) put(p[0], p[1] - 1, Q.h); if (i % 2 && k < 0.85) put(p[0], p[1] - 1 - (k < 0.35 && w ? 1 : 0), Q.l); });
         const oy = legTop - 15 - y;   // o balanço do corpo não mexe o rabo
         if (view === 'side') {
             if (fase === 0) { tail(DTAIL_S.map((p, i) => [x + 2 + p[0], y + p[1] + oy + (i > 4 ? sw : 0)]), 1); const e = [x - 6, y + 16 + oy + sw]; put(e[0] - 1, e[1], Q.l); put(e[0], e[1] - 1, Q.l); put(e[0] - 1, e[1] - 1, Q.c); }
-            if (fase === 1) B.map(DWING, x - 7, y + 3 + fl, Q);
             if (fase === 2) { [[3, 0, 'K'], [2, 0, 'K'], [2, -1, 'K'], [1, -1, 'G'], [1, -2, 'G'], [0, -2, 'G'], [0, -3, 'H'], [-1, -3, 'G'], [-1, -4, 'H'], [-2, -4, 'H'], [-3, -4, 'H'], [-4, -3, 'H']].forEach((p) => put(x + p[0], y + p[1], Q[p[2]])); put(x + 3, y + 6, Q.c); put(x + 4, y + 6, Q.d); put(x + 3, y + 5, Q.h); }
         } else {
             const back = view === 'back';
-            if ((fase === 0 && !back) || (fase === 1 && back)) { B.map(DWING, x - 9, y + 3 + fl, Q); B.map(DWING, x + 8, y + 3 + fl, Q, true); }
             if (fase === 0 && !back) { [[8, 19], [9, 20], [10, 20], [11, 20], [12, 19], [12, 18], [13, 17]].forEach((p, i) => { put(x + p[0] + (i > 3 ? sw : 0), y + p[1] + oy, i > 5 ? Q.l : Q.c); if (i < 5) put(x + p[0] + (i > 3 ? sw : 0), y + p[1] + 1 + oy, Q.d); }); }
             if (fase === 1 && back) { for (let i = 0; i < 8; i++) { const xx = x + 3 + Math.round(Math.sin(i * 0.7 + sw) * (i / 4)); put(xx, y + 14 + i + oy, Q.c); if (i < 6) put(xx + 1, y + 14 + i + oy, Q.d); if (i % 2 === 0) put(xx, y + 14 + i + oy, Q.l); } }
             if (fase === 2) {
@@ -917,5 +902,6 @@
 
     function key(o) { return ['h', o.view, o.frame, Math.round((o.atk || 0) * 8), o.sex, o.race, o.hairStyle, o.skin, o.hair, o.shirt, o.pants, o.beard, o.armor, o.robe ? 1 : 0, o.helm, o.helmCol, o.wpn, o.wpnCol, o.wpnForm, o.shield, o.shieldCol, o.apron, o.cape, o.pack ? 1 : 0, o.prop, o.mini ? 1 : 0, o.ears, o.face, o.glow, o.ribs ? 1 : 0, o.brute ? 1 : 0, o.fur, o.bald ? 1 : 0, o.sit ? 1 : 0, o.mask ? 1 : 0, o.draco || ''].join('|') + (o.mob ? '|' + o.gait + '|' + o.mob.w + '|' + (o.mob.run ? 1 : 0) + '|' + o.mob.act : ''); }
     function frameCanvas(o) { return PX.cached(key(o), () => (o.mob ? buildMob(o) : build(o)).canvas()); }
+    PX.dracoPal = dracoPal;
     PX.Hum = { W, H, FX, FY, MFX: FX + 8, MFY: FY + 6, frameCanvas, build, cycOf };
 })(typeof window !== 'undefined' ? window : globalThis);
