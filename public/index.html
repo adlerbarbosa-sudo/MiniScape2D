@@ -223,6 +223,7 @@
     <script src="vaultart.js"></script>
     <script src="vault.js"></script>
     <script src="castles.js"></script>
+    <script src="windowview.js"></script>
     <script src="biomes.js"></script>
     <script src="mapfix.js"></script>
     <script src="townlife.js"></script>
@@ -2015,7 +2016,7 @@
             if (t === 'paint') { if (o.room && window.World2) World2.drawRoom(ctx, o, T); else Art.drawPaint(ctx, o, T); }
             else if (t === 'house_wall') { /* invisível: a sala é desenhada pelo World2 */ }
             else if (t === 'house') Art.drawBuilding(ctx, o, T);
-            else if (t === 'decor') Art.drawDecor(ctx, o, T);
+            else if (t === 'decor') { Art.drawDecor(ctx, o, T); if (o.kind === 'royal_window' && !isHologram && window.WindowView) WindowView.over(ctx, o); }   // vista de fora pela janela (windowview.js)
             else if (t === 'tree') { if (o.active === false) Art.drawStump(ctx, o); else Art.drawTree(ctx, o, T); }
             else if (typeof t === 'string' && t.startsWith('rock')) Art.drawRock(ctx, o, T);
             else if (t === 'enemy' || t === 'npc') drawMonster(ctx, o);
