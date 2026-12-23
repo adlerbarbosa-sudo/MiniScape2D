@@ -17,7 +17,7 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 
 `npm run test:cities` (`tests/cities.js`) confere as cidades: tudo que o jogador usa é alcançável a pé, moradores nos lugares e rotas livres, o que foi posto à mão antes não fica por cima da cidade nova, chafariz no meio da praça, rodar de novo não muda nada, cada casa e enfeite desenha sem erro e o mundo é gravado no servidor.
 
-`npm run test:tilt` (`tests/tilt.js`) confere as paredes na câmera inclinada (`public/tiltwalls.js`): muros, paredes de castelo e cercas são desenhados como blocos em pé, com o lado visível conforme a distância do meio da tela, e as casas ganham lateral e telhado para trás sem pesar no quadro. Só o desenho muda; colisão, posição e a câmera plana são os mesmos.
+`npm run test:tilt` (`tests/tilt.js`) confere as paredes na câmera inclinada (`public/tiltwalls.js`): muros, paredes de castelo e cercas são desenhados como blocos em pé, com o lado visível conforme a distância do meio da tela, e as casas ganham lateral e telhado para trás sem pesar no quadro. Moinho, torre do mago, banco, fornalha, poço, quadro de avisos, mausoléu e bocas de caverna seguem a mesma regra (tabelas `HOUSE` e `BLOCK`). Só o desenho muda; colisão, posição e a câmera plana são os mesmos.
 
 `npm run test:walk` (`tests/walk.js`) confere o andar: de frente e de costas a passada tem 8 quadros e mexe tanto quanto a de lado, o boneco e a montaria do jogador não tremem na tela em nenhum eixo e o chão da câmera inclinada entra em pixel inteiro.
 
