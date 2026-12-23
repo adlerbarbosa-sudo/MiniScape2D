@@ -245,6 +245,8 @@
     <script src="pixelobj.js"></script>
     <script src="tilt.js"></script>
     <script src="tiltwalls.js"></script>
+    <script src="warm.js"></script>
+    <script src="groundwork.js"></script>
     <script src="skillnodes.js"></script>
     <script src="skilltree.js"></script>
     <script src="setskills.js"></script>
@@ -1781,10 +1783,16 @@
             if (o._medK === o.dbKey && o._med) return o._med; const def = npcDB[o.dbKey] || {}; const sp = window.Art ? Art.speciesOf(o.dbKey, def) : ''; const S0 = window.Art && Art.S && Art.S[sp];
             o._medK = o.dbKey; o._med = (S0 && S0.fly > 0) || def.fly ? 'fly' : (def.aquatic || SWIMMERS.includes(sp)) ? 'swim' : 'land'; return o._med;
         }
+        const _solids = new WeakMap();   // por bicho: o que há de sólido em volta (refeito a cada ~1 s ou quando ele se afasta); antes cada passo de cada bicho olhava o mapa inteiro
+        function solidsNear(o, cur, ow, oh) {
+            const now = performance.now(), c = _solids.get(o); if (c && c.cur === cur && c.n === cur.length && now < c.t && Math.abs(o.x - c.x) < 60 && Math.abs(o.y - c.y) < 60) return c.l;
+            const l = cur.filter(wo => wo && wo !== o && wo.x < o.x + ow + 140 && wo.y < o.y + oh + 140 && wo.x + (wo.w || 240) > o.x - 140 && wo.y + (wo.h || 240) > o.y - 140 && !['ground_item','fishing_spot','farm_plot','rift_gate','rift_next','portal','paint','enemy','npc'].includes(wo.type));
+            _solids.set(o, { cur, n: cur.length, x: o.x, y: o.y, l, t: now + 700 + Math.random() * 500 }); return l;
+        }
         function mobStep(o, cur, ex, ey, ed, spd, ow, oh) {
             let nx = o.x + (ex/ed)*spd; let ny = o.y + (ey/ed)*spd; let cx = false, cy = false;
-            for (let wo of cur) {
-                if(!wo || !wo.active || ['ground_item','fishing_spot','farm_plot','rift_gate','rift_next','portal','paint','enemy','npc'].includes(wo.type) || wo === o) continue;
+            for (const wo of solidsNear(o, cur, ow, oh)) {
+                if(!wo.active) continue;
                 let hb = getHitbox(wo); if (!hb) continue;
                 const bw = Math.max(10, ow * 0.7), bh = Math.max(8, oh * 0.4);   // colisão pelos "pés" do bicho, não pela imagem toda
                 const ov = (px, py) => { const bx = px + (ow - bw) / 2, by = py + oh - bh; return bx < hb.x + hb.w && bx + bw > hb.x && by < hb.y + hb.h && by + bh > hb.y; };
@@ -2081,7 +2089,7 @@
         }
 
         function draw() {
-            ctx.setTransform(1, 0, 0, 1, 0, 0); 
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
             try {
                 if (!canvas._lw) resizeCanvas(); const LW = canvas._lw || canvas.width, LH = canvas._lh || canvas.height;
                 ctx.setTransform(canvas.width / LW, 0, 0, canvas.height / LH, 0, 0);
@@ -2096,7 +2104,7 @@
                 const VW = { x: -offset.x, y: -offset.y, w: LW, h: LH };
                 const TL = !!(window.Tilt && Tilt.on()); if (TL) Tilt.frame(ctx, canvas, offset, LW, LH, VW);   // câmera inclinada (tilt.js): chão em perspectiva, o resto em pé
                 const inView = (o, m) => { const w = o.w || 30, h = o.h || 30; m = m || 90; return o.x + w * 1.6 + m >= VW.x && o.x - w * 0.6 - m <= VW.x + VW.w && o.y + h + m >= VW.y && o.y - h * 0.6 - m <= VW.y + VW.h; };
-                Art.cam(offset.x, offset.y);
+                Art.cam(offset.x, offset.y); Art.veilFor(currentMap); Warm.begin(); const _veil = Art.veiled();
                 let cur = mapObj.entities || [];
                 // chão + pintura ficam num cache (refeito só quando o mapa muda); enquanto o admin edita, a pintura é desenhada ao vivo
                 const _ground = (g) => {
@@ -2151,7 +2159,7 @@
                 if (window.SpellFx) SpellFx.queue(renderQueue);   // peças em pé das magias
                 renderQueue.sort((a, b) => a.sortY - b.sortY);
                 
-                renderQueue.forEach(item => {
+                if (!_veil) renderQueue.forEach(item => {
                     if (item.type === 'w3') { ctx.save(); try { item.fn(ctx); } catch (e) { console.error('[tilt] parede', e); } ctx.restore(); return; }
                     if (TL) { ctx.save(); if (TW) { const b = item.obj; if (item.type === 'entity' && b.type !== 'house') TW.clip(ctx, b.x + (b.w || 30) / 2, b.w || 30, b.y + (b.h || 30)); else if (item.type === 'player' && !item.isMain) TW.clip(ctx, item.px, 30, item.py + FEET_DY); } if (!(item.type === 'entity' && TW && TW.place(ctx, item.obj))) Tilt.at(ctx, item.type === 'entity' ? item.obj.y + (item.obj.h || 30) : item.type === 'fn' ? item.sortY : item.py); }
                     try {
@@ -2194,6 +2202,7 @@
                 if (window.Env) Env.draw(ctx, canvas, offset, mapObj, VW, { x: player.x, y: player.y, renderX: renderPX, renderY: renderPY }, T);
                 if (window.MapEdit && isDevBuildMode) { ctx.save(); ctx.translate(offset.x, offset.y); MapEdit.drawOverlay(ctx); ctx.restore(); }   // contorno e aviso do editor por cima da noite
                 if (window.Edges) Edges.drawFade(ctx, LW, LH);
+                Art.drawVeil(ctx, LW, LH, Warm.step(mapObj, VW, T));
                 Art.drawAmbient(ctx, LW, LH, mapObj, T);
             } catch (e) { console.error("Ignorado Draw Error", e); }
         }
@@ -2222,7 +2231,7 @@
         }
 
         // passo fixo de 60Hz com acumulador (em monitor 120/144Hz o jogo NÃO acelera) + interpolação visual do jogador
-        let _acc = 0, _lastTs = 0, prevPX = 0, prevPY = 0, renderPX = 0, renderPY = 0;
+        let _mmT = 0, _acc = 0, _lastTs = 0, prevPX = 0, prevPY = 0, renderPX = 0, renderPY = 0;
         function gameLoop(timestamp) {
             if (_sessionDead) return;   // sessão derrubada: o jogo para (quadro final fica congelado atrás do aviso)
             requestAnimationFrame(gameLoop);
@@ -2235,7 +2244,7 @@
             if (n >= 4) _acc = 0;
             const al = Math.min(1, _acc / frameDelay);
             if (Math.hypot(player.x - prevPX, player.y - prevPY) > 40) { renderPX = player.x; renderPY = player.y; } else { renderPX = prevPX + (player.x - prevPX) * al; renderPY = prevPY + (player.y - prevPY) * al; }
-            try { draw(); } catch(e){ logErr(e); } try { drawMinimap(); } catch(e){ logErr(e); }
+            try { draw(); } catch(e){ logErr(e); } if ((_mmT = (_mmT + 1) % 3) === 0) try { drawMinimap(); } catch(e){ logErr(e); }   // minimapa: 20 vezes por segundo bastam
         }
     </script>
     <script src="mapedit.js"></script>

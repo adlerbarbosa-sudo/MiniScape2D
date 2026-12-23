@@ -53,13 +53,14 @@
     }
 
     /* objeto vivo: refeito a cada 1/fps s (ou quando muda de lugar/forma) e desenhado pela grade de pixel */
-    const mem = new WeakMap();
+    const mem = new WeakMap(); let turn = 0;   // refazer é caro: um objeto por vez (os outros mostram o quadro anterior por mais alguns milissegundos)
     function live(ctx, o, T, fps, mg, sigExtra, draw) {
         const w = o.w || 40, h = o.h || 40, L = mg[0], Tp = mg[1], R = mg[2], Bm = mg[3];
         const ox = Math.floor((o.x - L) / U) * U, oy = Math.floor((o.y - Tp) / U) * U, W = (o.x - ox) + w + R, H = (o.y - oy) + h + Bm;
         const fr = Math.floor(T * fps), sig = o.x + ',' + o.y + ',' + w + ',' + h + ',' + (o.rot | 0) + ',' + (o.fk || '') + ',' + (sigExtra || '');
         let m = mem.get(o);
-        if (!m || m.sig !== sig || m.fr !== fr) {
+        if (!m || m.sig !== sig || (m.fr !== fr && performance.now() - turn > 12)) {
+            turn = performance.now();
             const Tq = fps ? fr / fps : T;
             const cv = pz(W, H, (g) => { g.translate(-ox, -oy); draw(g, Tq); });
             m = { sig, fr, cv }; if (o && typeof o === 'object') mem.set(o, m);
