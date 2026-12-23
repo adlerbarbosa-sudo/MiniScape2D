@@ -148,7 +148,7 @@
     const on = (m, x, y) => ({ x: m.x + (x - m.cx) * m.f + (m.base - y) * m.k, y: m.y - (m.base - y) * m.f });
     /* por estilo, nas medidas de catalog.js: p = [parede esquerda, direita, alto da parede, chão], r = contorno do telhado visto de frente,
        d = comprimento para trás (cada construção tem o seu: igreja comprida, torre quadrada, barraca rasa),
-       q = largura do alto da parede quando ela afina (moinho, torre), cone = o telhado fecha numa ponta,
+       q = largura do alto da parede quando ela afina (moinho, torre), cone = telhado em ponta, de aba redonda,
        c = cor do telhado e das variações (as mesmas de artworld.js), m = material da parede, t = tipo de telhado, fl = fileiras de janelas */
     const G = (l, r2, top, base, r, x) => Object.assign({ p: [l, r2, top, base], r }, x);
     const HOUSE = {
@@ -167,7 +167,7 @@
         tent: [G(0, 0, 0, 0, [4, 64, 42, 4, 80, 64], { d: 60, t: 'cloth', c: ['#d0bc8c', '#c8543c', '#3a92a2', '#d8983a'] })],
         market: [G(6, 82, 24, 66, [-1, 22, 14, 1, 74, 1, 89, 22], { d: 34, t: 'awn', m: 'plank', w: ['#7a5230'], c: ['#d8402f', '#d8402f', '#2f78c0', '#e0982f', '#8a3fb0', '#e8608a', '#1f9a8a'], blind: 1 })],
         windmill: [G(24, 86, 74, 156, null, { q: [38, 72], d: 62, m: 'log', w: ['#ddd0b0'], blind: 1 }), G(0, 0, 0, 0, [34, 72, 38, 48, 46, 36, 55, 32, 64, 36, 72, 48, 76, 72], { d: 46, t: 'plank', c: ['#8a4c28'] })],
-        wizard_tower: [G(14, 72, 74, 186, null, { q: [24, 62], d: 56, m: 'brick', w: ['#7488bd'], blind: 1 }), G(0, 0, 0, 0, [14, 74, 30, 58, 36, 34, 44, 17, 66, 8, 54, 26, 56, 40, 74, 74], { d: 56, cone: 1, c: ['#3a3a9a'] })]
+        wizard_tower: [G(14, 72, 74, 186, null, { q: [24, 62], d: 26, m: 'brick', w: ['#7488bd'], blind: 1 }), G(0, 0, 0, 0, [14, 74, 30, 58, 36, 34, 44, 17, 66, 8, 54, 26, 56, 40, 74, 74], { d: 60, cone: 1, c: ['#3a3a9a'] })]
     };
     const MOUTH = (r, c, d) => [G(0, 0, 0, 0, r, { d, t: 'rock', c: [c] })];
     /* construções que não são casas: chave = kind do decor ou tipo da estação; medidas do desenho de cada uma (as de BOX abaixo) */
@@ -232,14 +232,10 @@
             g.fillStyle = 'rgba(18,10,8,0.8)'; g.fillRect(w - 2, 0, 2, h);
         };
     }
-    /* telhado em ponta: o fundo encolhe até a ponta, que fica na fachada; cor chapada porque a face não é um paralelogramo */
-    function cone(g, q, F, N, X, Y, col) {
-        const ys = q.r.filter((n, i) => i % 2), lo = Math.min.apply(null, ys), hi = Math.max.apply(null, ys); g.setTransform(S.sx, 0, 0, S.sy, 0, 0); g.lineWidth = 2 * F.f; g.lineJoin = 'round';
-        const at = (x, y) => { const a = on(F, X(x), Y(y)), b = on(N, X(x), Y(y)), k = (y - lo) / (hi - lo); return [a, { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }]; };
-        for (let i = 0; i + 3 < q.r.length; i += 2) {
-            const a = at(q.r[i], q.r[i + 1]), b = at(q.r[i + 2], q.r[i + 3]), up = q.r[i + 3] < q.r[i + 1], e = up ? a : b, vx = e[1].x - e[0].x, vy = e[1].y - e[0].y; if ((b[0].x - a[0].x) * vy - (b[0].y - a[0].y) * vx >= -1) continue;
-            g.fillStyle = g.strokeStyle = Art.shade(col, up === (F.x < S.cx) ? -0.45 : -0.2); g.beginPath(); g.moveTo(a[0].x, a[0].y); g.lineTo(b[0].x, b[0].y); g.lineTo(b[1].x, b[1].y); g.lineTo(a[1].x, a[1].y); g.closePath(); g.fill(); g.stroke();
-        }
+    /* telhado em ponta (chapéu da torre): o corpo é o da fachada; atrás aparece a aba redonda, do canto esquerdo ao direito */
+    function brim(g, q, F, N, X, Y, col) {
+        const n = q.r.length, l = on(F, X(q.r[0]), Y(q.r[1])), r = on(F, X(q.r[n - 2]), Y(q.r[n - 1])), a = on(N, X(q.r[0]), Y(q.r[1])), b = on(N, X(q.r[n - 2]), Y(q.r[n - 1]));
+        g.setTransform(S.sx, 0, 0, S.sy, 0, 0); g.lineWidth = 3 * F.f; g.lineJoin = 'round'; g.fillStyle = Art.shade(col, -0.25); g.strokeStyle = '#1a120e'; g.beginPath(); g.moveTo(l.x, l.y); g.bezierCurveTo(a.x, a.y, b.x, b.y, r.x, r.y); g.closePath(); g.fill(); g.stroke();
     }
     /* desenha o volume atrás da fachada e deixa o ctx pronto para ela. Devolve false se a peça não é casa */
     function house(g, o) {
@@ -259,7 +255,7 @@
                     const len = Math.round(Math.hypot((bx - ax) * kx, (by - ay) * ky)), t = lazy(key + k, D, len, fn(D, len), dark); if (t) affine(g, t, 0, 0, D, len, a, e, b);
                 };
                 if (w[1] > w[0]) { const side = (a, b) => wallTex(q, c(q.w), a, b); quad('L', w[0], w[3], u[0], w[2], (a, b) => (gg) => { gg.translate(0, b); gg.scale(1, -1); side(a, b)(gg); }, 1); quad('R', u[1], w[2], w[1], w[3], side, 1); }
-                if (q.cone) { cone(g, q, F, N, X, Y, c(q.c)); return; }
+                if (q.cone) { brim(g, q, F, N, X, Y, c(q.c)); return; }
                 if (q.r) for (let i = 0; i + 3 < q.r.length; i += 2) {   // contorno da esquerda para a direita; a textura tem a cumeeira em cima
                     const col = c(q.c), up = q.r[i + 3] < q.r[i + 1]; quad('r' + i, q.r[i], q.r[i + 1], q.r[i + 2], q.r[i + 3], (a, b) => (gg) => { if (up) { gg.translate(0, b); gg.scale(1, -1); } roofTex(q, col, a, b)(gg); }, up === (F.x < S.cx) && q.r.length > 4 && q.r[i + 3] !== q.r[i + 1]);
                 }
