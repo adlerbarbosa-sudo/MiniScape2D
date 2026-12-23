@@ -15,13 +15,16 @@
     let enabled = true;
     const shadowsOn = () => !(root.Quality && root.Quality.level === 0);
     const walkFrame = (mv, ph) => mv > 0.35 ? (Math.floor(ph * 2 / PI) & 3) : 0;
+    const walkStep = (mv, ph) => mv > 0.35 ? (Math.floor(ph * 4 / PI) & 7) : -1;   // frente e costas: o dobro de quadros da passada de lado (pixelhum.js)
+    /* o próprio jogador encaixa no pixel da TELA, não no do mundo: a câmera anda junto dele em posição quebrada e, arredondando pelo mundo, ele tremia 1 px */
+    let mine = false; const RX = (x) => (mine && Art.camPos ? Math.round(x + Art.camPos.x) - Art.camPos.x : Math.round(x)), RY = (y) => (mine && Art.camPos ? Math.round(y + Art.camPos.y) - Art.camPos.y : Math.round(y));
 
     let DIE = null;   // morte: { p: 0..1 } enquanto o Fx desenha o "fantasma" do monstro abatido
     function blit(ctx, r, x, y, scale, flip, hurt) {
         if (DIE) return blitDie(ctx, r, x, y, scale, flip);
         const s = U * scale, w = r.cv.width * s, h = r.cv.height * s;
         const pre = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
-        ctx.save(); ctx.translate(Math.round(x), Math.round(y)); if (flip) ctx.scale(-1, 1);
+        ctx.save(); ctx.translate(RX(x), RY(y)); if (flip) ctx.scale(-1, 1);
         if (r.alpha < 1) ctx.globalAlpha *= r.alpha;
         ctx.drawImage(r.cv, -r.fx * s, -r.fy * s, w, h);
         if (hurt > 0.25) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(0.7, hurt * 0.7); ctx.drawImage(r.cv, -r.fx * s, -r.fy * s, w, h); }
@@ -112,7 +115,7 @@
             const hid = o.hide && typeof player !== 'undefined' && player ? Math.min(1, Math.max(0.16, 1.35 - Math.hypot(player.x - fx, player.y - fy) / 170)) : 1;   // escondido nas sombras: aparece aos poucos para quem chega perto
             const s = ow / 30;
             if (shadowsOn()) { ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(fx, fy - 1, 11 * s, 3.2 * s, 0, 0, TAU); ctx.fill(); }
-            const L = Object.assign(npcLook(sp, def, look), { view, frame: o.sit ? 0 : walkFrame(a.mv, a.ph), atk: 0, sit: !!o.sit });
+            const L = Object.assign(npcLook(sp, def, look), { view, frame: o.sit ? 0 : walkFrame(a.mv, a.ph), step: o.sit ? -1 : walkStep(a.mv, a.ph), atk: 0, sit: !!o.sit });
             blit(ctx, { cv: PX.Hum.frameCanvas(L), fx: PX.Hum.FX, fy: PX.Hum.FY, alpha: hid }, fx, fy, s, view === 'side' && a.face < 0, a.hurt);
             if (hid < 0.7 || (o.shy && typeof player !== 'undefined' && player && Math.hypot(player.x - fx, player.y - fy + 20) > o.shy)) return;   // balão de conversa só de perto
             const bounce = sin(now * 3 + a.seed) * 1.5; ctx.fillStyle = '#f1c40f'; ctx.font = 'bold 12px Arial'; ctx.textAlign = 'center'; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 3;
@@ -177,13 +180,15 @@
         if (extra.sit) { ctx.save(); ctx.beginPath(); ctx.rect(px - 70, py + 8 - 320, 140, 320 - 12); ctx.clip(); }
         else if (shadowsOn() || true) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(px, py + 8, 10 * D.sx, 3.4, 0, 0, TAU); ctx.fill(); }
         root.__rodOut = !!(isMain && root.Fishing && root.Fishing.rodOut && root.Fishing.rodOut());
-        const o = personOpts(view, walkFrame(p.mv, p.ph), anim, equip, L);
+        const o = personOpts(view, walkFrame(p.mv, p.ph), anim, equip, L); o.step = walkStep(p.mv, p.ph);
         // batida das asas: contador contínuo por jogador (mudar de parado para correndo não dá pulo na asa)
         const wt = Math.min(0.1, p.wt ? now - p.wt : 0), run = p.mv > 0.35 && !extra.sit && (isMain ? !!(root.Stats && root.Stats.running) : !!(root.Pets && root.Pets.runningOf && root.Pets.runningOf(key))); p.wt = now;
         const wm = p.mv > 0.35 && !extra.sit ? (run ? 'fly' : 'walk') : 'idle'; p.wp = (p.wp || 0) + wt * WBEAT[wm]; o.wg = { u: p.wp, mode: wm };
+        mine = !!isMain && !extra.sit; try {   // montado, quem encaixa na tela é a montaria inteira (pets.js)
         mimicFx('under', ctx, px, py + 8, 1, view, flip, equip, o, now);
         blit(ctx, { cv: PX.Hum.frameCanvas(o), fx: PX.Hum.FX, fy: PX.Hum.FY, alpha: 1 }, px, py + 8, 1, view === 'side' && flip < 0, 0);
         mimicFx('overlay', ctx, px, py + 8, 1, view, flip, equip, o, now);
+        } finally { mine = false; }
         root.__rodOut = false;
         ctx.font = 'bold 11px Arial'; ctx.textAlign = 'center'; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 3; const ny = py + 8 - ((equip && equip.head) ? (equip.head.hat === 'wizard' ? 66 : 56) : 54); ctx.strokeText(name, px, ny); ctx.fillStyle = isMain ? '#f1c40f' : '#ffffff'; ctx.fillText(name, px, ny); ctx.textAlign = 'start';
         let ty = ny - 4;
@@ -199,7 +204,7 @@
     function drawWings(layer, ctx, x, y, sc, view, flip, equip, o, now) {
         const W = PX.Wings; if (!W) return; const w = root.Mimic && root.Mimic.wingsOf ? root.Mimic.wingsOf(equip, now) : null; if (!w && !o.draco) return;
         const g = o.wg || { u: now * WBEAT.idle, mode: 'idle' }, back = view === 'back', side = view === 'side', bob = (o.frame === 1 || o.frame === 3) ? 2 : 0;
-        ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.scale((side && flip < 0 ? -1 : 1) * sc, sc);
+        ctx.save(); ctx.translate(RX(x), RY(y)); ctx.scale((side && flip < 0 ? -1 : 1) * sc, sc);
         if ((layer === 'over') === back) {
             let k = null; if (w && w.body) { const dg = w.body === 'dragon'; k = { kind: w.body, R: dg ? 24 : 23, c1: w.bodyC[dg ? 0 : 1], c2: w.bodyC[dg ? 1 : 0] }; } else if (o.draco) { const Q = PX.dracoPal(o.draco); k = { kind: 'dragon', R: 17, c1: Q.c, c2: Q.h }; }
             if (k) W.pair(ctx, side ? -4 : 0, -30 - bob, Object.assign(k, { view, u: g.u, mode: g.mode }));
@@ -228,7 +233,7 @@
             const g = _mfx.g; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, _MFX.w / 2, _MFX.h / 2);
             g.setTransform(fl * 0.5, 0, 0, 0.5, _MFX.ox / 2, _MFX.oy / 2);
             let drew = false; try { Mi.forms(g, view, equip, info, now, kind === 'under' ? 'under' : 'over'); drew = true; } catch (e) { }
-            if (drew) { _mfxClean(g); ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc); ctx.imageSmoothingEnabled = false; ctx.drawImage(_mfx.cv, -_MFX.ox, -_MFX.oy, _MFX.w, _MFX.h); ctx.restore(); }
+            if (drew) { _mfxClean(g); ctx.save(); ctx.translate(mine ? RX(x) : x, mine ? RY(y) : y); ctx.scale(sc, sc); ctx.imageSmoothingEnabled = false; ctx.drawImage(_mfx.cv, -_MFX.ox, -_MFX.oy, _MFX.w, _MFX.h); ctx.restore(); }
             info.noForms = !!drew;
         }
         if (kind === 'under') { if (!Mi.forms) { ctx.save(); ctx.translate(x, y); ctx.scale(fl * sc, sc); try { Mi.under(ctx, view, equip, info, now); } catch (e) { } ctx.restore(); } return; }
@@ -237,7 +242,7 @@
         g.setTransform(fl * 0.5, 0, 0, 0.5, _MFX.ox / 2, _MFX.oy / 2);
         try { Mi.overlay(g, view, equip, info, now); } catch (e) { }
         _mfxLight(g);
-        ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc); ctx.imageSmoothingEnabled = false; ctx.globalCompositeOperation = 'lighter';
+        ctx.save(); ctx.translate(mine ? RX(x) : x, mine ? RY(y) : y); ctx.scale(sc, sc); ctx.imageSmoothingEnabled = false; ctx.globalCompositeOperation = 'lighter';
         ctx.drawImage(_mfx.cv, -_MFX.ox, -_MFX.oy, _MFX.w, _MFX.h);
         ctx.restore();
     }
@@ -290,7 +295,7 @@
         const eq = opts.equip || { weapon: _WPN[opts.weapon] || null, shield: opts.shield ? _EQ.shield : null, body: opts.body ? _EQ.body : null, head: opts.head ? _EQ.head : null };
         const D = Art.dimsOf(L.sex, L.race) || { sx: 1 };
         ctx.save(); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x, y, 10 * D.sx * sc, 3.6 * sc, 0, 0, TAU); ctx.fill(); ctx.restore();
-        const o = personOpts(view, walkFrame(opts.mv || 0, opts.ph || 0), opts.anim || 0, eq, L), flip = view === 'side' && opts.flip ? -1 : 1;
+        const o = personOpts(view, walkFrame(opts.mv || 0, opts.ph || 0), opts.anim || 0, eq, L), flip = view === 'side' && opts.flip ? -1 : 1; o.step = walkStep(opts.mv || 0, opts.ph || 0);
         mimicFx('under', ctx, x, y, sc, view, flip, eq, o, now);
         blit(ctx, { cv: PX.Hum.frameCanvas(o), fx: PX.Hum.FX, fy: PX.Hum.FY, alpha: 1 }, x, y, sc, flip < 0, 0);
         mimicFx('overlay', ctx, x, y, sc, view, flip, eq, o, now);

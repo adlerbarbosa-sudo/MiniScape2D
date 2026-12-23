@@ -548,8 +548,11 @@
         st.run = item.isMain ? !!(window.Stats && Stats.running) : !!(P.others[key] && P.others[key].rn); viewOf(st, px, py, facing, item.op.actionAnim || 0, now);
         const onP = mid.charAt(0) === '@', mk = onP ? mid.slice(1) : mid, gy = py + 8, fly = onP ? !!PETS[mk][3] : !!MOUNTS[mid][3], T0 = T + (item.isMain ? 0 : key.length);
         flapStep(st, mk, st.mv > 0.3, st.run); st.lift = liftStep(st.lift, fly ? overAt(px, py, 24) : 0); const up = Math.round(st.lift / 2) * 2;   // por cima de uma árvore ou pedra: ganha altura
-        const draw = () => {
-            (onP ? PetArt.petMount : PetArt.mount)(ctx, mk, px, gy - (up && !(window.PX && PX.on && PX.on() && mk === 'dragao') ? up : 0), { run: st.run, wp: st.wp, lift: up, view: st.view, flip: st.face, t: T0, ph: st.ph, mv: st.mv, scale: 1, stage: item.isMain ? mStage(mLvl(mid)) : ((P.others[item.name] && P.others[item.name].ms) | 0) }, (seat) => {
+        /* a própria montaria encaixa no pixel da tela, com o cavaleiro junto (como o boneco a pé em pixelhook.js): arredondada pelo mundo, tremia 1 px andando */
+        const cam = item.isMain && window.PX && PX.on && PX.on() && Art.camPos, X = cam ? Math.round(px) : px, GY = cam ? Math.round(gy) : gy;
+        const draw = () => { if (!cam) return paint(); ctx.save(); ctx.translate(Math.round(px + cam.x) - cam.x - X, Math.round(gy + cam.y) - cam.y - GY); try { paint(); } finally { ctx.restore(); } };
+        const paint = () => {
+            (onP ? PetArt.petMount : PetArt.mount)(ctx, mk, X, GY - (up && !(window.PX && PX.on && PX.on() && mk === 'dragao') ? up : 0), { run: st.run, wp: st.wp, lift: up, view: st.view, flip: st.face, t: T0, ph: st.ph, mv: st.mv, scale: 1, stage: item.isMain ? mStage(mLvl(mid)) : ((P.others[item.name] && P.others[item.name].ms) | 0) }, (seat) => {
                 const sit = Object.assign({}, extra, { sit: true });
                 const rpy = seat.y + 12 - 8;   // pés do cavaleiro = quadril + 12 (o quadril fica a ~12px acima dos pés)
                 const info = Art.drawPlayer(ctx, seat.x, rpy, facing, item.op.actionAnim || 0, equip, item.name, item.isMain, sit);

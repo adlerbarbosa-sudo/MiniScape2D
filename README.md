@@ -19,6 +19,8 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 
 `npm run test:tilt` (`tests/tilt.js`) confere as paredes na câmera inclinada (`public/tiltwalls.js`): muros, paredes de castelo e cercas são desenhados como blocos em pé, com o lado visível conforme a distância do meio da tela, e as casas ganham lateral e telhado para trás sem pesar no quadro. Só o desenho muda; colisão, posição e a câmera plana são os mesmos.
 
+`npm run test:walk` (`tests/walk.js`) confere o andar: de frente e de costas a passada tem 8 quadros e mexe tanto quanto a de lado, o boneco e a montaria do jogador não tremem na tela em nenhum eixo e o chão da câmera inclinada entra em pixel inteiro.
+
 `npm run test:biomes` (`tests/biomes.js`) confere a transição de biomas: os dois lados de cada passagem se encontram no meio, nada fica bloqueado, nada além de vegetação e pedra muda, o que o Dev editou depois não é tocado e a cópia do mundo antigo volta.
 
 `npm run test:borders` (`tests/borders.js`) confere as bordas dos mapas: não sobra fileira de pedra, saídas, moradores e recursos continuam ao alcance, o que o Dev colocou não some, rodar de novo não muda nada, o relevo pintado emenda entre os blocos do chão e a cópia do mundo antigo volta.
