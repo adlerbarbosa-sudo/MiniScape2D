@@ -2132,6 +2132,7 @@
                     if (!o.active && !(o.type === 'tree' || (typeof o.type === 'string' && o.type.startsWith('rock')))) return;   // árvore/rocha esgotada ficam como toco/pedra vazia
                     let sy = sortYOf(o, _houses);
                     if (_flyNow && (o.type === 'enemy' || o.type === 'npc') && Math.abs(o.x + (o.w || 30) / 2 - _mx) < (o.w || 30) / 2 + 30 && Math.abs(o.y + (o.h || 30) - _my) < 40 && flyOver(o)) _mSort = Math.max(_mSort, sy + 0.5);   // sobrevoando um monstro: quem voa aparece por cima
+                    if (TW && o.type !== 'house' && sy > 0 && sy < 1e6) sy = TW.beside(o.x + (o.w || 30) / 2, o.y + (o.h || 30), sy);
                     if (TW && TW.queue(renderQueue, o, sy)) return;   // parede com volume (tiltwalls.js)
                     renderQueue.push({ type: 'entity', obj: o, sortY: sy });
                 });
@@ -2149,6 +2150,7 @@
                 if (window.Pets) Pets.queue(renderQueue, VW);   // pets seguidores entram na ordenação por y
                 if (window.SpellTerrain) { SpellTerrain.tick(); SpellTerrain.queue(renderQueue); }   // árvores tombando e lascas
                 if (window.SpellFx) SpellFx.queue(renderQueue);   // peças em pé das magias
+                if (TW) renderQueue.forEach((q) => { if (q.type === 'player') q.sortY = TW.beside(q.px, q.py + FEET_DY, q.sortY); });
                 renderQueue.sort((a, b) => a.sortY - b.sortY);
                 
                 renderQueue.forEach(item => {
