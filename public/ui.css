@@ -636,7 +636,7 @@ html:not(.touch) #key-hints { top: auto; bottom: calc(var(--dock-h) + 44px); max
 #hud-dock .sk-s .sk-rm { right: -4px; top: -6px; } #hud-dock .sk-s:not(.empty):hover .sk-c { filter: brightness(1.2); } #hud-dock .sk-s.empty { background: rgba(0, 0, 0, .3); }
 #hud-dock #sk-bar .sk-hd { gap: 6px; } #hud-dock #sk-bar:not(.col):not(.edit):not(:hover) :is(.sk-hd, .sk-ed) { opacity: .4; } .sk-hl { font-size: .76rem; margin-bottom: 34px; }
 #hud-dock .qb-s { width: 48px; height: 48px; align-self: center; border-radius: 8px; border: 2px solid #6a4c22; background: radial-gradient(circle at 50% 35%, #3a291a, #120b06); } #hud-dock .qb-s:hover { border-color: var(--gold-2); } #hud-dock .qb-s .ic-item { width: 38px; height: 38px; } #hud-dock .qb-s b { font-size: .74rem; } #hud-dock .qb-s u { font-size: .74rem; }
-html:not(.touch) #hover-hint { bottom: calc(var(--dock-h) + 12px); font-size: .9rem; } html:not(.touch) #en-bar { bottom: calc(var(--dock-h) + 1px); } html:not(.touch) #fs-hud { bottom: calc(var(--dock-h) + 44px); } html:not(.touch) #rift-hud { bottom: calc(var(--dock-h) + 76px) !important; } html:not(.touch) #mapedit-bar { bottom: calc(var(--dock-h) + 8px); }
+html:not(.touch) #hover-hint { bottom: calc(var(--dock-h) + 12px); font-size: .9rem; } html:not(.touch) #en-bar { bottom: calc(var(--dock-h) + 1px); } html:not(.touch) #fs-hud { bottom: calc(var(--dock-h) + 44px); } html:not(.touch) #rift-hud { bottom: calc(var(--dock-h) + 34px) !important; } html:not(.touch) #mapedit-bar { bottom: calc(var(--dock-h) + 8px); }
 html:not(.touch) #bank-win { max-height: calc(100% - var(--dock-h) - 24px); }
 html:not(.touch) #chat-box { font-size: .88rem; }
 @media (max-width: 1000px) { #menu-bar span { display: none; } #menu-bar button { min-width: 38px; } }

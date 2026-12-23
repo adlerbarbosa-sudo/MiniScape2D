@@ -122,6 +122,7 @@
         g.fillStyle = gr; g.fillRect(0, 0, 128, 128); lightCache[color] = c; return c;
     }
     const WARM = 'rgba(255,190,100,0.9)', FIRE = 'rgba(255,140,60,0.95)', COOL = 'rgba(130,210,255,0.85)', TORCH = 'rgba(255,220,150,0.7)';
+    const _tone = {}, tone = (h) => _tone[h] || (_tone[h] = 'rgba(' + parseInt(h.slice(1, 3), 16) + ',' + parseInt(h.slice(3, 5), 16) + ',' + parseInt(h.slice(5, 7), 16) + ',0.8)');   // luz da cor da peça (cristais da Fenda)
     const ITEMGLOW = ['rgba(232,228,216,0.8)', 'rgba(111,240,154,0.8)', 'rgba(90,174,255,0.85)', 'rgba(192,122,255,0.9)', 'rgba(255,176,46,0.9)'];   // mesmas cores de rarity.js
     function glowAt(ctx, x, y, r, color, a) { ctx.globalAlpha = a; ctx.drawImage(lightSprite(color), x - r, y - r, r * 2, r * 2); }
 
@@ -134,7 +135,8 @@
         const px0 = player.renderX != null ? player.renderX : player.x, py0 = player.renderY != null ? player.renderY : player.y;
         if (forced) { CHS.forEach((c) => TG[c] = forced[c] || 0); } else targets(mapObj, kind, { x: px0, y: py0 }, wnow());
         let dT = 1 - daylight();                                           // escuridão externa
-        if (kind === 'dark') dT = Math.max(dT, 0.62); else if (kind === 'dim') dT = Math.max(dT, 0.38); else if (kind === 'home') dT = 0.14; else if (kind === 'castle') dT = 0.32;   // salão à luz de velas, dia e noite
+        if (mapKey === 'fenda') dT = 0.46;                                 // no vazio não há dia nem noite: o chão da Fenda já é escuro e a luta precisa se ver
+        else if (kind === 'dark') dT = Math.max(dT, 0.62); else if (kind === 'dim') dT = Math.max(dT, 0.38); else if (kind === 'home') dT = 0.14; else if (kind === 'castle') dT = 0.32;   // salão à luz de velas, dia e noite
         else dT = clamp(dT + S.gloom * 0.22 + S.ash * 0.08 + S.storm * 0.08, 0, 1);
         const kT = kind === 'dark' ? 1 : 0, oT = kind === 'open' ? 1 : 0;
         const snap = !initDone; initDone = true;
@@ -173,11 +175,12 @@
                     else if (o.kind === 'campfire') glowAt(ctx, sx + ow / 2, sy + oh * 0.5, 150, FIRE, 0.85 * lightK * flick(o.y));
                     else if (o.kind === 'torch') glowAt(ctx, sx + ow / 2, sy + oh * 0.22, 130, FIRE, 0.85 * lightK * flick(o.x));
                     else if (o.kind === 'crystal') glowAt(ctx, sx + ow / 2, sy + oh * 0.4, 110, COOL, (0.6 + 0.2 * Math.sin(T * 2 + o.x)) * lightK);
-                    else if (window.CATALOG && CATALOG.DECOR[o.kind] && CATALOG.DECOR[o.kind].light) { const L = CATALOG.DECOR[o.kind].light; glowAt(ctx, sx + ow / 2, sy + oh * L[0], L[1], WARM, 0.8 * lightK * flick(o.x)); }   // peças do castelo
+                    else if (window.CATALOG && CATALOG.DECOR[o.kind] && CATALOG.DECOR[o.kind].light) { const L = CATALOG.DECOR[o.kind].light; glowAt(ctx, sx + ow / 2, sy + oh * L[0], L[1], CATALOG.DECOR[o.kind].tones ? tone(CATALOG.DECOR[o.kind].tones[((o.v || 1) - 1) % CATALOG.DECOR[o.kind].tones.length]) : WARM, 0.8 * lightK * flick(o.x)); }   // peças do castelo
                     else if (o.kind === 'banner' || o.kind === 'sign') { /* sem luz */ }
                 } else if (o.type === 'fire') glowAt(ctx, sx + ow / 2, sy + oh / 2, 140, FIRE, 0.9 * lightK * flick(o.x));
                 else if (o.type === 'furnace') glowAt(ctx, sx + ow / 2, sy + oh * 0.7, 130, FIRE, 0.8 * lightK * flick(o.y));
                 else if (o.type === 'portal' && (o.look === 'gate' || o.look === 'exit' || o.look === 'vault' || o.look === 'cellar')) glowAt(ctx, sx + ow / 2, sy + oh * 0.7, 90, WARM, 0.3 * lightK);   // porta de castelo: só a luz do salão
+                else if (o.type === 'rift_gate' || o.type === 'rift_next') glowAt(ctx, sx + ow / 2, sy + oh * 0.5, 130, tone('#a45aff'), 0.75 * lightK);
                 else if (o.type === 'portal') glowAt(ctx, sx + ow / 2, sy + oh / 2, 120, COOL, (o.look === 'up' || o.look === 'down' ? 0.4 : 0.8) * lightK);   // escada no chão: luz mais fraca, senão quem pisa nela some no clarão (a escada já tem o próprio brilho)
                 else if (o.type === 'ground_item') { const rr = window.Rarity ? Rarity.of(o.item) : 0; glowAt(ctx, sx + ow / 2, sy + oh / 2 + 4, 20 + rr * 4, ITEMGLOW[rr], (0.22 + rr * 0.07) * lightK); }   // luz da raridade no escuro
                 else if (o.type === 'house' && ow > 60) {   // janelas acesas

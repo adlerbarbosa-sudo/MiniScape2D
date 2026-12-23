@@ -22,13 +22,20 @@
 <div id="sq-status" style="font-size:.75rem;margin:4px 0"></div><div id="sq-list" style="font-size:.74rem"></div>`;
         tab.appendChild(box); if (window.RoyalAdmin) RoyalAdmin.init(box);
         $('sq-new').onclick = () => form(null);
-        loadEv(); $('ev-list').addEventListener('click', (e) => { const b = e.target.closest('[data-ev]'); if (b) setEv(b.dataset.ev, b.dataset.on === '1'); });
+        loadEv(); $('ev-list').addEventListener('click', (e) => { const b = e.target.closest('[data-ev]'); if (b) setEv(b.dataset.ev, b.dataset.on === '1'); else if (e.target.closest('[data-rift=put]')) Fendas.startPlace(); else if (e.target.closest('[data-rift=go]')) Fendas.goTo(); });
         $('sq-list').addEventListener('click', onList);
     }
-    const EVENTS = [['fenda', '🔮 Fenda Instável', 'Masmorra infinita em andares, com placar semanal e meta comunitária. Desligada: portal e botão somem.'], ['especiais', '🎁 Missões Especiais', 'Missões criadas por você (lista abaixo), no Diário > Especiais. Desligado: a aba some e os resgates são recusados.'], ['pixel', '🎨 Pixel art', 'Jogador, NPCs e monstros desenhados em pixel art. Desligado: todo mundo volta para o desenho clássico na hora (só o admin vê esta chave).']];
+    const EVENTS = [['fenda', '🔮 Fenda Instável', 'Masmorra sem fim, mais difícil a cada nível e com um guardião a cada 10. Você escolhe o lugar dela clicando no mapa. Desligada: portal e botão somem.'], ['especiais', '🎁 Missões Especiais', 'Missões criadas por você (lista abaixo), no Diário > Especiais. Desligado: a aba some e os resgates são recusados.'], ['pixel', '🎨 Pixel art', 'Jogador, NPCs e monstros desenhados em pixel art. Desligado: todo mundo volta para o desenho clássico na hora (só o admin vê esta chave).']];
     let tog = {};
     async function loadEv() { try { const r = await api('/admin/events'); if (r && r.ok) { tog = r.toggles || {}; window.EventToggles = tog; renderEv(); } } catch (e) { } }
-    function renderEv() { const b = $('ev-list'); if (!b) return; b.innerHTML = EVENTS.map((e) => { const on = e[0] === 'fenda' ? tog.fenda === true : tog[e[0]] !== false; return `<div class="dev-ent-item" style="display:block;border-left:3px solid ${on ? '#2ecc71' : '#7f8c8d'};margin:4px 0;padding:6px"><b>${e[1]}</b> ${on ? '<span style="color:#2ecc71">ATIVO</span>' : '<span style="color:#95a5a6">desligado</span>'}<br><small style="opacity:.75">${e[2]}</small><br><button class="dev-save-btn" data-ev="${e[0]}" data-on="${on ? 0 : 1}" style="margin:4px 0 0;padding:3px 10px;width:auto;background:${on ? '#7f8c8d' : '#27ae60'}">${on ? 'Desligar' : 'Ligar'}</button></div>`; }).join(''); }
+    const BT = (attr, txt, cor) => `<button class="dev-save-btn" ${attr} style="margin:4px 4px 0 0;padding:3px 10px;width:auto;background:${cor}">${txt}</button>`;
+    /* a Fenda tem lugar: ligar já leva para o clique no mapa, e ligada dá para mudar de lugar */
+    function riftBtns(on) {
+        const w = window.Fendas && Fendas.where();
+        if (on) return `<small>${w ? 'Está em: <b>' + w.name + '</b>' : 'Sem lugar no mapa.'}</small><br>` + BT('data-rift="put"', '📍 Mudar de lugar', '#2980b9') + (w ? BT('data-rift="go"', 'Ir até ela', '#8e44ad') : '') + BT('data-ev="fenda" data-on="0"', 'Desligar', '#7f8c8d');
+        return BT('data-rift="put"', '📍 Ligar e colocar no mapa', '#27ae60') + (tog.fendaEm ? BT('data-ev="fenda" data-on="1"', 'Ligar onde estava', '#2980b9') : '');
+    }
+    function renderEv() { const b = $('ev-list'); if (!b) return; b.innerHTML = EVENTS.map((e) => { const on = e[0] === 'fenda' ? tog.fenda === true : tog[e[0]] !== false; return `<div class="dev-ent-item" style="display:block;border-left:3px solid ${on ? '#2ecc71' : '#7f8c8d'};margin:4px 0;padding:6px"><b>${e[1]}</b> ${on ? '<span style="color:#2ecc71">ATIVO</span>' : '<span style="color:#95a5a6">desligado</span>'}<br><small style="opacity:.75">${e[2]}</small><br>${e[0] === 'fenda' ? riftBtns(on) : BT(`data-ev="${e[0]}" data-on="${on ? 0 : 1}"`, on ? 'Desligar' : 'Ligar', on ? '#7f8c8d' : '#27ae60')}</div>`; }).join(''); }
     async function setEv(k, on) { const r = await api('/admin/events', { k, on }); if (r && r.ok) { tog = r.toggles; window.EventToggles = tog; renderEv(); status((on ? 'Evento ligado.' : 'Evento desligado.'), '#2ecc71'); } else status((r && r.error) || 'Erro.', '#e74c3c'); }
     const status = (t, c) => { const s = $('sq-status'); if (s) { s.textContent = t; s.style.color = c || '#bdc3c7'; } };
     async function load() {
@@ -86,5 +93,5 @@
             if (r && r.ok) { closeModal(); status('Missão salva.', '#2ecc71'); load(); } else { const e = $('sqf-err'); if (e) e.textContent = (r && r.error) || 'Erro ao salvar.'; }
         };
     }
-    window.SQAdmin = { init, load, _q: () => quests };
+    window.SQAdmin = { init, load, toggles: (t) => { tog = t || {}; renderEv(); }, _q: () => quests };
 })();

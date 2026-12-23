@@ -12,7 +12,7 @@ Leia o README.md antes de começar. Regras de trabalho: testar com Playwright em
 - Pacote de exemplo "Reinos de Solaris" (7 mapas, chefes, itens) em `docs/packs/`, gerado por `tools/gen-expansion.js`.
 
 - Casa: novo editor com inventário/estoque, preview que segue o mouse, girar (R) e móveis de treino automáticos com XP fixa editável no Dev (`public/world2.js`).
-- Fendas (`public/fendas.js`, `engagesrv.js`): masmorra de 6 andares, níveis 1-30, modificador semanal, placar semanal, pódio e meta comunitária. Reforja com afixos (`public/reforja.js`).
+- Fendas (`public/fendas.js`, `engagesrv.js`): masmorra sem fim com guardião a cada 10 níveis, lugar escolhido pelo admin (Dev > Eventos), modificador semanal, placar semanal, pódio e meta comunitária. Reforja com afixos (`public/reforja.js`).
 - Terreno orgânico em grade (`public/terrain.js`), objetos com altura/base (estante encosta na parede, construções com pés mais rasos), celeiro e placa da taverna corrigidos. Se não gostar do terreno novo, basta remover a linha do script `terrain.js` no `index.html`: o desenho antigo volta sozinho.
 - Casa: poses por rotação, setas de frente na edição, visitante atualiza móveis (poll de 7 s). Magias/flechas visíveis para outros (`remotefx.js`, relé `fx` em `doSync`), música RPG por bioma (`music.js`), SFX novos, limite de pixels em telas grandes.
 

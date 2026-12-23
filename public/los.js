@@ -10,7 +10,7 @@
     function build(cur) {
         const out = [];
         for (const o of cur) {
-            if (!o || !o.type || o.active === false || NOBLOCK.has(o.type)) continue;
+            if (!o || !o.type || o.active === false || o.low || NOBLOCK.has(o.type)) continue;   // low: o vazio da Fenda barra o passo, não a flecha
             if (typeof o.type === 'string' && o.type.startsWith('rock')) continue;   // minérios: baixos
             if (o.type === 'decor' && LOW.has(o.kind)) continue;
             let hb = null; try { hb = typeof getHitbox === 'function' ? getHitbox(o) : null; } catch (e) { }
