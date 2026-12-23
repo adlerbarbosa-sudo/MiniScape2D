@@ -148,7 +148,6 @@
     const on = (m, x, y) => ({ x: m.x + (x - m.cx) * m.f + (m.base - y) * m.k, y: m.y - (m.base - y) * m.f });
     /* por estilo, nas medidas de catalog.js: p = [parede esquerda, direita, alto da parede, chão], r = contorno do telhado visto de frente,
        d = comprimento para trás (cada construção tem o seu: igreja comprida, torre quadrada, barraca rasa),
-       q = largura do alto da parede quando ela afina (moinho, torre), cone = telhado em ponta, de aba redonda,
        c = cor do telhado e das variações (as mesmas de artworld.js), m = material da parede, t = tipo de telhado, fl = fileiras de janelas */
     const G = (l, r2, top, base, r, x) => Object.assign({ p: [l, r2, top, base], r }, x);
     const HOUSE = {
@@ -165,9 +164,7 @@
         watchtower: [G(14, 62, 42, 148, null, { d: 48, m: 'brick', w: ['#a8a49a'], blind: 1 }), G(8, 68, 17, 45, [8, 17, 68, 17], { d: 54, t: 'flat', m: 'brick', w: ['#b8b4aa'], c: ['#8a867c'], blind: 1 })],
         castle: [G(88, 172, 36, 100, [88, 36, 172, 36], { d: 92, t: 'flat', m: 'brick', w: ['#c4bfb2'], c: ['#9a958a'], blind: 1 }), G(8, 68, 58, 186, [2, 58, 38, 6, 74, 58], { d: 62, m: 'brick', w: ['#b8b3a6'], c: ['#3a5fa8'], blind: 1 }), G(192, 252, 58, 186, [186, 58, 222, 6, 258, 58], { d: 62, m: 'brick', w: ['#b8b3a6'], c: ['#a83a3a'], blind: 1 })],
         tent: [G(0, 0, 0, 0, [4, 64, 42, 4, 80, 64], { d: 60, t: 'cloth', c: ['#d0bc8c', '#c8543c', '#3a92a2', '#d8983a'] })],
-        market: [G(6, 82, 24, 66, [-1, 22, 14, 1, 74, 1, 89, 22], { d: 34, t: 'awn', m: 'plank', w: ['#7a5230'], c: ['#d8402f', '#d8402f', '#2f78c0', '#e0982f', '#8a3fb0', '#e8608a', '#1f9a8a'], blind: 1 })],
-        windmill: [G(24, 86, 74, 156, null, { q: [38, 72], d: 62, m: 'log', w: ['#ddd0b0'], blind: 1 }), G(0, 0, 0, 0, [34, 72, 38, 48, 46, 36, 55, 32, 64, 36, 72, 48, 76, 72], { d: 46, t: 'plank', c: ['#8a4c28'] })],
-        wizard_tower: [G(14, 72, 74, 186, null, { q: [24, 62], d: 26, m: 'brick', w: ['#7488bd'], blind: 1 }), G(0, 0, 0, 0, [14, 74, 30, 58, 36, 34, 44, 17, 66, 8, 54, 26, 56, 40, 74, 74], { d: 60, cone: 1, c: ['#3a3a9a'] })]
+        market: [G(6, 82, 24, 66, [-1, 22, 14, 1, 74, 1, 89, 22], { d: 34, t: 'awn', m: 'plank', w: ['#7a5230'], c: ['#d8402f', '#d8402f', '#2f78c0', '#e0982f', '#8a3fb0', '#e8608a', '#1f9a8a'], blind: 1 })]
     };
     const MOUTH = (r, c, d) => [G(0, 0, 0, 0, r, { d, t: 'rock', c: [c] })];
     /* construções que não são casas: chave = kind do decor ou tipo da estação; medidas do desenho de cada uma (as de BOX abaixo) */
@@ -232,14 +229,11 @@
             g.fillStyle = 'rgba(18,10,8,0.8)'; g.fillRect(w - 2, 0, 2, h);
         };
     }
-    /* telhado em ponta (chapéu da torre): o corpo é o da fachada; atrás aparece a aba redonda, do canto esquerdo ao direito */
-    function brim(g, q, F, N, X, Y, col) {
-        const n = q.r.length, l = on(F, X(q.r[0]), Y(q.r[1])), r = on(F, X(q.r[n - 2]), Y(q.r[n - 1])), a = on(N, X(q.r[0]), Y(q.r[1])), b = on(N, X(q.r[n - 2]), Y(q.r[n - 1]));
-        g.setTransform(S.sx, 0, 0, S.sy, 0, 0); g.lineWidth = 3 * F.f; g.lineJoin = 'round'; g.fillStyle = Art.shade(col, -0.25); g.strokeStyle = '#1a120e'; g.beginPath(); g.moveTo(l.x, l.y); g.bezierCurveTo(a.x, a.y, b.x, b.y, r.x, r.y); g.closePath(); g.fill(); g.stroke();
-    }
     /* desenha o volume atrás da fachada e deixa o ctx pronto para ela. Devolve false se a peça não é casa */
     function house(g, o) {
-        const sp = solid(o); if (!sp) return o.type === 'house' ? place(g, o) : false;
+        const sp = solid(o); if (!sp) {   // moinho e torre do mago são redondos (roundtowers.js): só acompanham a inclinação; com o jogador atrás, ficam translúcidos
+            if (o.type !== 'house') return false; const px = renderPX || player.x, py = (renderPY || player.y) + 8, base = o.y + o.h; if (!o._ghost && py < base - o.w * 0.2 && py > base - o.h && Math.abs(px - o.x - o.w / 2) < o.w * 0.35) g.globalAlpha *= 0.55; return place(g, o);
+        }
         if (!(root.SpellTerrain && SpellTerrain.isBroken(o.id))) {
             const d = sp.d, B = sp.b, T = sp.T, kx = B.w / d.w, ky = B.h / d.h, base = B.y + B.h, F = plane(B, base), v = o.v || 0, z = room(o, sp), foot = base - B.h * (1 - d.foot[1]), dk = d === PCT ? 1 : kx; if (F.x < -B.w * 2 || F.x > S.LW + B.w * 2) return place(g, o);
             const px = renderPX || player.x, py = (renderPY || player.y) + 8, ga = g.globalAlpha; g.imageSmoothingEnabled = !(root.PX && PX.on && PX.on());
@@ -248,14 +242,13 @@
             const hid = !o._ghost && py < foot + 2 && py > base - B.h - z.d && Math.abs(px - F.cx) < B.w / 2 && covers(); if (o._ghost || hid) g.globalAlpha = ga * 0.4;   // jogador atrás da casa: o telhado de trás não o esconde
             T.forEach((q, n) => {
                 const D = Math.max(8, Math.min(z.d, Math.round(q.d * dk / 8) * 8)), N = plane(B, base - D);
-                const key = 'h' + sp.k + n + '|' + v + '|' + Math.round(B.w) + 'x' + Math.round(B.h) + 'x' + D + '|', c = (l) => (v && l.length > 1 ? l[1 + (v - 1) % (l.length - 1)] : l[0]), X = (x) => B.x + x * kx, Y = (y) => B.y + y * ky, w = q.p, u = q.q || w;
+                const key = 'h' + sp.k + n + '|' + v + '|' + Math.round(B.w) + 'x' + Math.round(B.h) + 'x' + D + '|', c = (l) => (v && l.length > 1 ? l[1 + (v - 1) % (l.length - 1)] : l[0]), X = (x) => B.x + x * kx, Y = (y) => B.y + y * ky, w = q.p;
                 /* face que vai de a a b na fachada e recua D: só se o recuo apontar para fora dela */
                 const quad = (k, ax, ay, bx, by, fn, dark) => {
                     const a = on(F, X(ax), Y(ay)), b = on(F, X(bx), Y(by)), e = on(N, X(ax), Y(ay)), vx = e.x - a.x, vy = e.y - a.y; if ((b.x - a.x) * vy - (b.y - a.y) * vx >= -1 || Math.min(a.y, b.y) + vy > S.LH || Math.max(a.y, b.y) < 0 || Math.max(a.x, b.x, a.x + vx, b.x + vx) < 0 || Math.min(a.x, b.x, a.x + vx, b.x + vx) > S.LW) return;
                     const len = Math.round(Math.hypot((bx - ax) * kx, (by - ay) * ky)), t = lazy(key + k, D, len, fn(D, len), dark); if (t) affine(g, t, 0, 0, D, len, a, e, b);
                 };
-                if (w[1] > w[0]) { const side = (a, b) => wallTex(q, c(q.w), a, b); quad('L', w[0], w[3], u[0], w[2], (a, b) => (gg) => { gg.translate(0, b); gg.scale(1, -1); side(a, b)(gg); }, 1); quad('R', u[1], w[2], w[1], w[3], side, 1); }
-                if (q.cone) { brim(g, q, F, N, X, Y, c(q.c)); return; }
+                if (w[1] > w[0]) { const side = (a, b) => wallTex(q, c(q.w), a, b); quad('L', w[0], w[3], w[0], w[2], (a, b) => (gg) => { gg.translate(0, b); gg.scale(1, -1); side(a, b)(gg); }, 1); quad('R', w[1], w[2], w[1], w[3], side, 1); }
                 if (q.r) for (let i = 0; i + 3 < q.r.length; i += 2) {   // contorno da esquerda para a direita; a textura tem a cumeeira em cima
                     const col = c(q.c), up = q.r[i + 3] < q.r[i + 1]; quad('r' + i, q.r[i], q.r[i + 1], q.r[i + 2], q.r[i + 3], (a, b) => (gg) => { if (up) { gg.translate(0, b); gg.scale(1, -1); } roofTex(q, col, a, b)(gg); }, up === (F.x < S.cx) && q.r.length > 4 && q.r[i + 3] !== q.r[i + 1]);
                 }
