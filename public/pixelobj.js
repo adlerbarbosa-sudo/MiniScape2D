@@ -1,6 +1,6 @@
 /* ============================================================
    MiniScape 2D - PIXEL ART dos objetos que ainda eram desenho liso:
-   canteiro da horta, caldeirão, mesa de encantamento, móveis da casa,
+   canteiro da horta, caldeirão, mesa de encantamento,
    ponto de pesca, portais e a Fenda Instável.
    Usa o MESMO desenho (e a mesma animação) de cada objeto e converte em pixel
    art na hora: 1 pixel da arte = 2 px do mundo, cores em degraus, contorno escuro
@@ -109,17 +109,6 @@
         };
         f._px = true; C.drawEntity = f; return true;
     }
-    function wrapWorld2() {
-        const W2 = root.World2; if (!W2 || !W2.drawEntity || W2.drawEntity._px) return !!(W2 && W2.drawEntity && W2.drawEntity._px);
-        const o0 = W2.drawEntity;
-        const f = function (ctx, o, T) {
-            if (!on() || !o || o.type !== 'furniture') return o0.apply(this, arguments);   // a plaquinha da porta é só texto: fica como está
-            const w = o.w || 40, h = o.h || 40, mx = Math.max(16, w * 0.3), my = Math.max(26, h * 0.4);
-            const sw = (o.fk === 'dummy' || o.fk === 'punchbag') ? 8 : 3;   // boneco/saco balançam: um pouco mais de quadros
-            return live(ctx, o, T, sw, [mx, my, mx, 14], '', (g, t) => o0.call(W2, g, o, t));
-        };
-        f._px = true; W2.drawEntity = f; return true;
-    }
     function wrapFendas() {
         const F = root.Fendas; if (!F || !F.drawEntity || F.drawEntity._px) return !!(F && F.drawEntity && F.drawEntity._px);
         const o0 = F.drawEntity;
@@ -142,7 +131,7 @@
         };
         f._pxo = true; Object.keys(o0).forEach((k) => { f[k] = o0[k]; }); A.drawStation = f; return true;
     }
-    function ensure() { wrapContent(); wrapWorld2(); wrapFendas(); wrapStation(); }
+    function ensure() { wrapContent(); wrapFendas(); wrapStation(); }
     ensure(); if (typeof window !== 'undefined') { window.addEventListener('load', ensure); setInterval(ensure, 1500); }
     root.PX = root.PX || {}; root.PX.Obj = { pz, live };
 })(typeof window !== 'undefined' ? window : globalThis);
