@@ -602,7 +602,7 @@
         const devPaint = rest.filter((o) => o.type === 'paint'), others = rest.filter((o) => o.type !== 'paint');
         m.entities = T.ground.concat(water, devPaint, paint, others, things);
         if (grown) shiftArrivals(maps, id, G);
-        delete m.ed; delete m.c10; m.c9 = VER; return { id, n: m.entities.length, gone: gone.length, moved };
+        delete m.ed; delete m.c10; delete m.c12; m.c9 = VER; return { id, n: m.entities.length, gone: gone.length, moved };
     }
 
     /* cidade que já tinha recebido a versão 1: refaz a partir do mapa original (bases, da cópia guardada pelo servidor). O mapa de agora só é trocado se tudo der certo.
@@ -648,7 +648,7 @@
         let r = null; try { r = await api('/admin/worldbackups'); } catch (e) { } if (!r || !r.ok) { box.textContent = 'Não consegui ler as cópias' + (r && r.error ? ': ' + r.error : '.'); return; }
         box.textContent = r.list.length ? '' : 'Ainda não há cópias do mundo.';
         r.list.forEach((f) => {
-            const d = document.createElement('div'); d.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0'; const t = document.createElement('span'); t.textContent = new Date(f.at).toLocaleString('pt-BR') + (f.cities ? ' (antes das cidades novas)' : f.biomes ? ' (antes da transição de biomas)' : '') + ', ' + Math.round(f.size / 1024) + ' KB'; d.appendChild(t);
+            const d = document.createElement('div'); d.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0'; const t = document.createElement('span'); t.textContent = new Date(f.at).toLocaleString('pt-BR') + (f.rims ? ' (antes de tirar as pedras das bordas)' : f.cities ? ' (antes das cidades novas)' : f.biomes ? ' (antes da transição de biomas)' : '') + ', ' + Math.round(f.size / 1024) + ' KB'; d.appendChild(t);
             [['cidades', 'Voltar só as cidades'], ['tudo', 'Voltar o mundo inteiro']].forEach(([what, label]) => { const b = document.createElement('button'); b.className = 'dev-save-btn'; b.style.cssText = 'width:auto;margin:0;font-size:.72rem;background:' + (what === 'tudo' ? '#7f2a2a' : '#7f4a2a'); b.textContent = label; b.onclick = async () => { if (!confirm(label + ' para a cópia de ' + new Date(f.at).toLocaleString('pt-BR') + '? O mundo de agora também fica guardado numa cópia.')) return; const q = await api('/admin/worldbackups', { file: f.file, what }); if (q && q.ok) { box.textContent = 'Pronto: ' + q.maps + ' mapa(s) voltaram. Recarregando...'; setTimeout(() => location.reload(), 1200); } else box.textContent = 'Não deu certo: ' + ((q && q.error) || 'sem resposta'); }; d.appendChild(b); });
             box.appendChild(d);
         });
