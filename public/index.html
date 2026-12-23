@@ -400,8 +400,7 @@
         function setPendingAction(obj) { 
             if (beginAttack(obj)) return;
             player.pendingAutoAction = obj; 
-            player.destX = obj.x + (obj.w||30)/2; 
-            player.destY = obj.y + (obj.h||30)/2; 
+            headTo(obj);
             if(isNPCOpen && obj.type !== 'npc') { closeMenus(); openTab('inv'); } 
             osrsMenu.style.display = 'none'; 
         }
@@ -1101,7 +1100,7 @@
             let cX = e.clientX, cY = e.clientY, pX = e.pageX, pY = e.pageY;
             if(e.type && e.type.includes('touch')) { cX = e.touches[0].clientX; cY = e.touches[0].clientY; pX = e.touches[0].pageX; pY = e.touches[0].pageY; }
             let rawX = (cX - rect.left) * scaleX; let rawY = (cY - rect.top) * scaleY;
-            if (window.Tilt && Tilt.on() && Tilt.S.LW) { const w = Tilt.unproj(rawX, rawY); return { x: w.x, y: w.y, pageX: pX, pageY: pY }; }   // câmera inclinada: clique volta para o chão
+            if (window.Tilt && Tilt.on() && Tilt.S.LW) { const w = Tilt.unproj(rawX, rawY); return { x: w.x, y: w.y, pageX: pX, pageY: pY, sx: rawX, sy: rawY }; }   // câmera inclinada: clique volta para o chão
             let offset = getCameraOffset(); return { x: rawX - offset.x, y: rawY - offset.y, pageX: pX, pageY: pY };
         }
 
@@ -1362,7 +1361,7 @@
         // se o mundo mudou e o jogador ficou "dentro" de uma construção, tira ele de lá (procura o ponto livre mais próximo)
         function ensurePlayerFree() {
             const m = gameMaps[currentMap]; if (!m || !m.entities) return; const W = m.width || 800, H = m.height || 600;
-            const solid = m.entities.filter(o => o && o.active && !['ground_item','fishing_spot','farm_plot','rift_gate','rift_next','portal','fire','paint','enemy','npc'].includes(o.type) && !flyOver(o));
+            const solid = m.entities.filter(o => o && o.active && !['ground_item','fishing_spot','farm_plot','rift_gate','rift_next','portal','house_door','fire','paint','enemy','npc'].includes(o.type) && !flyOver(o));
             const hits = (x, y) => solid.some(o => { const h = getHitbox(o); return h && x - 10 < h.x + h.w && x + 10 > h.x && y - 10 < h.y + h.h && y + 10 > h.y; });
             if (!hits(player.x, player.y)) return;
             for (let r = 20; r < 600; r += 20) for (let a = 0; a < 16; a++) { const x = player.x + Math.cos(a / 16 * 6.283) * r, y = player.y + Math.sin(a / 16 * 6.283) * r; if (x > 20 && y > 20 && x < W - 20 && y < H - 20 && !(currentMap === 'casa' && window.World2 && World2.inRoom && !World2.inRoom(x, y)) && !hits(x, y)) { player.x = x; player.y = y; player.destX = x; player.destY = y; return; } }
@@ -1393,6 +1392,34 @@
             return {x: hx, y: hy, w: hw, h: hh};
         }
 
+        /* ---- em que o jogador está mexendo ----
+           A parede da casa (type 'house') não faz nada sozinha e fica por cima da porta: ela nunca pode ganhar da porta, venha antes ou depois dela na lista do mapa. */
+        const usable = (o) => !!o && o.active && !!o.type && (!['ground_item', 'paint', 'decor', 'house_wall'].includes(o.type) || (o.type === 'decor' && !!window.Draco && Draco.isAltar(o)));
+        const isDoor = (o) => o.type === 'house_door' || o.type === 'portal';
+        function doorOf(h, cur) { return cur.find((d) => d && d.active && d.type === 'house_door' && d.x + (d.w || 44) / 2 > h.x && d.x + (d.w || 44) / 2 < h.x + h.w && d.y + (d.h || 44) > h.y + h.h * 0.5 && d.y < h.y + h.h + 20); }
+        function nearestUsable(cur) {   // espaço / botão Agir: o que está mais perto dos pés
+            let best = null, bd = Infinity;
+            for (const o of cur) {
+                if (!usable(o) || o.type === 'house' || (o.type === 'house_door' && player.y < o.y)) continue; const w = o.w || 30, h = o.h || 30, d = Math.hypot(player.x - (o.x + w / 2), player.y - (o.y + h / 2));
+                if (d >= 45 + w / 2 && !((TOUCH.has(o.type) || o.type === 'house_door') && nearRect(o, 20))) continue;
+                const b = isDoor(o) || o.type === 'decor' ? o : getHitbox(o) || o, bw = b.w || 30, bh = b.h || 30, e = Math.hypot(Math.max(b.x - player.x, 0, player.x - b.x - bw), Math.max(b.y - player.y, 0, player.y - b.y - bh)) + d / 1000 - (o.type === 'house_door' && Math.abs(player.x - o.x - w / 2) < w / 2 && player.y < o.y + h + 34 ? 30 : 0);   // até a beirada; empate: o meio mais perto. Parado bem na frente da porta, ela ganha do morador que passa ao lado
+                if (e < bd) { bd = e; best = o; }
+            }
+            return best;
+        }
+        function entityAt(cur, x, y, at) {   // clique: a peça de cima; a porta ganha da casa e da copa da árvore, e clicar na casa vale como clicar na porta dela
+            let top = null, door = null;
+            for (let i = cur.length - 1; i >= 0; i--) { const o = cur[i]; if (!o || !(usable(o) || (o.active && o.type === 'ground_item')) || x < o.x || x > o.x + (o.w || 30) || y < o.y || y > o.y + (o.h || 30)) continue; if (!top || top.type === 'house') top = o; if (!door && isDoor(o)) door = o; }
+            if (at && at.sx !== undefined && window.TiltWalls && !door && (!top || top.type === 'house' || top.type === 'tree')) top = TiltWalls.houseAt(at.sx, at.sy) || top;   // câmera inclinada: a casa fica em pé, e o clique na fachada ou no telhado caía no chão atrás dela
+            if (!top) return null; if (door && (top.type === 'house' || top.type === 'tree')) return door;
+            return top.type === 'house' ? doorOf(top, cur) || top : top;
+        }
+        function headTo(o) {   // para onde andar ao clicar numa peça: casa e porta de casa, sempre o chão da FRENTE (o meio da casa é parede, e a rota ia parar atrás dela)
+            let x = o.x + (o.w || 30) / 2, y = o.y + (o.h || 30) / 2; const cur = (gameMaps[currentMap] || {}).entities || [];
+            if (o.type === 'house') y = o.y + o.h + 16;
+            else if (isDoor(o)) { const h = cur.find((q) => q && q.active && q.type === 'house' && x > q.x && x < q.x + q.w && o.y + (o.h || 30) > q.y + q.h * 0.5 && o.y < q.y + q.h + 20); if (h) y = Math.max(o.y + (o.h || 30), h.y + h.h) + 16; else if (o.type === 'house_door') y = o.y + (o.h || 44) + 16; }
+            player.destX = x; player.destY = y; pfKey = '';   // rota nova a cada clique: no segundo clique no mesmo lugar valia a rota da outra vez, já gasta, e ele andava reto contra a parede
+        }
         function tryPickupOrInteract() {
             if(player.isPerformingAction) { player.isPerformingAction = false; return; }
             let curM = gameMaps[currentMap]; if(!curM) return;
@@ -1401,12 +1428,7 @@
             for(let o of cur) { if(o && o.active && o.type === 'ground_item') { let d = Math.hypot(player.x - (o.x+10), player.y - (o.y+10)); if(d < minDItem) { minDItem = d; cItem = o; } } }
             if(cItem) { if(addInvItem(cItem.item, cItem.qty)) { cItem.active = false; addPickupText(cItem.item, cItem.qty); updateUI(); saveDataLogic(); } else setActionText("Mochila cheia!", "#e74c3c"); return; }
 
-            let cObj = null; let minDObj = 45;
-            for(let o of cur) {
-                if(!o || !o.active || (['ground_item', 'paint', 'decor', 'house_wall'].includes(o.type) && !(window.Draco && Draco.isAltar(o)))) continue; 
-                let d = Math.hypot(player.x - (o.x + (o.w||30)/2), player.y - (o.y + (o.h||30)/2));
-                if (d < minDObj + ((o.w||30)/2)) { minDObj = d; cObj = o; }
-            }
+            const cObj = nearestUsable(cur);
             if(cObj) {
                 let dx = cObj.x + (cObj.w||30)/2 - player.x; let dy = cObj.y + (cObj.h||30)/2 - player.y; 
                 if(Math.abs(dx) > Math.abs(dy)) { player.facing.x = dx>0?1:-1; player.facing.y = 0; } else { player.facing.x = 0; player.facing.y = dy>0?1:-1; }
@@ -1592,7 +1614,7 @@
                 } else {
                     try {
                         let cObj = null; let cur = curM.entities || [];
-                        for (let i = cur.length - 1; i >= 0; i--) { let o = cur[i]; if (o && o.active && o.type !== 'paint' && (o.type !== 'decor' || (window.Draco && Draco.isAltar(o))) && o.type !== 'house_wall' && pos.x >= o.x && pos.x <= o.x + (o.w||30) && pos.y >= o.y && pos.y <= o.y + (o.h||30)) { cObj = o; break; } }
+                        cObj = entityAt(cur, pos.x, pos.y, pos);
                         
                         osrsMenu.innerHTML = "";
                         if (cObj && cObj.type) { 
@@ -1631,15 +1653,7 @@
                 if (isDevBuildMode) { MapEdit.click(pos, false); return; }   // editor de mapa (mapedit.js)
 
                 // SMART CLICK (JOGADOR NORMAL)
-                let clickedEntity = null;
-                let cur = curM.entities || [];
-                for (let i = cur.length - 1; i >= 0; i--) { 
-                    let o = cur[i]; 
-                    if (o && o.active && o.type !== 'paint' && (o.type !== 'decor' || (window.Draco && Draco.isAltar(o))) && o.type !== 'house_wall') { 
-                        let ow = o.w || 30; let oh = o.h || 30;
-                        if (pos.x >= o.x && pos.x <= o.x + ow && pos.y >= o.y && pos.y <= o.y + oh) { clickedEntity = o; break; } 
-                    } 
-                }
+                const cur = curM.entities || [], clickedEntity = entityAt(cur, pos.x, pos.y, pos);
 
                 if(!osrsMenu.contains(e.target) && !document.getElementById('custom-modal-overlay').contains(e.target) && !document.getElementById('chat-container').contains(e.target)) { 
                     if (clickedEntity && window.Draco && Draco.isAltar(clickedEntity)) Draco.approach(clickedEntity);   // altar da raça draconiana
@@ -1647,12 +1661,11 @@
                     else if (clickedEntity) {
                         rangedTarget = null;
                         player.pendingAutoAction = clickedEntity; 
-                        player.destX = clickedEntity.x + (clickedEntity.w||30)/2; 
-                        player.destY = clickedEntity.y + (clickedEntity.h||30)/2; 
+                        headTo(clickedEntity); if (clickedEntity.type === 'house') { player.pendingAutoAction = null; player.isPerformingAction = false; }   // casa sem porta: só anda até a frente
                         if(isNPCOpen && clickedEntity.type !== 'npc') { closeMenus(); openTab('inv'); }
                     } else {
                         rangedTarget = null;
-                        player.destX = pos.x; player.destY = pos.y; 
+                        player.destX = pos.x; player.destY = pos.y; pfKey = '';
                         player.isPerformingAction = false; player.pendingAutoAction = null; player.actionToolItem = null; 
                     }
                     if (isBankOpen || isNPCOpen) { closeMenus(); openTab('inv'); } 
@@ -1684,7 +1697,7 @@
         function offBridge(x0, y0, x1, y1) { return !!(window.Art && Art.leavesDeck) && Art.leavesDeck(gameMaps[currentMap], x0, y0, x1, y1) && !isFlying(); }
         // --- PATHFINDING (A*) : o personagem contorna casas, árvores e paredes em vez de travar ---
         const PF_CELL = 16; let pfKey = ''; let pfPath = []; let _edgeT = 0;
-        const PF_SKIP = ['ground_item','fishing_spot','farm_plot','rift_gate','rift_next','portal','fire','paint','enemy'];
+        const PF_SKIP = ['ground_item','fishing_spot','farm_plot','rift_gate','rift_next','portal','house_door','fire','paint','enemy'];
         function pfBlockedFn(cur, mapW, mapH) {
             const cols = Math.ceil(mapW / PF_CELL), rows = Math.ceil(mapH / PF_CELL); const grid = new Uint8Array(cols * rows); const m = 11;
             for (const o of cur) {
@@ -1788,7 +1801,7 @@
         const _solids = new WeakMap();   // por bicho: o que há de sólido em volta (refeito a cada ~1 s ou quando ele se afasta); antes cada passo de cada bicho olhava o mapa inteiro
         function solidsNear(o, cur, ow, oh) {
             const now = performance.now(), c = _solids.get(o); if (c && c.cur === cur && c.n === cur.length && now < c.t && Math.abs(o.x - c.x) < 60 && Math.abs(o.y - c.y) < 60) return c.l;
-            const l = cur.filter(wo => wo && wo !== o && wo.x < o.x + ow + 140 && wo.y < o.y + oh + 140 && wo.x + (wo.w || 240) > o.x - 140 && wo.y + (wo.h || 240) > o.y - 140 && !['ground_item','fishing_spot','farm_plot','rift_gate','rift_next','portal','paint','enemy','npc'].includes(wo.type));
+            const l = cur.filter(wo => wo && wo !== o && wo.x < o.x + ow + 140 && wo.y < o.y + oh + 140 && wo.x + (wo.w || 240) > o.x - 140 && wo.y + (wo.h || 240) > o.y - 140 && !['ground_item','fishing_spot','farm_plot','rift_gate','rift_next','portal','house_door','paint','enemy','npc'].includes(wo.type));
             _solids.set(o, { cur, n: cur.length, x: o.x, y: o.y, l, t: now + 700 + Math.random() * 500 }); return l;
         }
         function mobStep(o, cur, ex, ey, ed, spd, ow, oh) {
@@ -1849,7 +1862,7 @@
                     let nX = player.x + mx; let nY = player.y + my; let colX = false, colY = false; let pw = 10, ph = 10;
                     
                     for(let o of cur) {
-                        if(!o || !o.type || !o.active || ['ground_item','fishing_spot','farm_plot','rift_gate','rift_next','portal','fire','paint'].includes(o.type) || flyOver(o)) continue;
+                        if(!o || !o.type || !o.active || ['ground_item','fishing_spot','farm_plot','rift_gate','rift_next','portal','house_door','fire','paint'].includes(o.type) || flyOver(o)) continue;
                         let hb = getHitbox(o); if (!hb) continue;
                         let wasInside = (player.x-pw < hb.x+hb.w && player.x+pw > hb.x && player.y-ph < hb.y+hb.h && player.y+ph > hb.y);
                         if (wasInside && (o.type === 'enemy' || o.type === 'npc')) continue;
@@ -1869,6 +1882,7 @@
                         if (pType === 'enemy') { if (player.equipment && player.equipment.weapon && (player.equipment.weapon.tool === 'magic' || player.equipment.weapon.tool === 'ranged')) { sD = attackRange(player.equipment.weapon) - 40; } else { sD = (tW / 2) + 12; } } 
                         else if (pType === 'fishing_spot' && window.Fishing && Fishing.arrived && dist > 0 && Fishing.arrived(player.x, player.y, player.pendingAutoAction, Math.hypot(player.pendingAutoAction.x + (player.pendingAutoAction.w||46)/2 - player.x, player.pendingAutoAction.y + (player.pendingAutoAction.h||46)/2 - player.y), dx / dist, dy / dist)) sD = Infinity;
                         else if (TOUCH.has(pType) && nearRect(player.pendingAutoAction, 14)) sD = Infinity;   // porta alta (castelo, cofre) alguém sentado (o Rei) ou fornalha dentro da ferraria: o meio fica fora do alcance dos pés, então vale encostar na beirada
+                        else if (pType === 'house_door') sD = nearRect(player.pendingAutoAction, 30) && player.y > player.pendingAutoAction.y + (player.pendingAutoAction.h||44) - 4 ? Infinity : 14;   // só abre pela frente
                         else if (pType === 'ground_item') sD = 10; else if (['npc', 'tree', 'rock_copper', 'rock_tin', 'rock_iron', 'furnace', 'anvil', 'bank', 'house', 'furniture', 'rift_gate', 'rift_next'].includes(pType)) { sD = (tW / 2) + 15; }
                     }
 
@@ -1876,7 +1890,7 @@
                         let sdx = dx, sdy = dy, sdist = dist; const wp = getSteerPoint(cur, mapW, mapH); if (wp) { sdx = wp.x - player.x; sdy = wp.y - player.y; sdist = Math.hypot(sdx, sdy) || 1; }
                         const _sp2 = window.Stats ? Stats.spd(true) : player.speed; const mx = (sdx / sdist) * _sp2; const my = (sdy / sdist) * _sp2; let nX = player.x + mx; let nY = player.y + my; let colX = false, colY = false; let pw = 10, ph = 10;
                         for(let o of cur) {
-                            if(!o || !o.type || !o.active || ['ground_item','fishing_spot','farm_plot','rift_gate','rift_next','portal','fire','paint'].includes(o.type) || flyOver(o)) continue;
+                            if(!o || !o.type || !o.active || ['ground_item','fishing_spot','farm_plot','rift_gate','rift_next','portal','house_door','fire','paint'].includes(o.type) || flyOver(o)) continue;
                             let hb = getHitbox(o); if (!hb) continue;
                             let wasInside = (player.x-pw < hb.x+hb.w && player.x+pw > hb.x && player.y-ph < hb.y+hb.h && player.y+ph > hb.y);
                             if (wasInside && (o.type === 'enemy' || o.type === 'npc')) continue;

@@ -25,6 +25,8 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 
 `npm run test:maps` (`tests/maps.js`) confere o acesso: um jogador comum clica no portão do castelo e em todas as passagens e entra, todo mapa tem caminho, a porta do castelo não se perde nas trocas de versão e os retoques dos mapas (`public/mapfix.js`, marca `m.c11`, uma vez por mapa e nunca em mapa editado no Dev) não se repetem.
 
+`npm run test:doors` (`tests/doors.js`) confere a entrada nas casas e o uso das coisas do mapa: com Espaço e com clique de verdade, nas câmeras plana e inclinada, a porta de casa abre em cada estilo de casa, o personagem dá a volta e para na frente dela, e o Espaço aciona cada passagem, morador e bancada.
+
 `npm run test:window` (`tests/window.js`) confere a vista das janelas (`public/windowview.js`): de dentro da casa ou do castelo aparece uma cena animada do lugar onde a porta fica, com clima, hora do dia e as casas de perto, sem pesar; o castelo dá para o jardim dele. Para uma região nova, acrescente uma linha em `T`.
 
 ## Variáveis de ambiente
