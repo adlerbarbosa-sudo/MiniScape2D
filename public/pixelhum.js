@@ -564,7 +564,8 @@
             const leg = (fx, far) => { const c1 = far ? P.q : P.p, c2 = far ? P.Q : P.q; B.line(hipX - 1, hipY, fx - 1, feetY - 2, c1); B.line(hipX, hipY, fx, feetY - 2, c2); B.map(BOOT_S, fx - 2, feetY - 1 - (far && step ? 1 : 0), far ? PX.pal({ leather: '#3a2618' }) : P); };
             if (!seat) leg(hipX - step * 3, true);
             const swing = step * 2;
-            if (!o.robe) { B.line(x + 3, y + 10, x + 3 + swing, y + 14, P.a); B.set(x + 3 + swing, y + 15, P.k); }
+            if (o.ride) { B.line(x + 5, y + 10, x + 9, y + 12, P.a); B.set(x + 10, y + 12, P.k); }   // montado: o braço de trás segura a rédea
+            else if (!o.robe) { B.line(x + 3, y + 10, x + 3 + swing, y + 14, P.a); B.set(x + 3 + swing, y + 15, P.k); }
             if (o.pack) B.map(M(`
 |.vlv|
 |vlLl|
@@ -606,7 +607,10 @@
             if (o.armor) { B.map(PAULD_L, x + 3, y + 8, P); }
             if (o.brute) B.map(FUR_PAD, x + 2, y + 7, PF);
             if (wk || o.prop) { B.line(x + 3, y + 9, hxp - 1, hyp - 1, P.A); B.line(x + 4, y + 9, hxp, hyp - 1, P.C); B.line(x + 5, y + 9, hxp + 1, hyp - 1, P.a); B.set(hxp, hyp, P.s); B.set(hxp + 1, hyp, P.k); }
-            else {   // braço solto ao lado do corpo: manga com borda escura (não some no tronco) e a mão na altura do quadril, balançando com o passo
+            else if (o.ride) {   // montado de mãos livres: os dois braços vão à frente, na rédea ou na juba
+                for (let i = 0; i < 6; i++) { const by = y + 9 + Math.round(i * 0.75); B.set(x + 3 + i, by, i < 3 ? P.C : P.c); B.set(x + 3 + i, by + 1, P.a); B.set(x + 3 + i, by + 2, P.A); }
+                B.set(x + 9, y + 13, P.s); B.set(x + 10, y + 13, P.s); B.set(x + 9, y + 14, P.k); B.set(x + 10, y + 14, P.k);
+            } else {   // braço solto ao lado do corpo: manga com borda escura (não some no tronco) e a mão na altura do quadril, balançando com o passo
                 const hx2 = x + 3 + swing;
                 for (let j = 0; j < 5; j++) { const ax = Math.round(x + 3 + (hx2 - x - 3) * j / 5); B.set(ax - 1, y + 9 + j, P.A); B.set(ax, y + 9 + j, j < 2 ? P.C : P.c); B.set(ax + 1, y + 9 + j, P.a); }
                 B.set(hx2, y + 14, P.s); B.set(hx2 + 1, y + 14, P.k); B.set(hx2, y + 15, P.k);
@@ -932,7 +936,7 @@
     }
     const cycOf = g => ({ walk: GAIT[g].S / MDUTY.walk, run: GAIT[g].Sr / MDUTY.run });
 
-    function key(o) { return ['h', o.view, o.view === 'side' || o.step == null ? o.frame : 's' + o.step, Math.round((o.atk || 0) * 8), o.sex, o.race, o.hairStyle, o.skin, o.hair, o.shirt, o.pants, o.beard, o.armor, o.robe ? 1 : 0, o.helm, o.helmCol, o.wpn, o.wpnCol, o.wpnForm, o.shield, o.shieldCol, o.apron, o.cape, o.pack ? 1 : 0, o.prop, o.mini ? 1 : 0, o.ears, o.face, o.glow, o.ribs ? 1 : 0, o.brute ? 1 : 0, o.fur, o.bald ? 1 : 0, o.sit | 0, o.lift | 0, o.sink | 0, o.mask ? 1 : 0, o.draco || '', o.outfit || '', o.oid || '', o.mane ? 1 : 0].join('|') + (o.mob ? '|' + o.gait + '|' + o.mob.w + '|' + (o.mob.run ? 1 : 0) + '|' + o.mob.act : ''); }
+    function key(o) { return ['h', o.view, o.view === 'side' || o.step == null ? o.frame : 's' + o.step, Math.round((o.atk || 0) * 8), o.sex, o.race, o.hairStyle, o.skin, o.hair, o.shirt, o.pants, o.beard, o.armor, o.robe ? 1 : 0, o.helm, o.helmCol, o.wpn, o.wpnCol, o.wpnForm, o.shield, o.shieldCol, o.apron, o.cape, o.pack ? 1 : 0, o.prop, o.mini ? 1 : 0, o.ears, o.face, o.glow, o.ribs ? 1 : 0, o.brute ? 1 : 0, o.fur, o.bald ? 1 : 0, o.sit | 0, o.lift | 0, o.sink | 0, o.mask ? 1 : 0, o.draco || '', o.outfit || '', o.oid || '', o.mane ? 1 : 0, o.ride ? 1 : 0].join('|') + (o.mob ? '|' + o.gait + '|' + o.mob.w + '|' + (o.mob.run ? 1 : 0) + '|' + o.mob.act : ''); }
     function frameCanvas(o) { return PX.cached(key(o), () => (o.mob ? buildMob(o) : build(o)).canvas()); }
     PX.dracoPal = dracoPal;
     PX.Hum = { W, H, FX, FY, MFX: FX + 8, MFY: FY + 6, frameCanvas, build, cycOf, GAIT };

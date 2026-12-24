@@ -210,6 +210,90 @@
             if (k.when === 'top' && back(k)) { const s = k.W >= 0 ? Math.sin(k.W / 12 * Math.PI * 2) : 0, R = PX.ramp(c); for (let i = 0; i < 8; i++) k.B.rect(rnd(k.x + 3 + s * i * 0.3), k.y + 14 + i, i > 5 ? 2 : 3, 1, i > 5 ? R[3] : R[1]); }
         }
     });
+    /* orc: testa baixa, queixo para a frente com presas, orelhas pontudas e rabo de cavalo; '' ombreira de ferro · alturas manto de pele · trovao pintura de raio */
+    const OR_S = M(`
+|...hHh........|
+|..hHHHh.......|
+|.hHhtt........|
+|.hh.CLLLLC....|
+|hh.CCLLLLLC...|
+|h.cCCCCaaaaa..|
+|aCccaCCCzYzC..|
+|.aCCacCCCCCCC.|
+|..aacCCCCCCaC.|
+|...ccCCCcCCwC.|
+|...ccCCcaaawL.|
+|....ccCCCCCCC.|
+|.....ccCCCCc..|`), OR_SA = M(`
+|...hHh........|
+|..hHHHh.......|
+|.hHhtt........|
+|.hh.CLLLLC....|
+|hh.CCLLLLLC...|
+|h.cCCCCaaaaa..|
+|aCccaCCCzRzC..|
+|.aCCacCCCCCCC.|
+|..aacCCCrwrwr.|
+|...ccCCrrrrr..|
+|...ccCCrwrrw..|
+|....ccCCCCCwL.|
+|.....ccCCCCC..|`), OR_F = M(`
+|......hH......|
+|.....hHHh.....|
+|.....httH.....|
+|....CLLLCC....|
+|...CLLLLCCc...|
+|a..CLLLCCCc..a|
+|aCcaaaCCaaacCa|
+|.aCCzYaaYzCca.|
+|..aCCCCCCCca..|
+|...CLcaacCc...|
+|...wCCCCCCw...|
+|...wLaaaacw...|
+|...cCLLCCCc...|
+|....ccCCcc....|`), OR_FA = M(`
+|......hH......|
+|.....hHHh.....|
+|.....httH.....|
+|....CLLLCC....|
+|...CLLLLCCc...|
+|a..CLLLCCCc..a|
+|aCcaaaCCaaacCa|
+|.aCCzRaaRzCca.|
+|..aCCCCCCCca..|
+|...CrwrrwrC...|
+|...wrrrrrrw...|
+|...wrrrrrrw...|
+|...cCLLCCCc...|
+|....ccCCcc....|`), OR_B = M(`
+|......hH......|
+|.....hHHh.....|
+|.....httH.....|
+|....ChHhCC....|
+|...CLhHhCCc...|
+|a..CLhHhCCc..a|
+|aCcCLhHhCCccCa|
+|.aCCChHhCCcca.|
+|..aCCChHCCca..|
+|...CCChhCCc...|
+|...cCCChCCc...|
+|...ccCCCCcc...|
+|....cccccc....|`);
+    add('orc', 40, 'orc', (st) => ({ race: 'orc', brute: true, bald: true, skin: st.c1, shirt: st.c1, pants: '#4a3426', fur: st.v === 'alturas' ? '#d8d4cc' : '#6a5642', wpn: 'axe', wpnCol: st.v === 'trovao' ? '#8ad8ff' : '#aab0ba' }), {
+        big: 1.25, over(k, st) {
+            const R = PX.ramp(st.c1), I = PX.ramp('#7a808c'), x = k.x, y = k.y, s = side(k), b = back(k), v = st.v;
+            const P = { a: R[0], c: R[1], C: R[2], L: R[3], h: '#17100e', H: '#4a3428', t: v === 'trovao' ? '#7fe3ff' : '#c8463a', z: '#120c10', Y: '#ffcf3a', R: '#ff5a3a', w: '#f6efdc', r: '#6a1420' };
+            if (k.when === 'body') {   // peito nu e largo, correia atravessada, cinto com fivela
+                if (!b) { if (s) { k.B.rect(x + 3, y + 9, 3, 2, R[3]); k.B.rect(x + 3, y + 11, 3, 1, R[1]); } else { k.B.rect(x + 1, y + 9, 2, 2, R[3]); k.B.rect(x + 5, y + 9, 2, 2, R[2]); k.B.rect(x + 1, y + 11, 6, 1, R[1]); k.B.line(x + 4, y + 9, x + 4, y + 13, R[1]); } }
+                k.B.line(x + (b ? 7 : 0), y + 9, x + (b ? 0 : s ? 5 : 7), y + 14, '#4a2c1a'); k.B.rect(x, y + 14, s ? 6 : 8, 1, '#2e1c12'); if (!b) k.B.rect(x + (s ? 4 : 3), y + 14, 2, 1, '#e0b04a');
+                if (v === 'trovao' && !b) { const c = '#aef0ff', q = s ? 4 : 5; k.B.set(x + q, y + 9, c); k.B.set(x + q - 1, y + 10, c); k.B.set(x + q, y + 11, c); k.B.set(x + q - 1, y + 12, c); }
+            }
+            if (k.when === (s ? 'body' : 'top') && v !== 'alturas') {   // ombreira de ferro com espinhos
+                const c = s ? x + 1 : b ? x - 2 : x + 9; k.B.rect(c - 1, y + 8, 3, 1, I[3]); k.B.rect(c - 2, y + 9, 5, 1, I[2]); k.B.rect(c - 2, y + 10, 5, 1, I[1]); k.B.set(c - 1, y + 9, I[3]); k.B.set(c, y + 7, '#f6efdc');
+            }
+            if (k.when === 'head') { const oy = k.yh - 6; if (s) k.B.map(bite(k) ? OR_SA : OR_S, k.xh - 3, oy, P); else k.B.map(b ? OR_B : bite(k) ? OR_FA : OR_F, k.xh - 3, oy - (b ? 0 : 1), P); if (v === 'trovao' && !b) { const c = '#aef0ff', q = s ? k.xh + 4 : k.xh + 5; k.B.set(q, oy + 3 , c); k.B.set(q + 1, oy + 4, c); k.B.set(q, oy + 5, c); } }
+        }
+    });
     add('minotaur', 56, 'orc', (st) => ({ skin: st.c1, shirt: st.c1, pants: '#5a3a24', bald: true, wpn: 'axe', wpnCol: '#c8d0da' }), {
         big: 1.6, over(k, st) { const P = beastPal(st.c1, st.c2, { y: '#e6c24a' }); pelt(k, st.c1); if (k.when === 'body') { k.B.line(k.x, k.y + 9, k.x + (side(k) ? 5 : 7), k.y + 13, '#5a3a24'); k.B.rect(k.x + (side(k) ? 1 : 0), k.y + 13, side(k) ? 6 : 8, 2, '#8a5a34'); k.B.rect(k.x + 3, k.y + 13, 2, 2, '#e6c24a'); } if (k.when === 'head') { if (side(k)) k.B.map(BU_S, k.xh - 2, k.yh - 3, P); else k.B.map(back(k) ? BU_B : BU_F, k.xh - 3, k.yh - 3, P); } }
     });

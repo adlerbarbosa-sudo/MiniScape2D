@@ -16,7 +16,8 @@
     const CD_MIN = 1.5;   // recarga mínima (s) de qualquer habilidade
     const SKNAME = { combat: 'Combate', ranged: 'Arquearia', magic: 'Magia' };
     const SLOTS = ['head', 'body', 'weapon', 'shield', 'amulet', 'ring'];
-    const RUN_BONUS = 45, TOTAL_CAP = 80, E_MAX = 100, E_DRAIN = 5, E_REGEN_WALK = 3, E_REGEN_IDLE = 7, E_MIN_RESTART = 12;
+    const RUN_BONUS = 45, TOTAL_CAP = 80, E_MAX = 100, E_DRAIN = 5, E_REGEN_WALK = 3, E_REGEN_IDLE = 7, E_MIN_RESTART = 12,
+        M_DRAIN = 7, M_REGEN_WALK = 5, M_REGEN_IDLE = 9;   // montado, correr gasta o fôlego DELA (a velocidade fica em pets.js)
     const sources = Object.create(null);
     const gameReady = () => typeof player !== 'undefined' && player && player.equipment;
     const setOf = (it) => (window.Gear && Gear.setOf(it)) || (it && it.set) || null;
@@ -114,7 +115,8 @@
     }
 
     /* ---------- correr e energia ---------- */
-    const E = { running: false, want: false, shift: false, toggle: false, exhausted: false, moved: false, last: 0 };
+    const E = { running: false, want: false, shift: false, toggle: false, exhausted: false, moved: false, last: 0, ride: false, breath: 100, winded: false };
+    const riding = () => { try { return !!(window.Pets && Pets.riding && Pets.riding()); } catch (e) { return false; } };
     function energy() { return gameReady() && typeof player.energy === 'number' && isFinite(player.energy) ? Math.max(0, Math.min(E_MAX, player.energy)) : E_MAX; }
     function setRun(v) { E.toggle = !!v; try { const b = $('m-run'); if (b) b.classList.toggle('on', E.toggle); } catch (e) { } }
     // chamado uma vez por quadro pelo laço do jogo (antes de mover)
@@ -124,11 +126,16 @@
         if (typeof player.energy !== 'number' || !isFinite(player.energy)) player.energy = E_MAX;
         E.want = E.toggle || E.shift;
         let en = player.energy;
-        if (E.moved && E.running) { en -= E_DRAIN * dt; if (en <= 0) { en = 0; E.exhausted = true; try { setActionText('Sem energia! Descanse um pouco para voltar a correr.', '#e67e22'); } catch (e) { } } }
-        else en = Math.min(E_MAX, en + (E.moved ? E_REGEN_WALK : E_REGEN_IDLE) * dt);
+        E.ride = riding();
+        // fôlego da montaria: um só, para trocar de montaria não encher de novo. Enquanto isso o jogador, sentado, descansa
+        if (E.ride && E.moved && E.running) { E.breath -= M_DRAIN * (Pets.rideDrain ? Pets.rideDrain() : 1) * dt; if (E.breath <= 0) { E.breath = 0; E.winded = true; try { setActionText('Sua montaria cansou! Ande um pouco para ela recuperar o fôlego.', '#e67e22'); } catch (e) { } } }
+        else E.breath = Math.min(E_MAX, E.breath + (E.ride && E.moved ? M_REGEN_WALK : M_REGEN_IDLE) * dt);
+        if (E.winded && E.breath >= E_MIN_RESTART) E.winded = false;
+        if (!E.ride && E.moved && E.running) { en -= E_DRAIN * dt; if (en <= 0) { en = 0; E.exhausted = true; try { setActionText('Sem energia! Descanse um pouco para voltar a correr.', '#e67e22'); } catch (e) { } } }
+        else en = Math.min(E_MAX, en + (E.moved && !E.ride ? E_REGEN_WALK : E_REGEN_IDLE) * dt);
         if (E.exhausted && en >= E_MIN_RESTART) E.exhausted = false;
         player.energy = en;
-        E.running = E.want && !E.exhausted && en > 0;
+        E.running = E.want && (E.ride ? !E.winded && E.breath > 0 : !E.exhausted && en > 0);
         E.moved = false;
     }
     // velocidade (px/quadro) deste quadro; moving=true marca que o jogador está se movendo (para gastar/recuperar energia)
@@ -138,6 +145,7 @@
         const items = Math.min(CAPS.moveSpd, get().moveSpd), bonus = Math.min(TOTAL_CAP, items + (E.running ? RUN_BONUS : 0));
         return base * (1 + bonus / 100);
     }
+    const itemMove = () => Math.min(CAPS.moveSpd, get().moveSpd);
     const moveBonus = () => Math.min(TOTAL_CAP, Math.min(CAPS.moveSpd, get().moveSpd) + (E.running ? RUN_BONUS : 0));
 
     /* ---------- barra de energia (só aparece quando importa) e painel ---------- */
@@ -146,7 +154,7 @@
         if (bar) return; const host = $('game-container'); if (!host) return;
         const st = document.createElement('style');
         st.textContent = '#en-bar{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);width:120px;height:7px;border-radius:5px;background:rgba(0,0,0,.55);border:1px solid rgba(0,0,0,.8);box-shadow:0 0 0 1px rgba(232,196,105,.3);z-index:6;pointer-events:none;opacity:0;transition:opacity .35s}' +
-            '#en-bar.on{opacity:.95}#en-bar i{display:block;height:100%;border-radius:5px;background:linear-gradient(#ffe27a,#d99a1e);transition:width .15s}#en-bar.low i{background:linear-gradient(#ff9a6a,#d0451e)}' +
+            '#en-bar.on{opacity:.95}#en-bar i{display:block;height:100%;border-radius:5px;background:linear-gradient(#ffe27a,#d99a1e);transition:width .15s}#en-bar.ride i{background:linear-gradient(#8ff0c0,#2fa870)}#en-bar.low i{background:linear-gradient(#ff9a6a,#d0451e)}' +
             'html.touch #en-bar{bottom:auto;top:44px;left:8px;transform:none;width:96px}' +
             '#stats-panel{margin-top:10px;font-size:.72rem;color:#cdbf9b;border:1px solid rgba(232,196,105,.25);border-radius:10px;padding:6px 8px;background:rgba(0,0,0,.25)}' +
             '#stats-panel h4{margin:0 0 4px;font-size:.7rem;letter-spacing:1px;color:#e8c469;text-transform:uppercase;font-weight:700}' +
@@ -157,10 +165,10 @@
     }
     function renderHud() {
         if (!gameReady()) return; buildBar(); if (!bar) return;
-        const e = energy(), vis = e < E_MAX - 0.5 || E.running || E.exhausted;
+        const e = E.ride ? E.breath : energy(), tired = E.ride ? E.winded : E.exhausted, vis = e < E_MAX - 0.5 || E.running || tired;
         const w = Math.round(e) + '%'; if (barFill._w !== w) { barFill._w = w; barFill.style.width = w; }
-        bar.classList.toggle('low', e < 25 || E.exhausted); if (vis !== shown) { shown = vis; bar.classList.toggle('on', vis); }
-        bar.title = 'Energia ' + Math.round(e) + '/' + E_MAX;
+        bar.classList.toggle('ride', E.ride); bar.classList.toggle('low', e < 25 || tired); if (vis !== shown) { shown = vis; bar.classList.toggle('on', vis); }
+        bar.title = (E.ride ? 'Fôlego da montaria ' : 'Energia ') + Math.round(e) + '/' + E_MAX;
         panel();
     }
     function panel() {
@@ -174,7 +182,7 @@
             if (k === 'critDmg') txt = 'x' + (1.5 + v / 100).toFixed(2).replace('.', ',');
             return `<div class="sp-r ${on ? 'on' : ''}"><span>${esc(LABEL[k])}</span><b>${on || k === 'critDmg' ? txt : '-'}</b></div>`;
         }).join('');
-        p.innerHTML = `<h4>Atributos</h4><div class="sp-g">${rows}</div><div class="sp-n">Energia ${Math.round(energy())}/${E_MAX} · Correr: segure Shift ou tecle R (${E.toggle ? 'ligado' : 'desligado'}) · +${RUN_BONUS}% de velocidade</div>`;
+        p.innerHTML = `<h4>Atributos</h4><div class="sp-g">${rows}</div><div class="sp-n">Energia ${Math.round(energy())}/${E_MAX} · Correr: segure Shift ou tecle R (${E.toggle ? 'ligado' : 'desligado'}) · +${RUN_BONUS}% de velocidade a pé; montado, +80% (gasta o fôlego da montaria)</div>`;
     }
 
     /* ---------- teclado ---------- */
@@ -190,6 +198,6 @@
     document.addEventListener('visibilitychange', () => { if (document.hidden) E.shift = false; });
     setInterval(renderHud, 250);
 
-    window.Stats = { force: (m) => { force = m || null; }, KEYS, CAPS, LABEL, FMT, addSource, removeSource, hasSource: (n) => !!sources[n], invalidate, get, critChance, critMul, rollAttack, lifestealHeal, reduce, cd, luckMul, spellDmg, saves, cdrPct, cdTime, CD_MIN, reqOf, canEquip, tipHtml, tick, spd, moveBonus, energy, setRun, isRunToggled: () => E.toggle,
-        get running() { return E.running; }, get exhausted() { return E.exhausted; }, E_MAX, RUN_BONUS, TOTAL_CAP, state: () => ({ running: E.running, want: E.want, exhausted: E.exhausted, toggle: E.toggle, shift: E.shift, energy: energy() }), _setShift: (v) => { E.shift = !!v; } };
+    window.Stats = { force: (m) => { force = m || null; }, KEYS, CAPS, LABEL, FMT, addSource, removeSource, hasSource: (n) => !!sources[n], invalidate, get, critChance, critMul, rollAttack, lifestealHeal, reduce, cd, luckMul, spellDmg, saves, cdrPct, cdTime, CD_MIN, reqOf, canEquip, tipHtml, tick, spd, moveBonus, itemMove, energy, breath: () => E.breath, setRun, isRunToggled: () => E.toggle,
+        get running() { return E.running; }, get exhausted() { return E.exhausted; }, E_MAX, RUN_BONUS, TOTAL_CAP, state: () => ({ ride: E.ride, breath: E.breath, winded: E.winded,  running: E.running, want: E.want, exhausted: E.exhausted, toggle: E.toggle, shift: E.shift, energy: energy() }), _setShift: (v) => { E.shift = !!v; } };
 })();

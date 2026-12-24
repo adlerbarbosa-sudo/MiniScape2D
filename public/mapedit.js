@@ -66,10 +66,10 @@
     const V1 = (val) => (val === 'b_market' || val.startsWith('d_') ? 1 : 0);   // nestas, sem v é o mesmo que v = 1
     const nextV = (val, v) => { const lo = V1(val); return lo + (((v || lo) - lo + 1) % NV[val]); };
     const setV = (o, v) => { if (v) o.v = v; else delete o.v; };
-    const varies = (val) => !!NV[val] || val === 'tree' || val.startsWith('tree_') || val.startsWith('rock_') || val === 'd_flowers' || DVAR.has(val);
+    const varies = (val) => !!NV[val] || val === 'tree' || val.startsWith('tree_') || val.startsWith('rock_') || val === 'd_flowers' || val === 'd_crates' || DVAR.has(val);
     function lookKey(val, id) {   // duas peças com a mesma chave têm o mesmo desenho
         if (val === 'tree' || val.startsWith('tree_')) { const o = { id, type: 'tree' }; if (val !== 'tree') o.tk = val.slice(5); return root.PX && PX.World ? PX.World.kindOf(o) : ''; }
-        if (val.startsWith('rock_')) return '' + id % 5;
+        if (val.startsWith('rock_') || val === 'd_crates') return '' + id % 5;
         return val === 'd_flowers' ? '' + id % 12 : DVAR.has(val) ? '' + id % 3 : '';
     }
     const freshId = (val) => newEntId() - (val.startsWith('i_') ? 2e5 : 0);   // item: id de 2 s atrás, senão o desenho faz o pulinho de "acabou de cair"
@@ -247,7 +247,7 @@
     function pick(p) {   // o que está visível por cima, embaixo do cursor (o chão nunca entra: ele é apagado com o pincel de chão)
         const m = map(), cur = (m && m.entities) || [], wi = findWorldItemAt(m, p.x, p.y); if (wi) return wi; const hs = houses(cur); let best = null, bs = -Infinity;
         for (const o of cur) {
-            if (!o || !o.type || o.type === 'paint' || o.type === 'house_wall' || o.hf || o.wb || (!o.active && o.type !== 'tree' && !/^rock/.test(o.type))) continue;
+            if (!o || !o.type || o.type === 'paint' || o.type === 'house_wall' || o.hf || o.wb || o.nf || (!o.active && o.type !== 'tree' && !/^rock/.test(o.type))) continue;
             if (!under(o, p)) continue; const s = sortYOf(o, hs); if (s >= bs) { bs = s; best = o; }
         }
         return best;
@@ -269,7 +269,7 @@
     function soil1() { if (soilSel) { soilSel.o = find(soilSel); if (!soilSel.o) soilSel = null; } return soilSel && soilSel.o; }
     const setSel = (list) => { sel = list.map((o) => ({ o, id: o.id })); soilSel = null; };
     const rectOf = (a, b) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) });
-    const editable = (o) => o && o.type && o.type !== 'paint' && o.type !== 'house_wall' && !o.hf && !o.wb && !(o.type === 'ground_item' && !o.wi);
+    const editable = (o) => o && o.type && o.type !== 'paint' && o.type !== 'house_wall' && !o.hf && !o.wb && !o.nf && !(o.type === 'ground_item' && !o.wi);
     function floorAt(p) { let best = null; for (const o of map().entities || []) if (soil(o) && hits(o, { x: p.x, y: p.y, w: 0.01, h: 0.01 }) && (!best || rankOf(o.color) >= rankOf(best.color))) best = o; return best; }
     function setMode(k) { if (drag) endDrag(); mode = k; eraser = false; line = null; ghostObj = null; prev = null; if (k !== 'sel') { sel = []; soilSel = null; } }
     function selClick(p) {
