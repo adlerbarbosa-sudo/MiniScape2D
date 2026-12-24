@@ -77,9 +77,9 @@
        Quando a passada andando ficaria rápida demais para o tamanho do bicho, ele passa a trotar / correr (passada mais longa). */
     const NW = PX.Mob.NW;
     function mobGait(a, D, px) {
-        const d = Math.max(0, (a.ph - (a.gph == null ? a.ph : a.gph) - 0.004) / 0.24); a.gph = a.ph;   // stepState soma distância * 0,24 + 0,004 por quadro
+        const dist = a.dist || 0, n = a.n || 0, d = dist - (a.gd == null ? dist : a.gd), k = n - (a.gn == null ? n : a.gn); a.gd = dist; a.gn = n;   // andado e passos do jogo desde o último desenho
         if (a.gt == null) { a.gt = a.seed % 1; a.gv = 0; }
-        a.gv += (d - a.gv) * 0.12;
+        for (let i = 0; i < Math.min(k, 6); i++) a.gv += (d / k - a.gv) * 0.12;
         const c = D.cyc, q = a.gv / (c.walk * px);   // passadas por quadro de tela, se estivesse andando
         if (a.run) { if (q < 0.026) a.run = false; } else if (q > 0.034) a.run = true;
         a.gt = (a.gt + d / ((a.run ? c.run : c.walk) * px)) % 1;
@@ -92,7 +92,7 @@
         const cd = o.attackCooldown || 0, last = a.lcd || 0; a.lcd = cd;
         if (DIE) return 0;
         if (cd > last + 5 && cd >= 66 && cd <= 70) a.hitT = now - (a.pre ? 0 : -0.07);   // sem preparo (primeiro golpe): mostra o recolhimento bem rápido
-        const pre = a.pre | 0; a.pre = 0;
+        const pre = a.pre | 0, dn = (a.n || 0) - (a.an || 0); a.an = a.n || 0; a.pre = 0;
         if (a.hitT) {
             const ms = (now - a.hitT) * 1000; if (ms < 0) return ms < -35 ? 2 : 3;
             for (const h of HITMS) if (ms < h[1]) { if (h[0] >= 8 && a.mv > 0.6) break; return h[0]; }   // o alvo fugiu: volta a correr em vez de deslizar parado
@@ -100,7 +100,7 @@
         }
         if ((cd > 0 || (pre && pre < 24)) && cd <= 12 && o.aggroTarget && tx !== undefined && a.mv < 0.5) {
             const ow = o.w || 30, oh = o.h || 30, dx = tx - (o.x + ow / 2), dy = (ty === undefined ? o.y + oh / 2 : ty) - (o.y + oh / 2), R = Math.max(22, ow * 0.45 + 10) + 14;
-            if (dx * dx + dy * dy < R * R) { a.pre = pre + 1; return cd > 9 ? 1 : cd > 6 ? 2 : 3; }
+            if (dx * dx + dy * dy < R * R) { a.pre = pre ? pre + dn : 1; return cd > 9 ? 1 : cd > 6 ? 2 : 3; }
         }
         return 0;
     }
@@ -170,11 +170,10 @@
         extra = extra || {}; const key = name || '_'; const now = performance.now() / 1000;
         const st = Art.pstate(key);   // estado do desenho antigo (para outros módulos que leem pstate)
         const p = _pst[key] || (_pst[key] = { x: px, y: py, mv: 0, ph: 0, view: null, vc: 0, face: 1, fc: 0 });
-        const dx = px - p.x, dy = py - p.y, sp = Math.hypot(dx, dy); let moving = false;
-        if (sp > 60) { p.x = px; p.y = py; } else { p.x = px; p.y = py; moving = sp > 0.08; p.mv += ((moving ? 1 : 0) - p.mv) * 0.2; p.ph += sp * (isMain && root.Stats && root.Stats.running ? 0.095 : 0.085); }
+        const n = Art.steps(p); Art.walkStep(p, px, py, n, isMain, 0.085, 0.095, isMain && root.Stats && root.Stats.running);
         const wv = facing.y < 0 ? 'back' : facing.y > 0 ? 'front' : 'side', wf = facing.x < 0 ? -1 : facing.x > 0 ? 1 : p.face;
-        if (!p.view) p.view = wv; else if (wv !== p.view) { if (++p.vc >= 4) { p.view = wv; p.vc = 0; } } else p.vc = 0;
-        if (wf !== p.face && p.view === 'side') { if (++p.fc >= 3) { p.face = wf; p.fc = 0; } } else if (p.view !== 'side') p.face = wf, p.fc = 0; else p.fc = 0;
+        if (!p.view) p.view = wv; else if (!n) { /* mesmo passo do jogo: nada muda */ } else if (wv !== p.view) { if (++p.vc >= 4) { p.view = wv; p.vc = 0; } } else p.vc = 0;
+        if (!n) { /* idem */ } else if (wf !== p.face && p.view === 'side') { if (++p.fc >= 3) { p.face = wf; p.fc = 0; } } else if (p.view !== 'side') p.face = wf, p.fc = 0; else p.fc = 0;
         const seat = extra.seat || null; if (seat) { p.view = seat.view; p.face = seat.face; p.mv = 0; py -= seat.up; } const view = p.view, flip = p.face, top = seat ? (seat.lift - seat.sink) * 2 : 0;   // seat: sentado num banco ou cadeira (seat.js)
         const L = extra.look || Art.defaultLook(), D = Art.dimsOf(L.sex, L.race);
         if (extra.sit) { ctx.save(); ctx.beginPath(); ctx.rect(px - 70, py + 8 - 320, 140, 320 - 12); ctx.clip(); }
