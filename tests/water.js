@@ -12,6 +12,7 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FALHOU ') + m); if (!c) f
     try {
         for (let i = 0; i < 60; i++) { try { if ((await fetch(url + '/healthz')).ok) break; } catch (e) { } await new Promise((r) => setTimeout(r, 250)); }
         const page = await browser.newPage({ viewport: { width: 1280, height: 800 } }), errs = []; page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => { if (/\[tilt\]|Draw Error/.test(m.text())) errs.push(m.text().slice(0, 200)); });
+        await page.addInitScript(() => localStorage.setItem('ms_quality', '2'));   // gráficos no Alto: sem isso o jogo baixa sozinho na máquina de teste e a medida do quadro não vale
         await page.goto(url + '/'); await page.fill('#auth-user', 'Admin'); await page.fill('#auth-pass', PW); await page.evaluate(() => { [...document.querySelectorAll('button')].find((x) => /entrar/i.test(x.textContent)).click(); });
         await page.waitForFunction(() => { try { return !!currentUser && !!(gameMaps.vila_real && gameMaps.vila_real.c9) && !window._worldHold; } catch (e) { return false; } }, null, { timeout: 40000 }); await page.waitForTimeout(3000);
         const until = (fn, arg, ms) => page.waitForFunction(fn, arg, { timeout: ms || 9000 }).then(() => true, () => false);
