@@ -13,7 +13,7 @@
         { icon: '🗡️', slot: 'weapon', bonusDmg: 24, crit: 8, critDmg: 30, lifesteal: 3, col: '#e8dcb8', req: R('combat', 60) });
     rel('asa_kharzul', 'Manto da Asa de Kharzul', 'Couro da asa do Dragão Negro. Leve como fumaça, duro como escama.', 'Três costureiras quebraram todas as agulhas do reino para costurar este manto com a asa que o dragão perdeu na batalha.',
         { icon: '🦺', slot: 'body', defBonus: 21, dr: 5, moveSpd: 8, robe: true, col: '#5a2438', weight: 3, req: R('defence', 60) });
-    rel('coroa_aldric', 'Coroa Rachada de Aldric', 'A coroa do Rei Esquecido. A sorte e o tempo ainda obedecem a ela.', 'Foi achada no lodo da cripta, partida ao meio. Quem a coloca jura ouvir alguém contar os dias.',
+    rel('coroa_aldric', 'Coroa Rachada de Aldric', 'A coroa do Rei Esquecido. A sorte e o tempo ainda obedecem a ela.', 'Foi achada no lodo da cripta, partida ao meio e sem as seis pedras. Quem a coloca jura ouvir alguém contar os dias.',
         { icon: '👑', slot: 'head', defBonus: 9, luck: 15, cdr: 8, hat: 'crown', col: '#d8a634', weight: 1.4, req: R('defence', 55) });
     rel('machado_hrimgar', 'Machado de Hrimgar', 'Machado de gelo eterno. Nunca derreteu, nem na forja.', 'Hrimgar partiu uma montanha com ele. Foram precisos doze guerreiros de Pedralta só para trazê-lo até aqui.',
         { icon: '🪓', slot: 'weapon', bonusDmg: 26, critDmg: 40, dr: 3, col: '#8fd4f0', weight: 6, req: R('combat', 65) });

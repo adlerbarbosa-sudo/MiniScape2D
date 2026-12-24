@@ -210,6 +210,14 @@ Também: 61 criaturas novas (níveis na tabela `MOBS` do `balance.js`), 55 NPCs 
 
 **Missões (`story.js`): 84** = 53 da história (`story:'coroa'`, `ch` 0 a 6, base do futuro modo história; `Story.CHAPTERS` e `Story.list(ch)`) + 31 secundárias que ensinam ofícios nas cidades novas (pesca, cozinha, mineração, forja, agricultura, alquimia). Novo tipo de objetivo em `quests.js`: `talk` (levar um recado; a missão é entregue ao NPC de destino, que ganha o `?`). Campo `where` mostra o lugar no objetivo.
 
+### História em seis livros (`public/lore.js`)
+As seis pedras da coroa são brasas do sol apagado de Solaris e trancam o Abismo; quem usa a coroa vai sendo esquecido (foi o que houve com Aldric). Os livros 1 (Primeiros Passos) e 2 (A Coroa Partida) usam missões que já existiam; `lore.js` acrescenta **41 missões**: livro 3 em Solaris (13, nível 7-58), livro 4 sobre Aldric (8, 50-60, depois das missões do Rei), livro 5 sobre Kharzul (8, 60-78) e livro 6 nas Terras Sombrias (12, 56-78, exige os livros 2 e 3).
+- `Story.BOOKS` alimenta a aba História do Diário. `req` de uma missão aceita uma lista (todas concluídas) e `lvl` é o nível de combate mínimo.
+- `SCENES`: legenda na tela na queda de um chefe da história. `TALK`: fala que muda depois de uma missão. `Lore.caption`: legenda de quadros que muda para quem já fez a missão.
+- `Lore.fix`: troca nomes antigos gravados no mundo salvo (Conselheiro Celso, Rainha Beatriz, Porto de Marés...), só onde o texto ainda é o original.
+- Missão de derrotar: conta também a criatura que você feriu e outro jogador terminou (até 60 s, no mesmo mapa).
+- **Teste**: `npm run test:lore` (`SHOTS=pasta` grava fotos).
+
 ### Passagens naturais entre mapas (`public/edges.js`)
 Os mapas antigos e novos se ligam como um mundo contínuo: o jogador **anda até uma abertura de estrada na borda** e passa ao mapa vizinho (fade curto), chegando na abertura correspondente do outro lado. Nada de portal no meio do mato.
 - **Dados:** cada mapa de borda tem `m.edges = [{id, d, a, b, to, td, ta, tb}]` (lado `n/s/e/w`, faixa `a..b` na borda, mapa destino, lado e faixa de chegada). `Edges.step` (chamado em `update()`) dispara a 22 px da borda, chega a 72 px do outro lado, com recarga de 40 quadros contra vai-e-volta. Mapa com `edges` ignora a lógica antiga de grade; mapa sem `edges` (casa, masmorras) segue como antes. O editor do admin continua funcionando: `edges` é só dado do mapa e o servidor guarda o `worldData` como veio.
