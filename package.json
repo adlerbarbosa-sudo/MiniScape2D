@@ -30,7 +30,8 @@
     "test:visit": "node tests/visit.js",
     "test:decor": "node tests/decor.js",
     "test:seats": "node tests/seats.js",
-    "test:hudfull": "node tests/hudfull.js"
+    "test:hudfull": "node tests/hudfull.js",
+    "test:prestige": "node tests/prestige.js"
   },
   "keywords": [],
   "author": "",

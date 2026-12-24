@@ -13,9 +13,12 @@
     const TREE_OF = { combat: 'warrior', ranged: 'archer', magic: 'mage' };
     const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const nm = (k) => { try { return Labels.skill(k, player.stats.skills[k].name); } catch (e) { return (player.stats.skills[k] && player.stats.skills[k].name) || k; } };
+    let busy = false;
     async function doPrestige(k) {
-        if (!can(k)) return { ok: false, msg: 'Chegue ao nível 99 para prestigiar.' };
-        try { await saveDataNow(true); } catch (e) { }   // o servidor precisa ter o nível 99 salvo antes de aceitar a estrela
+        const no = { ok: false, msg: 'Chegue ao nível 99 para prestigiar.' }; if (!can(k) || busy) return no;
+        busy = true; let saved = false; try { saved = (await saveDataNow(false, { wait: true })) === true; } catch (e) { } finally { busy = false; }   // o servidor precisa ter o nível 99 salvo antes de aceitar a estrela
+        if (!saved) { const msg = 'Não foi possível salvar agora. O Prestígio não foi feito e a perícia continua no 99. Tente de novo.'; try { setActionText(msg, '#e67e22'); } catch (e) { } return { ok: false, msg }; }
+        if (!can(k)) return no;
         const sk = player.stats.skills[k], old = sk.level;
         if (!player.prestige || typeof player.prestige !== 'object') player.prestige = {};
         player.prestige[k] = stars(k) + 1; sk.xp = 0; sk.level = 1; sk.next = Balance.xpNext(1);
