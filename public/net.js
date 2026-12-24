@@ -33,9 +33,13 @@
     }
     async function sync(payload) {
         try { if (player && player.stats) { payload.hp = player.stats.hp; payload.maxHp = player.stats.maxHp; } } catch (e) { }
-        if (wsReady) { try { return await wsCall('sync', payload); } catch (e) { throw e; } }
-        connect(); return api('/sync', payload);
+        const t0 = performance.now(), took = (r) => { if (r && !r.error) { rtt.push([performance.now(), performance.now() - t0]); if (rtt.length > 20) rtt.shift(); } return r; };
+        if (wsReady) return took(await wsCall('sync', payload));
+        connect(); return took(await api('/sync', payload));
     }
+    /* ping em ms: a menor ida e volta dos últimos envios (as outras incluem a espera do próprio jogo por um quadro pesado); null = sem resposta há 5 s */
+    const rtt = [];
+    function ping() { const now = performance.now(), l = rtt.filter((q) => now - q[0] < 5000); return l.length ? Math.max(1, Math.round(Math.min(...l.map((q) => q[1])))) : null; }
     async function socialCall(a, extra, quiet) {
         const body = Object.assign({ a }, extra || {}); let r;
         if (wsReady) { try { r = await wsCall('social', body); } catch (e) { r = null; } }
@@ -257,5 +261,5 @@
         setInterval(() => { try { if (btn) btn.style.display = (typeof currentUser !== 'undefined' && currentUser && !isOfflineMode && document.getElementById('game-wrapper').style.display !== 'none') ? '' : 'none'; if (btn && btn.style.display === '') place(); } catch (e) { } }, 700);
     }
     window.addEventListener('load', wire);
-    window.Net = { stop, sync, onSync, socialCall, connect, state: () => S, open: () => wsReady, canCommit, tradable, openSocial, _returnEscrow: returnEscrow };
+    window.Net = { ping, stop, sync, onSync, socialCall, connect, state: () => S, open: () => wsReady, canCommit, tradable, openSocial, _returnEscrow: returnEscrow };
 })();

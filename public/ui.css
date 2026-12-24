@@ -710,3 +710,8 @@ html.touch #m-top #hf-btn { position: relative; zoom: 1; top: auto; right: auto;
 html.hf.touch :is(#m-top .soc-btn, #m-top .hub-btn, .eng-btn) { display: none !important; }
 html.hf.touch #m-map { top: calc(max(6px, env(safe-area-inset-top)) + 54px); } html.hf.touch #fb-hud { top: 134px; }
 @media (prefers-reduced-motion: reduce) { #hf-btn, #hf-btn canvas, html.hf #ui-panel, html.hf body.hf-peek #ui-panel, html.hf :is(#hf-map, #menu-bar, #emo-pop, #fb-hud) { transition: none !important; } }
+
+/* quadros por segundo e ping, bem pequenos no canto (netfps.js) */
+#netfps { position: absolute; right: 8px; bottom: 5px; z-index: 94; display: flex; gap: 7px; pointer-events: none; font: 700 10px/1.15 PixelifySans, Arial, sans-serif; font-variant-numeric: tabular-nums; text-shadow: 0 1px 0 #000, 0 0 3px #000, 0 0 3px #000; opacity: .85; white-space: nowrap; }
+html.touch #netfps { right: auto; bottom: auto; left: calc(max(8px, env(safe-area-inset-left)) + 138px); top: max(6px, env(safe-area-inset-top)); flex-direction: column; gap: 2px; }
+html.touch body.m-drawer #netfps { display: none !important; }

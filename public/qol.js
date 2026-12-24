@@ -30,9 +30,9 @@
     }
     function panel() {
         const host = $('tab-cfg'); if (!host || $('qual-panel')) return; const d = document.createElement('div'); d.id = 'qual-panel'; d.className = 'book-page'; d.style.marginBottom = '10px';
-        d.innerHTML = `<h3 style="margin:0 0 6px">Gráficos</h3><label class="aud-row"><span>Qualidade</span><select id="qual-sel" style="flex:1">${NAMES.map((n, i) => `<option value="${i}" ${i === level ? 'selected' : ''}>${n}</option>`).join('')}</select></label><div style="font-size:.7rem;opacity:.7">Baixo desliga partículas do ambiente, luzes suaves, sombras e ondinhas da água (no celular também desenha em 75% da resolução). O jogo já escolhe sozinho se ficar lento.</div><div id="gpu-info" style="font-size:.75rem;margin-top:6px"></div>`;
+        d.innerHTML = `<h3 style="margin:0 0 6px">Gráficos</h3><label class="aud-row"><span>Qualidade</span><select id="qual-sel" style="flex:1">${NAMES.map((n, i) => `<option value="${i}" ${i === level ? 'selected' : ''}>${n}</option>`).join('')}</select></label><div style="font-size:.7rem;opacity:.7">Baixo desliga partículas do ambiente, luzes suaves, sombras e ondinhas da água (no celular também desenha em 75% da resolução). O jogo já escolhe sozinho se ficar lento.</div><label class="aud-row"><span>FPS e ping no canto da tela</span><input type="checkbox" id="netfps-sel" ${!window.NetFps || NetFps.on() ? 'checked' : ''}></label><div id="gpu-info" style="font-size:.75rem;margin-top:6px"></div>`;
         const a = $('audio-panel'); if (a && a.nextSibling) host.insertBefore(d, a.nextSibling); else host.insertBefore(d, host.firstChild);
-        $('qual-sel').addEventListener('change', (e) => Quality.set(+e.target.value, true)); gpuInfo($('gpu-info'));
+        $('qual-sel').addEventListener('change', (e) => Quality.set(+e.target.value, true)); $('netfps-sel').addEventListener('change', (e) => { if (window.NetFps) NetFps.set(e.target.checked); }); gpuInfo($('gpu-info'));
     }
     /* com o painel aberto: qual placa o navegador está usando e quantos quadros por segundo saem agora. Sem placa, tudo é pintado pelo processador e a câmera inclinada pesa */
     function gpuName() {

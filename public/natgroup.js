@@ -327,11 +327,16 @@
             if (e > -2.6) return n > 0.55 ? L[2] : n > 0.12 ? L[1] : L[3]; if (v > 0.5) return n > 0.82 ? L[2] : n > 0.4 ? L[1] : L[0]; return n > 0.86 ? L[1] : E[n > 0.6 ? 1 : n > 0.2 ? 0 : 2];
         });
     }
+    const patchOf = (q, make, k) => q.p || (q.p = patches(k + (q.box.x & 1) + (q.box.y & 1) + q.G.map((o) => { const f = info.get(o); return [o.x - q.box.x, o.y - q.box.y, W(o), H(o), f.seed, f.t.kind, f.t.col].join(); }).join(';'), () => make(q)));
+    /* adianta o chão e a planta de uma peça que está por entrar na tela (warm.js); true = é flor ou caixa de um grupo, e não tem outro desenho */
+    function prep(g, o, T) {
+        const f = info.get(o); if (!f || !f.g || !PX.on()) return false;
+        if (isRock(o)) { patchOf(f.g, hole, 'r'); return false; } if (isFlower(o)) { patchOf(f.g, soilBed, 'f'); return flower(g, o); } patchOf(f.g, shade, 'c'); return crate(g, o, T);
+    }
     function ground(g, V) {   // dentro da camada do chão: na câmera inclinada deita junto com ele
         if (!PX.on()) return; const pre = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false;
         for (const [L, make, k] of [[state.rocks, hole, 'r'], [state.beds, soilBed, 'f'], [state.piles, shade, 'c']]) for (const q of L) {
-            if (!seen(q.box, V)) continue; if (!q.p) q.p = patches(k + (q.box.x & 1) + (q.box.y & 1) + q.G.map((o) => { const f = info.get(o); return [o.x - q.box.x, o.y - q.box.y, W(o), H(o), f.seed, f.t.kind, f.t.col].join(); }).join(';'), () => make(q));
-            g.drawImage(q.p.c, q.box.x + q.p.x, q.box.y + q.p.y, q.p.w, q.p.h);
+            if (!seen(q.box, V)) continue; patchOf(q, make, k); g.drawImage(q.p.c, q.box.x + q.p.x, q.box.y + q.p.y, q.p.w, q.p.h);
         }
         g.imageSmoothingEnabled = pre;
     }
@@ -366,5 +371,5 @@
         }
     }
 
-    const NG = root.NatGroup = { frame, ground, terrain: (x, y) => terrainAt(state.m, state.paints || [], x, y), flower, crate, queue, hit, touch, stand, pick, of: (o) => { const f = info.get(o); return f && f.g ? f.g.G : [o]; }, _t: 0, _state: () => state, _row: rowOf };
+    const NG = root.NatGroup = { frame, ground, prep, terrain: (x, y) => terrainAt(state.m, state.paints || [], x, y), flower, crate, queue, hit, touch, stand, pick, of: (o) => { const f = info.get(o); return f && f.g ? f.g.G : [o]; }, _t: 0, _state: () => state, _row: rowOf };
 })(typeof window !== 'undefined' ? window : globalThis);

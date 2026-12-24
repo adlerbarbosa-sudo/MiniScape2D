@@ -208,6 +208,7 @@
     <script src="touchtext.js"></script>
     <script src="mobilemap.js"></script>
     <script src="qol.js"></script>
+    <script src="netfps.js"></script>
     <script src="bank.js"></script>
     <script src="inv2.js"></script>
     <script src="itemsel.js"></script>
@@ -2289,7 +2290,7 @@
                 if (window.Seat) Seat.sort(renderQueue);
                 renderQueue.sort((a, b) => a.sortY - b.sortY);
                 
-                if (!_veil) renderQueue.forEach(item => {
+                if (!_veil || Warm.rehearse()) renderQueue.forEach(item => {   // cortina fechada: só o ensaio, um quadro inteiro antes de abrir (warm.js)
                     if (item.type === 'w3') { ctx.save(); try { item.fn(ctx); } catch (e) { console.error('[tilt] parede', e); } ctx.restore(); return; }
                     if (TL) { ctx.save(); if (TW) { const b = item.obj; if (item.type === 'entity' && b.type !== 'house') TW.clip(ctx, b.x + (b.w || 30) / 2, b.w || 30, b.y + (b.h || 30)); else if (item.type === 'player' && !item.isMain) TW.clip(ctx, item.px, 30, item.py + FEET_DY); } if (!(item.type === 'entity' && TW && (TW.house(ctx, item.obj) || TW.place(ctx, item.obj)))) Tilt.at(ctx, item.type === 'entity' ? item.obj.y + (item.obj.h || 30) : item.type === 'fn' ? item.sortY : item.py); }
                     try {
