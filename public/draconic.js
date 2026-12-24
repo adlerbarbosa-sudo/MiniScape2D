@@ -202,8 +202,8 @@
         if (was !== on()) { player.stats = sp.stats; player.skillTree = sp.skillTree; player.activeSpell = sp.activeSpell || player.activeSpell; SkillTree.reload(); }
     }
     function apply(sp) {
-        player.inventory = sp.inventory || []; player.bank = sp.bank || []; player.equipment = Object.assign({ head: null, body: null, weapon: null, shield: null, ammo: null, amulet: null, ring: null }, sp.equipment); player.irev = sp.irev | 0; adopt(sp); ipC = null;
-        try { mergeStacks(player.inventory); mergeStacks(player.bank); Stats.invalidate(); } catch (e) { } updateUI(); try { if (window.Bank && Bank.isOpen()) Bank.render(); } catch (e) { } saveDataLogic(true);
+        player.inventory = sp.inventory || []; player.bank = sp.bank || []; player.chest = sp.chest || []; player.equipment = Object.assign({ head: null, body: null, weapon: null, shield: null, ammo: null, amulet: null, ring: null }, sp.equipment); player.irev = sp.irev | 0; adopt(sp); ipC = null;
+        try { mergeStacks(player.inventory); mergeStacks(player.bank); mergeStacks(player.chest); Stats.invalidate(); } catch (e) { } updateUI(); try { if (window.Bank && Bank.isOpen()) Bank.render(); } catch (e) { } saveDataLogic(true);
     }
 
     /* ============================ SONS ============================ */

@@ -1151,7 +1151,7 @@ function adminInvView(user) {
     const list = (a) => (Array.isArray(a) ? a : []).map(one).filter(Boolean);
     const eq = pd.equipment && typeof pd.equipment === 'object' ? pd.equipment : {};
     return { ok: true, user, role: u.role, online: !!activePlayers[user] && now - activePlayers[user].lastSeen < 6000, irev: invRev(u), locked: sec.lockedUntil(user) || 0, saved: pd._sv && Number.isFinite(pd._sv.t) ? pd._sv.t : 0, hasData: !!u.playerData,
-        inv: list(pd.inventory), bank: list(pd.bank), eq: EQ_SLOTS.map((s) => one(eq[s], s)).filter(Boolean),
+        inv: list(pd.inventory), bank: list(pd.bank), chest: list(pd.chest), eq: EQ_SLOTS.map((s) => one(eq[s], s)).filter(Boolean),
         mail: extras.mailOf(user).map((e) => ({ k: e.id, name: e.item, qty: e.qty, why: String(e.why || '').slice(0, 80), t: e.t, st: sec.stackable(e.item) })) };
 }
 app.get('/api/admin/inv', auth, adminOnly, userLimit('adminv', 120, 60000), (req, res) => {
@@ -1162,7 +1162,7 @@ app.post('/api/admin/inv', auth, adminOnly, userLimit('adminvw', 90, 60000), (re
     const b = req.body || {}; const user = extras.findUser(b.user); if (!user) return res.status(404).json({ error: 'Jogador não encontrado.' });
     const name = typeof b.name === 'string' ? b.name : '', where = b.where, ip = SEC_IP(req);
     if (!name || name.length > 60) return res.status(400).json({ error: 'Item inválido.' });
-    if (!['inv', 'bank', 'eq', 'mail', 'all'].includes(where)) return res.status(400).json({ error: 'Local inválido.' });
+    if (!['inv', 'bank', 'chest', 'eq', 'mail', 'all'].includes(where)) return res.status(400).json({ error: 'Local inválido.' });
     const qty = where === 'all' ? 2147483647 : b.qty; if (!Number.isInteger(qty) || qty < 1 || qty > 2147483647) return res.status(400).json({ error: 'Quantidade inválida.' });
     const u = db.users[user]; const pd = u.playerData && typeof u.playerData === 'object' ? JSON.parse(JSON.stringify(u.playerData)) : null;   // cópia nova: o SQLite grava a conta (compara por referência) e ninguém segura o objeto antigo pela metade
     let removed = 0, mailN = 0, pdN = 0; const STALE = 'O inventário mudou desde que você abriu. Atualize e tente de novo.';
@@ -1172,8 +1172,8 @@ app.post('/api/admin/inv', auth, adminOnly, userLimit('adminvw', 90, 60000), (re
         list.splice(i, 1); return Number.isFinite(x.qty) ? x.qty : 1;
     };
     let left = qty;
-    if (where === 'inv' || where === 'bank') {
-        if (!pd) return res.status(400).json({ error: STALE }); const list = Array.isArray(where === 'inv' ? pd.inventory : pd.bank) ? (where === 'inv' ? pd.inventory : pd.bank) : [];
+    if (where === 'inv' || where === 'bank' || where === 'chest') {
+        if (!pd) return res.status(400).json({ error: STALE }); const src = where === 'inv' ? pd.inventory : pd[where], list = Array.isArray(src) ? src : [];
         const i = b.key; if (!Number.isInteger(i) || i < 0 || i >= list.length || !list[i] || list[i].name !== name) return res.status(409).json({ error: STALE, code: 'STALE' });
         pdN = cut(list, i);
     } else if (where === 'eq') {
@@ -1182,9 +1182,9 @@ app.post('/api/admin/inv', auth, adminOnly, userLimit('adminvw', 90, 60000), (re
     } else if (where === 'mail') {
         if (typeof b.key !== 'string') return res.status(400).json({ error: 'Entrada inválida.' });
         mailN = extras.mailRemove(user, b.key, name, qty); if (!mailN) return res.status(409).json({ error: 'Essa entrada do correio já foi entregue ou removida. Atualize.', code: 'STALE' });
-    } else {   // all: o item inteiro some da conta (mochila, banco, equipamento e correio pendente)
+    } else {   // all: o item inteiro some da conta (mochila, banco, baú da casa, equipamento e correio pendente)
         if (pd) {
-            for (const k of ['inventory', 'bank']) if (Array.isArray(pd[k])) for (let i = pd[k].length - 1; i >= 0; i--) if (pd[k][i] && pd[k][i].name === name) { left = 2147483647; pdN += cut(pd[k], i); }
+            for (const k of ['inventory', 'bank', 'chest']) if (Array.isArray(pd[k])) for (let i = pd[k].length - 1; i >= 0; i--) if (pd[k][i] && pd[k][i].name === name) { left = 2147483647; pdN += cut(pd[k], i); }
             if (pd.equipment && typeof pd.equipment === 'object') for (const s of EQ_SLOTS) { const x = pd.equipment[s]; if (x && x.name === name) { pd.equipment[s] = null; pdN += Number.isFinite(x.qty) ? x.qty : 1; } }
         }
         for (const e of extras.mailOf(user).slice()) if (e.item === name) mailN += extras.mailRemove(user, e.id, name, e.qty);

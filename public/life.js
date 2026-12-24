@@ -31,7 +31,7 @@
     const totalKills = () => { let n = 0; if (player.bestiary) for (const k in player.bestiary) n += player.bestiary[k] | 0; return n; };
     const species = () => { let n = 0; if (player.bestiary) for (const k in player.bestiary) if (player.bestiary[k] > 0) n++; return n; };
     const questsDone = () => { try { return Quests.QUESTS.filter((q) => Quests.done(q.id)).length; } catch (e) { return 0; } };
-    const coinsNow = () => { const f = (a) => (a || []).reduce((s, i) => s + (i.name === 'Coins' ? (i.qty || 1) : 0), 0); return f(player.inventory) + f(player.bank); };
+    const coinsNow = () => { const f = (a) => (a || []).reduce((s, i) => s + (i.name === 'Coins' ? (i.qty || 1) : 0), 0); return f(player.inventory) + f(player.bank) + f(player.chest); };
 
     /* ---------- conquistas ---------- */
     const A = [];

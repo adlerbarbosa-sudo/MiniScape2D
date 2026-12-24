@@ -2,6 +2,7 @@
 /* MiniScape 2D — aluguel das casas de jogadores (só servidor; a tela fica em public/houserent.js).
    O Admin libera a casa por um tempo e renova quando recebe o pagamento (nada é cobrado aqui). Quando o tempo acaba a casa fecha com tudo guardado;
    passados GRACE_MS sem renovar, os móveis e o estoque são apagados e a porta fica sem dono (a plaquinha some junto).
+   O baú da casa (playerData.chest) não faz parte da casa: nunca é apagado, e com a casa fechada o dono retira os itens em qualquer banco (public/bank.js).
    Casa sem registro em db.rent não tem prazo: nunca fecha e nunca é apagada.
    Registro (db.rent[conta]): until = fim do tempo pago; seen = quando o servidor notou que venceu; gone = quando a casa foi apagada; rv = quantas vezes já foi apagada. */
 const fs = require('fs'), path = require('path');
@@ -30,7 +31,7 @@ module.exports = function createRent(ctx) {
     function whyShut(owner, user) {
         const s = state(owner); if (s !== 'late' && s !== 'gone') return null; if (owner !== user) return 'A casa de ' + owner + ' está fechada.';
         if (s === 'gone') return 'Sua casa foi encerrada por falta de pagamento. Fale com o Admin para alugar outra.';
-        return 'O aluguel venceu e sua casa está fechada. Fale com o Admin para renovar até ' + new Date(endOf(rec(owner), Date.now())).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) + ', senão você perde a casa e os móveis.';
+        return 'O aluguel venceu e sua casa está fechada. Fale com o Admin para renovar até ' + new Date(endOf(rec(owner), Date.now())).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) + ', senão você perde a casa e os móveis. Os itens do baú da casa você retira em qualquer banco.';
     }
     /* resumo que vai no sync do próprio jogador: estado|data (fim do tempo pago ou dia em que a casa some)|rv */
     function sig(u) { const r = rec(u); if (!r) return ''; const now = Date.now(), s = state(u, now); return s + '|' + (s === 'on' ? r.until : s === 'late' ? endOf(r, now) : 0) + '|' + (r.rv || 0); }
