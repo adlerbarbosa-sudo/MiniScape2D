@@ -388,38 +388,62 @@
         if (bk) { hd(y - (run ? 7 : 9) * k, 1); bd(); mat(); tail(); S.toFront(); wing(-1, -max(6, 4 * k), y - 2 * k); wing(1, max(6, 4 * k), y - 2 * k); } else { tail(); wing(-1, -max(6, 4 * k), y - 2 * k); wing(1, max(6, 4 * k), y - 2 * k); mat(); S.toFront(); bd(); hd(y - (run ? 1.6 : 4.4) * k + lag(1) * 0.4); }
     }
 
-    /* ================= FADA: pequena, voa ao lado; evoluída (rainha), segura o jogador pelo cangote ================= */
-    // carry = levando o jogador: o corpo fica acima e atrás dele, os braços descem até a gola. HANG = quanto os pés dele ficam acima do chão
+    /* ================= FADA: ninfa da mata, adulta e esguia, vestida de folhas e cipó. Evoluída, leva o jogador pelo cangote ================= */
+    // carry = levando o jogador: voa acima e atrás dele, os braços descem até a gola. HANG = quanto os pés dele ficam acima do chão
     const HANG = 11, NAPE = -HANG - 15;
+    const LEAF = ['#24502c', '#3c7a38', '#62a844', '#b4e47c'], NYMPH = [
+        { skin: ['#9a5a44', '#d8986e', '#f0bc94', '#ffdcb8'], hair: ramp('#8a4a26'), petal: ['#5a9aa8', '#a8e4e0', '#f0fffa'], wing: ['#6fc8c0', '#e6fff2'], eye: '#2f8a4a' },
+        { skin: ['#a05e48', '#dc9c74', '#f4c49c', '#ffe2c4'], hair: ramp('#c0502a'), petal: ['#c0508c', '#ff9cc4', '#ffe4f0'], wing: ['#e07ab4', '#ffe6f2'], eye: '#3a9a4a' }];
     function fairy(S, view, mode, u, k, F, carry) {
-        const Q = F >= 3, skin = ['#b4705e', '#e8ae8e', '#ffdcc0', '#fff0e0'], hair = ramp(Q ? '#ffd86a' : '#ff9ac0'), dr = ramp(Q ? '#a45ae0' : '#6acb6a'), dr2 = ramp(Q ? '#ff9ae0' : '#c8f08a'), run = mode === 'run', sl = mode === 'sleep', p = TAU * u, side = view === 'side', bk = view === 'back', bob = sl ? 0 : cos(p - 0.5) * 0.9 * k, wk = Q ? '#c8a4ff' : '#bfe8ff', wt = Q ? '#fff0a8' : '#ffffff';
-        const lean = side && !sl ? (carry ? (run ? 7 : mode === 'walk' ? 5.5 : 4.5) : run ? 5.5 : mode === 'walk' ? 3 : 0.6) * k : 0, hipY = (carry ? NAPE - (side ? run ? 5 : 4 : 6) : sl ? -3 * k : -(6 + 4 * k) - (run && !side ? 2 * k : 0)) + bob, shY = hipY - 4.6 * k + (run && side ? 1.2 * k : 0), hx = carry && side ? -4 : lean, hipX = carry && side ? -4 - lean : 0, hy = shY - 4 * k;
-        const wing = (s, far) => S.wing({ kind: 'fairy', pitch: 1, view, side: s, far, u, mode: sl ? 'idle' : 'fly', R: (Q ? 17 : 13) * k, c1: wk, c2: wt, sx: side ? hipX + (hx - hipX) * 0.6 - 1.4 * k : s * 1.6 * k, sy: shY + 0.8 * k });
-        const two = (fn) => { fn(-1); fn(1); }, wings = () => { if (side) { wing(-1, true); wing(1, false); } else { wing(-1); wing(1); } }; if (!bk) wings();
-        const arm = (L, sx, x2, y2, R, w) => paint(L, S.mask().cap(sx, shY + 0.6 * k, w || 0.85 * k, x2, y2, 0.75 * k), R);
+        const big = F >= 3, C = NYMPH[big ? 1 : 0], sk = C.skin, hr = C.hair, side = view === 'side', bk = view === 'back', run = mode === 'run', walk = mode === 'walk', sl = mode === 'sleep', p = TAU * u, bob = sl ? 0 : cos(p - 0.5) * 0.8;
+        const torso = 7 * k, leg = 10.5 * k, head = big ? 6 : k > 0.7 ? 5 : 4, hw = big ? 5 : 4;
+        // o corpo pende do ombro numa curva: quanto mais rápido, mais deitado
+        const tilt = sl ? 1.35 : !side ? 0 : carry ? (run ? 1.15 : walk ? 0.95 : 0.75) : run ? 1.05 : walk ? 0.55 : 0.12, short = !side && run ? 0.72 : 1;
+        const sx = carry && side ? -5 : side && !sl ? tilt * 4 * k : sl ? 6 * k : 0, sy = carry ? NAPE - (side ? 10 : 11) + bob : sl ? -3 : -(5 + (torso + leg) * cos(tilt * 0.8) * short) + bob - (run && !side ? 2 : 0);
+        const at = (d, o) => { const q = tilt * (0.75 + 0.25 * min(1, d / (torso + leg))), c = cos(q), n = sin(q), w = d > torso ? sin(p - d * 0.25) * 0.5 : 0; return [sx - n * d + c * (o || 0) + (side ? 0 : w * 0.6), sy + (c * d + n * (o || 0)) * short + (side ? w : 0)]; };
+        const line = (L, pts, c) => { for (let i = 1; i < pts.length; i++) L.line(rnd(pts[i - 1][0]), rnd(pts[i - 1][1]), rnd(pts[i][0]), rnd(pts[i][1]), c); };
+        const wing = (s, far) => S.wing({ kind: 'fairy', pitch: 1, view, side: s, far, u, mode: sl ? 'idle' : 'fly', R: (big ? 14 : 15) * k, c1: C.wing[0], c2: C.wing[1], sx: side ? at(2 * k, -1)[0] : s, sy: at(2 * k)[1] });
+        const wings = () => { if (side) { wing(-1, true); wing(1, false); } else { wing(-1); wing(1); } }; if (!bk) wings();
+        const hx = rnd(sx + (side ? (sl ? 2 : 1) : 0) - hw / 2), hy = rnd(sy - head - (sl ? -2 : 0.6));
+        const flow = big ? 13 * k : 9 * k;   // cabelo solto, puxado para trás pelo voo
+        const hairBack = (L) => { for (let j = 0; j < flow; j++) { const q = j / flow, w = max(1, rnd((side ? 2.6 : hw * (j < 1 ? 0.45 : 0.64)) * (1 - q * q * 0.8))), x = side ? hx + 0.6 - j * tilt * 0.75 - q : hx + hw / 2, y = hy + 1.5 + j * (side ? 1 - tilt * 0.42 : 1), o = sin(p - j * 0.45) * q * 1.2; for (let i = side ? 0 : -w; i < w; i++) L.set(x + i + (side ? 0 : o), y + (side ? o : 0), hr[i === (side ? 0 : -w) ? 3 : i === w - 1 ? 1 : !side && (i + (j >> 2)) % 3 === 0 ? 1 : 2]); } };
         S.put((L) => {
-            const tr = side && !sl ? (run ? 8 : mode === 'walk' ? 5 : carry ? 3 : 1.4) * k : 0, wv = sin(p) * 0.7 * k, ly = hipY + (run ? 3 : 6) * k;
-            if (!carry || side) for (const q of [-1, 1]) { const x0 = hipX + (side ? 0 : q * 1.1 * k - 0.5); paint(L, S.mask().cap(x0, hipY, 1 * k, x0 - tr * 0.75 + (side ? q * 0.6 * k : 0), ly + (q > 0 ? wv * 0.6 : 0), 0.75 * k), skin); L.rect(x0 - tr * 0.75 + (side ? q * 0.6 * k : 0) - 1, ly + (q > 0 ? wv * 0.6 : 0), max(1, 1.8 * k), max(1, 1 * k), dr[1]); }
-            if (hairLong(Q) && (bk || side)) { const m = S.mask().chain([[hx - (side ? 1.6 * k : 0), hy, 2.6 * k], [hx - (side ? 3.4 * k + tr * 0.4 : 0), hy + 4 * k - tr * 0.3, 2 * k], [hx - (side ? 4.4 * k + tr * 0.9 : wv), hy + 8 * k - tr * 0.8, 0.8]]); if (side) paint(L, m, hair); }
-            if (!carry || side) { if (!bk && !side || bk) two((q) => arm(L, q * 2 * k - 0.5, q * 3.6 * k - 0.5, shY + 4 * k + wv * q * 0.6, skin)); else if (!carry) arm(L, hx + 0.4 * k, hx + 3.4 * k, shY + 3 * k + wv, ramp(skin[1])); }
-            const m = S.mask(), tx = hipX + (hx - hipX) * 0.8, wd = (Q ? 4.6 : 3.8) * k; m.cap(tx, shY + 0.6 * k, 1.7 * k, hipX, hipY, 1.5 * k); for (let i = 0; i < 5; i++) { const a = (i - 2) / 2; m.tri(hipX - 1.8 * k, hipY - 1 * k, hipX + 1.8 * k, hipY - 1 * k, hipX + a * wd - tr * 0.55 + wv * 0.4, hipY + (Q ? 4.8 : 3.6) * k - tr * 0.25 - abs(a) * 0.8 * k); }
-            paint(L, m, dr, { bot: 1, fn: (a, b) => (b > hipY + (Q ? 2.8 : 2) * k - tr * 0.2 ? dr2[2] : abs(b - hipY + 1.2 * k) < 0.6 ? (Q ? '#ffe08a' : dr2[3]) : null) });
-            if (hairLong(Q) && bk) paint(L, S.mask().chain([[0, hy, 3 * k], [wv * 0.4, hy + 5 * k, 2.4 * k], [wv, hy + 9 * k, 0.9]]), hair);
-            if (side && !carry) arm(L, hx, hx + 2.6 * k + lean * 0.3, shY + 3.6 * k - wv, skin);
-            if (Q && !carry && !sl && !bk) { const ax = side ? hx + 2.6 * k + lean * 0.3 : 3.6 * k, ay = shY + 3.4 * k; L.line(ax, ay, ax + 2.4 * k, ay - 6 * k, '#e8b02e'); const sx = ax + 2.5 * k, sy = ay - 7 * k; [[0, 0, '#ffffff'], [-1, 0, '#fff08a'], [1, 0, '#fff08a'], [0, -1, '#fff08a'], [0, 1, '#fff08a'], [0, -2, '#ffd24a'], [2, 0, '#ffd24a'], [-2, 0, '#ffd24a']].forEach((q) => L.set(sx + q[0], sy + q[1], q[2])); }
-            const h = S.mask().ell(hx, hy, 2.9 * k, 2.8 * k); paint(L, h, skin, { backDark: false });
-            const hm = S.mask(); hm.ell(hx - (side ? 0.8 * k : 0), hy - 1.1 * k, 3.4 * k, 2.5 * k); if (!bk) for (let yy = rnd(hy - 0.6 * k); yy < hy + 3 * k; yy++) for (let x = rnd(hx - (side ? 0.6 : 1.8) * k); x < hx + (side ? 4 : 1.8) * k; x++) { const i = (yy + hm.oy) * hm.w + x + hm.ox; hm.m[i] = 0; } if (!side && !bk) two((q) => hm.cap(q * 2.9 * k - 0.5, hy, 0.9 * k, q * 3.1 * k - 0.5, hy + (Q ? 4.4 : 2) * k, 0.6 * k)); if (bk) hm.ell(0, hy, 3.4 * k, 2.8 * k); paint(L, hm, hair, { backDark: false });
-            if (!Q) { const b = S.mask().ell(hx - (side ? 2 * k : 0), hy - 4 * k, 1.5 * k, 1.4 * k); paint(L, b, hair); }
-            if (!bk) { const e = rnd(hy + 0.5 * k), cl = sl || (mode === 'idle' && u > 0.9), ec = Q ? '#7a3ad0' : '#2a8a5a'; const ex = side ? [rnd(hx + 1.4 * k)] : [-rnd(1.1 * k) - 1, rnd(1.1 * k)]; ex.forEach((x, i) => { if (cl) L.set(x, e, OUT); else { L.set(x, e - 1, OUT); L.set(x, e, ec); if (k > 1.1) { L.set(x + (side || i ? 1 : -1), e - 1, OUT); } } }); L.set(side ? hx + 1.4 * k : -rnd(1.1 * k) - 2, e + 1, '#ff9a9a'); if (!side) { L.set(rnd(1.1 * k) + 1, e + 1, '#ff9a9a'); L.set(-1, e + 2, '#c0506a'); L.set(0, e + 2, '#c0506a'); } else L.set(hx + 2.2 * k, e + 2, '#c0506a'); }
-            if (Q) { const cy = rnd(hy - 3.3 * k), cx = hx - (side ? 0.6 * k : 0); L.rect(cx - 2.4 * k, cy, 4.8 * k, 2, '#e8b02e'); L.rect(cx - 2.4 * k, cy, 4.8 * k, 1, '#fbe38a');[-2.4, -0.4, 1.6].forEach((q, i) => { L.set(cx + q * k, cy - 1, '#fbe38a'); if (i === 1) { L.set(cx + q * k, cy - 2, '#fbe38a'); L.set(cx + q * k, cy + 1, '#ff5a9a'); } }); }
+            if (!bk) hairBack(L);
+            if (!carry) {   // braço de trás, solto
+                if (side) { const e = at(3.4 * k, 2.4 * k); line(L, [at(0.8, 0.6), e, [e[0] + 2.4 * k, e[1] + 1 * k + sin(p) * 0.6]], sk[1]); }
+            }
+            // pernas finas, uma um pouco dobrada, com cipó no tornozelo
+            [[0.85, 0.9, sk[1]], [-0.75, 1, sk[2]]].forEach(([o, m, c], i) => { const h = at(torso, o), n = at(torso + leg * 0.5 * m, o + (i ? 0 : 0.5)), f = at(torso + leg * m, o * 0.6); line(L, [h, n, f], c); if (big) line(L, [[h[0] + 1, h[1]], [n[0] + 1, n[1]]], i ? sk[2] : sk[1]); L.set(rnd(f[0]), rnd(f[1]), sk[1]); const v = at(torso + leg * 0.8 * m, o * 0.7); L.set(rnd(v[0]), rnd(v[1]), LEAF[2]); });
+            // corpete fechado de folhas, cintura fina
+            for (let d = 0.4; d < torso + 0.6; d += 0.5) { const q = d / torso, w = (q < 0.45 ? 1.9 : q < 0.8 ? 1.35 : 1.8) * (big ? 1.1 : 0.9) * (side ? 0.85 : 1); for (let o = -w; o <= w; o += 0.5) { const [x, y] = at(d, o), g = rnd(x) + rnd(y) * 2; L.set(rnd(x), rnd(y), q < 0.12 ? sk[2] : o < -w * 0.45 ? LEAF[2] : g % 5 === 0 ? LEAF[2] : LEAF[o > w * 0.5 ? 0 : 1]); } }
+            // saia de folhas compridas e pétalas, em duas camadas, até o joelho
+            const N2 = big ? 7 : 5; for (const lay of [0, 1]) for (let i = 0; i < N2; i++) { if (i % 2 === lay) continue; const a = (i / (N2 - 1) - 0.5) * 2, len = (lay ? 3.4 : 7) * k + (i % 3) * 0.6, P = lay ? [0, LEAF[0], LEAF[1], LEAF[2]] : [C.petal[0], C.petal[0], C.petal[1], C.petal[2]]; for (let d = 0; d < len; d += 0.5) { const q = d / len, o = a * (1.4 * k + d * 0.42) + sin(p - d * 0.4 + i) * q * 0.7, [x, y] = at(torso + d * (1 - abs(a) * 0.15), o); L.set(rnd(x), rnd(y), P[q > 0.6 || a < -0.5 ? 3 : 2]); if (q < 0.5) L.set(rnd(x) + 1, rnd(y), P[1]); } }
+            if (big) { const [x, y] = at(torso, -0.5); L.set(x, y, '#ffd84a'); L.set(x - 1, y, C.petal[2]); L.set(x + 1, y, C.petal[2]); }
+            if (!carry) {   // braços
+                const w = sin(p) * 0.8; if (side) { const e = at(3.8 * k, 0.8); line(L, [at(0.8, -0.4), e, [e[0] + 3 * k, e[1] + 0.6 * k + w]], sk[2]); L.set(rnd(e[0]), rnd(e[1]), LEAF[2]); }
+                else for (const q of [-1, 1]) { const e = [q * 3.6 * k, sy + 3.6 * k]; line(L, [[q * 1.8 * k, sy + 0.8], e, [q * 5 * k, e[1] + (q > 0 ? 2 : -0.6) * k + w * q]], q > 0 ? sk[1] : sk[2]); L.set(rnd(e[0]), rnd(e[1]), LEAF[2]); }
+            }
+            // rosto: queixo fino e orelhas compridas
+            const X = hx, Y = hy; for (let y = 0; y < head; y++) for (let x = 0; x < hw; x++) { if ((y === 0 || y === head - 1) && (x === 0 || x === hw - 1)) continue; L.set(X + x, Y + y, bk ? hr[x === 0 ? 3 : x > hw - 2 ? 1 : 2] : x > hw - 2 ? sk[1] : x === 0 ? sk[2] : sk[3]); }
+            if (!bk) {
+                const ey = Y + (big ? 3 : 2), ex = side ? [hw - 2] : big ? [1, 3] : [0, 3], cl = sl || (mode === 'idle' && u > 0.9); ex.forEach((x) => { L.set(X + x, ey, cl ? sk[1] : big ? OUT : C.eye); if (big && !cl) { L.set(X + x, ey + 1, C.eye); } }); if (big) L.set(X + (side ? 3 : 2), Y + 5, '#d86a6a');
+                for (let x = 0; x < hw; x++) { L.set(X + x, Y, hr[x < 2 ? 3 : 2]); if (!side ? x === 0 || x === hw - 1 || (big && x === 1) : x < (big ? 2 : 1)) L.set(X + x, Y + 1, hr[2]); } for (let x = 1; x < hw - 1; x++) L.set(X + x, Y - 1, hr[3]);
+                if (side) { for (let y = 1; y < head; y++) L.set(X, Y + y, hr[2]); L.set(X, Y + 3, sk[2]); L.set(X - 1, Y + 2, sk[3]); if (big) L.set(X - 2, Y + 1, sk[3]); }
+                else for (const q of [0, 1]) { const x = q ? X + hw : X - 1, d = q ? 1 : -1; for (let y = 1; y < head + (big ? 3 : 1); y++) L.set(x, Y + y, hr[q ? 1 : 2]); L.set(x + d, Y + 2, sk[3]); if (big) L.set(x + d * 2, Y + 1, sk[3]); }
+            }
+            // coroa de cipó; evoluída, galhos com folha e flor
+            for (let x = 0; x < hw; x++) L.set(X + x, Y - (x && x < hw - 1 ? 1 : 0), LEAF[x % 2 ? 3 : 1]);
+            if (big) { for (const q of side ? [0] : [-1, 1]) { const bx = side ? X + 1 : X + (q < 0 ? 0 : hw - 1), d = side ? -0.7 : q * 0.7; for (let i = 1; i < 5; i++) L.set(bx + d * i, Y - 1 - i, i === 4 ? LEAF[3] : '#b07a48'); } L.set(X + 2, Y - 1, '#ffd84a'); L.set(X + 1, Y - 1, C.petal[2]); L.set(X + 3, Y - 1, C.petal[2]); L.set(X + 2, Y - 2, C.petal[2]); }
+            else L.set(X + (side ? hw - 2 : 1), Y - 1, C.petal[2]);
         });
-        if (bk) wings();
+        if (bk) { wings(); S.put(hairBack); }
         if (carry) {   // braços e mãos por cima do jogador, agarrados na gola
-            S.toFront(); S.put((L) => { if (side) { arm(L, hx - 0.6 * k, -5.5, NAPE + 1, skin, 1 * k); L.rect(-6, NAPE + 1, 4, 3, skin[2]); L.rect(-6, NAPE + 3, 4, 1, skin[1]); L.set(-3, NAPE + 1, skin[1]); } else two((q) => { arm(L, q * 4.6 - 0.5, q * 6.6 - 0.5, NAPE + 1, skin, 0.9 * k); L.rect(q < 0 ? -8 : 5, NAPE + 1, 3, 3, skin[2]); L.rect(q < 0 ? -8 : 5, NAPE + 3, 3, 1, skin[1]); }); });
+            S.toFront(); S.put((L) => { const two = (a, b) => { line(L, a, sk[2]); line(L, a.map((q) => [q[0] + 1, q[1]]), sk[1]); L.rect(b[0], b[1], 3, 2, sk[3]); L.rect(b[0], b[1] + 2, 3, 1, sk[1]); };
+                if (side) { two([[sx, sy + 1], [-7, sy + 5], [-5, NAPE + 1]], [-6, NAPE + 1]); L.set(-6, sy + 5, LEAF[2]); }
+                else for (const q of [-1, 1]) { const o = q < 0 ? -1 : 0; two([[q * 2.4 + o, sy + 1], [q * 6 + o, sy + 5], [q * 6 + o, NAPE + 1]], [q < 0 ? -8 : 5, NAPE + 1]); L.set(q * 6 + o, sy + 5, LEAF[2]); } });
             S.seat = { x: 0, y: -HANG * U + rnd(bob) * U };
-        } else S.seat = { x: 0, y: hipY * U };
+        } else S.seat = { x: 0, y: rnd(at(torso)[1]) * U };
     }
-    const hairLong = (Q) => Q;
 
     /* ================= ESPÉCIES ================= */
     // medidas em pixels no tamanho 1; k = [nível 1, nível 9, evoluído]; evo = o que muda na forma bruta
@@ -450,7 +474,7 @@
         pantera: { d: { head: 'panther', hs: 1.3, c1: '#40346a', c2: '#5e4c94', c3: '#2a2048', inner: '#8a6ad0', nose: '#a06ac8', eye: '#ffc02e', runes: '#8a68dc', len: 16, lg: 9.8, r: [4.5, 3.9, 4.8], lw: [4, 2.7, 2, 2.6], neck: [6.6, -4], neckR: [8.8, -1.6], nr: 2.5, st: 13, lift: 2.6, tail: 'cat', tw: 1.5, hy: -4.4, hyB: -4.6, seat: -2, belly: 0, tuck: 0.5 }, s: [{ hs: 1.4 }, {}, { runes: '#b48aff', spikes: '#8a6ad8' }, { c1: '#2e2454', runes: '#d8a8ff', spikes: '#c8a0ff', twin: 1, tailTip: '#d8a8ff', eye: '#ffd84a', aura: DARK, horn: { t: 'horn', c: '#b490f0', l: 4.4, x: -0.6 }, r: [5, 4.2, 5.7], lw: [4.6, 3.1, 2.4, 3.1] }], sad: { m: '#3a1a5a', c: '#4a2a4a', g: '#c8a0ff', fur: 1 } }
     };
     const MK = [0.84, 0.94, 1.05, 1.18];   // tamanho das montarias por fase
-    const SPEC = { golem: [0.5, 1.06, 2.02], slime: [0.62, 1, 1.75], coruja: [0.6, 0.92, 1.4], fenix: [0.5, 0.88, 1.5], fada: [0.72, 1, 1.42] };
+    const SPEC = { golem: [0.5, 1.06, 2.02], slime: [0.62, 1, 1.75], coruja: [0.6, 0.92, 1.4], fenix: [0.5, 0.88, 1.5], fada: [0.6, 0.78, 1] };
     const form = (l) => l >= 10 ? 3 : l >= 7 ? 2 : l >= 4 ? 1 : 0, kOf = (id, l) => { if (DRK[id]) return PX.Drake.size(clamp(l, 1, 10)) * 1.3; const q = Q[id] ? Q[id].k : SPEC[id]; return l >= 10 ? q[2] : q[0] + (q[1] - q[0]) * (clamp(l, 1, 9) - 1) / 8; };
     const DRK = { dragao_fogo: 'fogo', dragao_gelo: 'gelo' };   // dragõezinhos: o mesmo desenho do Dragão Jovem (pixeldrake.js), com cores próprias
     const DEF = {};
@@ -466,7 +490,7 @@
         if (id === 'slime') { S = new Stage(rnd(16 * k + 6), rnd(24 * k + 10), 4); slime(S, view, mode, u, k, F); return S; }
         if (id === 'coruja') { S = new Stage(rnd(20 * k + 6), rnd(34 * k + 12), 8); owl(S, view, mode, u, k, F); return S; }
         if (id === 'fenix') { S = new Stage(rnd(34 * k + 6), rnd(40 * k + 12), 12); phoenix(S, view, mode, u, k, F, ride); return S; }
-        S = new Stage(rnd(30 * k + 4), rnd(38 * k + 12) + (ride ? 14 : 0), 6); fairy(S, view, mode, u, k, F, ride); return S;
+        S = new Stage(rnd(30 * k + 6), rnd(38 * k + 12) + (ride ? 24 : 0), 6); fairy(S, view, mode, u, k, F, ride); return S;
     }
     function crop(B, S) {   // guarda só a área usada
         let x0 = B.w, y0 = B.h, x1 = -1, y1 = -1; for (let y = 0; y < B.h; y++) for (let x = 0; x < B.w; x++) if (B.p[y * B.w + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
@@ -487,7 +511,7 @@
     function blit(ctx, q, X, Y, fl, sc) { if (!q) return; const pre = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.save(); ctx.translate(X, Y); if (fl < 0) ctx.scale(-1, 1); ctx.drawImage(q.cv, q.x * U * sc, q.y * U * sc, q.cv.width * U * sc, q.cv.height * U * sc); ctx.restore(); ctx.imageSmoothingEnabled = pre; }
     function shadow(ctx, X, Y, w, a) { ctx.fillStyle = 'rgba(0,0,0,' + a + ')'; ctx.beginPath(); ctx.ellipse(X, Y + 1, w, max(2, w * 0.28), 0, 0, TAU); ctx.fill(); }
     // partículas da forma final (opacas, em pixel): brasa, gelo, sombra, luz
-    const SPARK = { cav_fogo: ['#ffb52e', '#f0701c'], cav_esqueleto: ['#8ff0ff', '#2fb4dc'], unicornio: ['#ffb0e0', '#fff0a0'], pantera: ['#b48aff', '#6a3ac0'], lobo_gigante: ['#d8f4ff', '#8ac8ea'], cav_marrom: ['#ffe08a', '#d8a634'], cav_branco: ['#ffffff', '#a8d0ff'], cav_guerra: ['#ff8a3a', '#c8321a'], fenix: ['#ffd24a', '#f0701c'], fada: ['#fff0a0', '#ff9ae0'], golem: ['#8ff0ff', '#4ac8f0'], raposa: ['#ffb52e', '#f0701c'], coruja: ['#c8b0ff', '#ffe08a'], dragao_fogo: ['#ffb52e', '#f0701c'], dragao_gelo: ['#e8fbff', '#8ad8ff'], lobinho: ['#e8eefa', '#a8b8d0'] };
+    const SPARK = { cav_fogo: ['#ffb52e', '#f0701c'], cav_esqueleto: ['#8ff0ff', '#2fb4dc'], unicornio: ['#ffb0e0', '#fff0a0'], pantera: ['#b48aff', '#6a3ac0'], lobo_gigante: ['#d8f4ff', '#8ac8ea'], cav_marrom: ['#ffe08a', '#d8a634'], cav_branco: ['#ffffff', '#a8d0ff'], cav_guerra: ['#ff8a3a', '#c8321a'], fenix: ['#ffd24a', '#f0701c'], fada: ['#ffd0e0', '#b4e47c'], golem: ['#8ff0ff', '#4ac8f0'], raposa: ['#ffb52e', '#f0701c'], coruja: ['#c8b0ff', '#ffe08a'], dragao_fogo: ['#ffb52e', '#f0701c'], dragao_gelo: ['#e8fbff', '#8ad8ff'], lobinho: ['#e8eefa', '#a8b8d0'] };
     function sparks(ctx, id, X, Y, w, h, t, n) { const c = SPARK[id]; if (!c) return; for (let i = 0; i < n; i++) { const q = mod((t || 0) * 0.45 + i / n, 1), a = i * 2.4; if (q > 0.82) continue; ctx.fillStyle = c[i & 1]; ctx.fillRect(rnd((X + sin(a + q * 3) * w * (0.55 + q * 0.4)) / U) * U, rnd((Y - h * 0.25 - q * h) / U) * U, U, U); } }
     const SHW = { golem: 11, slime: 8, coruja: 6, fenix: 9, fada: 5 };
     function pet(ctx, id, x, y, o) {
