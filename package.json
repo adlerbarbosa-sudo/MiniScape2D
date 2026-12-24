@@ -20,11 +20,13 @@
     "test:farm": "node tests/farm.js",
     "test:spells": "node tests/spells.js",
     "test:basic": "node tests/basicattack.js",
+    "test:focus": "node tests/focus.js",
     "test:rift": "node tests/rift.js",
     "test:wings": "node tests/wings.js",
     "test:royal": "node tests/royal.js",
     "test:walk": "node tests/walk.js",
     "test:house": "node tests/house.js",
+    "test:visit": "node tests/visit.js",
     "test:decor": "node tests/decor.js",
     "test:seats": "node tests/seats.js"
   },
