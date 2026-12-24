@@ -267,7 +267,7 @@
         g.putImageData(im, 0, 0);
     }
     const _MFX = { w: 176, h: 136, ox: 88, oy: 112 };   // unidades do mundo; pés em (ox, oy)
-    const _mfx = (() => { const cv = document.createElement('canvas'); cv.width = _MFX.w / 2; cv.height = _MFX.h / 2; return { cv, g: cv.getContext('2d') }; })();
+    const _mfx = (() => { const cv = document.createElement('canvas'); cv.width = _MFX.w / 2; cv.height = _MFX.h / 2; return { cv, g: cv.getContext('2d', { willReadFrequently: true }) }; })();   // lido de volta a cada quadro: na memória comum, para não esperar a placa de vídeo
     /* ---------------- cavaleiro: cada montaria tem o seu jeito de montar (PX.Pet.RIDE, em pixelpet.js) ---------------- */
     /* o boneco do jogo com o corpo inclinado, uma linha de pixels de cada vez: do quadril para cima vai para a frente (lean);
        pendurado ou de pé, as pernas ficam para trás (trail). De frente e de costas, inclinar encurta o tronco. */

@@ -82,11 +82,16 @@
         }
         return this;
     };
-    Buf.prototype.canvas = function () {
-        const cv = (typeof OffscreenCanvas !== 'undefined') ? new OffscreenCanvas(this.w, this.h) : Object.assign(document.createElement('canvas'), { width: this.w, height: this.h });
-        const g = cv.getContext('2d'), id = g.createImageData(this.w, this.h), d = id.data;
+    Buf.prototype.image = function () {   // os pixels prontos, sem passar por canvas nenhum
+        const id = new ImageData(this.w, this.h), d = id.data;
         for (let i = 0; i < this.p.length; i++) { const c = this.p[i]; if (!c) continue; const [r, gg, b] = hx(c); d[i * 4] = r; d[i * 4 + 1] = gg; d[i * 4 + 2] = b; d[i * 4 + 3] = 255; }
-        g.putImageData(id, 0, 0); return cv;
+        return id;
+    };
+    /* willReadFrequently: o desenho fica na memória comum. Num canvas da placa de vídeo, ler um pixel de volta (ou copiar para outro que está na memória)
+       para o jogo inteiro até a placa terminar tudo o que estava na fila */
+    Buf.prototype.canvas = function () {
+        const cv = Object.assign(document.createElement('canvas'), { width: this.w, height: this.h });
+        cv.getContext('2d', { willReadFrequently: true }).putImageData(this.image(), 0, 0); return cv;
     };
     PX.Buf = Buf;
     const M = s => s.split('\n').map(r => r.replace(/^\s*\|/, '').replace(/\|\s*$/, '')).filter(r => r.length);   // mapa entre barras: |....|

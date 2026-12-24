@@ -73,7 +73,7 @@
     /* bloco pronto do chão -> grade de pixel do jogo, com cores em degraus */
     function post(c) {
         const W = c.width, H = c.height; if (!W || !H) return c;
-        const w = Math.ceil(W / U), hh = Math.ceil(H / U), s = canvas(w, hh), g = s.getContext('2d');
+        const w = Math.ceil(W / U), hh = Math.ceil(H / U), s = canvas(w, hh), g = s.getContext('2d', { willReadFrequently: true });   // lido logo abaixo
         g.imageSmoothingEnabled = true; try { g.imageSmoothingQuality = 'low'; } catch (e) { }   // redução exata de 2 para 1 (média de 4 pixels): o resultado não depende do tamanho do bloco, então prévia, remendo e bloco inteiro saem iguais
         g.drawImage(c, 0, 0, w * U, hh * U, 0, 0, w, hh);
         const id = g.getImageData(0, 0, w, hh), d = id.data, Q = 12;

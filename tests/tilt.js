@@ -12,6 +12,13 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FALHOU ') + m); if (!c) f
     try {
         for (let i = 0; i < 60; i++) { try { if ((await fetch('http://127.0.0.1:' + port + '/healthz')).ok) break; } catch (e) { } await new Promise((r) => setTimeout(r, 250)); }
         const page = await browser.newPage({ viewport: { width: 1280, height: 800 } }), errs = []; page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => { if (/\[tilt\]|Draw Error/.test(m.text())) errs.push(m.text().slice(0, 200)); });
+        await page.addInitScript(() => {   // leitura de um canvas que mora na placa de vídeo (direto, ou copiando dele para um que mora na memória): o jogo para até a placa terminar a fila
+            window._gpu = null; const cpu = (g) => !!g.getContextAttributes().willReadFrequently, big = (c) => c.width * c.height > 16384, note = (k) => { const e = k + ' ' + new Error().stack.split('\n').slice(3, 6).map((x) => x.replace(/http.*\/|\?[^:]*/g, '').trim()).join(' < '); _gpu[e] = (_gpu[e] || 0) + 1; };
+            for (const P of [CanvasRenderingContext2D.prototype, OffscreenCanvasRenderingContext2D.prototype]) {
+                const get = P.getImageData, img = P.drawImage; P.getImageData = function () { if (window._gpu && !cpu(this)) note('lê'); return get.apply(this, arguments); };
+                P.drawImage = function (c) { if (window._gpu && cpu(this) && c.getContext && big(c)) { const g = c.getContext('2d'); if (g && !cpu(g)) note('copia'); } return img.apply(this, arguments); };
+            }
+        });
         await page.goto('http://127.0.0.1:' + port + '/'); await page.fill('#auth-user', 'Admin'); await page.fill('#auth-pass', PW);
         await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /entrar/i.test(x.textContent)); b && b.click(); });
         await page.waitForFunction(() => { try { return !!currentUser && !!gameMaps.castelo_real; } catch (e) { return false; } }, null, { timeout: 30000 });
@@ -60,6 +67,12 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FALHOU ') + m); if (!c) f
             return { n: S.length, sizes: new Set(S.map((x) => x[1].toFixed(4))).size, kept };
         });
         ok(nomes.n > 1000 && nomes.sizes < 60, 'nomes usam poucos tamanhos ao andar na vertical: ' + nomes.sizes + ' em ' + nomes.n + ' textos'); ok(nomes.kept, 'escrever um nome não mexe na posição do desenho');
+        const volta = await page.evaluate(async () => {
+            Tilt.set('tilt'); window._gpu = {}; let n = 0;
+            for (const id of ['vila_real', 'castelo_real', ...Object.keys(gameMaps).filter((k, i) => i % 6 === 0)]) { const m = gameMaps[id]; n++; switchMap(id, m.width / 2, m.height / 2); for (let i = 0; i < 14; i++) { player.y = player.destY = renderPY = m.height / 2 + i * 20; draw(); } await new Promise((r) => setTimeout(r, 0)); }
+            const g = _gpu; window._gpu = null; return { n, g };
+        });
+        ok(!Object.keys(volta.g).length, 'nenhum desenho é lido de volta da placa de vídeo em ' + volta.n + ' mapas ' + Object.entries(volta.g).slice(0, 6).map((e) => e.join(' x')).join(' | '));
         if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); for (const s of [['castelo_real', 818, 450], ['castelo_real', 1000, 860], ['torre_mago', 800, 700]]) { await page.evaluate((p) => switchMap(p[0], p[1], p[2]), s); await page.waitForTimeout(1500); await page.screenshot({ path: path.join(SHOTS, s.join('_') + '.png') }); } }
     } finally { await browser.close(); srv.kill(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
     console.log(failed ? failed + ' falha(s)' : 'tudo certo'); process.exit(failed ? 1 : 0);
