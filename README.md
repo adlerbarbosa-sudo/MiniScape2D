@@ -45,6 +45,8 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 
 `npm run test:decor` (`tests/decor.js`) confere os móveis e enfeites dos mapas (`public/pixeldecor.js`): cada banco, mesa, vaso, barril, arbusto ou poste desenha inteiro e com os pés no chão em qualquer tamanho, fica guardado depois de pintado e não muda o mapa. Para polir outra peça, acrescente o desenho dela em `D`.
 
+`npm run test:nymphs` (`tests/ninfas.js`) confere as ninfas (`public/ninfas.js`, desenho em `public/ninfaart.js`): os altares aparecem só em florestas, em chão livre e alcançável, mudam a cada 2 horas e são iguais para todos; a oferenda sai da mochila; a bênção dura 1h30, vale uma por vez e continua ao recarregar; o altar não entra no mundo salvo. Para mudar a oferenda ou o efeito de uma ninfa, mexa na tabela `NYMPHS`; para incluir uma floresta nova, ponha "Floresta", "Bosque", "Selva" ou "Mata" no nome do mapa.
+
 ## Variáveis de ambiente
 | Nome | Para quê |
 |---|---|

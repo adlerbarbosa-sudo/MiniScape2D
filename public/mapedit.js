@@ -220,7 +220,7 @@
     function pick(p) {   // o que está visível por cima, embaixo do cursor (o chão nunca entra: ele é apagado com o pincel de chão)
         const m = map(), cur = (m && m.entities) || [], wi = findWorldItemAt(m, p.x, p.y); if (wi) return wi; const hs = houses(cur); let best = null, bs = -Infinity;
         for (const o of cur) {
-            if (!o || !o.type || o.type === 'paint' || o.type === 'house_wall' || o.hf || o.wb || (!o.active && o.type !== 'tree' && !/^rock/.test(o.type))) continue;
+            if (!o || !o.type || o.type === 'paint' || o.type === 'house_wall' || o.hf || o.wb || o.nf || (!o.active && o.type !== 'tree' && !/^rock/.test(o.type))) continue;
             if (!under(o, p)) continue; const s = sortYOf(o, hs); if (s >= bs) { bs = s; best = o; }
         }
         return best;
@@ -242,7 +242,7 @@
     function soil1() { if (soilSel) { soilSel.o = find(soilSel); if (!soilSel.o) soilSel = null; } return soilSel && soilSel.o; }
     const setSel = (list) => { sel = list.map((o) => ({ o, id: o.id })); soilSel = null; };
     const rectOf = (a, b) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) });
-    const editable = (o) => o && o.type && o.type !== 'paint' && o.type !== 'house_wall' && !o.hf && !o.wb && !(o.type === 'ground_item' && !o.wi);
+    const editable = (o) => o && o.type && o.type !== 'paint' && o.type !== 'house_wall' && !o.hf && !o.wb && !o.nf && !(o.type === 'ground_item' && !o.wi);
     function floorAt(p) { let best = null; for (const o of map().entities || []) if (soil(o) && hits(o, { x: p.x, y: p.y, w: 0.01, h: 0.01 }) && (!best || rankOf(o.color) >= rankOf(best.color))) best = o; return best; }
     function setMode(k) { if (drag) endDrag(); mode = k; eraser = false; ghostObj = null; prev = null; if (k !== 'sel') { sel = []; soilSel = null; } }
     function selClick(p) {
