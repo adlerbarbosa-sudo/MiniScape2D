@@ -927,5 +927,5 @@
     SP.dragon = beast({ cw: 80, ch: 62, pad: [10, 6, 24, 0], w: 150, S: 13, Sr: 17, lift: 4, bob: 0.8, k: 1.3, atk: 'breath', fire: true, sideOnly: true, extra: drgX, side(B, c) { drakeDraw(B, c, 1, true); } });
     SP.whelp = beast({ cw: 50, ch: 40, pad: [8, 6, 18, 0], w: 72, S: 8, Sr: 11, lift: 3, bob: 0.7, k: 0.85, atk: 'breath', fire: true, sideOnly: true, extra: drgX, side(B, c) { drakeDraw(B, c, 0.62, false); } });
 
-    PX.Beast = { Mask, paint, paintLeg, limb, ik, step, pose, beast };
+    PX.Beast = { Mask, paint, paintLeg, limb, ik, step, pose, beast, animal, hash2 };
 })(typeof window !== 'undefined' ? window : globalThis);
