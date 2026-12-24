@@ -142,11 +142,13 @@
         const one = (o) => { if (!o || !typeOf(o)) return; const w = o.w || 76, h = o.h || 96, cx = o.x + w / 2, by = o.y + h; if (cx + w < V.x || cx - w > V.x + V.w || by + 60 < V.y || by - 60 > V.y + V.h) return; const n = look(o, now), s = sprite(n, now); if (!s) { live.delete(o); return; } live.add(o); blit(g, s.g, rnd(n.cx / U) * U, rnd((n.by - 2) / U) * U); };
         for (const o of L) one(o); if (ghosts && ghosts.length) for (const o of ghosts) { known.add(o); one(o); } g.imageSmoothingEnabled = pre;
     }
+    /* adianta a mancha de uma peça que está por entrar na tela (warm.js); false = o tempo deste quadro acabou */
+    function prep(o) { if (!alive || !typeOf(o)) return true; const now = performance.now(); return !!sprite(look(o, now), now); }
     function cover(ctx, o) {
         if (!alive || !live.has(o) || !typeOf(o)) return; const n = info.get(o), s = n && sprites.get(n.key); if (!s || (n.sp === 'cut' && n.w < 20)) return;
         const pre = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; blit(ctx, s.c, rnd(n.cx), rnd(n.by)); ctx.imageSmoothingEnabled = pre;
     }
     const has = (o) => alive && live.has(o);
 
-    root.Rooted = { ground, cover, has, tone, tint, is: (o) => !!typeOf(o), _look: (o) => look(o, performance.now()), _size: () => sprites.size, _front: front, _patch: patch };
+    root.Rooted = { ground, prep, cover, has, tone, tint, is: (o) => !!typeOf(o), _look: (o) => look(o, performance.now()), _size: () => sprites.size, _front: front, _patch: patch };
 })(typeof window !== 'undefined' ? window : globalThis);

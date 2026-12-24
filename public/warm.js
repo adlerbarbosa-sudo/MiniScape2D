@@ -5,7 +5,7 @@
     'use strict';
     const AHEAD = 420, MS = 3, MS_VEIL = 45;   // px do mundo em volta da tela; ms por quadro andando e com a cortina fechada (entrada no mapa)
     const DRAW = { house: 'drawBuilding', decor: 'drawDecor', tree: 'drawTree' };
-    let g = null, done = new WeakSet(), px = null, list = [], at = 0, map = null, mobs = [], queue = [], tilt = null, had = new Set();
+    let g = null, done = new WeakSet(), px = null, list = [], at = 0, map = null, mobs = [], queue = [], tilt = null, had = new Set(), scene = 0;   // scene: ensaio da cena inteira antes de a cortina abrir (0 falta, 1 é neste quadro, 2 feito)
     const fnOf = (o) => DRAW[o.type] || (typeof o.type === 'string' && o.type.startsWith('rock') ? 'drawRock' : null);
     const bud = () => root.PX && root.PX.budget;
     function begin() { const b = bud(); if (b) { b.used = 0; b.miss = 0; b.ms = Art.veiled && Art.veiled() ? MS_VEIL : 5; } }
@@ -32,17 +32,19 @@
     function step(m, V, T) {
         const now = performance.now(), on = !!(root.PX && PX.on && PX.on()); const tl = !!(root.Tilt && Tilt.on()); if (px !== on || tilt !== tl) { px = on; tilt = tl; done = new WeakSet(); at = 0; }
         if (!on) return false; if (!g) { const c = document.createElement('canvas'); c.width = c.height = 1; c._lw = 1; g = c.getContext('2d'); }
-        if (map !== m || now - at > 400) { if (map !== m && Art.hasDeck) Art.hasDeck(m); if (map !== m) { queue = []; had = new Set(); } map = m; at = now; near(m, V); }
+        if (map !== m || now - at > 400) { if (map !== m && Art.hasDeck) Art.hasDeck(m); if (map !== m) { queue = []; had = new Set(); scene = 0; } map = m; at = now; near(m, V); }
         const b = bud(), veil = Art.veiled && Art.veiled(), lim = now + (veil ? MS_VEIL : MS);
         if (b) { b.used = 0; b.ms = veil ? MS_VEIL : MS; }
         while (list.length && performance.now() < lim) {
-            const o = list[list.length - 1][1], m0 = b ? b.miss : 0; g.save(); try { Art[fnOf(o)](g, o, T); } catch (e) { } g.restore();
-            if (b && b.miss !== m0) break;   // acabou o tempo no meio desta peça: continua no próximo quadro
+            const o = list[list.length - 1][1], m0 = b ? b.miss : 0; g.save(); let ok = true; try { if (!(root.NatGroup && NatGroup.prep(g, o, T))) Art[fnOf(o)](g, o, T); if (tl && root.RoundTowers) RoundTowers.draw(g, o, T); ok = !root.Rooted || Rooted.prep(o); } catch (e) { } g.restore();
+            if (!ok || (b && b.miss !== m0)) break;   // acabou o tempo no meio desta peça: continua no próximo quadro
             if (tl && root.TiltWalls && !TiltWalls.warm(g, o, lim)) break;   // laterais e telhado, na câmera inclinada
             if (root.TiltFurn && !TiltFurn.prep(o, lim - performance.now())) break;   // o mesmo móvel com volume, para a câmera inclinada
             done.add(o); list.pop();
         }
-        const busy = list.length > 0 && list[list.length - 1][0] < 1e4; return (!busy && creatures(lim)) || busy;
+        const busy = list.length > 0 && list[list.length - 1][0] < 1e4; if (busy || creatures(lim)) return true;
+        if (!veil) scene = 2; if (scene === 2) return false; scene++; return scene === 1;   // tudo pronto: pinta a cena uma vez atrás da cortina, e o que só nasce na hora de pintar não engasga a chegada
     }
-    root.Warm = { begin, step };
+    const rehearse = () => scene === 1;
+    root.Warm = { begin, step, rehearse };
 })(window);
