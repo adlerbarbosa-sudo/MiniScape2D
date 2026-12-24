@@ -52,6 +52,7 @@
         barrel: { n: 'Barril', c: 30, w: 30, h: 36, t: 'decor', kind: 'barrel', cat: 'Decoração' },
         crystal: { n: 'Cristal', c: 200, w: 34, h: 44, bf: 0.5, t: 'decor', kind: 'crystal', cat: 'Decoração' },
         bank: { n: 'Baú do Banco', c: 800, w: 80, h: 48, t: 'bank', cat: 'Estações', use: 'Guarda itens como no banco' },
+        chest: { n: 'Baú da casa', c: 0, w: 64, h: 44, bf: 0.6, t: 'furniture', cat: 'Estações', rot: 1, own: 1, use: 'Mais 60 espaços, só do dono' },   // own: vem com a casa, um por casa, não está à venda
         furnace: { n: 'Fornalha', c: 300, w: 48, h: 72, t: 'furnace', cat: 'Estações' },
         anvil: { n: 'Bigorna', c: 200, w: 46, h: 39, t: 'anvil', cat: 'Estações' },
         cauldron: { n: 'Caldeirão', c: 400, w: 44, h: 44, t: 'cauldron', cat: 'Estações' },
@@ -128,6 +129,15 @@
         return !m.entities.some((o) => { if (!o || o.active === false || !o.hf || o.type === 'paint') return false; const b = fpOf(o); return fp.x - 2 < b.x + b.w && fp.x + fp.w + 2 > b.x && fp.y - 2 < b.y + b.h && fp.y + fp.h + 2 > b.y; });
     }
 
+    /* o baú vem com a casa: se ainda não há um, aparece no primeiro lugar livre junto à parede (ou no Estoque, se a sala estiver cheia). O conteúdo fica em player.chest, nunca na casa */
+    function ensureChest() {
+        const h = houseData(); if (!isMine() || !gameMaps.casa || stockOf('chest') || h.items.some((it) => it.k === 'chest')) return;
+        const free = (x, y) => canPlace('chest', 0, x, y) && canPlace('chest', 0, x, y + 34); let at = null;   // com espaço para chegar pela frente
+        if (h.items.length < HOUSE_MAX) for (let y = 140; y < 480 && !at; y += 40) for (let x = 80; x < 770; x += 15) if (free(x, y)) { at = { k: 'chest', x, y, r: 0 }; break; }
+        if (at) h.items.push(at); else h.stock.chest = 1; refreshHouse(); saveSoon();
+        setTimeout(() => { try { setActionText(at ? 'Sua casa tem um baú: guarde seus itens nele.' : 'Sua casa ganhou um baú: está em Decorar > Estoque.', '#f1c40f'); } catch (e) { } }, 1500);
+    }
+
     /* ---------- editor ---------- */
     const ed = { on: false, tab: 'loja', held: null, ghost: { x: 0, y: 0 }, ok: false, el: null, saveT: 0 };
     const stockOf = (k) => (houseData().stock[k] | 0);
@@ -151,7 +161,7 @@
         const tabs = [['loja', 'Loja'], ['estoque', 'Estoque'], ['casa', 'Na casa'], ['visitas', 'Visitas']];
         let body = '';
         if (ed.tab === 'loja' || ed.tab === 'estoque') {
-            const cats = {}; Object.keys(FURN).forEach((k) => { const f = FURN[k]; if (ed.tab === 'estoque' && !stockOf(k)) return; (cats[f.cat] = cats[f.cat] || []).push(k); });
+            const cats = {}; Object.keys(FURN).forEach((k) => { const f = FURN[k]; if (ed.tab === 'estoque' ? !stockOf(k) : f.own) return; (cats[f.cat] = cats[f.cat] || []).push(k); });
             const ks = Object.keys(cats);
             if (!ks.length) body = '<p style="opacity:.75">Nenhum móvel no estoque. Compre na aba <b>Loja</b>.</p>';
             ks.forEach((c) => {
@@ -173,7 +183,7 @@
         ed.el.innerHTML = '<div class="he-h"><b>🏠 Decorar</b><span style="opacity:.8">' + h.items.length + '/' + HOUSE_MAX + ' · ' + coins + ' 🪙</span><button class="he-x" data-close="1">✕</button></div><div class="he-t">' + tabs.map((t) => '<button data-tab="' + t[0] + '" class="' + (ed.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>').join('') + '</div><div class="he-b">' + body + '</div><div class="he-f"><span style="flex:1">' + sel + '</span>' + (ed.held ? '<button data-rot="1">↻ Girar</button><button class="ok" data-place="1">✓ Colocar</button><button data-cancel="1">✕</button>' : '') + '</div>';
     }
     function buy(k) {
-        const f = FURN[k], h = houseData(); if (!f) return;
+        const f = FURN[k], h = houseData(); if (!f || f.own) return;
         if (f.need && kills(f.need) < 1) { setActionText(f.needTxt + ' para ganhar este troféu.', '#e74c3c'); return; }
         if (f.c > 0 && getInvCount('Coins') < f.c) { setActionText('Faltam moedas (' + f.c + ').', '#e74c3c'); return; }
         if (stockOf(k) >= 20) { setActionText('Estoque cheio para este móvel.', '#e74c3c'); return; }
@@ -420,7 +430,7 @@
     async function resumeVisit() {
         let owner = player.house.at; if (!owner) { let v = ''; try { v = sessionStorage.getItem('ms_casa') || ''; } catch (e) { } if (v.indexOf(me() + '|') === 0) owner = v.slice(me().length + 1); }   // ms_casa: visitas começadas antes de o dono ir no save
         if (!owner && !hasDoor(me())) { setTimeout(() => { if (currentMap === 'casa') toStreet(); }, 0); return; }   // save antigo de uma visita: quem não tem casa ficaria sozinho numa sala vazia
-        if (!owner || owner === me()) return; hctx = { owner, items: [] }; refreshHouse(); let r = null;
+        if (!owner || owner === me()) { ensureChest(); return; } hctx = { owner, items: [] }; refreshHouse(); let r = null;
         try { r = await api('/house', { a: 'enter', owner }); } catch (e) { } if (currentMap !== 'casa' || !hctx || hctx.owner !== owner) return;
         if (r && r.ok) { hctx = { owner: r.owner, items: r.items || [] }; refreshHouse(); return; }
         if (r && r.error && r._status === 200) toStreet(r.error);   // só quando o servidor recusa a visita; falha de rede ou excesso de pedidos tenta de novo no próximo ciclo
@@ -439,6 +449,7 @@
         refreshHouse();
         const m = gameMaps.casa; switchMap('casa', Math.round((m.width || 900) / 2) - 12, (m.height || 640) - 150);
         setActionText(r.owner === me() ? 'Casa, doce casa. Use o botão Decorar.' : 'Casa de ' + r.owner, '#2ecc71');
+        if (r.owner === me()) ensureChest();
     }
     function useFurniture(t) {
         if (t.fk === 'bed') {
@@ -446,6 +457,7 @@
             setActionText('Você descansou. Vida e mana restauradas.', '#2ecc71'); try { addFloatingText && addFloatingText(player.x, player.y - 30, 'Descansado', '#7aa8ff'); updateUI(); } catch (e) { }
             return true;
         }
+        if (t.fk === 'chest') { if (isMine()) Bank.open('chest'); else setActionText('Só o dono da casa abre este baú.', '#e74c3c'); return true; }
         if (TRAIN[t.fk]) return startTrain(t);
         if (t.fk === 'trophy_dragon' || t.fk === 'trophy_lich') { setActionText('Um troféu conquistado com suor e coragem.', '#e0b84a'); return true; }
         if (t.fk === 'shelf') { const p = beastProgress(); setActionText('Bestiário: ' + p.seen + '/' + p.total + ' criaturas descobertas.', '#e0b84a'); return true; }
@@ -569,5 +581,5 @@
         }, 7000);
     }
     window.addEventListener('load', wire);
-    window.World2 = { houseKey: () => (hctx && hctx.owner ? 'casa_' + String(hctx.owner).toLowerCase().replace(/[^\w\-]/g, '_').slice(0, 34) : null), ITEMS, CREATURES, FURN, HOUSE_MAX, record, kills, beastList, beastProgress, placeInWorld, merge, drawEntity, enterHouse, editDoor, openDecor, buy, refreshHouse, fpOf, canPlace, drawOverlay, onLogin, TRAIN, trainPose, trainState, remotePose, hit, furnEntity, drawRoom, inRoom: (x, y) => x > 70 && x < 830 && y > 160 && y < 552, training: () => !!(tr && tr.on), buildCatacombs, buildHouseShell };
+    window.World2 = { hasDoor, houseKey: () => (hctx && hctx.owner ? 'casa_' + String(hctx.owner).toLowerCase().replace(/[^\w\-]/g, '_').slice(0, 34) : null), ITEMS, CREATURES, FURN, HOUSE_MAX, record, kills, beastList, beastProgress, placeInWorld, merge, drawEntity, enterHouse, editDoor, openDecor, buy, refreshHouse, fpOf, canPlace, drawOverlay, onLogin, TRAIN, trainPose, trainState, remotePose, hit, furnEntity, drawRoom, inRoom: (x, y) => x > 70 && x < 830 && y > 160 && y < 552, training: () => !!(tr && tr.on), buildCatacombs, buildHouseShell };
 })();

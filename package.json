@@ -14,6 +14,7 @@
     "test:castle": "node tests/castle.js",
     "test:window": "node tests/window.js",
     "test:housesign": "node tests/housesign.js",
+    "test:chest": "node tests/chest.js",
     "test:rent": "node tests/rent.js",
     "test:draconic": "node tests/draconic.js",
     "test:tilt": "node tests/tilt.js",

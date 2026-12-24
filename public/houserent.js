@@ -28,9 +28,10 @@
     }
     const once = (k) => { const key = 'ms_rent_' + who; try { if (localStorage.getItem(key) === k) return false; localStorage.setItem(key, k); } catch (e) { } return true; };
     function box(title, text) { openModal('<div style="font-size:.9rem;line-height:1.45"><h3 style="margin:0 0 8px;color:#ffd24a">' + title + '</h3><p style="margin:0 0 12px">' + text + '</p><div style="text-align:right"><button class="dev-btn" onclick="closeModal()" style="background:#2a5a3a;color:#fff;border-radius:6px;padding:6px 16px">Entendi</button></div></div>'); }
+    const chestNote = () => { const n = Array.isArray(player.chest) ? player.chest.length : 0; return n ? ' <b>Os itens do baú da casa estão a salvo</b> (' + n + '): retire em qualquer banco, na aba Baú da casa.' : ''; };
     function tell() {
-        if (me.s === 'late') box('Aluguel vencido', 'Sua casa está fechada, com tudo guardado do jeito que você deixou. Fale com o Admin para renovar até <b>' + day(me.t) + '</b>. Depois desse dia você perde a casa, os móveis e o estoque.');
-        else if (me.s === 'gone') { if (once(sigNow)) box('Sua casa foi encerrada', 'O aluguel ficou 15 dias sem pagamento, e a casa, os móveis e o estoque foram removidos. Se quiser outra, fale com o Admin.'); }
+        if (me.s === 'late') box('Aluguel vencido', 'Sua casa está fechada, com tudo guardado do jeito que você deixou. Fale com o Admin para renovar até <b>' + day(me.t) + '</b>. Depois desse dia você perde a casa, os móveis e o estoque.' + chestNote());
+        else if (me.s === 'gone') { if (once(sigNow)) box('Sua casa foi encerrada', 'O aluguel ficou 15 dias sem pagamento, e a casa, os móveis e o estoque foram removidos. Se quiser outra, fale com o Admin.' + chestNote()); }
         else if (me.s === 'on' && me.t - Date.now() < SOON) setActionText('O aluguel da sua casa acaba em ' + left(me.t - Date.now()) + '. Fale com o Admin para renovar.', '#f1c40f');
     }
     const status = () => (me.s === 'on' ? 'Aluguel pago até ' + day(me.t) : me.s === 'late' ? 'Aluguel vencido: renove até ' + day(me.t) : '');
@@ -60,7 +61,7 @@
     const msg = (t, c) => { const s = $('hr-status'); if (s) { s.textContent = t; s.style.color = c || '#bdc3c7'; } };
     function init(el) {
         el.innerHTML = `<h3 style="color:#ffd24a;margin-top:0;border-bottom:1px solid #333;padding-bottom:5px">Casas</h3><h4 style="color:#ffd24a;margin:6px 0 2px">Aluguel</h4>
-<p style="font-size:.72rem;color:#bdc3c7;margin:4px 0">Recebeu o pagamento? Libere ou renove aqui. Quando o tempo acaba a casa fecha com tudo guardado. Com 15 dias sem renovar, os móveis e o estoque são apagados e a porta fica sem dono.</p>
+<p style="font-size:.72rem;color:#bdc3c7;margin:4px 0">Recebeu o pagamento? Libere ou renove aqui. Quando o tempo acaba a casa fecha com tudo guardado. Com 15 dias sem renovar, os móveis e o estoque são apagados e a porta fica sem dono. Os itens do baú da casa nunca são apagados: o jogador retira em qualquer banco.</p>
 <div data-hu="" id="hr-new"><input id="hr-user" class="dev-input" placeholder="Nome do jogador" maxlength="40" autocomplete="off" style="margin:0">${fields()}${btn('add', 'Liberar', '#27ae60')}</div></div>
 <div id="hr-status" role="status" style="font-size:.75rem;margin:6px 0;min-height:1.1em"></div><div id="hr-list" style="font-size:.78rem"></div><button class="dev-save-btn" data-hr="door" style="background:#6a4a22">Colocar uma Porta de Casa no mapa</button>`;
         el.addEventListener('click', async (ev) => {
