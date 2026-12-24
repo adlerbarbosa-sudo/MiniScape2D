@@ -54,16 +54,19 @@
     }
     /* pedaços [início, tamanho, posição na textura] de um trecho a..b de uma textura que se repete a cada n */
     function tiles(a, b, from, n) { const r = []; for (let p = a; p < b - 0.01;) { const u = (((p - from) % n) + n) % n, l = Math.min(b - p, n - u); r.push([p, l, u]); p += l; } return r; }
-    /* face de frente (y fixo) ou topo largo (z fixo): faixas horizontais, como o chão */
-    function rows(g, t, x0, x1, from, n, at, th) {
-        const m = midX(), far = S.LW / 2 / 0.6 + 60; x0 = Math.max(x0, m - far); x1 = Math.min(x1, m + far); if (x1 <= x0) return; g.setTransform(S.sx, 0, 0, S.sy, 0, 0); const parts = tiles(x0, x1, from, t.w);
+    /* face de frente (y fixo) ou topo largo (z fixo): faixas inclinadas que emendam uma na outra (faixa reta deixava janela e tijolo em degraus longe do meio) */
+    function rows(g, t, x0, x1, from, at, th) {
+        const m = midX(), far = S.LW / 2 / 0.6 + 60; x0 = Math.max(x0, m - far); x1 = Math.min(x1, m + far); if (x1 <= x0) return; const parts = tiles(x0, x1, from, t.w), e = at(1), dx = S.off.x - S.cx; let p = at(0);
+        const n = Math.max(1, Math.ceil(Math.min(x1 - x0, t.w) * Math.abs(e.f - p.f) / 3)), sh = th / n * t.k;   // erro na borda de cada pedaço abaixo de 1 px
         for (let i = 0; i < n; i++) {
-            const p = at(i / n), q = at((i + 1) / n), f = (p.f + q.f) / 2; if (q.y < 0 || p.y > S.LH || q.y <= p.y) continue;
-            for (const e of parts) g.drawImage(t.c, e[2] * t.k, i / n * th * t.k, e[1] * t.k, th / n * t.k, S.cx + (e[0] + S.off.x - S.cx) * f, p.y, e[1] * f + 0.5, q.y - p.y + 0.5);
+            const q = at((i + 1) / n), f = (p.f + q.f) / 2, h = q.y - p.y; if (h > 0 && q.y >= 0 && p.y <= S.LH) for (const u of parts) {
+                const w = u[1], mx = u[0] + w / 2 + dx; g.setTransform(S.sx * f / t.k, 0, S.sx * mx * (q.f - p.f) / sh, S.sy * h / sh, S.sx * (S.cx + mx * p.f - w * f / 2), S.sy * p.y);
+                g.drawImage(t.c, u[2] * t.k, i * sh, w * t.k, sh, 0, 0, (w + 0.6) * t.k, sh * (1 + 1 / h));
+            } p = q;
         }
     }
-    const front = (g, t, x0, x1, y, z0, z1, from) => rows(g, t, x0, x1, from, Math.max(2, Math.ceil((z1 - z0) / 6)), (k) => P(0, y, z1 - (z1 - z0) * k), Math.min(t.h, z1 - z0));
-    const roof = (g, t, x0, x1, ya, yb, z, from) => rows(g, t, x0, x1, from, 4, (k) => P(0, ya + (yb - ya) * k, z), t.h);
+    const front = (g, t, x0, x1, y, z0, z1, from) => rows(g, t, x0, x1, from, (k) => P(0, y, z1 - (z1 - z0) * k), Math.min(t.h, z1 - z0));
+    const roof = (g, t, x0, x1, ya, yb, z, from) => rows(g, t, x0, x1, from, (k) => P(0, ya + (yb - ya) * k, z), t.h);
     /* lateral (x fixo), de ya a yb e de z0 a z1 */
     function side(g, t, x, ya, yb, z0, z1, H) { for (const e of tiles(ya, yb, 0, t.w)) affine(g, t, e[2], Math.min(H - z1, t.h - 1), e[1], Math.min(z1 - z0, t.h), P(x, e[0], z1), P(x, e[0] + e[1], z1), P(x, e[0], z0)); }
     /* bloco comprido na vertical: o lado visível é o que olha para o meio da tela */
@@ -131,7 +134,8 @@
     }
 
     function queue(q, o, sortY, ghost) {
-        if (!is(o)) return false; if (o.kind === 'fence_v' && root.SpellTerrain && SpellTerrain.isBroken(o.id)) return false;
+        if (!is(o)) return !!root.TiltFurn && TiltFurn.queue(q, o, sortY, ghost);   // móvel com volume (tiltfurn.js)
+        if (o.kind === 'fence_v' && root.SpellTerrain && SpellTerrain.isBroken(o.id)) return false;
         const m = info(o), k = KIND[o.kind], add = (sy, fn) => q.push({ type: 'w3', sortY: sy, fn: (g) => { g.imageSmoothingEnabled = smooth(); if (ghost) g.globalAlpha = 0.72; fn(g); } });
         if (k === 'h') { add(sortY, (g) => wallH(g, m)); return true; }
         if (m.low) { add(sortY, (g) => { roof(g, capOf(m, 0), m.x, m.x + m.w, m.y0, m.y1, LOW_H, m.x); front(g, face(m), m.x, m.x + m.w, m.y1, 0, LOW_H, m.x); }); return true; }   // parede de baixo da sala: mureta, para não tapar quem está atrás
