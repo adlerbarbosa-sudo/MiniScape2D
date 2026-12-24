@@ -14,7 +14,7 @@
     const GRAZE = 1, PECK = 2, BUSH = 3, DRINK = 4, RIGHT = 0, LEFT = 1, FRONT = 2, BACK = 3;
     const rand = Math.random, abs = Math.abs, now = () => performance.now();
     /* [focinho no chão, focinho no arbusto]: distância do meio do corpo, em unidades do mundo, para um bicho do tamanho padrão */
-    const REACH = { cow: [42, 42], sheep: [34, 34], pig: [32, 34], deer: [40, 36], boar: [37, 38], goat: [38, 38], chicken: [13, 14], rabbit: [9, 12] };
+    const REACH = { cow: [38, 42], sheep: [32, 34], pig: [30, 34], deer: [35, 36], boar: [37, 38], goat: [34, 38], chicken: [13, 14], rabbit: [9, 12] };
     const HOLD = 40000, EACH = 12000;   // iguais aos do servidor: espera depois da última mordida e tempo de cada frutinha
     const BITE = 1300, BITE_AT = 700, RANGE = 420, THIRST = 650;   // até onde vão atrás de arbusto e de água, a partir de casa
     const DIET = { cow: 1, sheep: 1, pig: 1, deer: 1, boar: 1, chicken: 1, rabbit: 1 };
