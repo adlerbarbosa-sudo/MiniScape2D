@@ -183,6 +183,7 @@
     <script src="maps2.js"></script>
     <script src="maps3.js"></script>
     <script src="net.js"></script>
+    <script src="idle.js"></script>
     <script src="art.js"></script>
     <script src="chargen.js"></script>
     <script src="icons.js"></script>
@@ -331,7 +332,8 @@
         function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
         /* SESSÃO ÚNICA: outro login na mesma conta derrubou esta sessão. Para tudo (sync, loop, save, reconexão), NÃO salva de volta e mostra o aviso. */
         let _sessionDead = false; const SESSION_DEAD_MSG = 'Sua conta foi conectada em outro lugar. Você foi desconectado.';
-        function onSessionReplaced() {
+        function onSessionReplaced() { endSession('Sessão encerrada', SESSION_DEAD_MSG); }
+        function endSession(head, msg) {   // também usado por idle.js (jogador parado)
             if (_sessionDead) return; _sessionDead = true; authToken = null;
             try { clearInterval(window._syncTimer); window._syncTimer = null; } catch (e) {}
             try { if (window.Net && Net.stop) Net.stop(); } catch (e) {}
@@ -339,7 +341,7 @@
             try { if (typeof closeModal === 'function') closeModal(); } catch (e) {}
             const ov = document.createElement('div'); ov.id = 'session-dead-overlay';
             ov.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(10,6,2,.86)';
-            ov.innerHTML = '<div role="alertdialog" aria-modal="true" aria-labelledby="sd-t" style="max-width:380px;margin:16px;padding:22px 24px;text-align:center;background:#2a1c0d;border:3px solid #c9a24a;border-radius:10px;color:#f0e2bd;font-family:serif;box-shadow:0 8px 40px #000"><h3 id="sd-t" style="margin:0 0 10px;color:#f1c40f">Sessão encerrada</h3><p style="margin:0 0 16px;line-height:1.4">' + SESSION_DEAD_MSG + '</p><button id="sd-again" style="padding:8px 22px;font:700 1rem serif;color:#f0e2bd;background:linear-gradient(#5a3d1e,#3a2410);border:2px solid #c9a24a;border-radius:8px;cursor:pointer">Entrar novamente</button></div>';
+            ov.innerHTML = '<div role="alertdialog" aria-modal="true" aria-labelledby="sd-t" style="max-width:380px;margin:16px;padding:22px 24px;text-align:center;background:#2a1c0d;border:3px solid #c9a24a;border-radius:10px;color:#f0e2bd;font-family:serif;box-shadow:0 8px 40px #000"><h3 id="sd-t" style="margin:0 0 10px;color:#f1c40f">' + head + '</h3><p style="margin:0 0 16px;line-height:1.4">' + msg + '</p><button id="sd-again" style="padding:8px 22px;font:700 1rem serif;color:#f0e2bd;background:linear-gradient(#5a3d1e,#3a2410);border:2px solid #c9a24a;border-radius:8px;cursor:pointer">Entrar novamente</button></div>';
             document.body.appendChild(ov);
             const b = document.getElementById('sd-again'); b.onclick = () => { location.reload(); }; try { b.focus(); } catch (e) {}
         }
@@ -870,6 +872,7 @@
                 const eqStr = JSON.stringify(_slim); if (eqStr !== lastEqStr || ++eqTick >= 40) { payload.equipment = _slim; lastEqStr = eqStr; eqTick = 0; }   // enxuto (o servidor ignora pedidos grandes) e reenviado de tempos em tempos (reinício do servidor perde o estado)
                 if (player.look) { const lkStr = JSON.stringify(player.look); if (lkStr !== lastLookStr || ++lookTick >= 100) { payload.look = player.look; lastLookStr = lkStr; lookTick = 0; } }
                 const sentLogs = pendingCombatLogs; pendingCombatLogs = [];
+                const _ac = window.Idle ? Idle.take() : 1; payload.ac = _ac;   // a pessoa mexeu no jogo desde o último envio? (idle.js)
                 if (window._tpPending) { payload.tp = 1; window._tpPending = false; }   // teleporte legítimo do jogo (portal, renascer): o servidor não conta como excesso de velocidade
                 const lootSnap = pendingLoot.slice(), lootMap = currentMap;   // loot cujos golpes finais viajam neste pedido
                 payload.lite = 1; if (_tgS) payload.tgs = _tgS; if (_soS) payload.sos = _soS;   // toggles/social só vêm quando mudam
@@ -883,8 +886,10 @@
                 } else if (_mpv && _mpHaveMap === payload.map) { payload.mpv = _mpv; payload.mpm = _mpHaveMap; }
                 _mpWasHost = isMapHost;
                 let data;
-                try { data = await (window.Net ? Net.sync(payload) : api('/sync', payload)); } catch(e) { if (_mpSnap) _mpFull = true; pendingCombatLogs = sentLogs.concat(pendingCombatLogs); lastEqStr = ''; lastLookStr = ''; if (payload.tp) window._tpPending = true; throw e; }
+                try { data = await (window.Net ? Net.sync(payload) : api('/sync', payload)); } catch(e) { if (window.Idle) Idle.undo(_ac); if (_mpSnap) _mpFull = true; pendingCombatLogs = sentLogs.concat(pendingCombatLogs); lastEqStr = ''; lastLookStr = ''; if (payload.tp) window._tpPending = true; throw e; }
                 if (data && data.code === 'session_replaced') { onSessionReplaced(); isSyncing = false; return; }
+                if (data.error && window.Idle) Idle.undo(_ac);
+                if (!data.error && window.Idle && Idle.onSync(data.idle)) return;   // desconectado por ficar parado: isSyncing continua ligado e nada mais é enviado
                 if (data.error && _mpSnap) _mpFull = true;   // o servidor não recebeu: a próxima leva a lista completa
                 if (data.error) { if (data._status !== 401) pendingCombatLogs = sentLogs.concat(pendingCombatLogs); lastEqStr = ''; lastLookStr = ''; if (payload.tp) window._tpPending = true; isSyncing = false; return; }
 

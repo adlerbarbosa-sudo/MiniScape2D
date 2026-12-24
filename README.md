@@ -37,6 +37,8 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 
 `npm run test:window` (`tests/window.js`) confere a vista das janelas (`public/windowview.js`): de dentro da casa ou do castelo aparece uma cena animada do lugar onde a porta fica, com clima, hora do dia e as casas de perto, sem pesar; o castelo dá para o jardim dele. Para uma região nova, acrescente uma linha em `T`.
 
+`npm run test:idle` (`tests/idle.js`) confere os jogadores parados (`idlekick.js`, `public/idle.js`): aviso com contagem, qualquer tecla ou clique cancela, quem segue parado salva e cai mesmo com o personagem agindo sozinho, e dono, convidado e Admin não caem.
+
 `npm run test:rent` (`tests/rent.js`) confere o aluguel das casas: casa sem prazo ou em dia nunca é apagada, vencida fecha com tudo guardado, só some 15 dias depois, e aba antiga não a traz de volta. `STORAGE=sqlite` testa o outro banco.
 
 `npm run test:housesign` (`tests/housesign.js`) confere a plaquinha com o nick do dono (`public/housesign.js`): aparece em cima da porta quando o Admin define o dono, balança de leve, não recebe clique e não pesa.
@@ -57,6 +59,8 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 | `SECURITY_STRICT` | `1` (padrão) aplica as correções da validação de save/sync; `0` só registra no `security.log` (modo observação) |
 | `SEC_LOCK_STRIKES` | nº de infrações em 30 min que suspende os saves por 10 min (padrão 40) |
 | `MOB_RESPAWN_MS` | tempo para monstros comuns voltarem depois de mortos (padrão 15000). O servidor decide, mesmo sem admin online e com o mapa vazio |
+| `IDLE_KICK_MIN` | minutos parado no mundo até ser desconectado (padrão 20; `0` desliga). Dentro de casa não conta |
+| `IDLE_WARN_MIN` | quantos minutos antes de cair o aviso aparece (padrão 2) |
 | `BOSS_RESPAWN_MS` | idem para chefes de área, `group:'chefe'` (padrão = `MOB_RESPAWN_MS`; o chefe de mundo volta a cada hora cheia) |
 
 ## Segurança
