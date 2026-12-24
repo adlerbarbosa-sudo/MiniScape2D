@@ -18,7 +18,7 @@
     function stone(pts, k, o) {   // k = quantas facetas; o: { moss: 0..1, cr: rachaduras acesas [[x, y], ...] }
         const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rx = (x1 - x0) / 2, ry = (y1 - y0) / 2, f = []; seed += 17;
         for (let i = 0, n = 0; f.length < k && n < 400; n++) { const x = x0 + h1(seed + n * 2.3) * rx * 2, y = y0 + h1(seed + n * 3.7 + 9) * ry * 2; if (!inside(pts, x, y) || f.some((q) => Math.hypot(q[0] - x, q[1] - y) < Math.sqrt(rx * ry * 2.2 / k))) continue; f.push([x, y, (x - cx) / rx, (y - cy) / ry, (h1(seed + i++ * 5.1) - 0.5) * 0.45]); }
-        return Object.assign({ pts, f, r: Math.max(...pts.map((p) => Math.hypot(p[0], p[1]))) + 1, id: seed }, o);
+        return Object.assign({ pts, f, r: Math.max(...pts.map((p) => Math.hypot(p[0], p[1]))) + 1, id: seed, cx, cy, rx, ry }, o);
     }
     const RC = {}, ramp6 = (c) => RC[c] || (RC[c] = (() => { const r = PX.ramp(c); return [r[0], PX.mix(r[0], r[1], 0.65), r[1], PX.mix(r[1], r[2], 0.6), r[2], r[3], PX.mix(r[3], '#fff6dc', 0.4)]; })());
     // X, Y = junta; a = giro (rad); flip = espelha a peça (lado direito)
@@ -28,15 +28,16 @@
         for (let y = Math.floor(-r); y <= r; y++) for (let x = Math.floor(-r); x <= r; x++) {
             const u = (x + 0.5) * ca + (y + 0.5) * sa, lx = u * m, ly = -(x + 0.5) * sa + (y + 0.5) * ca; if (!inside(S.pts, lx, ly)) continue;
             let d1 = 1e9, d2 = 1e9, i1 = 0, i2 = 0; for (let i = 0; i < S.f.length; i++) { const q = S.f[i], d = Math.hypot(q[0] - lx, q[1] - ly); if (d < d1) { d2 = d1; i2 = i1; d1 = d; i1 = i; } else if (d < d2) { d2 = d; i2 = i; } }
-            let v = sh[i1]; if (d2 - d1 < 0.95) v += sh[i1] >= sh[i2] ? 0.9 : -1.1;   // quina da lasca: um lado pega luz, o outro cai na sombra
-            on.add((y + 200) * W + x + 200); L.push([x, y, v, lx, ly]);
+            const edge = d2 - d1 < 0.95; let v = sh[i1]; if (S.soft) { const nx = (u - S.cx * m * ca) / S.rx, ny = (y + 0.5 - S.cy * ca) / S.ry; v = 3.4 - nx * 1.1 - ny * 1.7; } else if (edge) v += sh[i1] >= sh[i2] ? 0.9 : -1.1;   // quina da lasca: um lado pega luz, o outro cai na sombra
+            on.add((y + 200) * W + x + 200); L.push([x, y, v, lx, ly, edge]);
         }
         const has = (x, y) => on.has((y + 200) * W + x + 200);
-        for (const [x, y, v0, lx, ly] of L) {
+        for (const [x, y, v0, lx, ly, edge] of L) {
             let v = v0; const up = !has(x, y - 1), dn = !has(x, y + 1), rt = !has(x + 1, y), lf = !has(x - 1, y);
             if (dn) v = Math.min(v - 1.4, 1); else if (rt) v -= 1.3; else if (!has(x, y + 2)) v -= 0.6; if (up) v = Math.max(v + 1.2, 4); else if (lf) v += 0.7;
             let c = R[Math.max(0, Math.min(6, rnd(v)))];
             if (S.moss && !C.far) { let k = 0; while (k < 6 && has(x, y - k - 1)) k++; const deep = S.moss * (2.2 + 4.2 * h1(Math.floor(lx / 2) * 3.1 + S.id)); if (k < deep) c = C.M[k === 0 ? 3 : k + 1 >= deep ? 0 : h1(lx * 7 + ly * 3) > 0.6 ? 1 : 2]; }
+            if (C.tex) c = C.tex(c, v, lx, ly, edge, S, up || dn || lf || rt) || c;   // textura da variação (pixelgolem.js)
             B.set(X + x, Y + y, c);
         }
         const at = (q) => { const x = q[0] * m; return [X + x * ca - q[1] * sa, Y + x * sa + q[1] * ca]; };
@@ -136,5 +137,6 @@
         Art.S.colosso = Art.S.golem; const ct = Art.creatureTop;
         Art.creatureTop = function (o, def) { return def && def.species === 'colosso' && PX.on && PX.on() ? o.y + (o.h || 130) - 176 * (o.w || 120) / 120 : ct.apply(this, arguments); };
     }
+    PX.Stone = { stone, put, ramp6, h1 };   // pedra lascada, usada também pelos golens e trolls (pixelgolem.js)
     PX.Mob.SP.colosso = { cw: 168, ch: 119, fx: OX, fy: OY + 1, w: 120, shw: 84, dead: 84, flick: [2.2, 4], cyc: { walk: S0 / DUTY, run: S0 * 1.35 / DUTY }, draw };
 })(typeof window !== 'undefined' ? window : globalThis);
