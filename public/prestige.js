@@ -1,7 +1,7 @@
 /* MiniScape 2D — PRESTÍGIO. Duas camadas:
    1) Prestígio da PERÍCIA (aqui): perícia no nível 99 -> "Prestigiar": a perícia volta ao nível 1 (XP 0) e ganha 1 estrela (até 5). Cada estrela dá +10% de XP nessa perícia, para sempre.
       Se a perícia é de uma árvore (Combate/Arquearia/Magia), os pontos dessa árvore são zerados (os Prestígios de habilidade já conquistados ficam, mas só valem com o rank máximo de novo). Vitalidade não prestigia.
-   2) Prestígio da HABILIDADE (skilltree.js): rank máximo -> botão ✦ Prestigiar na árvore: efeitos em dobro, menos mana.
+   2) Prestígio da HABILIDADE (skilltree.js): 1 ponto por estrela da perícia da árvore (ofícios e Defesa não dão ponto); rank máximo -> botão ✦ Prestigiar na árvore: efeitos em dobro, menos mana.
    Estado: player.prestige = { perícia: estrelas }. O servidor (security.js) só aceita +1 estrela por vez, com a perícia no 99 no save anterior. */
 (function () {
     'use strict';
@@ -13,9 +13,12 @@
     const TREE_OF = { combat: 'warrior', ranged: 'archer', magic: 'mage' };
     const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const nm = (k) => { try { return Labels.skill(k, player.stats.skills[k].name); } catch (e) { return (player.stats.skills[k] && player.stats.skills[k].name) || k; } };
+    let busy = false;
     async function doPrestige(k) {
-        if (!can(k)) return { ok: false, msg: 'Chegue ao nível 99 para prestigiar.' };
-        try { await saveDataNow(true); } catch (e) { }   // o servidor precisa ter o nível 99 salvo antes de aceitar a estrela
+        const no = { ok: false, msg: 'Chegue ao nível 99 para prestigiar.' }; if (!can(k) || busy) return no;
+        busy = true; let saved = false; try { saved = (await saveDataNow(false, { wait: true })) === true; } catch (e) { } finally { busy = false; }   // o servidor precisa ter o nível 99 salvo antes de aceitar a estrela
+        if (!saved) { const msg = 'Não foi possível salvar agora. O Prestígio não foi feito e a perícia continua no 99. Tente de novo.'; try { setActionText(msg, '#e67e22'); } catch (e) { } return { ok: false, msg }; }
+        if (!can(k)) return no;
         const sk = player.stats.skills[k], old = sk.level;
         if (!player.prestige || typeof player.prestige !== 'object') player.prestige = {};
         player.prestige[k] = stars(k) + 1; sk.xp = 0; sk.level = 1; sk.next = Balance.xpNext(1);
@@ -27,9 +30,10 @@
     }
     function render() {
         if (!ok()) return; const keys = Object.keys(player.stats.skills).filter((k) => k !== 'hp');
-        const pts = window.SkillTree && SkillTree.prTotal ? '<b style="color:#ffd24a">Pontos de Prestígio: ' + SkillTree.prFree() + ' livres de ' + SkillTree.prTotal() + '</b>' : '';
+        const trees = window.SkillTree && SkillTree.prTotal ? SkillNodes.idsFor(!!player.draco) : [];
+        const pts = trees.length ? '<b style="color:#ffd24a">Pontos livres: ' + trees.map((t) => esc(SkillNodes.TREES[t].name) + ' ' + SkillTree.prFree(t) + '/' + SkillTree.prTotal(t)).join(' · ') + '</b>' : '';
         const rows = keys.map((k) => { const s = player.stats.skills[k], st = stars(k); return `<div class="pr-row"><div><b>${esc(nm(k))}</b><small>nível ${s.level}</small></div><span class="pr-st">${'✦'.repeat(st)}<i>${'✦'.repeat(MAXS - st)}</i></span><button class="soc-b" data-pk="${esc(k)}" ${can(k) ? '' : 'disabled'}>Prestigiar</button></div>`; }).join('');
-        openModal(UIWin.frame({ id: 'pr-box', title: 'Prestígio', icon: 'crown', sub: pts, body: '<p class="pr-tx">No nível 99 a perícia pode recomeçar do nível 1 e ganhar uma estrela: <b>+10% de XP</b> nela para sempre, até 5 estrelas. Se ela tiver árvore de habilidades, os pontos da árvore são zerados.</p><p class="pr-tx">Cada estrela também dá <b>1 ponto de Prestígio</b>. Na árvore, use o ponto numa habilidade com rank máximo para dobrar os efeitos e gastar menos mana. Dá para remover e usar em outra.</p><div class="pr-grid">' + rows + '</div>' }));
+        openModal(UIWin.frame({ id: 'pr-box', title: 'Prestígio', icon: 'crown', sub: pts, body: '<p class="pr-tx">No nível 99 a perícia pode recomeçar do nível 1 e ganhar uma estrela: <b>+10% de XP</b> nela para sempre, até 5 estrelas. Se ela tiver árvore de habilidades, os pontos da árvore são zerados.</p><p class="pr-tx">Estrelas de <b>Combate</b>, <b>Arquearia</b> e <b>Magia</b> também dão <b>1 ponto de Prestígio</b> cada, só para a árvore da própria perícia (a draconiana usa as três). Na árvore, use o ponto numa habilidade com rank máximo para dobrar os efeitos e gastar menos mana. Dá para remover e usar em outra.</p><div class="pr-grid">' + rows + '</div>' }));
         const b = $('custom-modal-box'); if (!b) return; b.dataset.social = '1';
         b.onclick = (ev) => { const t = ev.target.closest('button[data-pk]'); if (!t || t.disabled) return; const k = t.dataset.pk; confirmBox(k); };
     }
