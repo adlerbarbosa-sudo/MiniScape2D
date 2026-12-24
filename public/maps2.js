@@ -16,7 +16,7 @@
         deadtree:    { name: 'Árvore Seca', w: 44, h: 64, solid: true, foot: [0.34, 0.82, 0.66, 1] },
         pillar:      { name: 'Coluna Antiga', w: 30, h: 62, solid: true, foot: [0.1, 0.68, 0.9, 1] },
         sarcophagus: { name: 'Sarcófago', w: 56, h: 34, solid: true, foot: [0.04, 0.35, 0.96, 1] },
-        lava:        { name: 'Poça de Lava', w: 70, h: 44, solid: true, foot: [0.06, 0.15, 0.94, 0.95] },
+        lava:        { name: 'Poça de Lava', w: 70, h: 44, solid: true, light: [0.5, 80], foot: [0.06, 0.15, 0.94, 0.95] },
         reeds:       { name: 'Juncos', w: 30, h: 34, solid: false },
         icespire:    { name: 'Espinho de Gelo', w: 30, h: 56, solid: true, foot: [0.14, 0.72, 0.86, 1] },
         netrack:     { name: 'Rede Secando', w: 60, h: 46, solid: true, foot: [0.04, 0.55, 0.96, 1] }
