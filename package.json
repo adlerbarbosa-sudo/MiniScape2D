@@ -25,6 +25,7 @@
     "test:royal": "node tests/royal.js",
     "test:walk": "node tests/walk.js",
     "test:house": "node tests/house.js",
+    "test:visit": "node tests/visit.js",
     "test:decor": "node tests/decor.js"
   },
   "keywords": [],

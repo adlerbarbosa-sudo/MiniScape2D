@@ -115,6 +115,7 @@
         const m = gameMaps && gameMaps.casa; if (!m) return;
         m.entities = (m.entities || []).filter((o) => o && !o.hf);
         roomEntities().forEach((e) => m.entities.push(e));
+        const ex = m.entities.find((o) => o.type === 'portal'), to = player.house && player.house.exit; if (ex && to) { ex.destMap = to.m; ex.destX = to.x; ex.destY = to.y; }   // a saída leva para a rua de onde se entrou, também depois de o mundo ser recarregado
         const items = (hctx && hctx.owner !== me()) ? hctx.items : houseData().items;
         if (!(hctx && hctx.owner !== me())) items.forEach((it) => { if (FURN[it.k]) clampItem(it); });   // casas antigas (sem parede) são ajustadas para dentro da sala nova
         items.forEach((it, i) => { const e = furnEntity(it, i); if (e) m.entities.push(e); });
@@ -413,13 +414,16 @@
         inp.addEventListener('input', apply); inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') done(); });
         ok.onclick = done; setTimeout(() => { try { inp.focus(); } catch (e) { } }, 50);
     }
-    /* quem recarrega a página dentro da casa de outro volta para ela, e não para uma sala com os próprios móveis. Sem convite, sai para a rua */
-    const VISIT = 'ms_casa';
+    /* quem recarrega ou reabre o jogo dentro da casa de outro volta para ela, e não para uma sala com os próprios móveis. Sem convite, sai para a rua */
+    const hasDoor = (u) => { u = String(u).toLowerCase(); return Object.keys(gameMaps).some((k) => (gameMaps[k].entities || []).some((o) => o && o.type === 'house_door' && String(o.owner || '').trim().toLowerCase() === u)); };
+    function toStreet(msg) { const e = player.house && player.house.exit; hctx = null; if (e && gameMaps[e.m]) switchMap(e.m, e.x, e.y); else switchMap('lumbridge', 1000, 800); if (msg) setActionText(msg, '#e74c3c'); }
     async function resumeVisit() {
-        let v = ''; try { v = sessionStorage.getItem(VISIT) || ''; } catch (e) { } const own = me() + '|'; if (v.indexOf(own) !== 0 || v.slice(own.length) === me()) return; const owner = v.slice(own.length); hctx = { owner, items: [] }; refreshHouse(); let r = null;
+        let owner = player.house.at; if (!owner) { let v = ''; try { v = sessionStorage.getItem('ms_casa') || ''; } catch (e) { } if (v.indexOf(me() + '|') === 0) owner = v.slice(me().length + 1); }   // ms_casa: visitas começadas antes de o dono ir no save
+        if (!owner && !hasDoor(me())) { setTimeout(() => { if (currentMap === 'casa') toStreet(); }, 0); return; }   // save antigo de uma visita: quem não tem casa ficaria sozinho numa sala vazia
+        if (!owner || owner === me()) return; hctx = { owner, items: [] }; refreshHouse(); let r = null;
         try { r = await api('/house', { a: 'enter', owner }); } catch (e) { } if (currentMap !== 'casa' || !hctx || hctx.owner !== owner) return;
         if (r && r.ok) { hctx = { owner: r.owner, items: r.items || [] }; refreshHouse(); return; }
-        if (r && r.error) { const e = player.house && player.house.exit; setActionText(r.error, '#e74c3c'); hctx = null; if (e && gameMaps[e.m]) switchMap(e.m, e.x, e.y); else switchMap('lumbridge', 1000, 800); }
+        if (r && r.error && r._status === 200) toStreet(r.error);   // só quando o servidor recusa a visita; falha de rede ou excesso de pedidos tenta de novo no próximo ciclo
     }
     async function enterHouse(door) {
         if (!gameMaps.casa) { setActionText('Esta casa ainda não está pronta. Tente novamente mais tarde.', '#e74c3c'); return; }
@@ -427,13 +431,11 @@
         let r;
         try { r = await api('/house', { a: 'enter', owner: door.owner }); } catch (e) { r = null; }
         if (!r || !r.ok) { setActionText((r && r.error) || 'Não foi possível entrar agora.', '#e74c3c'); return; }
-        hctx = { owner: r.owner, items: r.items || [] }; try { sessionStorage.setItem(VISIT, me() + '|' + r.owner); } catch (e) { }
+        hctx = { owner: r.owner, items: r.items || [] };
         if (r.owner !== me() && !hctx.items.length) setTimeout(() => { try { setActionText('A casa de ' + r.owner + ' ainda não tem móveis.', '#f1c40f'); } catch (e) { } }, 1200);
         if (r.owner === me()) { const h = houseData(); if (r.guests) h.guests = r.guests; }
-        const ex = gameMaps.casa.entities.find((o) => o && o.type === 'portal');
         const exit = { m: currentMap, x: door.x + Math.round((door.w || 60) / 2) - 12, y: door.y + (door.h || 80) + 26 };
-        if (ex) { ex.destMap = exit.m; ex.destX = exit.x; ex.destY = exit.y; }
-        houseData().exit = exit;   // para sair no lugar certo se recarregar dentro da casa
+        houseData().exit = exit; houseData().at = r.owner;   // vão no save: quem recarrega ou reabre o jogo dentro da casa continua nela e sai no lugar certo
         refreshHouse();
         const m = gameMaps.casa; switchMap('casa', Math.round((m.width || 900) / 2) - 12, (m.height || 640) - 150);
         setActionText(r.owner === me() ? 'Casa, doce casa. Use o botão Decorar.' : 'Casa de ' + r.owner, '#2ecc71');
@@ -551,7 +553,7 @@
         }
         btn.style.display = (typeof currentMap !== 'undefined' && currentMap === 'casa' && isMine()) ? '' : 'none';
     }
-    function onLogin() { if (!player.house) player.house = { items: [] }; if (!player.bestiary) player.bestiary = {}; merge(); try { if (player.currentMap === 'casa') { hctx = { owner: me(), items: [] }; const ex = gameMaps.casa && gameMaps.casa.entities.find((o) => o && o.type === 'portal'), e = player.house.exit; if (ex && e) { ex.destMap = e.m; ex.destX = e.x; ex.destY = e.y; } refreshHouse(); resumeVisit(); } } catch (e) {} }
+    function onLogin() { if (!player.house) player.house = { items: [] }; if (!player.bestiary) player.bestiary = {}; merge(); try { if (player.currentMap === 'casa') { hctx = { owner: me(), items: [] }; refreshHouse(); resumeVisit(); } } catch (e) {} }
     function wire() {
         const oi = window.tryInteract; if (typeof oi === 'function') window.tryInteract = function (t) { if (tryInteractHook(t)) { player.actionAnim = 15; return; } return oi.apply(this, arguments); };
         const od = window.applyDamage; if (typeof od === 'function') window.applyDamage = function (t, dmg, s) { const was = t && t.type === 'enemy' && t.active !== false && t.hp > 0; const r = od.apply(this, arguments); try { if (was && t.hp <= 0) record(t.dbKey); } catch (e) {} return r; };

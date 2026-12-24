@@ -281,6 +281,8 @@
         let isOfflineMode = false;
         let chatMessages = [];
         let otherPlayers = {}; 
+        /* nome do mapa no servidor: cada casa é um mapa próprio (casa_<dono>), embora aqui todas usem o mapa 'casa'. É com ele que se compara otherPlayers[u].map */
+        function netMap() { return (currentMap === 'casa' && window.World2 && World2.houseKey && World2.houseKey()) || currentMap; }
         let currentMapVersion = 0; 
         let isSyncing = false; 
         // --- interpolação de rede: mostramos os outros jogadores/monstros ~200ms no passado, deslizando entre dois pacotes reais (sem "teleporte") ---
@@ -846,7 +848,7 @@
             if (window.Fendas && Fendas.active()) return;   // dentro de uma Fenda: corrida só local (ninguém vê, nada vai ao servidor de mapa)
             isSyncing = true;
             try {
-                let payload = { x: player.x, y: player.y, map: (currentMap === 'casa' && window.World2 && World2.houseKey && World2.houseKey()) || currentMap, facing: player.facing, actionAnim: player.actionAnim, combatLogs: pendingCombatLogs, chatVer: lastChatVer, title: player.title || '' }; if (window.Life) { const _em = Life.pendingEmote(); if (_em) payload.emote = _em; }
+                let payload = { x: player.x, y: player.y, map: netMap(), facing: player.facing, actionAnim: player.actionAnim, combatLogs: pendingCombatLogs, chatVer: lastChatVer, title: player.title || '' }; if (window.Life) { const _em = Life.pendingEmote(); if (_em) payload.emote = _em; }
                 if (window.DropSync) { const dc = DropSync.collect(); if (dc.drops.length) payload.drops = dc.drops; if (dc.drel.length) payload.drel = dc.drel; if (dc.dep.length) payload.dep = dc.dep; }
                 try { payload.au = (window.SkillTree && SkillTree.aura && SkillTree.aura()) || null; } catch (e) { }
                 if (window.RemoteFx) { const fxo = RemoteFx.take(); if (fxo.length) payload.fx = fxo; }

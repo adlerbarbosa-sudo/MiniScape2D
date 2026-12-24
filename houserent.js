@@ -54,7 +54,7 @@ module.exports = function createRent(ctx) {
         const doors = []; eachDoor(db.worldData, (o, mk) => { if (o.owner.trim().toLowerCase() === u.toLowerCase()) doors.push(mk + ':' + o.id); });
         if (!archive({ t: new Date(now).toISOString(), user: u, until: new Date(r.until).toISOString(), items: h.items || [], stock: h.stock || {}, guests: h.guests || [], doors })) return false;
         const rv = (r.rv || 0) + 1; db.rent[u] = { gone: now, rv };
-        if (pd) { const nh = { items: [], guests: [], rv }; if (h.exit) nh.exit = h.exit; acc.playerData = Object.assign({}, pd, { house: nh }); touch(u); }   // exit: para sair no lugar certo se estava dentro
+        if (pd) { const nh = { items: [], guests: [], rv }; if (h.exit) nh.exit = h.exit; if (h.at) nh.at = h.at; acc.playerData = Object.assign({}, pd, { house: nh }); touch(u); }   // exit: para sair no lugar certo se estava dentro
         sec.slog('RENT-END', u, '-', 'casa apagada por falta de pagamento: ' + (h.items || []).length + ' móvel(is), porta(s) ' + (doors.join(', ') || 'nenhuma'), true); return true;
     }
     function tick() {
