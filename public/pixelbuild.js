@@ -80,7 +80,7 @@
         if (ow * oh > 400000) return callOrig('drawBuilding', this, arguments);
         const W = (d.w + ML + MR) * sx, H = (d.h + MT + MB) * sy;
         const base = 'b|' + style + '|' + rnd(ow) + 'x' + rnd(oh) + '|' + (o.v || 0) + '|' + (o.sign || '');
-        const cv = cached(base + '|' + ((o.id || 1) % 3), () => { let rec = []; const c = pixelize(W, H, (g) => { g.translate(ML * sx, MT * sy); g.scale(sx, sy); rec = Art.recBuild(() => B[style](g, 0, Object.assign({}, o, { x: 0, y: 0 }))); }); c._rec = rec; return c; });
+        const cv = cached(base + '|' + ((o.id || 1) % 3), () => { let rec = []; const c = (PX.crisp || pixelize)(W, H, (g) => { g.translate(ML * sx, MT * sy); g.scale(sx, sy); rec = Art.recBuild(() => B[style](g, 0, Object.assign({}, o, { x: 0, y: 0 }))); }); if (PX.crisp) rec.forEach((r) => { const m = r.m, k = 1 / PX.crisp.SS; r.m = { a: m.a * k, b: m.b * k, c: m.c * k, d: m.d * k, e: m.e * k, f: m.f * k }; }); c._rec = rec; return c; });
         if (!cv) { if (!later(ctx)) callOrig('drawBuilding', this, arguments); return; }
         ctx.fillStyle = 'rgba(0,0,0,0.24)'; ctx.beginPath(); ctx.ellipse(o.x + ow / 2 + 6, o.y + oh - 2, ow * 0.5, Math.max(6, oh * 0.06), 0, 0, TAU); ctx.fill();
         const X = rnd(o.x - ML * sx), Y = rnd(o.y - MT * sy); front(ctx, cv, X, Y);
@@ -104,7 +104,7 @@
     const lastPart = new Map();
     function movingPart(ctx, X, Y, r, key, t) {
         const m = r.m, b = r.box, n = r.fr, f = ((Math.floor(t / r.per * n) % n) + n) % n, px = Math.floor(m.a * b[0] + m.e), py = Math.floor(m.d * b[1] + m.f);
-        let cv = cached(key + '|' + f, () => pixelize((m.a * b[2] + 2) * U, (m.d * b[3] + 2) * U, (g) => { g.scale(U, U); g.translate(m.e - px, m.f - py); g.scale(m.a, m.d); const a = r.a.slice(); a[r.ti] = f / n * r.per; r.f(g, ...a); }));
+        let cv = cached(key + '|' + f, () => (PX.crisp || pixelize)((m.a * b[2] + 2) * U, (m.d * b[3] + 2) * U, (g) => { g.scale(U, U); g.translate(m.e - px, m.f - py); g.scale(m.a, m.d); const a = r.a.slice(); a[r.ti] = f / n * r.per; r.f(g, ...a); }));
         if (cv) { lastPart.set(key, cv); if (lastPart.size > 400) lastPart.delete(lastPart.keys().next().value); } else cv = lastPart.get(key);
         if (cv) blit(ctx, cv, X + px * U, Y + py * U);
     }
@@ -140,7 +140,7 @@
         const fo = Object.assign({}, o, { _px: 1, id: vr }), dk = 'd|' + o.kind + '|' + rnd(ow) + 'x' + rnd(oh) + '|' + (o.v || 0) + '|' + vr + '|' + (o.tone || '');
         const cv = cached(dk + '|' + tk, () => {
             const N = PX.Decor; if (N && N.has(o.kind)) return N.make(o.kind, ow, oh, d, fo, tk, W, H, ML, MT);   // móveis e enfeites pintados direto na grade (pixeldecor.js)
-            const c = pixelize(W, H, (g) => { g.translate(ML - o.x, MT - o.y); callOrig('drawDecor', null, [g, fo, live ? tk / live.n * live.per : 0]); }); return N ? N.ground(c, o.kind, d, ow, oh, ML, MT) : c;
+            const c = (PX.crisp || pixelize)(W, H, (g) => { g.translate(ML - o.x, MT - o.y); callOrig('drawDecor', null, [g, fo, live ? tk / live.n * live.per : 0]); }, o.kind === 'castle_wall' || o.kind === 'castle_top'); return N ? N.ground(c, o.kind, d, ow, oh, ML, MT) : c;
         });
         if (!cv) { const old = live && lastPart.get(dk); if (old) blit(ctx, old, o.x - ML, o.y - MT); else if (!later(ctx)) callOrig('drawDecor', this, arguments); return; }
         if (live) lastPart.set(dk, cv);

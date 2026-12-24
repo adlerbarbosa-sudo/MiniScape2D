@@ -27,9 +27,9 @@
     /* ---------- texturas: um pedaço que se repete, em pixel ou liso conforme a opção do jogador ---------- */
     const tex = new Map();
     const texId = (key, dark) => key + '|' + (root.PX && PX.on && PX.on() && PX.pixelize ? (smooth() ? 2 : 1) : 0) + '|' + (dark ? 1 : 0);
-    function make(key, w, h, draw, dark) {
+    function make(key, w, h, draw, dark, own) {   // own: textura pintada direto em pixel (pixelwall.js)
         const px = root.PX && PX.on && PX.on() && PX.pixelize, id = texId(key, dark); let t = tex.get(id); if (t) return t;
-        let c; if (px) { c = PX.pixelize(w, h, draw); if (smooth()) c = sharp(c, 3); } else { c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2; const g = c.getContext('2d'); g.scale(2, 2); draw(g); }
+        let c; if (px) { c = own && PX.Wall ? PX.Wall.tex(own, w, h) : PX.pixelize(w, h, draw); if (smooth()) c = sharp(c, 3); } else { c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2; const g = c.getContext('2d'); g.scale(2, 2); draw(g); }
         if (dark) { const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = 'rgba(18,10,26,' + SIDE + ')'; g.fillRect(0, 0, c.width, c.height); }
         t = { c, k: c.width / w, w, h, px: !!px }; tex.set(id, t); return t;
     }
@@ -39,10 +39,10 @@
     function sharp(c, n) { const o = document.createElement('canvas'); o.width = c.width * n; o.height = c.height * n; const g = o.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(c, 0, 0, o.width, o.height); return o; }
     const castle = (kind, v, w, h, dy) => (g) => { g.translate(0, -(dy || 0)); Art.drawDecor(g, { type: 'decor', kind, id: 1, v: v || 0, x: 0, y: 0, w, h, active: true }, 0); };
     const face = (m, dark) => (m.stone
-        ? make('sf', TILE, STONE_H, (g) => { Art.kit.bricks(g, 0, 0, TILE, STONE_H, '#a5a29a', 26, 13.5); g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(0, 0, TILE, 4); g.fillStyle = 'rgba(30,22,16,0.3)'; g.fillRect(0, STONE_H - 6, TILE, 6); }, dark)
+        ? make('sf', TILE, STONE_H, (g) => { Art.kit.bricks(g, 0, 0, TILE, STONE_H, '#a5a29a', 26, 13.5); g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(0, 0, TILE, 4); g.fillStyle = 'rgba(30,22,16,0.3)'; g.fillRect(0, STONE_H - 6, TILE, 6); }, dark, 'face')
         : make('cf' + (m.v || 0), m.v === 8 ? 340 : m.v > 3 && m.v < 10 ? 416 : TILE, CASTLE_H, castle('castle_wall', m.v, m.v === 8 ? 340 : m.v > 3 && m.v < 10 ? 416 : TILE, CASTLE_H + 20, 20), dark));
     const capOf = (m, vert) => { const w = vert ? DEPTH : TILE, h = vert ? TILE : DEPTH; return m.stone
-        ? make('sc' + vert, w, h, (g) => { g.fillStyle = '#b9b6ad'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,0.28)'; vert ? g.fillRect(0, 0, 2, h) : g.fillRect(0, 0, w, 2); g.fillStyle = 'rgba(40,34,30,0.45)'; vert ? g.fillRect(w - 2, 0, 2, h) : g.fillRect(0, h - 2, w, 2); g.fillStyle = 'rgba(50,44,40,0.28)'; for (let i = 38; i < TILE; i += 52) vert ? g.fillRect(2, i, w - 4, 2) : g.fillRect(i, 2, 2, h - 4); })
+        ? make('sc' + vert, w, h, (g) => { g.fillStyle = '#b9b6ad'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,0.28)'; vert ? g.fillRect(0, 0, 2, h) : g.fillRect(0, 0, w, 2); g.fillStyle = 'rgba(40,34,30,0.45)'; vert ? g.fillRect(w - 2, 0, 2, h) : g.fillRect(0, h - 2, w, 2); g.fillStyle = 'rgba(50,44,40,0.28)'; for (let i = 38; i < TILE; i += 52) vert ? g.fillRect(2, i, w - 4, 2) : g.fillRect(i, 2, 2, h - 4); }, false, vert ? 'capv' : 'cap')
         : make('cc' + vert + (m.v === 10 ? 2 : 0), w, h, castle('castle_top', m.v === 10 ? 2 : 0, w, h)); };
     const woodTex = (v, dark) => make('wd' + v, 48, 62, (g) => { const c = WOODS[((v || 1) - 1) % WOODS.length]; g.fillStyle = c; g.fillRect(0, 0, 48, 62); g.fillStyle = Art.shade(c, -0.3); for (let x = 0; x < 48; x += 12) g.fillRect(x, 0, 2, 62); g.fillStyle = '#e8c04a'; g.fillRect(0, 10, 48, 4); g.fillRect(0, 48, 48, 4); }, dark);
 
