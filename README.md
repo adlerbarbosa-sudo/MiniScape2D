@@ -53,6 +53,8 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 
 `npm run test:decor` (`tests/decor.js`) confere os móveis e enfeites dos mapas (`public/pixeldecor.js`): cada banco, mesa, vaso, barril, arbusto ou poste desenha inteiro e com os pés no chão em qualquer tamanho, fica guardado depois de pintado e não muda o mapa. Para polir outra peça, acrescente o desenho dela em `D`. O cenário (`public/pixelscene.js`: mausoléu, bocas de mina e de caverna, arco em ruínas, cratera do dragão, cacto, palmeira, árvore seca, coluna, rochedo, ossada, lápide, lava, gelo, barco, poço, caldeirão…) entra na mesma lista e passa pelo mesmo teste; as árvores secas e palmeiras de cortar usam os mesmos desenhos. No editor, a tecla R troca o modelo das peças que têm três.
 
+Prédios, castelo, móveis, Fenda e relíquias continuam com o desenho deles, mas a conversão para pixel é a nítida (`public/pixelcrisp.js`, `PX.crisp`): uma cor por pixel, poucos tons e luz nas bordas. Ela custa mais que o `PX.pixelize`, então só serve para o que é pintado uma vez e guardado. Muros, cercas, escadas e o anel dos portais são pintados à mão em `public/pixelwall.js`, que também dá a textura do muro na câmera inclinada (`PX.Wall.tex`).
+
 ## Variáveis de ambiente
 | Nome | Para quê |
 |---|---|
