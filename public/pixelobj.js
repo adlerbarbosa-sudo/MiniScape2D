@@ -98,6 +98,7 @@
         const f = function (ctx, o, T) {
             if (!on() || !o) return o0.apply(this, arguments);
             const w = o.w || 40, h = o.h || 40;
+            if (PX.Scene && (o.type === 'cauldron' || o.type === 'enchant_table')) return PX.Scene.station(ctx, o, T);
             if (o.type === 'cauldron') return live(ctx, o, T, 6, [w * 0.2 + 6, 26, w * 0.2 + 6, 10], '', (g, t) => o0.call(C, g, o, t));
             if (o.type === 'enchant_table') return live(ctx, o, T, 6, [Math.max(8, 26 - w / 2), 24, Math.max(8, 26 - w / 2), 10], '', (g, t) => o0.call(C, g, o, t));
             return o0.apply(this, arguments);

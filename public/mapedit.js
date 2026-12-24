@@ -57,7 +57,7 @@
     }
 
     /* ---------- modelo (variação) ---------- */
-    const DVAR = new Set(['d_boat', 'd_boulder', 'd_cactus', 'd_pillar', 'd_reeds']);   // decorações com 3 desenhos (maps2.js: hs(o, ...))
+    const DVAR = new Set(['d_boat', 'd_boulder', 'd_cactus', 'd_pillar', 'd_reeds', 'd_palm', 'd_deadtree', 'd_icespire', 'd_crystal', 'd_bones', 'd_gravestone', 'd_lily', 'd_veggies', 'd_flowerarch']);   // decorações com 3 desenhos (pixelscene.js)
     const NV = { b_cottage: 4, b_townhouse: 5, b_tavern: 5, b_stone_house: 4, b_longhouse: 4, b_manor: 4, b_cabin: 4, b_tent: 4, b_market: 6, d_banner: 5, d_flagpole: 5, d_bunting: 3 };   // peças cuja cor/mercadoria fica em o.v
     Object.keys((root.CATALOG && CATALOG.DECOR) || {}).forEach((k) => { if (CATALOG.DECOR[k].nv) NV['d_' + k] = CATALOG.DECOR[k].nv; });   // peças que declaram quantos modelos têm (castleart.js)
     const V1 = (val) => (val === 'b_market' || val.startsWith('d_') ? 1 : 0);   // nestas, sem v é o mesmo que v = 1

@@ -29,9 +29,11 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FALHOU ') + m); if (!c) f
                 const w = Math.round(d.w * 1.3), h = Math.round(d.h * 1.3), o = { type: 'decor', kind: k, id: 1, x: 0, y: 0, w, h }, A = [], B = [], fn = Art.D[k];
                 for (let i = 0; i < 7; i++) { let t = performance.now(); N.make(k, w, h, d, o, 0, w + 36, h + 44, 18, 34); A.push(performance.now() - t); t = performance.now(); PX.pixelize(w + 36, h + 44, (g) => { g.translate(18, 34); g.scale(1.3, 1.3); fn(g, 0, o); }); B.push(performance.now() - t); } novo += med(A); velho += med(B);
             }
-            return { bad, novo, velho, n: N.KINDS.length };
+            const NEW = ['tomb', 'minegate', 'cavemouth', 'ruinarch', 'craterrim', 'cactus', 'palm', 'deadtree', 'pillar', 'boulder', 'bones', 'gravestone', 'crystal', 'icespire', 'lava', 'boat', 'well'].filter((k) => !N.has(k)), px = (t, id) => { const c = document.createElement('canvas'); c.width = 120; c.height = 140; const g = c.getContext('2d', { willReadFrequently: true }); Art.drawTree(g, { type: 'tree', tk: t, id, x: 20, y: 20, w: 76, h: 96, hp: 3 }, 0); return c.toDataURL(); };
+            return { bad, novo, velho, n: N.KINDS.length, falta: NEW, arv: ['dead', 'palm'].every((t) => px(t, 5) !== px(t, 6) && px(t, 5) === px(t, 5)) };
         });
         ok(!r.bad.length, r.n + ' peças desenham inteiras e com os pés no chão' + (r.bad.length ? ': ' + r.bad.slice(0, 8).join(' | ') : ''));
+        ok(!r.falta.length, 'cenário (pixelscene.js) entra na lista' + (r.falta.length ? ': falta ' + r.falta.join() : '')); ok(r.arv, 'árvore seca e palmeira de cortar: cada número tem o seu desenho, sempre o mesmo');
         ok(r.novo < r.velho * 1.5 + 10, 'pintar todas uma vez: ' + r.novo.toFixed(1) + ' ms (o desenho convertido levava ' + r.velho.toFixed(1) + ' ms)');
         const h = await page.evaluate(async () => { switchMap('vila_real', 1476, 520); await new Promise((q) => setTimeout(q, 500)); draw(); const L = gameMaps.vila_real.entities.filter((e) => e.kind === 'statue').sort((p, q) => p.y - q.y || p.x - q.x); return { cidade: L.map(PX.Decor.look).join(), rei: PX.Decor.look({ kind: 'statue', v: 2, x: 0, y: 0 }), salvo: L.some((e) => e.v) }; });
         ok(/^(1,2,?)+$/.test(h.cidade) && h.rei === 2 && !h.salvo, 'par de estátuas da cidade: Sir Aldren à esquerda e o rei à direita, sem gravar nada no mundo (' + h.cidade + ')');

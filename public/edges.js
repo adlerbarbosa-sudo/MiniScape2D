@@ -59,13 +59,13 @@
     const OUT = 'rgba(18,10,8,0.85)';
     const BODY = {   // corpo sólido da entrada (portal fica à frente, na base); foot = parte sólida
         tomb: { name: 'Mausoléu Rachado', w: 132, h: 112, foot: [0.04, 0.12, 0.96, 0.96] },
-        minegate: { name: 'Boca de Mina', w: 164, h: 122, foot: [0.04, 0.5, 0.96, 0.96] },
-        cavemouth: { name: 'Boca de Caverna', w: 152, h: 114, foot: [0.04, 0.5, 0.96, 0.96] },
+        minegate: { name: 'Boca de Mina', w: 164, h: 122, foot: [0.04, 0.5, 0.96, 0.96], light: [0.55, 130] },
+        cavemouth: { name: 'Boca de Caverna', w: 152, h: 114, foot: [0.04, 0.5, 0.96, 0.96], light: [0.75, 130] },
         ruinarch: { name: 'Arco em Ruínas', w: 164, h: 122, foot: [0.04, 0.5, 0.96, 0.96] },
-        craterrim: { name: 'Cratera do Dragão', w: 184, h: 126, foot: [0.04, 0.5, 0.96, 0.96] }
+        craterrim: { name: 'Cratera do Dragão', w: 184, h: 126, foot: [0.04, 0.5, 0.96, 0.96], light: [0.85, 170] }
     };
     const NEWDECOR = { torch: { name: 'Tocha de Parede', w: 22, h: 50, solid: false } };
-    Object.keys(BODY).forEach((k) => { NEWDECOR[k] = { name: BODY[k].name, w: BODY[k].w, h: BODY[k].h, solid: true, foot: BODY[k].foot }; });
+    Object.keys(BODY).forEach((k) => { NEWDECOR[k] = { name: BODY[k].name, w: BODY[k].w, h: BODY[k].h, solid: true, foot: BODY[k].foot }; if (BODY[k].light) NEWDECOR[k].light = BODY[k].light; });   // light: lampião, tocha e brasa clareiam a noite (env.js)
     const poly = (g, pts, fill, stroke, lw) => { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]); g.closePath(); if (fill) { g.fillStyle = fill; g.fill(); } if (stroke !== null) { g.strokeStyle = stroke || OUT; g.lineWidth = lw || 1.5; g.lineJoin = 'round'; g.stroke(); } };
     const lin = (g, x0, y0, x1, y1, a, b) => { const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, a); gr.addColorStop(1, b); return gr; };
     const hh = (o, k) => { const n = (o && typeof o.id === 'number' ? o.id : 1); const v = Math.sin(n * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };

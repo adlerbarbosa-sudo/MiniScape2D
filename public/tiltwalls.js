@@ -178,13 +178,13 @@
         bank: [G(1, 99, 26, 100, [0, 26, 50, 0, 100, 26], { d: 62, m: 'brick', w: ['#cfc4a6'], c: ['#4a5f8a'], blind: 1 })],
         bank_low: [G(0, 100, 8, 100, [-3, 8, 103, 8], { d: 40, t: 'plank', m: 'plank', w: ['#6a4424'], c: ['#b08a34'], blind: 1 })],
         furnace: [G(4, 96, 14, 100, [4, 14, 96, 14], { d: 32, t: 'flat', m: 'brick', w: ['#7b7e85'], c: ['#6a6d74'], blind: 1 })],
-        well: [G(6, 38, 28, 48, [6, 28, 38, 28], { d: 24, t: 'flat', m: 'brick', w: ['#9a9a9f'], c: ['#84848a'], blind: 1 }), G(0, 0, 0, 0, [2, 12, 22, 0, 42, 12], { d: 24, c: ['#8a4a2a'] })],
+        well: [G(6, 38, 28, 48, [6, 28, 38, 28], { d: 24, t: 'flat', m: 'brick', w: ['#7f8496'], c: ['#757a8b'], blind: 1 }), G(0, 0, 0, 0, [2, 12, 22, 0, 42, 12], { d: 24, c: ['#a84c34'] })],
         noticeboard: [G(3, 47, 16, 41, null, { d: 8, m: 'plank', w: ['#8a5a30'], blind: 1 }), G(0, 0, 0, 0, [0, 14, 25, 1, 50, 14], { d: 14, c: ['#a8452f'] })],
-        tomb: [G(6, 126, 42, 104, [6, 42, 66, 6, 92, 20, 100, 38, 129, 38], { d: 78, t: 'rock', m: 'brick', w: ['#9a9ca3'], c: ['#8e9098'], blind: 1 })],
-        minegate: MOUTH([4, 116, 2, 62, 16, 30, 46, 10, 82, 4, 120, 12, 150, 34, 162, 66, 160, 116], '#7a7c82', 70),
-        cavemouth: MOUTH([4, 108, 6, 56, 24, 26, 58, 8, 98, 10, 130, 28, 148, 60, 148, 108], '#5f6d4b', 66),
-        craterrim: MOUTH([4, 120, 4, 70, 22, 36, 56, 14, 92, 6, 128, 14, 162, 36, 180, 70, 180, 120], '#443c3a', 78),
-        ruinarch: [G(10, 44, 24, 114, [8, 24, 48, 24], { d: 34, t: 'flat', m: 'brick', w: ['#c4a873'], c: ['#d6c08e'], blind: 1 }), G(120, 156, 46, 114, [120, 50, 136, 34, 156, 46], { d: 34, t: 'rock', m: 'brick', w: ['#c4a873'], c: ['#cdb581'], blind: 1 }), G(0, 0, 0, 0, [44, 30, 60, 12, 82, 4, 100, 10, 104, 22], { d: 34, t: 'rock', c: ['#cdb581'] })]
+        tomb: [G(8, 124, 42, 108, [1, 40, 66, 4, 131, 40], { d: 78, t: 'flat', m: 'brick', w: ['#7f8598'], c: ['#8c92a4'], blind: 1 })],
+        minegate: MOUTH([4, 116, 2, 62, 16, 30, 46, 10, 82, 4, 120, 12, 150, 34, 162, 66, 160, 116], '#686d7e', 70),
+        cavemouth: MOUTH([4, 108, 6, 56, 24, 26, 58, 8, 98, 10, 130, 28, 148, 60, 148, 108], '#6c7669', 66),
+        craterrim: MOUTH([4, 120, 4, 70, 22, 36, 56, 14, 92, 6, 128, 14, 162, 36, 180, 70, 180, 120], '#3b2d34', 78),
+        ruinarch: [G(10, 44, 24, 114, [8, 24, 48, 24], { d: 34, t: 'flat', m: 'brick', w: ['#b08a54'], c: ['#d8b77c'], blind: 1 }), G(120, 156, 46, 114, [120, 50, 136, 34, 156, 46], { d: 34, t: 'rock', m: 'brick', w: ['#b08a54'], c: ['#c9a468'], blind: 1 }), G(0, 0, 0, 0, [36, 40, 48, 18, 64, 8, 82, 5, 100, 8, 116, 18, 128, 40], { d: 34, t: 'rock', c: ['#b08a54'] })]
     };
     const PCT = { w: 100, h: 100, foot: [0, 0.55, 1, 1] };   // banco e fornalha: medidas em porcentagem, porque a largura muda (bancos colados viram um prédio só)
     /* { T: peças, d: medidas do desenho, b: caixa desenhada na tela } ou null se a peça não ganha volume */
@@ -220,7 +220,8 @@
         return (g) => {
             if (q.t === 'awn') { g.fillStyle = '#fff1d6'; g.fillRect(0, 0, w, h); g.fillStyle = col; for (let x = 0; x < w; x += 26) g.fillRect(x, 0, 13, h); }
             else if (q.t === 'thatch' || !q.t) { const p = (c) => c.rect(0, 0, w / 2, h / 2), b = [0, 0, w / 2, h / 2]; g.save(); g.scale(2, 2); q.t ? K.thatch(g, p, b, col) : K.tilesRoof(g, p, b, col, 7, 10); g.restore(); }   // traço dobrado: telha fina some na inclinação
-            else if (q.t === 'rock') { g.fillStyle = col; g.fillRect(0, 0, w, h); for (let i = 0, n = Math.ceil(w * h / 260); i < n; i++) { const a = (i * 67.3) % w, b = (i * 41.9) % h; g.fillStyle = i % 2 ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.16)'; g.fillRect(a, b, 6 + (i * 5) % 9, 4 + (i * 3) % 5); } }
+            else if (q.t === 'rock') { g.fillStyle = col; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(14,10,20,0.5)'; g.fillRect(0, 0, w, h); const R = (i, k) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); }; let i = 0;   // pedras encaixadas, como as da boca (pixelscene.js)
+                for (let y = 6, r = 0; y < h + 10; y += 15, r++) for (let x = r % 2 ? 0 : 12; x < w + 14; x += 24) { i++; const cx = x + R(i, 1) * 6 - 3, cy = y + R(i, 2) * 5 - 2, p = (s) => { g.beginPath(); for (let q = 0; q < 7; q++) { const a = (q + R(i, q + 3) * 0.5) / 7 * 6.2832; g.lineTo(cx + Math.cos(a) * 13 * s - (1 - s) * 4, cy + Math.sin(a) * 9 * s - (1 - s) * 4); } g.closePath(); g.fill(); }; g.fillStyle = Art.shade(col, -0.16 - R(i, 11) * 0.1); p(1); g.fillStyle = Art.shade(col, R(i, 12) * 0.14 - 0.02); p(0.72); } }
             else { g.fillStyle = col; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(0,0,0,0.25)'; const st = q.t === 'cloth' ? 26 : 12; for (let x = st; x < w; x += st) g.fillRect(x, 0, 2, h); if (q.t === 'flat') for (let y = st; y < h; y += st) g.fillRect(0, y, w, 2); }
             g.fillStyle = 'rgba(18,10,8,0.8)'; g.fillRect(w - 2, 0, 2, h); if (q.t !== 'flat' && q.t !== 'rock') g.fillRect(0, h - 2, w, 2); if (q.t !== 'rock') g.fillRect(0, 0, w, 2);
         };
