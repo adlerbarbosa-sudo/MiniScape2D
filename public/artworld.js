@@ -942,7 +942,7 @@
         spriteDraw(ctx, o, 'D|' + o.kind + (o.v ? '|' + o.v : '') + (o.tone ? ':' + o.tone : ''), o.x, o.y, (d.w + ML + MR) * sx, (d.h + MT + MB) * sy, sx, sy, ML, MT, (g, tt, fo) => { try { fn(g, tt, fo); } catch (e) { console.error('[art] decor', o.kind, e); } }, () => drawDecor(ctx, o, t), o.id || 1);
     }
 
-    function tickAll() { fxStep(); }
+    function tickAll() { A.nextTick(); fxStep(); }   // uma vez por passo do jogo
 
     Object.assign(A, { _KIND: KIND, recBuild, winLevel, kit: { bricks, plaster, beam, tilesRoof, thatch, win, door, shadowBase, live, flag, pick }, isWater, nearestLand, drawSubmerged, cam, camPos: _cam, paintsBaked, drawWaterAnim, drawBuilding: drawBuildingC, drawDecor: drawDecorC, hitboxFor, drawGround, buildTile, drawVeil, veilFor, veiled, groundMissing: () => _missing, drawPaint, groundRegion, patchGround, paintSig, paintAdjacency, drawTree: drawTreeC, drawStump, drawRock, drawGroundItem, drawStation, burst, poof, puff, fxDraw, tickAll, drawAmbient, B, D });
 })(typeof window !== 'undefined' ? window : globalThis);
