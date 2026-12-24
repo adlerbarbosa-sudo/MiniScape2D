@@ -19,10 +19,12 @@ function server(dir) {
     r = save(base(X99, { prestige: { magic: 1 } }), base(X99, { prestige: { magic: 1 } })); ok(r.prestige.magic === 1 && r.stats.skills.magic.level === 99, 'quem já tem a estrela e voltou ao 99 não perde nada');
     const nost = base(X99, { prestige: { magic: 5, mining: 5 } }); delete nost.stats; r = save(base(X99), nost); ok(!r.prestige || !Object.keys(r.prestige).length, 'save sem stats não inventa estrelas');
     const nost2 = base(X99); delete nost2.stats; r = save(base(X99, { prestige: { magic: 2 } }), nost2); ok(r.prestige && r.prestige.magic === 2, 'save sem stats não apaga as estrelas');
-    r = save(base(X99, { prestige: { mining: 1 } }), base(X99, { prestige: { mining: 1 }, skillTree: { pts: { mage: { m_root: 1 } }, pr: { m_root: 1 } } })); ok(!Object.keys(r.skillTree.pr).length, 'habilidade abaixo do rank máximo não recebe o ponto');
+    r = save(base(X99, { prestige: { magic: 1 } }), base(X99, { prestige: { magic: 1 }, skillTree: { pts: { mage: { m_root: 1 } }, pr: { m_root: 1 } } })); ok(!Object.keys(r.skillTree.pr).length, 'habilidade abaixo do rank máximo não recebe o ponto');
     const full = { pts: { mage: { m_root: SN.NODES.m_root.max } }, pr: { m_root: 1 } };
     r = save(base(X99), base(X99, { skillTree: full })); ok(!Object.keys(r.skillTree.pr).length, 'rank máximo sem estrela não recebe Prestígio');
-    r = save(base(X99, { prestige: { mining: 1 } }), base(X99, { prestige: { mining: 1 }, skillTree: full })); ok(r.skillTree.pr.m_root === 1, 'rank máximo com uma estrela recebe');
+    r = save(base(X99, { prestige: { magic: 1 } }), base(X99, { prestige: { magic: 1 }, skillTree: full })); ok(r.skillTree.pr.m_root === 1, 'rank máximo com uma estrela de Magia recebe');
+    const oft = { prestige: { mining: 5, defence: 5, combat: 5 }, skillTree: full }; r = save(base(X99, oft), base(X99, oft)); ok(!Object.keys(r.skillTree.pr).length && r.prestige.mining === 5, 'estrela de outra perícia não vale na árvore do Mago (mesmo já salva) e a estrela continua');
+    ok(SN.prPoints('dragon', { combat: 2, ranged: 1, magic: 5, mining: 5 }) === 8, 'a árvore draconiana soma as três perícias');
 }
 
 (async () => {
@@ -45,12 +47,12 @@ function server(dir) {
                 ev(98); o.can98 = Prestige.can('magic'); ev(99); o.can99 = Prestige.can('magic');
                 for (let i = 0; i < SkillNodes.NODES[id].max; i++) SkillTree.learn(id); o.semPonto = SkillTree.prestigeNode(id).ok;
                 const real = window.fetch; window.fetch = (u, q) => (/\/save/.test(String(u)) ? Promise.reject(new Error('sem rede')) : real(u, q)); const f = await Prestige.doPrestige('magic'); window.fetch = real; o.falha = [f.ok, sk.magic.level, Prestige.stars('magic')];
-                await new Promise((r) => setTimeout(r, 1000)); await Prestige.doPrestige('magic'); const d = (await api('/me')).playerData; o.fim = [d.prestige && d.prestige.magic, d.stats.skills.magic.level, SkillTree.prFree()];
+                await new Promise((r) => setTimeout(r, 1000)); await Prestige.doPrestige('magic'); const d = (await api('/me')).playerData; o.fim = [d.prestige && d.prestige.magic, d.stats.skills.magic.level, SkillTree.prFree('mage'), SkillTree.prFree('warrior')]; player.prestige.mining = 5; o.oficio = SkillTree.prTotal('mage'); Prestige.open(); o.txt = document.getElementById('pr-box').textContent;
                 return o;
             });
             ok(!r.can98 && r.can99, user + ': o botão da perícia só libera no nível 99'); ok(r.semPonto === false, user + ': magia no rank máximo sem ponto não recebe Prestígio');
             ok(r.falha.join() === 'false,99,0', user + ': sem o servidor gravar, a perícia fica no 99 ' + JSON.stringify(r.falha));
-            if (user === 'Admin') ok(r.fim.join() === '1,1,1', user + ': com o 99 salvo ganha 1 estrela e 1 ponto, e volta ao nível 1 ' + JSON.stringify(r.fim));
+            if (user === 'Admin') ok(r.fim.join() === '1,1,1,0' && r.oficio === 1 && /Mago 1\/1/.test(r.txt), user + ': com o 99 salvo ganha 1 estrela e 1 ponto, e volta ao nível 1 ' + JSON.stringify(r.fim));
         }
     } catch (e) { ok(false, e.message); } finally { await browser.close(); srv.kill(); }
     console.log(failed ? failed + ' falha(s)' : 'tudo certo'); process.exit(failed ? 1 : 0);

@@ -198,6 +198,14 @@
     const reqOk = (n, ranks) => n.req.every((r) => rankOf(ranks, r[0]) >= r[1]);
     const costOf = (n, rank) => n.cost * rank;
     function spentOf(ranks) { let s = 0; for (const id of Object.keys(ranks || {})) { const n = NODES[id]; if (n) s += costOf(n, ranks[id] | 0); } return s; }
+    /* Pontos de Prestígio de uma árvore: só as estrelas da perícia dela (Combate, Arquearia ou Magia; a draconiana soma as três). As outras perícias dão só o bônus de XP. */
+    const prSkills = (tree) => (tree === DRACO_ID ? TREE_IDS.map((t) => TREES[t].skill) : [TREES[tree].skill]);
+    const prPoints = (tree, prestige) => prSkills(tree).reduce((a, k) => a + Math.max(0, Math.min(5, (prestige && typeof prestige === 'object' && prestige[k]) | 0)), 0);
+    const prUsed = (tree, pr) => Object.keys(pr || {}).filter((id) => NODES[id] && NODES[id].tree === tree).length;
+    function prTrim(pr, prestige, old) {   // tira de pr o que passar dos pontos de cada árvore (as que já estavam em old têm prioridade); devolve quantas saíram
+        let cut = 0; for (const t of ALL_IDS) { const ids = Object.keys(pr || {}).filter((id) => NODES[id] && NODES[id].tree === t).sort((a, b) => (old && old[b] === 1 ? 1 : 0) - (old && old[a] === 1 ? 1 : 0)); for (const id of ids.slice(prPoints(t, prestige))) { delete pr[id]; cut++; } }
+        return cut;
+    }
     const prOn = (st, id) => { const n = NODES[id]; return !!(n && st && st.pr && st.pr[id] === 1 && rankOf(st.pts && st.pts[n.tree], id) >= n.max); };   // Prestígio da habilidade: só vale com o rank máximo
     function bonusOf(ranks, pr) {   // soma dos efeitos de passiva de UMA árvore (ranks = {id: rank}); pr = {id:1} habilidades com Prestígio (efeito em dobro)
         const o = {}; if (!ranks) return o;
@@ -258,5 +266,5 @@
         const b = bonusAll(out); out.ap = { hp: Math.round(b.maxHp || 0), mp: Math.round(b.maxMp || 0) };
         return { tree: out, forged, trimmed };
     }
-    return { PF_STEPS, PF_MAX, pfLevel, pfArea, prOn, TREE_IDS, ALL_IDS, DRACO_ID, DRACO_START, idsFor, pointsOf, TREES, NODES, ORDER, EFF_LABEL, EFF_KEYS, SET_IDS, ACTIVE_IDS, CAP_IDS, BAR_SLOTS, pointsFor, rankOf, reqOk, costOf, spentOf, bonusOf, bonusAll, canLearn, clean };
+    return { prSkills, prPoints, prUsed, prTrim, PF_STEPS, PF_MAX, pfLevel, pfArea, prOn, TREE_IDS, ALL_IDS, DRACO_ID, DRACO_START, idsFor, pointsOf, TREES, NODES, ORDER, EFF_LABEL, EFF_KEYS, SET_IDS, ACTIVE_IDS, CAP_IDS, BAR_SLOTS, pointsFor, rankOf, reqOk, costOf, spentOf, bonusOf, bonusAll, canLearn, clean };
 });
