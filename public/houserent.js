@@ -11,16 +11,16 @@
     let me = { s: '', t: 0, rv: 0 }, sigNow = '', who = '', busy = false, chip = null, leaving = 0;
     function onSync(d) {
         if (who !== currentUser) { who = currentUser; sigNow = ''; me = { s: '', t: 0, rv: 0 }; }
-        if (d.hx && currentMap === 'casa') leave();
+        if (d.hx && currentMap === 'casa') leave(d.hx === 2 ? 'Você não tem mais convite para esta casa.' : '');
         const s = d.hr || ''; if (s !== sigNow) { sigNow = s; const p = s.split('|'); me = { s: p[0] || '', t: +p[1] || 0, rv: +p[2] || 0 }; tell(); }
         if (((player.house && player.house.rv) || 0) !== me.rv) adopt();
         paintChip();
     }
-    function leave() {   // aluguel vencido: sai pela porta por onde entrou
+    function leave(why) {   // aluguel vencido ou convite retirado: sai pela porta por onde entrou
         if (Date.now() - leaving < 3000) return; leaving = Date.now(); const x = document.querySelector('#house-ed [data-close]'); if (x && $('house-ed').style.display !== 'none') x.click();
         const e = player.house && player.house.exit; if (e && gameMaps[e.m] && e.m !== 'casa') switchMap(e.m, e.x, e.y); else { const s = gameMaps.lumbridge && gameMaps.lumbridge.spawn; switchMap('lumbridge', s ? s.x : 1500, s ? s.y : 800); }
         try { ensurePlayerFree(); } catch (er) { }
-        setActionText('Esta casa está fechada: o aluguel venceu.', '#e67e22');
+        setActionText(why || 'Esta casa está fechada: o aluguel venceu.', '#e67e22');
     }
     async function adopt() {   // a casa daqui não é mais a que vale no servidor
         if (busy) return; busy = true;

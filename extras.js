@@ -169,7 +169,7 @@ module.exports = function createExtras(ctx) {
         if (b.a === 'guests') {
             const h = houseOf(user); if (!h) return { ok: false, error: 'Aguarde alguns segundos e tente de novo.' };
             const list = []; (Array.isArray(b.list) ? b.list : []).slice(0, 30).forEach((n) => { const u = findUser(n); if (u && u !== user && !list.includes(u)) list.push(u); });
-            h.guests = list; const uu = db.users[user]; if (uu && uu.playerData) uu.playerData = Object.assign({}, uu.playerData); markDirty(); return { ok: true, guests: list };
+            const had = h.guests.map((g) => String(g).toLowerCase()), fresh = list.filter((g) => !had.includes(g.toLowerCase())); h.guests = list; const uu = db.users[user]; if (uu && uu.playerData) uu.playerData = Object.assign({}, uu.playerData); markDirty(); if (ctx.onGuest) fresh.forEach((g) => ctx.onGuest(user, g)); return { ok: true, guests: list };
         }
         return { ok: false, error: 'Não foi possível concluir. Tente de novo.' };
     }

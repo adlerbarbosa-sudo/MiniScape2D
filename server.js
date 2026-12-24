@@ -126,7 +126,7 @@ function normalizeDB(d) {
     if (d.worldData && typeof d.worldData === 'object') out.worldData = d.worldData;
     if (d.itemDB && typeof d.itemDB === 'object') { out.itemDB = d.itemDB; delete out.itemDB['Caixa Mímica']; }   // Caixa Mímica foi removida (Mímicos só por presente do admin)
     if (d.npcDB && typeof d.npcDB === 'object') out.npcDB = d.npcDB;
-    if (Array.isArray(d.chat)) out.chat = d.chat.slice(-50).filter(c => c && typeof c.msg === 'string').map(c => ({ sender: String(c.sender || '?').slice(0, 40), msg: c.msg.slice(0, 200), color: /^#[0-9a-f]{3,8}$/i.test(c.color) ? c.color : '#ecf0f1' }));
+    if (Array.isArray(d.chat)) out.chat = d.chat.slice(-50).filter(c => c && typeof c.msg === 'string').map(c => Object.assign({ sender: String(c.sender || '?').slice(0, 40), msg: c.msg.slice(0, 200), color: /^#[0-9a-f]{3,8}$/i.test(c.color) ? c.color : '#ecf0f1' }, ...['to', 'party', 'guild'].filter(k => typeof c[k] === 'string').map(k => ({ [k]: c[k].slice(0, 40) }))));   // to/party/guild: linha particular continua particular depois de reiniciar
     out.trades = Object.create(null);
     if (d.trades && typeof d.trades === 'object') for (const id of Object.keys(d.trades)) { const t = d.trades[id]; if (t && typeof t === 'object' && typeof t.a === 'string' && typeof t.b === 'string' && t.offer && t.ok && t.applied) out.trades[id] = t; }
     out.market = createExtras.cleanMarket(d.market);   // mercado/correio validados e sem protótipo (extras.js)
@@ -450,7 +450,7 @@ const sig = (str) => { let h = 5381; for (let i = 0; i < str.length; i++) h = ((
 const hostByMap = Object.create(null);       // map -> username do host
 const lastChat = Object.create(null);        // user -> timestamp
 const social = createSocial({ db, activePlayers, markDirty });
-const extras = createExtras({ db, activePlayers, markDirty, knownItem: (n) => sec.knownItem(n), stackable: (n) => sec.stackable(n), whyShut: (owner, user) => rent.whyShut(owner, user) });
+const extras = createExtras({ db, activePlayers, markDirty, knownItem: (n) => sec.knownItem(n), stackable: (n) => sec.stackable(n), whyShut: (owner, user) => rent.whyShut(owner, user), onGuest: (owner, guest) => tellGuest(owner, guest) });
 const rent = createRent({ getDB: () => db, dataDir: DATA_DIR, sec, findUser: (n) => extras.findUser(n), touch: (n) => touchUser(n), markDirty, persist: () => persistNow(), isAdmin: (u) => hasOwn(db.users, u) && db.users[u].role === 'admin',
     setWorld: (w) => { db.worldData = Object.assign({}, w); worldStr = JSON.stringify(db.worldData); db.mapVersion = Math.max(Date.now(), db.mapVersion + 1); markDirty(); } });   // objeto novo: SQLite e o cache do mundo comparam por referência
 const sq = createSQ({ getDB: () => db, extras, sec, markDirty, giftLog: (o) => giftLog(o) });   // missões especiais do admin (specialquests.js)
@@ -459,7 +459,15 @@ const royal = createRoyal({ getDB: () => db, extras, sec, sq, markDirty, activeP
 try { const RY = require('./public/royalitems').ITEMS; if (db.itemDB && typeof db.itemDB === 'object') { let ch = false; for (const k of Object.keys(RY)) if (!hasOwn(db.itemDB, k)) { db.itemDB[k] = RY[k]; ch = true; } if (ch) { dbStr = JSON.stringify([db.itemDB, db.npcDB]); markDirty(); } } } catch (e) { console.error('[relíquias]', e.message); }
 eng = createEngageSrv({ getDB: () => db, extras, sec, markDirty, activePlayers });
 try { const RI = require('./public/riftitems.js'); if (db.itemDB && typeof db.itemDB === 'object') { let ch = false; for (const k of Object.keys(RI)) if (!hasOwn(db.itemDB, k)) { db.itemDB[k] = RI[k]; ch = true; } if (ch) { dbStr = JSON.stringify([db.itemDB, db.npcDB]); markDirty(); } } } catch (e) { console.error('[rift-items]', e); }   // itens das Fendas entram no catálogo do servidor (o correio só entrega itens conhecidos)
-function chatFor(user) { return db.chat.filter(c => social.chatVisible(user, c)).map(c => { if (!c.party && !c.guild) return c; const { sender, msg, color } = c; return { sender, msg, color }; }); }
+/* aviso no chat, só para quem foi convidado para uma casa. Tirar e pôr o mesmo nome não repete o aviso por 10 minutos (o chat guarda só 50 linhas) */
+const guestTold = new Map();
+function tellGuest(owner, guest) {
+    const k = owner + '|' + guest, now = Date.now(); if (now - (guestTold.get(k) || 0) < 600000) return; if (guestTold.size > 2000) guestTold.clear(); guestTold.set(k, now);
+    const w = db.worldData || {}, l = owner.toLowerCase(), mk = Object.keys(w).find(m => w[m] && Array.isArray(w[m].entities) && w[m].entities.some(o => o && o.type === 'house_door' && typeof o.owner === 'string' && o.owner.trim().toLowerCase() === l));
+    db.chat.push({ sender: 'Casas', msg: owner + ' convidou você para visitar a casa. Para entrar, clique na porta com o nome ' + owner + (mk ? ' em ' + String(w[mk].name || mk).trim() : '') + '.', color: '#e0b84a', to: guest });
+    while (db.chat.length > 50) db.chat.shift(); db.chatVer++; markDirty();
+}
+function chatFor(user) { return db.chat.filter(c => (!c.to || c.to === user) && social.chatVisible(user, c)).map(c => { if (!c.party && !c.guild && !c.to) return c; const { sender, msg, color } = c; return { sender, msg, color }; }); }
 
 /* ---------- respawn autoritativo dos monstros e chefes ----------
    O servidor guarda o instante de cada morte (db.mobDeaths, persistido) e revive por relógio próprio: não depende de ter alguém no mapa, de ser o host nem de o admin estar online.
@@ -914,8 +922,8 @@ function doSync(user, b, ip) {
     b = b || {}; const now = Date.now(); ip = ip || '-';
     let map = (typeof b.map === 'string' && MAP_RE.test(b.map) && !RESERVED.has(b.map.toLowerCase())) ? b.map : 'lumbridge';
     if (!/^casa_/.test(map) && db.worldData && !hasOwn(db.worldData, map)) map = hasOwn(db.worldData, 'lumbridge') ? 'lumbridge' : (Object.keys(db.worldData)[0] || map);   // mapa inexistente nunca cria estado novo
-    const evict = /^casa_/.test(map) && rent.blocks(user, houseOwner(map)); if (evict) map = 'lumbridge';   // aluguel vencido: o cliente sai da casa (hx)
-    if (/^casa_/.test(map) && sec.STRICT() && !houseMapAllowed(user, map)) { sec.slog('HOUSE-DENY', user, ip, 'sync em ' + map + ' sem convite'); map = 'lumbridge'; }
+    let evict = /^casa_/.test(map) && rent.blocks(user, houseOwner(map)) ? 1 : 0; if (evict) map = 'lumbridge';   // o cliente sai da casa (hx): 1 = aluguel vencido, 2 = sem convite
+    if (/^casa_/.test(map) && sec.STRICT() && !houseMapAllowed(user, map)) { sec.slog('HOUSE-DENY', user, ip, 'sync em ' + map + ' sem convite'); map = 'lumbridge'; evict = 2; }
     let deny = false; if (!royal.canEnter(user, map)) { deny = true; sec.slog('ROYAL-DENY', user, ip, 'porão sem favor do Rei'); map = db.worldData && hasOwn(db.worldData, 'castelo_real') ? 'castelo_real' : 'lumbridge'; }
     const prev = activePlayers[user];
     const eq = (b.equipment !== undefined && b.equipment && typeof b.equipment === 'object' && JSON.stringify(b.equipment).length < 6000) ? sec.cleanSyncEquip(b.equipment) : (prev ? prev.equipment : ((hasOwn(db.users, user) && db.users[user].playerData && db.users[user].playerData.equipment && typeof db.users[user].playerData.equipment === 'object') ? sec.cleanSyncEquip(db.users[user].playerData.equipment) : null));   // sem estado (servidor reiniciou): usa o equipamento salvo
@@ -1011,7 +1019,7 @@ function doSync(user, b, ip) {
     for (const u of Object.keys(activePlayers)) if (u !== user && activePlayers[u].map === map) players[u] = activePlayers[u];
     const out = { t: now, ver: CLIENT_VER, drops: dropsView(user, map), dmine: dropsMine(user, map), dep: depView(user, map), toggles: db.toggles, boss: extras.bossInfo(), players, mapVersion: db.mapVersion, serverMobs: serverMobs[map], isHost, chatVer: db.chatVer, social: social.view(user) };
     if (b.chatVer !== db.chatVer) out.chat = chatFor(user);
-    out.rv = royal.sig(user); if (deny) out.deny = 1; { const hr = rent.sig(user); if (hr) out.hr = hr; if (evict) out.hx = 1; }   // favores do Rei: o cliente pede o estado quando a assinatura muda
+    out.rv = royal.sig(user); if (deny) out.deny = 1; { const hr = rent.sig(user); if (hr) out.hr = hr; if (evict) out.hx = evict; }   // favores do Rei: o cliente pede o estado quando a assinatura muda
     if (killed.length) out.kills = killed;
     const lk = sec.lockedUntil(user); if (lk) out.lock = lk;
     { const ir = invRev(hasOwn(db.users, user) ? db.users[user] : null); if (ir) out.irev = ir; }   // o admin mexeu no inventário: o cliente recarrega mochila/banco/equipamento do servidor   // salvamento suspenso: o cliente deve avisar o jogador

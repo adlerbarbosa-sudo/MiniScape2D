@@ -151,7 +151,7 @@
         if (_pxT) return groupNear(); _pxT = setTimeout(() => { const o = _px; _px = {}; _pxT = 0; Object.keys(o).forEach((k) => { socialCall('party_xp', { s: k, x: Math.round(o[k] * 100) }, true).catch(() => { }); }); }, 1200);
         return groupNear();
     };
-    function groupNear() { let c = 0; try { if (!S.party) return 0; S.party.members.forEach((m) => { const o = otherPlayers[m.u]; if (m.u !== window.currentUser && o && o.map === currentMap && Math.hypot((o.x || 0) - player.x, (o.y || 0) - player.y) < 1100) c++; }); } catch (e) { } return c; }
+    function groupNear() { let c = 0; try { if (!S.party) return 0; S.party.members.forEach((m) => { const o = otherPlayers[m.u]; if (m.u !== window.currentUser && o && o.map === netMap() && Math.hypot((o.x || 0) - player.x, (o.y || 0) - player.y) < 1100) c++; }); } catch (e) { } return c; }
     window.guildBonus = () => (S.guild ? S.guild.bonus || 0 : 0);
     function place() {
         const c = document.getElementById('gameCanvas'); const r = c ? c.getBoundingClientRect() : { right: window.innerWidth - 20, top: 10 };
@@ -184,7 +184,7 @@
         $('soc-yes').onclick = async () => { closeModal(); await socialCall('party_accept'); }; $('soc-no').onclick = async () => { closeModal(); await socialCall('party_decline'); };
     }
     function nearby() {
-        const out = []; try { Object.keys(otherPlayers).forEach((u) => { const o = otherPlayers[u]; if (o && o.map === currentMap) out.push({ u, d: Math.round(Math.hypot((o.x || 0) - player.x, (o.y || 0) - player.y)) }); }); } catch (e) { }
+        const out = []; try { Object.keys(otherPlayers).forEach((u) => { const o = otherPlayers[u]; if (o && o.map === netMap()) out.push({ u, d: Math.round(Math.hypot((o.x || 0) - player.x, (o.y || 0) - player.y)) }); }); } catch (e) { }
         return out.sort((a, b) => a.d - b.d);
     }
     let socTab = '';
