@@ -174,7 +174,7 @@
     SP.chicken = padded({
         cw: 18, ch: 18, fx: 9, fy: 17, w: 24, cyc: { walk: 5 / 0.6, run: 8 / 0.48 }, draw(B, P0, st) {
             const R = PX.ramp(st.c1 || '#f4f0e6'), view = st.view, side = view === 'side', a = st.act | 0, walk = st.w >= 0, t = walk ? st.w / NW : 0, S = st.run ? 8 : 5, duty = st.run ? 0.48 : 0.6, leg = '#e8a030', legF = '#b87820';
-            const gz = st.gz | 0, s = gz ? [[0, 0, 1, 4], [0, 0.6, 2, 9], [0, 0.6, 1, 7], [0, 0, 1, 1], [0, 0, 2, 2], [0, 0.8, 0, 3], [0, 0.8, 0, 3]][gz - 1] : strike(a, [-1.5, 1.5, -2, 0], [4, -4, 2, 1], [5, 0, 3, 4]), red = '#d8342b', r = Math.round;   // [avanço, corpo y, cabeça x, cabeça y]
+            const gz = st.gz | 0, s = gz ? [[0, 1, 1, 4], [0, 2, 2, 8.4], [0, 1.8, 1, 7], [0, 0, 1, 1], [0, 0, 2, 2], [0, 1.2, 0, 3], [0, 1.2, 0, 3], [0, 0.5, 0.5, 2], [0, 1.5, 1.5, 6]][gz - 1] : strike(a, [-1.5, 1.5, -2, 0], [4, -4, 2, 1], [5, 0, 3, 4]), red = '#d8342b', r = Math.round;   // [avanço, corpo y, cabeça x, cabeça y]
             const bob = (walk ? -0.5 + 0.5 * cos(t * 4 * PI) : 0) + s[1], k = (t * 2) % 1, thrust = walk ? (k < 0.65 ? 1.2 - 2.4 * k / 0.65 : -1.2 + 2.4 * ease((k - 0.65) / 0.35)) : 0, flap = a >= 4 && a <= 6;
             const [ox, oy] = depth(st, s[0]), air = a === 4 || a === 5 ? 3 : 0;
             const foot = (ph) => walk ? gait(t + ph, S, 2.4, duty) : gz === 6 && !ph ? [3, 1.5] : gz === 7 && !ph ? [-3.5, 0] : [0, 0];   // gz 6-7: cisca, a pata raspa o chão para trás
@@ -238,7 +238,7 @@
             const R = PX.ramp(st.c1), S = PX.ramp(st.c2), side = st.view === 'side', back = st.view === 'back', run = st.run, h = hop(st, run ? 20 : 13, run ? 0.3 : 0.45), a = st.act | 0, r = Math.round;
             let fw = h.x, up = h.up * (run ? 4.5 : 3.5), str = !h.on ? 0 : h.u < 0 ? -0.8 : h.u < 0.55 ? 1 : h.u < 0.85 ? 0.4 : -0.4, tilt = !h.on || h.u < 0 ? 0 : cos(PI * h.u) * 1.6;   // str: esticado / encolhido; tilt: frente para cima / para baixo
             if (a) { const s = strike(a, [-1.5, 0, -1, -0.5], [5, 3.5, 1, 1.5], [6, 1, 0.6, -1.5]); fw = s[0]; up = s[1]; str = s[2]; tilt = s[3]; }
-            const gz = st.gz | 0; if (gz) tilt = [-2, -4, -3.2, 1.5, 1][gz - 1] || 0;   // cabeça na graminha (1-3) ou esticada para o arbusto (4-5)
+            const gz = st.gz | 0; if (gz) tilt = [-2, -4, -3.2, 1.5, 1, 0, 0, -1, -3][gz - 1] || 0;   // cabeça na graminha (1-3) ou esticada para o arbusto (4-5)
             const [ox, oy] = depth(st, fw), pk = '#e8a0a8';
             if (side) {
                 const y = 10 - up, X = 7 + ox, hx = r(11 + ox + str * 1.4), hy = r(8 - up - tilt), kick = str > 0.5, ear = str > 0 ? 2 : 0;

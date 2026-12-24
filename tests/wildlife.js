@@ -10,8 +10,8 @@ function sprites() {   // roda no navegador
     const out = [], K = { cow: 'cow_base', sheep: 'sheep_base', pig: 'pig_base', deer: 'deer_base', boar: 'boar_base', goat: 'bode_montes', chicken: 'chicken_base', rabbit: 'rabbit_base' }; let n = 0;
     const px = (r) => r.cv.getContext('2d').getImageData(0, 0, r.cv.width, r.cv.height).data;
     Object.keys(K).forEach((sp) => { const def = npcDB[K[sp]]; if (Wildlife.kindOf({ dbKey: K[sp] }) !== sp) out.push(K[sp] + ' ficou de fora');
-        ['side', 'front', 'back'].forEach((view) => { const base = PX.Mob.frame(sp, { view, w: -1, c1: def.c1, c2: def.c2, t: 0 }), b0 = px(base).join(); for (let gz = 1; gz <= 7; gz++) {
-            if (gz > 5 && sp !== 'chicken') continue; n++; const r = PX.Mob.frame(sp, { view, w: -1, gz, c1: def.c1, c2: def.c2, t: 0 }), d = px(r), w = r.cv.width, h = r.cv.height; let x0 = w, x1 = -1, y0 = h, y1 = -1;
+        ['side', 'front', 'back'].forEach((view) => { const base = PX.Mob.frame(sp, { view, w: -1, c1: def.c1, c2: def.c2, t: 0 }), b0 = px(base).join(); for (let gz = 1; gz <= 9; gz++) {
+            if ((gz === 6 || gz === 7) && sp !== 'chicken') continue; n++; const r = PX.Mob.frame(sp, { view, w: -1, gz, c1: def.c1, c2: def.c2, t: 0 }), d = px(r), w = r.cv.width, h = r.cv.height; let x0 = w, x1 = -1, y0 = h, y1 = -1;
             for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 60) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
             const id = sp + '/' + view + '/' + gz; if (x0 < 1 || y0 < 1 || x1 > w - 2 || y1 > h - 2) out.push(id + ' cortado'); if (Math.abs(y1 - r.fy) > 3) out.push(id + ' pés ' + (y1 - r.fy)); if (view === 'side' && gz < 4 && d.join() === b0) out.push(id + ' igual ao parado');
         } }); });

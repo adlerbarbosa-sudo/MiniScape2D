@@ -280,7 +280,7 @@
     const goatCol = (x, y, col, up, dn, lu, b, c) => { const R = c.R1; if (dn === 0) return (x & 1) ? R[1] : R[0]; if (dn < 3 && (x + y) % 3 === 0) return R[1]; return up > 1 && (x * 2 + y * 3) % 9 === 0 ? R[1] : null; };
     const HOOF = ['#2a2024', 2, 2];
     SP.goat = animal({
-        cw: 40, ch: 34, w: 44, pad: [6, 6, 14, 5], rise: 0, S: 8, Sr: 13, lift: 3.4, bob: 0.7, k: 0.95, atk: 'butt', gz: { p: [30, 12], m: 38, dx: 2, r: [4, 2.6], f: 13, b: [1, 3] }, extra: (c) => ({ '6': '#a89a80', '7': '#6e6250', z: '#2a1a18', B: PX.mix(c.c1, '#ffffff', 0.35) }),
+        cw: 40, ch: 34, w: 44, pad: [6, 6, 14, 5], rise: 0, S: 8, Sr: 13, lift: 3.4, bob: 0.7, k: 0.95, atk: 'butt', gz: { p: [30, 12], m: [37, 13], dx: 3, t: 0.6, cr: [4.5, 1.5], r: [4, 2.8], f: 9, b: [1, 3] }, extra: (c) => ({ '6': '#a89a80', '7': '#6e6250', z: '#2a1a18', B: PX.mix(c.c1, '#ffffff', 0.35) }),
         side: {
             F: [25.5, 19], Hd: [12, 18.5], hx: 32, neck: [26, 16, 4.4, 31, 11.5, 3],
             LF: { l: [4.4, 5.2, 3.8], w: [3, 2, 2, 2], bend: 1, top: [2.8, 1.7], hoof: HOOF }, LH: { l: [4.8, 5, 4.4], w: [3, 2, 2, 2], bend: -1, top: [3.6, 1.9], hoof: HOOF },

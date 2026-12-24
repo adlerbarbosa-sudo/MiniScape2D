@@ -14,7 +14,7 @@
     const GRAZE = 1, PECK = 2, BUSH = 3, DRINK = 4, RIGHT = 0, LEFT = 1, FRONT = 2, BACK = 3;
     const rand = Math.random, abs = Math.abs, now = () => performance.now();
     /* [focinho no chão, focinho no arbusto]: distância do meio do corpo, em unidades do mundo, para um bicho do tamanho padrão */
-    const REACH = { cow: [26, 40], sheep: [22, 34], pig: [17, 31], deer: [24, 36], boar: [18, 38], goat: [24, 38], chicken: [13, 14], rabbit: [9, 12] };
+    const REACH = { cow: [42, 42], sheep: [34, 34], pig: [32, 34], deer: [40, 36], boar: [37, 38], goat: [38, 38], chicken: [13, 14], rabbit: [9, 12] };
     const HOLD = 40000, EACH = 12000;   // iguais aos do servidor: espera depois da última mordida e tempo de cada frutinha
     const BITE = 1300, BITE_AT = 700, RANGE = 420, THIRST = 650;   // até onde vão atrás de arbusto e de água, a partir de casa
     const DIET = { cow: 1, sheep: 1, pig: 1, deer: 1, boar: 1, chicken: 1, rabbit: 1 };
@@ -53,10 +53,12 @@
 
     /* ---------------- o que cada bicho está fazendo ---------------- */
     const S = new WeakMap();   // bicho -> { code, t0: quando começou, plan, bad: alvos que não deram certo }
+    /* o que ele fazia antes, para se levantar devagar em vez de pular para de pé */
+    const quit = (s) => { if (s.code) { s.was = s.code; s.t1 = now(); } s.code = 0; };
     const st = (o) => { let s = S.get(o); if (!s) S.set(o, (s = { code: 0, t0: 0, plan: null, bad: null })); return s; };
-    function set(o, code) { const s = st(o); if (s.code !== code) { s.code = code; s.t0 = now(); } }
+    function set(o, code) { const s = st(o); if (s.code !== code) { if (!code) quit(s); s.code = code; s.t0 = now(); } }
     const code = (o) => { const s = S.get(o); return s ? s.code : 0; };
-    function stop(o) { const s = S.get(o); if (s && (s.plan || s.code)) { s.plan = null; s.code = 0; } }
+    function stop(o) { const s = S.get(o); if (s && (s.plan || s.code)) { s.plan = null; s.code = 0; s.was = 0; } }
 
     /* o chão ali é de grama? (não há caminho, pedra nem água pintados por cima) */
     function grass(cur, x, y) { let c = null; for (const q of cur) if (q && q.type === 'paint' && x >= q.x && x < q.x + (q.w || 40) && y >= q.y && y < q.y + (q.h || 40)) c = q.color; return c === null || c === '#27ae60'; }
@@ -130,7 +132,7 @@
         if (plan && plan.x === undefined) { plan.here = 1; plan.dir = o._a && o._a.face < 0 ? LEFT : RIGHT; }
         if (plan) { plan.go = 0; plan.end = 0; } return plan;
     }
-    function finish(o, s, bad) { if (bad && s.plan.key) { (s.bad || (s.bad = Object.create(null)))[s.plan.key] = now() + 60000; } s.plan = null; s.code = 0; o._wt = 0; o._idle = 40 + rand() * 160; return true; }
+    function finish(o, s, bad) { if (bad && s.plan.key) { (s.bad || (s.bad = Object.create(null)))[s.plan.key] = now() + 60000; } s.plan = null; quit(s); o._wt = 0; o._idle = 40 + rand() * 160; return true; }
 
     /* um passo do bicho sossegado (só no host). true = está ocupado; false = passeia como sempre */
     function step(o, cur, m, spd, ow, oh, tick) {
@@ -167,15 +169,17 @@
 
     /* ---------------- na tela ---------------- */
     /* pose do bicho agora, ou null: { view, face, gz } */
+    const UP = 420, STEPS = [8, 1, 9];   // tempo para abaixar ou levantar, em três poses
     const out = { view: 'side', face: 1, gz: 0, act: 0, ms: 0 };
     function pose(o, a, sp) {
-        const s = S.get(o); if (!s || !s.code || o.aggroTarget || a.mv > 0.35 || !REACH[sp]) return null;
-        const act = s.code >> 2, dir = s.code & 3, ms = now() - s.t0; let gz = 0;
-        if (ms < 220 && act !== BUSH) gz = 1;
-        else if (act === GRAZE) { const c = (ms + (a.seed * 100 | 0)) % 4600; gz = c > 3900 ? 1 : (c / 380 | 0) & 1 ? 3 : 2; }   // mastiga e de vez em quando ergue a cabeça
+        const s = S.get(o), up = s && !s.code && s.was && now() - s.t1 < UP; if (!s || !(s.code || up) || o.aggroTarget || a.mv > 0.35 || !REACH[sp]) return null;
+        const c0 = up ? s.was : s.code, act = c0 >> 2, dir = c0 & 3, ms = now() - (up ? s.t1 : s.t0); let gz = 0;
+        if (up) gz = act === BUSH ? 0 : STEPS[2 - Math.min(2, ms / UP * 3 | 0)];
+        else if (ms < UP && act !== BUSH) gz = STEPS[ms / UP * 3 | 0];
+        else if (act === GRAZE) { const c = (ms + (a.seed * 100 | 0)) % 4600; gz = c > 4300 ? 9 : c > 3900 ? 1 : c > 3750 ? 9 : (c / 380 | 0) & 1 ? 3 : 2; }   // mastiga e de vez em quando ergue a cabeça
         else if (act === PECK) { const c = ms % 3400; gz = c < 1500 ? ((c / 170 | 0) % 3 === 2 ? 1 : 2) : c < 1800 ? 0 : c < 2900 ? 6 + ((c / 150 | 0) & 1) : 0; }   // bica, olha, cisca com o pé, olha
         else if (act === BUSH) { const c = ms % BITE; gz = c < 450 || c > 950 ? 4 : 5; }
-        else if (act === DRINK) { const c = ms % 3600; gz = sp === 'chicken' ? (ms % 1500 < 800 ? 2 : 5) : c > 3000 ? 1 : (c / 420 | 0) & 1 ? 3 : 2; }   // a galinha ergue o bico para engolir
+        else if (act === DRINK) { const c = ms % 3600; gz = sp === 'chicken' ? (ms % 1500 < 800 ? 2 : 5) : c > 3400 ? 9 : c > 3050 ? 1 : c > 2900 ? 9 : (c / 420 | 0) & 1 ? 3 : 2; }   // a galinha ergue o bico para engolir
         out.view = dir === FRONT ? 'front' : 'side'; out.face = dir === LEFT || (dir === BACK && a.seed % 2 < 1) ? -1 : 1; out.dir = dir;   // água acima dele: de perfil na beira (de costas o corpo esconderia a cabeça)
         out.gz = gz; out.act = act; out.ms = ms;
         a.view = out.view; if (dir !== FRONT) a.face = out.face; a.vc = 0; a.flip = 0; return out;   // ao terminar continua virado para o mesmo lado
