@@ -29,8 +29,8 @@ if(mode==='all'||mode==='time'){
  console.log('Ofício de coleta (lenhador, 25 XP base):');
  console.log(LV.map(L=>L+': '+hoursGather(L).toFixed(1)+'h').join('  '));
  const c99=hoursTo(99), v99=hoursVit(99), g99=hoursGather(99);
- console.log('\n== VIP modesto (só XP: Light x'+B.roleXpMul('vip_light')+', Full x'+B.roleXpMul('vip_full')+'; admin x'+B.roleXpMul('admin')+') ==');
- for(const r of ['player','vip_light','vip_full']) console.log(pad(r,10),'combate 99:',hoursTo(99,B.roleXpMul(r)).toFixed(0)+'h','  vitalidade 99:',hoursVit(99,B.roleXpMul(r)).toFixed(0)+'h','  lenhador 99:',hoursGather(99,B.roleXpMul(r)).toFixed(0)+'h','  (economia vs sem VIP: '+((1-1/B.roleXpMul(r))*100).toFixed(0)+'% do tempo)');
+ console.log('\n== VIP (só XP: Nobre x'+B.roleXpMul('vip_light')+', Lord x'+B.roleXpMul('vip_full')+', Rei x'+B.roleXpMul('vip_rei')+'; admin x'+B.roleXpMul('admin')+') ==');
+ for(const r of ['player','vip_light','vip_full','vip_rei']) console.log(pad(r,10),'combate 99:',hoursTo(99,B.roleXpMul(r)).toFixed(0)+'h','  vitalidade 99:',hoursVit(99,B.roleXpMul(r)).toFixed(0)+'h','  lenhador 99:',hoursGather(99,B.roleXpMul(r)).toFixed(0)+'h','  (economia vs sem VIP: '+((1-1/B.roleXpMul(r))*100).toFixed(0)+'% do tempo)');
  // todas as 16 perícias: 3 estilos de combate (cada um precisa de ~c99 h; Vitalidade/Defesa sobem junto com qualquer um deles) + 11 ofícios
  const craft=[['woodcutting',25],['mining',25],['smithing',30],['firemaking',20],['cooking',20],['crafting',22],['fishing',25],['farming',22],['alchemy',28],['enchanting',30],['prayer',14]];
  let crafts=0; for(const [k,b] of craft) crafts+=hoursGather(99,1,b);

@@ -260,6 +260,7 @@
     <script src="houseroom.js"></script>
     <script src="housefurn.js"></script>
     <script src="houserent.js"></script>
+    <script src="vippromo.js"></script>
     <script src="warm.js"></script>
     <script src="groundwork.js"></script>
     <script src="skillnodes.js"></script>
@@ -779,7 +780,7 @@
                 if (data) {
                     if (data.error || !data.success) { msg.innerText = data.error || "Usuário ou senha incorretos!"; return; }
                     authToken = data.token; currentUser = data.username || user; userRole = data.role || 'player'; isOfflineMode = false;
-                    localStorage.setItem('miniscape_session', currentUser); finishLoginSetup(data); return;
+                    localStorage.setItem('miniscape_session', currentUser); finishLoginSetup(data); if (window.VipPromo) VipPromo.apply(data); return;
                 }
                 throw new Error('offline');
             } catch(e) {
@@ -1051,7 +1052,7 @@
                 if (data._status === 429 || data.code === 'RATE') { if (sendWorld) worldDirty = true; _saveWhy = 'RATE'; _rateStreak = Math.min(4, _rateStreak + 1) /* recuo crescente: 3 s, 6 s, 12 s (a janela do servidor é 10 s) */; _saveRateUntil = Date.now() + Math.min(20, Math.max(1, Math.min(60, data.retryAfter || 3)) * Math.pow(2, _rateStreak - 1)) * 1000; if (manual) warnOnce('rate', 'Salvando rápido demais: vou tentar de novo já já.', '#f1c40f', 8000); if (!_saveRetryT) _saveRetryT = setTimeout(() => { _saveRetryT = 0; saveDataLogic(); }, _saveRateUntil - Date.now() + 300); return false; }
                 if (data.error) { if (sendWorld) worldDirty = true; _saveWhy = data.code || 'ERR'; if (data.code === 'INVALID' || (data._status >= 400 && data._status < 500)) { warnOnce('inv', 'Não foi possível salvar o seu progresso: ' + data.error, '#e74c3c', 60000); return false; } throw new Error(data.error); }
                 if (sendWorld && data.mapVersion) currentMapVersion = data.mapVersion;
-                _saveFails = 0; _saveWhy = ''; _saveLockUntil = 0; _rateStreak = 0; if(manual) setActionText("Progresso salvo online!", "#3498db");
+                _saveFails = 0; _saveWhy = ''; _saveLockUntil = 0; _rateStreak = 0; if(manual) setActionText("Progresso salvo online!", "#3498db"); if (window.VipPromo) VipPromo.apply(data);
                 if (data.warn === 'ADJUSTED' || (Array.isArray(data.adjusted) && data.adjusted.length)) { warnOnce('adj', 'Alguns valores do seu personagem foram corrigidos.', '#f1c40f', 20000); resyncFromServer(); }
                 if (Array.isArray(data.warnings) && data.warnings.length) { window.lastWorldWarnings = data.warnings; console.warn('[mundo] avisos do servidor:', data.warnings); warnOnce('wwarn', 'Mundo salvo com ' + data.warnings.length + ' aviso(s): ' + String(data.warnings[0]).slice(0, 90) + (data.warnings.length > 1 ? ' (+' + (data.warnings.length - 1) + ', veja o console)' : ''), '#f1c40f', 8000); try { if (typeof showWorldWarnings === 'function') showWorldWarnings(data.warnings); } catch (e) { } }
                 return true;
@@ -1224,12 +1225,12 @@
             try { if (window.Sfx) Sfx.play('pickup'); } catch (e) {}
         }
         
-        // XP: valores "base RS" x XP_RATE x (escala de recurso por nível, só nos ofícios) x VIP modesto x impulso de iniciante x evento x 5% humano; frações sorteadas. Nível = tabela do RuneScape (balance.js)
+        // XP: valores "base RS" x XP_RATE x (escala de recurso por nível, só nos ofícios) x VIP x impulso de iniciante x evento x 5% humano; frações sorteadas. Nível = tabela do RuneScape (balance.js)
         const _xpPop = {};
         window.partyXpGain = function (sK, x, from) { addXP(sK, x * 0.5); try { addFloatingText(player.x, player.y - 56, `Grupo (${from})`, '#7bd67b'); } catch (e) { } };
         function addXP(sK, a, raw) {
             const sk = player.stats.skills[sK]; if (!sk || !(a > 0)) return;
-            let mult = raw ? 1 : Balance.roleXpMul(userRole) * Balance.earlyMul(sk.level);   // VIP modesto (+10%/+15%) e impulso de iniciante (balance.js)
+            let mult = raw ? 1 : Balance.roleXpMul(userRole) * Balance.earlyMul(sk.level);   // VIP (+20%/+35%/+50%) e impulso de iniciante (balance.js)
             try { if (!raw && window.Engage && Engage.xpMul) mult *= Engage.xpMul(sK); } catch (e) { }   // evento Lua Cheia (+10%, deterministico pelo relogio do servidor), engage.js
             try { if (!raw && window.Prestige) mult *= Prestige.xpMul(sK); } catch (e) { }
             let f = raw ? a : a * Balance.XP_RATE * mult; if (!raw && !Balance.isCombatSkill(sK)) f *= Balance.tierScale(sk.level); if (!raw && player.race === 'human') f *= 1.05;
@@ -1297,8 +1298,7 @@
                         <div style="display:flex; gap:5px;">
                             <select class="dev-select role-sel" style="flex:1">
                                 <option value="player" ${data.users[u].role === 'player' ? 'selected' : ''}>Player Normal</option>
-                                <option value="vip_light" ${data.users[u].role === 'vip_light' ? 'selected' : ''}>VIP Light (+10% XP)</option>
-                                <option value="vip_full" ${data.users[u].role === 'vip_full' ? 'selected' : ''}>VIP Full (+15% XP)</option>
+                                ${Object.keys(Balance.VIP).map((k) => `<option value="${k}" ${data.users[u].role === k ? 'selected' : ''}>VIP ${Balance.VIP[k].name} (+${Math.round((Balance.VIP[k].xp - 1) * 100)}% XP)</option>`).join('')}
                                 <option value="admin" ${data.users[u].role === 'admin' ? 'selected' : ''}>Admin</option>
                             </select>
                             <button class="dev-save-btn" style="width:auto; margin:0; padding:4px 8px;" data-u="${esc(u)}" onclick="changeUserRole(this.dataset.u, this.parentNode.querySelector('.role-sel'))">Salvar</button>
