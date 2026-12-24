@@ -264,6 +264,7 @@
     <script src="ninfaart.js"></script>
     <script src="ninfas.js"></script>
     <script src="natgroup.js"></script>
+    <script src="rooted.js"></script>
     <script src="waterlife.js"></script>
     <script src="tilt.js"></script>
     <script src="tiltwalls.js"></script>
@@ -2120,8 +2121,8 @@
             else if (FarmGround.is(o)) FarmGround.one(ctx, o, T);   // canteiro avulso (visão fantasma); os do mapa são desenhados com o chão
             else if (t === 'house_wall') { /* invisível: a sala é desenhada pelo World2 */ }
             else if (t === 'house') { if (isHologram || !window.RoundTowers || !RoundTowers.draw(ctx, o, T)) Art.drawBuilding(ctx, o, T); }   // moinho e torre do mago redondos na câmera inclinada
-            else if (t === 'decor') { if (window.NatGroup && ((o.kind === 'flowers' && NatGroup.flower(ctx, o)) || (o.kind === 'crates' && !o.hf && NatGroup.crate(ctx, o, T)))) return; Art.drawDecor(ctx, o, T); if (o.kind === 'royal_window' && !isHologram && window.WindowView) WindowView.over(ctx, o); }   // vista de fora pela janela (windowview.js)
-            else if (t === 'tree') { if (o.active === false) Art.drawStump(ctx, o); else Art.drawTree(ctx, o, T); }
+            else if (t === 'decor') { if (window.NatGroup && ((o.kind === 'flowers' && NatGroup.flower(ctx, o)) || (o.kind === 'crates' && !o.hf && NatGroup.crate(ctx, o, T)))) return; Art.drawDecor(ctx, o, T); if (window.Rooted) Rooted.cover(ctx, o); if (o.kind === 'royal_window' && !isHologram && window.WindowView) WindowView.over(ctx, o); }   // vista de fora pela janela (windowview.js)
+            else if (t === 'tree') { if (o.active === false) Art.drawStump(ctx, o); else Art.drawTree(ctx, o, T); if (window.Rooted) Rooted.cover(ctx, o); }
             else if (typeof t === 'string' && t.startsWith('rock')) Art.drawRock(ctx, o, T);
             else if (t === 'enemy' || t === 'npc') drawMonster(ctx, o);
             else if (t === 'portal' && currentMap === 'casa') HouseRoom.exit(ctx, o, T);
@@ -2228,6 +2229,7 @@
 
                 if (currentMap === 'casa') { for (let i = 0; i < cur.length; i++) { const o = cur[i]; if (o && o.room) renderEntity(g, o, false); } for (let i = 0; i < cur.length; i++) { const o = cur[i]; if (o && o.hf && o.type === 'paint' && !o.room) renderEntity(g, o, false); } }
                 FarmGround.draw(g, cur, VW, T, mapObj);   // plantações: parte do terreno (farmground.js)
+                if (window.Rooted) Rooted.ground(g, VW, cur, _ghs, _veil);   // raízes, sombra e folhas embaixo de árvores e arbustos (rooted.js)
                 if (window.NatGroup) NatGroup.ground(g, VW);   // buraco dos minérios e terra dos jardins
                 _ghs.forEach(gh => { if (FarmGround.is(gh)) MapEdit.drawGhost(g, gh); });
                 if (window.SpellTerrain) SpellTerrain.ground(g, VW);   // crateras e marcas das magias
