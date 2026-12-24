@@ -241,6 +241,7 @@
     <script src="pixelhum.js"></script>
     <script src="pixelmob.js"></script>
     <script src="pixelbeast.js"></script>
+    <script src="pixelcolosso.js"></script>
     <script src="pixeldrake.js"></script>
     <script src="pixelhook.js"></script>
     <script src="pixelworld.js"></script>
@@ -546,6 +547,7 @@
         function mergeCatalog() {
             const C = window.CATALOG; if (!C) return;
             Object.keys(C.CREATURES).forEach(k => { const cur = npcDB[k]; if (!cur || !cur.species) npcDB[k] = Object.assign({}, C.CREATURES[k]); });
+            { const cur = npcDB.wboss_golem, n = C.CREATURES.wboss_golem; if (cur && n && cur.species === 'golem') ['species', 'w', 'h', 'c1', 'c2', 'desc'].forEach(f => { cur[f] = n[f]; }); }   // mundos salvos antes do Colosso novo: só o visual muda
             Object.keys(C.ITEMS).forEach(k => { if (!itemDB[k]) itemDB[k] = Object.assign({}, C.ITEMS[k]); });
             if (itemDB['Raw Meat'] && !itemDB['Raw Meat'].cooksInto) { itemDB['Raw Meat'].cooksInto = 'Cooked Meat'; itemDB['Raw Meat'].cookXp = 10; }
             if (itemDB['Raw Fish'] && !itemDB['Raw Fish'].cooksInto) { itemDB['Raw Fish'].cooksInto = 'Cooked Fish'; itemDB['Raw Fish'].cookXp = 20; }
