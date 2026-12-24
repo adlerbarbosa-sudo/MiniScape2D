@@ -81,6 +81,8 @@
             for (let y = by - 30; y <= by; y++) { const w = y > by - 2 ? 5 : 4; for (let i = 0; i < w; i++) T.set(cx - 2 + i, y, i === 0 ? '#ffffff' : i === w - 1 ? '#b8b0a0' : '#e8e4d8'); if (h2(cx, y, 3) > 0.7) T.set(cx - 1 + (y & 1), y, '#2a2a2a'); }
             branch(T, cx, by - 22, cx - 7, by - 32, ['#2a2a2a', '#b8b0a0', '#e8e4d8']); branch(T, cx, by - 26, cx + 6, by - 36, ['#2a2a2a', '#b8b0a0', '#e8e4d8']);
             canopy(C, [[cx - 9, by - 34, 8, 0.9], [cx + 9, by - 36, 8, 0.9], [cx, by - 30, 8, 1.1], [cx - 2, by - 44, 9, 1], [cx + 5, by - 48, 6, 1]], L, 31);
+        } else if (PX.Scene && (kind === 'palm' || kind === 'dead')) {   // pixelscene.js: as mesmas da decoração
+            PX.Scene.tree(kind, T, C, cx, by, id || 1);
         } else if (kind === 'palm') {
             let x = cx, prev = null;
             for (let y = by; y >= by - 38; y--) { const k = (by - y) / 38, xx = rnd(cx + sin(k * 1.6) * 6 * k); for (let i = 0; i < 4; i++) T.set(xx - 2 + i, y, (y % 4 === 0) ? '#6a4a24' : i === 0 ? '#d8a860' : i === 3 ? '#7a5228' : '#a8793f'); x = xx; }
