@@ -93,24 +93,29 @@
         }
         return null;
     }
-    /* beiras do mapa: [lado, x, y] onde o seco vira água funda o bastante. Refeito no máximo uma vez por minuto (o Dev pode ter pintado um lago) */
-    const shores = { m: null, t: 0, L: [] };
+    /* beiras do mapa: [lado, x, y] onde o seco vira água funda o bastante. Guardado até alguém mudar a pintura do mapa (o Dev pode ter feito um lago); confere no máximo uma vez por minuto */
+    const shores = { m: null, t: 0, sig: '', L: [] };
     function shore(m) {
-        const t = now(); if (shores.m === m && t - shores.t < 60000) return shores.L; const L = [], W = m.width || 800, H = m.height || 600, G = 20, wet = (x, y) => Art.isWater(m, x, y);
+        const t = now(); if (shores.m === m && t - shores.t < 60000) return shores.L;
+        let n = 0, sum = 0; for (const q of m.entities) if (q && q.type === 'paint') { n++; sum += q.x * 3 + q.y * 7 + (q.w || 0) + (q.h || 0) + (q.color === '#3498db' ? 1e6 : 0); }
+        const sig = m.id + ':' + n + ':' + sum; shores.t = t; if (shores.m === m && shores.sig === sig) return shores.L; shores.sig = sig;
+        const L = [], W = m.width || 800, H = m.height || 600, G = 20, wet = (x, y) => Art.isWater(m, x, y);
         for (let y = 50; y < H - 30; y += G) for (let x = 30; x < W - 30; x += G) {
-            if (wet(x, y)) continue; for (const [dir, ux, uy] of WAYS) if (wet(x + ux * G, y + uy * G) && wet(x + ux * (G + 25), y + uy * (G + 25))) { let e = 1; while (e < G && !wet(x + ux * e, y + uy * e)) e++; L.push([dir, x + ux * e, y + uy * e, ux, uy]); }
+            if (wet(x, y) || (Art.isDeck && Art.isDeck(m, x, y))) continue;   // de cima da ponte ninguém bebe
+            for (const [dir, ux, uy] of WAYS) if (wet(x + ux * G, y + uy * G) && wet(x + ux * (G + 25), y + uy * (G + 25))) { let e = 1; while (e < G && !wet(x + ux * e, y + uy * e)) e++; L.push([dir, x + ux * e, y + uy * e, ux, uy]); }
         }
-        shores.m = m; shores.t = t; shores.L = L; return L;
+        shores.m = m; shores.L = L; return L;
     }
     const WAYS = [[RIGHT, 1, 0], [LEFT, -1, 0], [FRONT, 0, 1], [BACK, 0, -1]];
     function findWater(o, s, sp, cur, m, fx, fy) {
         const t = now(), [hx, hy] = home(o), r = REACH[sp][0] * size(o, sp), C = [];
         for (const [dir, ex, ey, ux, uy] of shore(m)) {
-            const g = ux ? r - 5 : dir === FRONT ? 5 : 2, x = ex - ux * g, y = ey - uy * g; if (abs(x - hx) > THIRST || abs(y - hy) > THIRST || Art.isWater(m, x, y - 3)) continue;
+            const g = ux ? r - 5 : 5, x = ex - ux * g, y = ey - uy * g; if (abs(x - hx) > THIRST || abs(y - hy) > THIRST || Art.isWater(m, x, y - 3)) continue;
             const key = 'w' + Math.round(x / 40) + '_' + Math.round(y / 40); if (!spoiled(s, key, t)) C.push({ k: DRINK, x, y, dir, key, d: Math.hypot(x - fx, y - fy) + (ux ? 0 : 60) + rand() * 80 });   // de lado se vê melhor; o sorteio espalha os bichos pela beira
         }
         C.sort((p, q) => p.d - q.d);
-        for (const c of C.slice(0, 6)) {
+        const seen = new Set(); for (const c of C) {   // até 10 trechos diferentes da beira
+            if (seen.has(c.key)) continue; if (seen.add(c.key).size > 10) break;
             if (cur.some((q) => { const p = q && q !== o && q.type === 'enemy' && q.active && S.get(q); return p && p.plan && p.plan.k === DRINK && Math.hypot(p.plan.x - c.x, p.plan.y - c.y) < 34; })) continue;
             if (clear(o, cur, m, fx, fy, c.x, c.y, null)) return c;
         }
@@ -171,14 +176,15 @@
         else if (act === PECK) { const c = ms % 3400; gz = c < 1500 ? ((c / 170 | 0) % 3 === 2 ? 1 : 2) : c < 1800 ? 0 : c < 2900 ? 6 + ((c / 150 | 0) & 1) : 0; }   // bica, olha, cisca com o pé, olha
         else if (act === BUSH) { const c = ms % BITE; gz = c < 450 || c > 950 ? 4 : 5; }
         else if (act === DRINK) { const c = ms % 3600; gz = sp === 'chicken' ? (ms % 1500 < 800 ? 2 : 5) : c > 3000 ? 1 : (c / 420 | 0) & 1 ? 3 : 2; }   // a galinha ergue o bico para engolir
-        out.view = dir === FRONT ? 'front' : dir === BACK ? 'back' : 'side'; out.face = dir === LEFT ? -1 : 1; out.gz = gz; out.act = act; out.ms = ms;
-        a.view = out.view; if (dir < 2) a.face = out.face; a.vc = 0; a.flip = 0; return out;   // ao terminar continua virado para o mesmo lado
+        out.view = dir === FRONT ? 'front' : 'side'; out.face = dir === LEFT || (dir === BACK && a.seed % 2 < 1) ? -1 : 1; out.dir = dir;   // água acima dele: de perfil na beira (de costas o corpo esconderia a cabeça)
+        out.gz = gz; out.act = act; out.ms = ms;
+        a.view = out.view; if (dir !== FRONT) a.face = out.face; a.vc = 0; a.flip = 0; return out;   // ao terminar continua virado para o mesmo lado
     }
     /* gotas e anéis na água, folhinhas e terra: poucos retângulos em cima do desenho, sem partícula guardada */
     function fx(ctx, o, p, sp, x, y) {
         const k = size(o, sp), r = REACH[sp][0] * k, sx = p.view === 'side' ? x + p.face * r : x, R = Math.round, ga = ctx.globalAlpha;
-        if (p.act === DRINK && p.view !== 'back') {
-            const wy = p.view === 'front' ? y + 3 : y - 1; ctx.strokeStyle = '#e4f6ff'; ctx.lineWidth = 1.5;
+        if (p.act === DRINK) {
+            const wy = p.view === 'front' ? y + 3 : p.dir === BACK ? y - 7 : y - 1; ctx.strokeStyle = '#e4f6ff'; ctx.lineWidth = 1.5;
             for (let i = 0; i < 2; i++) { const u = (p.ms / 1100 + i / 2) % 1; ctx.globalAlpha = ga * (1 - u) * 0.75; ctx.beginPath(); ctx.ellipse(sx + p.face * 2, wy, 3 + u * 11, 1.2 + u * 4, 0, 0, 6.284); ctx.stroke(); }
         } else if ((p.act === GRAZE && p.gz === 3) || (p.act === PECK && p.gz > 5)) {
             const peck = p.act === PECK, u = (p.ms % 300) / 300, bx = peck ? x - p.face * 6 : sx; ctx.globalAlpha = ga * (1 - u * 0.7); ctx.fillStyle = peck ? '#8a6238' : sp === 'pig' || sp === 'boar' ? '#7a5a38' : '#8fd86a';
