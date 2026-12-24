@@ -321,7 +321,7 @@
     }
     const PR = 5;
     /* batidas de asa por segundo: [pairando, voando, correndo]. O contador (wp) é contínuo: mudar de ritmo não dá pulo na asa. */
-    const FLAP = { dragao: [0.85, 1.2, 1.7], dragao_fogo: [1.7, 2.3, 3], dragao_gelo: [1.7, 2.3, 3], coruja: [1.4, 2, 2.7], fenix: [1.3, 1.9, 2.6], fada: [4, 5, 6] };
+    const FLAP = { dragao: [0.85, 1.2, 1.7], dragao_fogo: [1.7, 2.3, 3], dragao_gelo: [1.7, 2.3, 3], coruja: [1.4, 2, 2.7], fenix: [1.3, 1.9, 2.6], fada: [1.1, 1.6, 2.2] };   // o corpo balança junto com a asa: acima de ~3 o bicho parece tremer
     function flapStep(S, id, mv, run) { const f = FLAP[id]; if (!f) return; const n = performance.now(), dt = Math.min(0.1, S.wt ? (n - S.wt) / 1000 : 0); S.wt = n; S.wp = (S.wp || 0) + dt * f[mv ? (run ? 2 : 1) : 0]; }
     // andar ou correr: com folga entre ligar e desligar, para não ficar trocando de passo
     const gait = (S, v) => { if (S.run) { if (v < 2.75) S.run = false; } else if (v > 3.15) S.run = true; return S.run; };
@@ -565,6 +565,7 @@
                 if (pxOn && PX.drawRider) { PX.drawRider(ctx, seat, mk, st, facing, item.op.actionAnim || 0, equip, item.name, item.isMain, extra); return; }   // cada montaria tem o seu jeito de montar (pixelhook.js)
                 const sit = Object.assign({}, extra, { sit: true });
                 const rpy = seat.y + 12 - 8;   // pés do cavaleiro = quadril + 12 (o quadril fica a ~12px acima dos pés)
+                if (extra.look && extra.look.of && window.PX && PX.on && PX.on() && PX.Outfit) PX.Outfit.cloth(ctx, seat.x, seat.y, st.view, st.face, extra.look.of);   // manta do traje (outfits.js)
                 const info = Art.drawPlayer(ctx, seat.x, rpy, facing, item.op.actionAnim || 0, equip, item.name, item.isMain, sit);
                 // coxas e botas ao lado da sela
                 const look = extra.look || (Art.defaultLook ? Art.defaultLook() : null), pc = (look && look.pants) || '#4a3a2a';
@@ -827,7 +828,7 @@ html.touch #pet-row .mnt{display:none}
     window.addEventListener('load', () => { wire(); setTimeout(() => { wrapAll(); registerStats(); }, 1500); });
 
     window.Pets = {
-        PETS, MOUNTS, PET_IDS, MOUNT_IDS, MODES, RARN, RARC, cfg: { dropMul, DROP_CH, LUCK_CAP, LEG_HALF, COLLECT_R, SPD_CAP, RIDE_WALK_CAP, RIDE_RUN, MAXLVL },
+        PETS, MOUNTS, PET_IDS, MOUNT_IDS, MODES, RARN, RARC, cfg: { dropMul, DROP_CH, LUCK_CAP, LEG_HALF, COLLECT_R, SPD_CAP, RIDE_WALK_CAP, RIDE_RUN, FLAP, MAXLVL },
         bonus, speedFactor, merge, tick, queue, mountOf, drawMounted, itemIcon, fill, onSync, onXP, useItem, equip: equipPet, unequip: unequipPet, setMode, rename, renameMount, mountSpd, mStage, mNeed, mLvl, mount, dismount, toggleMount, choose: chooseMount,
         open: openPanel, close: closePanel, petBase, petItem, mountItem, petStats, grant, rollSource, onKill, postKill, dropTable, capItemChance,
         mountPet, dismountPet, togglePetMount, ride, petCan, petRide, riding, rideDrain, PET_MLVL, PM_MUL, mixInfo, xpShare, setMountPct, mountPct: () => (gameOn() && ensure() ? player.mountPct : 0), isMounted: () => P.mounted, flying, flyingOther, topOf, runningOf: (u) => !!(P.others[u] && P.others[u].rn), isPetMounted: () => P.pm, state: () => ({ mounted: P.mounted, pm: P.pm, pet: player && player.pet, fol: P.fol.me && { x: P.fol.me.x, y: P.fol.me.y, view: P.fol.me.view, sleep: !!P.fol.me.sleep, mv: P.fol.me.mv }, tgt: !!P.tgt, others: P.others }),

@@ -55,12 +55,13 @@
         cherry: ['#7a2e5a', '#c25a92', '#f08cb8', '#ffd6e8'], magic: ['#2a1650', '#5a2fa0', '#9a64e0', '#e0c4ff'], willow: ['#164a3a', '#2a7a5a', '#4fbf86', '#a6f0c0'],
         yew: ['#0d2a22', '#1f5f4a', '#3f8f6e', '#7ac0a0'], pine: ['#0f3a24', '#1f6a3a', '#3a9a50', '#7ad07a'], birch: ['#3a5a14', '#6a9a26', '#9ccc3c', '#d5f07a'], palm: ['#1d4a1a', '#2f7a2a', '#58c85a', '#a8ee7a']
     };
+    const OWN = { cherry: 1, magic: 1, maple: 1, palm: 1, dead: 1 };   // copas que não puxam para a cor do chão
     const TW = 52, TH = 64, FX = 26, FY = 62;   // sprite da árvore (px da arte); pés em (FX, FY); tamanho padrão do jogo 76x96
 
     // cada espécie devolve { trunk: Buf, crown: Buf } (a copa balança, o tronco não)
-    function buildTree(kind, id, snow) {
+    function buildTree(kind, id, snow, soil) {
         const T = new PX.Buf(TW, TH), C = new PX.Buf(TW, TH), r = (k) => hid((id || 1) * 7.13 + k), cx = FX, by = FY;
-        const L = LEAF[kind] || LEAF.normal;
+        const L = soil && !OWN[kind] ? root.Rooted.tint(LEAF[kind] || LEAF.normal, soil) : LEAF[kind] || LEAF.normal;
         if (kind === 'pine' || kind === 'yew') {
             trunkPx(T, cx, by, by - 12, 5, 3, kind === 'yew' ? BARK_D : BARK, true);
             const tiers = [[by - 9, 17], [by - 18, 14], [by - 26, 11], [by - 34, 8], [by - 41, 5]];
@@ -140,9 +141,9 @@
     const snowOf = (o) => { try { return root.Biomes && typeof currentMap !== 'undefined' && gameMaps[currentMap] ? Biomes.snow(gameMaps[currentMap], o) : 0; } catch (e) { return 0; } };   // perto do gelo a copa vai ficando branca (biomes.js)
     function drawTree(ctx, o, t) {
         if (!PX.on()) return orig.drawTree.apply(this, arguments);
-        const ow = o.w || 76, oh = o.h || 96, kind = kindOf(o), vr = variant(o.id), sn = snowOf(o), sp = PX.cached('tree|' + kind + '|' + vr + (sn ? '|n' + sn : ''), () => buildTree(kind, vr, sn));
+        const ow = o.w || 76, oh = o.h || 96, kind = kindOf(o), vr = variant(o.id), so = root.Rooted && !o._ns ? Rooted.tone(o) : null, sn = max(snowOf(o), so ? so.s : 0), sl = so && so.a && !OWN[kind] ? so : null, sp = PX.cached('tree|' + kind + '|' + vr + (sn ? '|n' + sn : '') + (sl ? '|' + sl.k : ''), () => buildTree(kind, vr, sn, sl));
         const sx = ow / 76, sy = oh / 96, s = U * 1.04 * sx, cx = o.x + ow / 2, by = o.y + oh;
-        if (!o._ns && hiQ()) { ctx.fillStyle = 'rgba(0,0,0,0.26)'; ctx.beginPath(); ctx.ellipse(cx + 6 * sx, by - 1, 30 * sx, 7 * sx, 0, 0, TAU); ctx.fill(); }
+        if (!o._ns && hiQ() && !(root.Rooted && Rooted.has(o))) { ctx.fillStyle = 'rgba(0,0,0,0.26)'; ctx.beginPath(); ctx.ellipse(cx + 6 * sx, by - 1, 30 * sx, 7 * sx, 0, 0, TAU); ctx.fill(); }
         const sw = kind === 'dead' ? 0 : rnd(wind(t, cx) * 0.75) * U * sx;
         const pre = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
         const X = Math.round(cx - FX * s), Y = Math.round(by - FY * s * (sy / sx));
@@ -161,7 +162,7 @@
             for (let x = 2; x < 14; x++) { B.set(x, 2, '#c9a066'); B.set(x, 3, x < 4 || x > 11 ? '#a07a44' : '#e0bc80'); } B.set(6, 3, '#a07a44'); B.set(7, 3, '#a07a44'); B.set(8, 2, '#a07a44');
             B.outline(); return B.canvas();
         });
-        ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(cx, by - 1, 14 * s / U, 4 * s / U, 0, 0, TAU); ctx.fill();
+        if (!(root.Rooted && Rooted.has(o))) { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(cx, by - 1, 14 * s / U, 4 * s / U, 0, 0, TAU); ctx.fill(); }   // a sombra já está no chão (rooted.js)
         const pre = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.drawImage(cv, Math.round(cx - 8 * s), Math.round(by - 10 * s), 16 * s, 10 * s); ctx.imageSmoothingEnabled = pre;
     }
 
