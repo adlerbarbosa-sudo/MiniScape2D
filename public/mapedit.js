@@ -33,7 +33,7 @@
 
     /* ---------- tamanho: campos L/A; vazios = tamanho natural da peça ---------- */
     function size(val) {
-        if (val.startsWith('i_')) return { w: 20, h: 20 }; if (val === 'rift_gate') return { w: root.RiftArt.GW, h: root.RiftArt.GH };
+        if (val.startsWith('i_')) return { w: 20, h: 20 }; if (val === 'rift_gate') return { w: root.RiftArt.GW, h: root.RiftArt.GH }; if (val === 'wboss') { const b = npcDB.wboss_golem; return { w: b.w, h: b.h }; }
         const d = devDefaultSize(val) || { w: G, h: G }, f = (id, n) => { const v = parseInt(($(id) || {}).value); return v > 0 ? Math.max(8, Math.min(2000, v)) : n; };
         return { w: f('spawn-w', d.w), h: f('spawn-h', d.h) };
     }
@@ -49,6 +49,7 @@
         else if (val.startsWith('rock_')) { const r = (root.Content && Content.ROCKS[val]) || {}; n.type = val; n.name = val; n.hp = r.hp || (val === 'rock_iron' ? 3 : 2); n.maxHp = n.hp; n.color = r.color || (val === 'rock_copper' ? '#d35400' : val === 'rock_iron' ? '#7f8c8d' : '#bdc3c7'); }
         else if (val === 'house_door') { n.type = val; n.name = 'Casa'; n.owner = ''; }
         else if (val === 'rift_gate') { n.type = val; n.name = 'Fenda Instável'; }
+        else if (val === 'wboss') { const b = npcDB.wboss_golem; Object.assign(n, { type: 'enemy', dbKey: 'wboss_golem', name: b.name, hp: b.hp, maxHp: b.hp, attackCooldown: 0, wb: true }); }
         else {
             const nm = { portal: 'Portal', fishing_spot: 'Ponto de Pesca', house: 'House', farm_plot: 'Canteiro', cauldron: 'Caldeirão', enchant_table: 'Mesa de Encantamento', furnace: 'Fornalha', anvil: 'Bigorna', bank: 'Banco' }[val];
             if (!nm) return null; n.type = val; n.name = nm; if (val === 'farm_plot') n.id = 'plot_' + id;
@@ -87,7 +88,7 @@
         const o = ghostObj; o.x = x; o.y = y; o.w = s.w; o.h = s.h; if (NV[val]) setV(o, look.v); if (o._a) { o._a.x = x; o._a.y = y; }   // arrastar a prévia não é "andar"
         return o;
     }
-    function fits(o) { if (o.type === 'rift_gate') return Fendas.canPlace(map(), o); const m = map(), cx = o.x + o.w / 2, by = o.y + o.h; return !!m && cx >= 0 && cx <= (m.width || 800) && by >= 0 && by <= (m.height || 600); }
+    function fits(o) { if (o.type === 'rift_gate') return Fendas.canPlace(map(), o); if (o.wb) return Life.boss.canPlace(map(), o); const m = map(), cx = o.x + o.w / 2, by = o.y + o.h; return !!m && cx >= 0 && cx <= (m.width || 800) && by >= 0 && by <= (m.height || 600); }
     let gc = null;
     function drawGhost(ctx, o) {   // tela à parte: a peça fica translúcida por inteiro (sem mostrar uma camada através da outra)
         const c = ctx.canvas; if (!gc) gc = document.createElement('canvas'); if (gc.width !== c.width || gc.height !== c.height) { gc.width = c.width; gc.height = c.height; }
@@ -115,7 +116,7 @@
         if (isPaint(val)) { zone(brush(p), eraser || !colOf(val) ? '#ff6a5a' : '#fff'); return; }
         if (eraser) { const t = pick(p); if (t) { box(t, '#ff6a5a', [6, 4]); tag(t, 'Apagar: ' + label(t), '#ffb4a8'); } return; }
         const wi = val && val.startsWith('i_') ? findWorldItemAt(map(), p.x, p.y) : null; if (wi) { box(wi, '#f1c40f'); tag(wi, 'Clique para editar', '#f1c40f'); return; }
-        const o = ghost(); if (!o) return; const okk = fits(o); box(o, okk ? 'rgba(255,255,255,.85)' : '#ff6a5a', [4, 4]); if (!okk) tag(o, o.type === 'rift_gate' ? 'Não cabe aqui' : 'Fora do mapa', '#ffb4a8');
+        const o = ghost(); if (!o) return; const okk = fits(o); box(o, okk ? 'rgba(255,255,255,.85)' : '#ff6a5a', [4, 4]); if (!okk) tag(o, o.type === 'rift_gate' || o.wb ? 'Não cabe aqui' : 'Fora do mapa', '#ffb4a8');
     }
     function label(o) {
         if (o.type === 'tree') { let k = ''; try { k = Econ.treeKind(o, currentMap); } catch (e) { } return (root.Econ && Econ.TREES[k] && Econ.TREES[k].n) || 'Árvore'; }
@@ -199,6 +200,7 @@
         if (val.startsWith('i_')) { const ex = findWorldItemAt(m, p.x, p.y); if (ex) { openWorldItemModal(ex); return; } }
         const g = build(val, p); if (!g) return;
         if (val === 'rift_gate') { Fendas.putAt(currentMap, g.x, g.y); return; }   // o lugar da Fenda fica com o evento (fendas.js), não no mapa
+        if (val === 'wboss') { Life.boss.putAt(currentMap, g.x, g.y); return; }   // idem: o Colosso é do evento (life.js)
         if (!fits(g)) { setActionText('Fora do mapa.', '#e74c3c'); return; }
         if ((m.entities || []).some((o) => o && o.active !== false && o.type === g.type && o.x === g.x && o.y === g.y && o.kind === g.kind && o.style === g.style && o.dbKey === g.dbKey && o.type !== 'enemy')) return;   // clique duplo não empilha duas iguais
         if (val === 'portal') {
@@ -355,7 +357,7 @@
         }
         const v = selectedDevEntity, L = act ? picked() : [], f = act ? soil1() : null, sig = [act, v, mode, eraser, undo.length > 0, L.map((o) => o.id), f && f.id, L[0] && L[0].name].join('|'); if (sig === barSig) return; barSig = sig;
         bar.style.display = act ? '' : 'none'; const el = document.querySelector('.dev-ent-item.selected'), one = L.length === 1, any = L.length > 0;
-        bar.querySelector('.n').textContent = mode === 'paste' ? 'Clique para colocar a cópia' : mode === 'sel' ? (any ? (one ? label(L[0]) : L.length + ' peças') : f ? 'Chão: ' + (FNAME[f.color] || 'cor livre') : touch ? 'Toque numa peça' : 'Clique numa peça ou arraste uma área') : eraser ? (isPaint(v) ? 'Apagando chão' : 'Apagando objetos') : (el && el.dataset.name) || (isPaint(v) ? 'Chão copiado' : v === 'rift_gate' ? 'Clique onde a fenda deve ficar' : 'Árvore');
+        bar.querySelector('.n').textContent = mode === 'paste' ? 'Clique para colocar a cópia' : mode === 'sel' ? (any ? (one ? label(L[0]) : L.length + ' peças') : f ? 'Chão: ' + (FNAME[f.color] || 'cor livre') : touch ? 'Toque numa peça' : 'Clique numa peça ou arraste uma área') : eraser ? (isPaint(v) ? 'Apagando chão' : 'Apagando objetos') : (el && el.dataset.name) || (isPaint(v) ? 'Chão copiado' : v === 'rift_gate' ? 'Clique onde a fenda deve ficar' : v === 'wboss' ? 'Clique onde o Colosso deve ficar' : 'Árvore');
         const show = { p: 1, s: 1, x: 1, u: 1, q: 1, r: mode === 'sel' ? L.some((o) => varies(valOf(o))) : putting() && !eraser && varies(v), e: one || f, c: any, f: f, d: any || f };
         BTN.forEach((b) => { bar.querySelector(`[data-a=${b[0]}]`).style.display = show[b[0]] ? '' : 'none'; }); const lit = (a, k) => bar.querySelector(`[data-a=${a}]`).classList.toggle('on', !!k);
         lit('p', putting() && !eraser); lit('s', mode === 'sel'); lit('x', eraser); bar.querySelector('[data-a=u]').disabled = !undo.length;
