@@ -15,6 +15,7 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FALHOU ') + m); if (!c) f
         await page.goto('http://127.0.0.1:' + port + '/'); await page.fill('#auth-user', 'Admin'); await page.fill('#auth-pass', PW);
         await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /entrar/i.test(x.textContent)); b && b.click(); });
         await page.waitForFunction(() => { try { return !!currentUser && !!gameMaps.castelo_real; } catch (e) { return false; } }, null, { timeout: 30000 });
+        await page.evaluate(() => { const P = CanvasRenderingContext2D.prototype, real = P.fillText; P.fillText = function (s) { if (window._sizes && this === ctx) _sizes.push([s, this.getTransform().d]); return real.apply(this, arguments); }; });   // antes do primeiro quadro inclinado
         const r = await page.evaluate(() => {
             const W = TiltWalls, o = {}; Tilt.set('tilt'); switchMap('castelo_real', 1680, 1700); draw();
             const E = gameMaps.castelo_real.entities, long = E.filter((e) => e.kind === 'castle_top' && e.h > 500), q = []; long.forEach((e) => W.queue(q, e, e.y + e.h));
@@ -52,6 +53,13 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FALHOU ') + m); if (!c) f
             const o = { type: 'house', style: 'windmill', id: 3, w: 193, h: 277, x: player.x, y: player.y - 277 }; Tilt.set('flat'); const flat = RoundTowers.draw(g, o, 0); Tilt.set('tilt'); draw(); return { bad, turns, flat, ms };
         });
         ok(!torres.bad.length && !torres.flat && Object.values(torres.turns).every((l) => l[0] < -5 && Math.abs(l[1]) < 5 && l[2] > 5), 'moinho e torre do mago redondos, com a porta dando a volta ' + JSON.stringify(torres.turns)); ok(torres.ms < 60, 'primeiro desenho da torre redonda: ' + torres.ms.toFixed(1) + ' ms no pior quadro');
+        const nomes = await page.evaluate(() => {   // andando para cima e para baixo, os nomes reaproveitam poucos tamanhos de letra (tamanho novo a cada quadro travava as cidades)
+            Tilt.set('tilt'); switchMap('vila_real', 1400, 960); while (Art.veiled()) draw(); window._sizes = [];
+            for (let i = 0; i < 80; i++) { player.x = player.destX = renderPX = 1400; player.y = player.destY = renderPY = 880 + i * 2; draw(); }
+            const S = _sizes, g = ctx, txt = () => { const m = g.getTransform(); return [m.a, m.b, m.c, m.d, m.e, m.f].join(); }; window._sizes = null; g.save(); g.setTransform(1.234, 0, 0, 1.234, 5, 7); const was = txt(); g.fillText('a', 10, 10); const kept = txt() === was; g.restore();
+            return { n: S.length, sizes: new Set(S.map((x) => x[1].toFixed(4))).size, kept };
+        });
+        ok(nomes.n > 1000 && nomes.sizes < 60, 'nomes usam poucos tamanhos ao andar na vertical: ' + nomes.sizes + ' em ' + nomes.n + ' textos'); ok(nomes.kept, 'escrever um nome não mexe na posição do desenho');
         if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); for (const s of [['castelo_real', 818, 450], ['castelo_real', 1000, 860], ['torre_mago', 800, 700]]) { await page.evaluate((p) => switchMap(p[0], p[1], p[2]), s); await page.waitForTimeout(1500); await page.screenshot({ path: path.join(SHOTS, s.join('_') + '.png') }); } }
     } finally { await browser.close(); srv.kill(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
     console.log(failed ? failed + ' falha(s)' : 'tudo certo'); process.exit(failed ? 1 : 0);
