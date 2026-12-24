@@ -449,8 +449,18 @@ const mobPos = Object.create(null);          // map -> id -> {x,y}  (enviado pel
    Quem não é host informa a versão que já tem (mpv/mpm) e recebe só o que mudou (mobPosD); versão velha demais ou outro mapa recebe a lista completa. */
 const mpMeta = Object.create(null);
 let mpClock = Date.now();   // relógio único (cresce sempre, inclusive entre reinícios): versão de um mapa recriado nunca se confunde com a antiga
-const cleanMP = (p) => (p && Number.isFinite(p.x) && Number.isFinite(p.y)) ? { x: Math.round(Math.max(-1000, Math.min(21000, p.x)) * 10) / 10, y: Math.round(Math.max(-1000, Math.min(21000, p.y)) * 10) / 10 } : null;
+const cleanMP = (p) => (p && Number.isFinite(p.x) && Number.isFinite(p.y)) ? { x: Math.round(Math.max(-1000, Math.min(21000, p.x)) * 10) / 10, y: Math.round(Math.max(-1000, Math.min(21000, p.y)) * 10) / 10, a: Number.isInteger(p.a) && p.a > 0 && p.a < 32 ? p.a : undefined } : null;   // a: o que o bicho faz parado (public/wildlife.js)
 const sig = (str) => { let h = 5381; for (let i = 0; i < str.length; i++) h = ((h * 33) ^ str.charCodeAt(i)) >>> 0; return h.toString(36); };
+/* frutinhas dos arbustos comidas pelos bichos (public/wildlife.js): wild[map] = { v, b: { x_y: { n, t } } }. O host avisa cada mordida; voltam uma a uma, com a mesma conta do cliente. Só na memória. */
+const wild = Object.create(null), WILD_HOLD = 40000, WILD_EACH = 12000, WILD_KEY = /^-?\d{1,5}_-?\d{1,5}$/;
+const wildLeft = (e, now) => Math.max(0, e.n - (now - e.t < WILD_HOLD ? 0 : 1 + Math.floor((now - e.t - WILD_HOLD) / WILD_EACH)));
+function wildBite(map, L, now) {
+    const w = wild[map] || (wild[map] = { v: 0, b: Object.create(null) }); let ch = false;
+    for (const k of Object.keys(w.b)) if (!wildLeft(w.b[k], now)) delete w.b[k];   // já voltou tudo
+    for (const k of L.slice(0, 20)) { if (typeof k !== 'string' || !WILD_KEY.test(k)) continue; const e = w.b[k]; if (!e && Object.keys(w.b).length >= 300) continue; w.b[k] = { n: Math.min(7, (e ? wildLeft(e, now) : 0) + 1), t: now }; ch = true; }
+    if (ch) w.v = ++mpClock;
+}
+function wildView(map, now) { const w = wild[map], b = {}; if (w) for (const k of Object.keys(w.b)) if (wildLeft(w.b[k], now)) b[k] = [w.b[k].n, now - w.b[k].t]; return { v: w ? w.v : 0, b }; }
 const hostByMap = Object.create(null);       // map -> username do host
 const lastChat = Object.create(null);        // user -> timestamp
 const social = createSocial({ db, activePlayers, markDirty });
@@ -1022,7 +1032,7 @@ function doSync(user, b, ip) {
     if (isHost && b.mobPos && typeof b.mobPos === 'object') {   // lista completa: substitui (monstros que sumiram saem)
         const mp = Object.create(null), old = mobPos[map], M = mpMeta[map] || (mpMeta[map] = { ver: 0, reset: 0, by: '', v: Object.create(null) }); let n = 0; const ver = M.ver = ++mpClock, vv = Object.create(null);
         const fresh = !old || M.by !== user; if (fresh) M.reset = ver;
-        for (const id of Object.keys(b.mobPos)) { if (++n > 400) break; if (!ID_RE.test(id) || RESERVED.has(id.toLowerCase())) continue; const p = cleanMP(b.mobPos[id]); if (!p) continue; mp[id] = p; const o = old && old[id]; vv[id] = (!fresh && o && o.x === p.x && o.y === p.y && M.v[id]) ? M.v[id] : ver; }
+        for (const id of Object.keys(b.mobPos)) { if (++n > 400) break; if (!ID_RE.test(id) || RESERVED.has(id.toLowerCase())) continue; const p = cleanMP(b.mobPos[id]); if (!p) continue; mp[id] = p; const o = old && old[id]; vv[id] = (!fresh && o && o.x === p.x && o.y === p.y && o.a === p.a && M.v[id]) ? M.v[id] : ver; }
         if (old && !fresh) for (const id of Object.keys(old)) if (!mp[id]) { M.reset = ver; break; }   // algum monstro saiu: quem só recebe delta precisa da lista nova
         mobPos[map] = mp; M.v = vv; M.by = user;
     } else if (isHost && b.mobD && typeof b.mobD === 'object') {   // delta: só quem andou
@@ -1046,6 +1056,8 @@ function doSync(user, b, ip) {
     const lk = sec.lockedUntil(user); if (lk) out.lock = lk;
     { const ir = invRev(hasOwn(db.users, user) ? db.users[user] : null); if (ir) out.irev = ir; }   // o admin mexeu no inventário: o cliente recarrega mochila/banco/equipamento do servidor   // salvamento suspenso: o cliente deve avisar o jogador
     if (needFull) out.mpFull = 1;
+    if (isHost && Array.isArray(b.wb)) wildBite(map, b.wb, now);
+    if (b.wv !== (wild[map] ? wild[map].v : 0)) out.wf = wildView(map, now);
     if (!isHost && mobPos[map]) {
         const M = mpMeta[map], have = Number.isInteger(b.mpv) && b.mpm === map ? b.mpv : -1;
         if (!M || have < M.reset || have > M.ver) out.mobPos = mobPos[map];
