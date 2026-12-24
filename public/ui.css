@@ -673,3 +673,37 @@ html.px-ui #game-container, html.px-ui #ui-panel {
     border: none !important; box-shadow: 0 0 0 4px #c79a3a, 0 0 0 8px #1b1109, 4px 4px 0 8px #1b1109, 0 14px 0 6px rgba(0, 0, 0, .45) !important; }
 html.px-ui .item-slot { box-shadow: inset 0 0 0 2px #1b1109, inset 2px 2px 0 2px rgba(0, 0, 0, .35), inset -2px -2px 0 2px rgba(255, 220, 150, .08) !important; }
 html.px-ui button { text-shadow: 0 2px 0 rgba(0, 0, 0, .35); }
+
+/* ============================================================
+   TELA CHEIA DA HUD (hudfull.js): html.hf = mapa na janela toda; body.hf-peek = painel aberto por cima do mapa
+   ============================================================ */
+html:not(.touch) #hf-btn { zoom: var(--ui); }
+#hf-btn { position: fixed; z-index: 106; top: calc(50% - 30px); right: calc(360px + 12px / var(--ui)); width: 60px; height: 60px; padding: 0; border: 0; background: none; cursor: pointer; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .6)); transition: right .42s cubic-bezier(.45, .05, .2, 1), opacity .3s; }
+#hf-btn canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; transition: transform .62s cubic-bezier(.3, .1, .25, 1.18), filter .15s; }
+#hf-btn:hover canvas { filter: brightness(1.18); } #hf-btn:active { filter: brightness(.9); } #hf-btn:focus-visible { outline: 2px solid var(--gold-3); }
+@media (max-width: 850px) { html:not(.touch) #hf-btn { display: none; } }
+#hf-map, #hf-note, #menu-bar #hf-bag { display: none; }
+
+html.hf:not(.touch) body { padding: 0; gap: 0; } html.hf:not(.touch) #game-wrapper { gap: 0 !important; }
+html.hf:not(.touch) #game-container { border: 0 !important; border-radius: 0; box-shadow: none !important; }
+html.hf:not(.touch) #ui-panel { position: fixed; z-index: 105; top: calc(12px / var(--ui)); right: calc(12px / var(--ui)); bottom: calc(12px / var(--ui)); height: auto; transform: translateX(calc(100% + 12px / var(--ui))); visibility: hidden; transition: transform .42s cubic-bezier(.45, .05, .2, 1), visibility 0s .42s; }
+html.hf:not(.touch) body.hf-peek #ui-panel { transform: none; visibility: visible; transition: transform .42s cubic-bezier(.45, .05, .2, 1), visibility 0s; }
+html.hf:not(.touch) #hf-btn { right: 8px; opacity: .85; } html.hf #hf-btn:hover, html.hf body.hf-peek #hf-btn { opacity: 1; } html.hf:not(.touch) body.hf-peek #hf-btn { right: calc(360px + 12px / var(--ui)); }
+html.hf-cut #ui-panel, html.hf-cut #hf-btn, html.hf-cut #hf-btn canvas { transition: none !important; }
+html.hf #quest-tracker, html.hf #env-badge, html.hf #key-hints, html.hf #wb-hud:not(:has(.wb-bar)) { display: none !important; }
+html.hf #chat-container { transition: opacity .4s; } html.hf #chat-container:not(.open):not(.hf-new) { opacity: 0; pointer-events: none; }
+
+html.hf:not(.touch) #hf-map { display: block; position: absolute; zoom: var(--ui); top: 10px; right: 10px; z-index: 91; line-height: 0; }
+html.hf:not(.touch) #hf-note { display: flex; justify-content: center; position: absolute; zoom: var(--ui); top: 64px; left: 0; right: 0; z-index: 90; pointer-events: none; }
+#hf-note #action-text { min-height: 0; padding: 4px 14px; border-radius: 999px; background: rgba(12, 8, 4, .72); } #hf-note #action-text:empty { display: none; }
+html.hf #menu-bar { right: 166px; padding: 3px; gap: 1px; } html.hf #menu-bar button { min-width: 34px; padding: 6px; } html.hf #menu-bar span { display: none; } html.hf #menu-bar button .ic { width: 20px; height: 20px; } html.hf #menu-bar i { left: auto; right: 0; }
+html.hf #menu-bar #hf-bag { display: flex; } #menu-bar #hf-bag.on { background: linear-gradient(#7a5626, #54391f); border-color: var(--gold-1); }
+html.hf #emo-pop { right: 166px; top: 56px; } html.hf:not(.touch) #fb-hud { top: 126px; }
+html.hf :is(#hf-map, #menu-bar, #emo-pop, #fb-hud) { transition: translate .42s cubic-bezier(.45, .05, .2, 1); } html.hf body.hf-peek :is(#hf-map, #menu-bar, #emo-pop, #fb-hud) { translate: -392px 0; }
+html.hf body.hf-peek #bank-win { left: calc(50% - 200px); width: min(560px, calc(100% - 440px)); }
+
+/* celular: o painel já é gaveta; saem a missão, o relógio e os botões com texto */
+html.touch #m-top #hf-btn { position: relative; zoom: 1; top: auto; right: auto; width: 44px; height: 44px; padding: 0; border: 0; background: none; filter: none; }
+html.hf.touch :is(#m-top .soc-btn, #m-top .hub-btn, .eng-btn) { display: none !important; }
+html.hf.touch #m-map { top: calc(max(6px, env(safe-area-inset-top)) + 54px); } html.hf.touch #fb-hud { top: 134px; }
+@media (prefers-reduced-motion: reduce) { #hf-btn, #hf-btn canvas, html.hf #ui-panel, html.hf body.hf-peek #ui-panel, html.hf :is(#hf-map, #menu-bar, #emo-pop, #fb-hud) { transition: none !important; } }

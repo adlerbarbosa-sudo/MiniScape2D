@@ -134,6 +134,7 @@
         craft: () => { tone(1250, 0.35, 'sine', 0.18); tone(1870, 0.28, 'sine', 0.1); noise(0.05, 'highpass', 2500, 1, 0.3); tone(1250, 0.3, 'sine', 0.12, { delay: 0.18 }); },
         levelup: () => { [[523, 659, 784], [587, 740, 880], [659, 784, 988], [784, 988, 1175]].forEach((c, i) => c.forEach(f => tone(f, 0.34, 'triangle', 0.13, { delay: i * 0.1 }))); [1568, 2093].forEach((f, i) => tone(f, 0.7, 'sine', 0.1, { delay: 0.46 + i * 0.05 })); noise(0.5, 'highpass', 6000, 1, 0.05, { delay: 0.45 }); },
         quest: () => { [392, 523, 659, 784].forEach((f, i) => { tone(f, 0.4, 'triangle', 0.2, { delay: i * 0.13 }); tone(f * 2, 0.4, 'sine', 0.06, { delay: i * 0.13 }); }); },
+        dial: () => { [0, 0.07, 0.15, 0.25].forEach((d, i) => tone(520 - i * 50, 0.03, 'square', 0.045, { delay: d })); tone(170, 0.14, 'triangle', 0.16, { delay: 0.36, to: 110 }); },   // medalhão da tela cheia: catraca e trava
         accept: () => { tone(440, 0.12, 'triangle', 0.18); tone(660, 0.2, 'triangle', 0.18, { delay: 0.1 }); },
         error: () => { tone(160, 0.18, 'square', 0.12); tone(130, 0.2, 'square', 0.12, { delay: 0.12 }); },
         portal: () => { noise(0.7, 'bandpass', 300, 3, 0.2, { sweepTo: 2600 }); tone(220, 0.7, 'sine', 0.15, { to: 880 }); },
