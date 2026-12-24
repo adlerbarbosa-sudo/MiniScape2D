@@ -47,6 +47,8 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 
 `npm run test:vip` (`tests/vip.js`) confere o VIP com prazo e a promoção de lançamento (`vippromo.js`): conta nova que termina as 8 primeiras missões até 31/01/2027 ganha 30 dias de VIP Lord uma vez só, conta antiga e outros cargos não mudam, o VIP acaba sozinho e o cargo que o Admin escolhe na mão não tem prazo. `STORAGE=sqlite` testa o outro banco.
 
+**VIP, trajes e Pacote Fundador** (`vippromo.js` no servidor, `public/vippromo.js` e `public/outfits.js`): o Admin recebe por fora e libera em Dev > Contas (*Dar VIP* por 30 ou 90 dias, *Pacote Fundador*). O VIP Rei soma o mesmo tempo ao aluguel da casa. Benefícios de cada nível ficam em `Balance.VIP`/`perks` (banco, anúncios) e os preços mostrados ao jogador em `CARDS`. Traje, brasão e título de Fundador são carimbados pelo servidor (`look.of`, `look.bd`); são só visuais. O Fundador é vendido até `db.toggles.fundador` (30 dias a partir da primeira subida desta versão). `node tests/vip.js trajes` testa só esta parte.
+
 `npm run test:housesign` (`tests/housesign.js`) confere a plaquinha com o nick do dono (`public/housesign.js`): aparece em cima da porta quando o Admin define o dono, balança de leve, não recebe clique e não pesa.
 
 `npm run test:house` (`tests/house.js`, aceita `editor`, `treino` ou `visita` para rodar só uma parte) confere o interior das casas e o editor com mouse e dedo de verdade nas duas câmeras: o fantasma fica debaixo do cursor e gira no lugar, clicar pega a peça que se vê, cancelar e guardar não perdem nada, a cama barra o jogador nos 4 lados, os treinos não são interrompidos, a saída leva para a rua e recarregar dentro da casa de outro continua nela.

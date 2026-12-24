@@ -553,6 +553,7 @@
             (onP ? PetArt.petMount : PetArt.mount)(ctx, mk, X, GY - (up && !(window.PX && PX.on && PX.on() && mk === 'dragao') ? up : 0), { run: st.run, wp: st.wp, lift: up, view: st.view, flip: st.face, t: T0, ph: st.ph, mv: st.mv, scale: 1, stage: item.isMain ? mStage(mLvl(mid)) : ((P.others[item.name] && P.others[item.name].ms) | 0) }, (seat) => {
                 const sit = Object.assign({}, extra, { sit: true });
                 const rpy = seat.y + 12 - 8;   // pés do cavaleiro = quadril + 12 (o quadril fica a ~12px acima dos pés)
+                if (extra.look && extra.look.of && window.PX && PX.on && PX.on() && PX.Outfit) PX.Outfit.cloth(ctx, seat.x, seat.y, st.view, st.face, extra.look.of);   // manta do traje (outfits.js)
                 const info = Art.drawPlayer(ctx, seat.x, rpy, facing, item.op.actionAnim || 0, equip, item.name, item.isMain, sit);
                 // coxas e botas ao lado da sela
                 const look = extra.look || (Art.defaultLook ? Art.defaultLook() : null), pc = (look && look.pants) || '#4a3a2a';

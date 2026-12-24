@@ -560,7 +560,7 @@
             const step = f === 1 ? 1 : f === 3 ? -1 : 0;
             const hipX = x + 4, hipY = legTop;
             if (o.cape) { const pc = PX.pal({ c1: o.cape }); for (let j = 0; j < 13; j++) B.line(x + 1 - (j > 7 ? 1 : 0), y + 9 + j, x + 3, y + 9 + j, j > 10 ? pc.a : pc.c); }
-            draconic(B, o, view, x, y, hip + sink, 0);
+            draconic(B, o, view, x, y, hip + sink, 0); outfit(B, o, view, x, y, hip + sink, 0);
             const leg = (fx, far) => { const c1 = far ? P.q : P.p, c2 = far ? P.Q : P.q; B.line(hipX - 1, hipY, fx - 1, feetY - 2, c1); B.line(hipX, hipY, fx, feetY - 2, c2); B.map(BOOT_S, fx - 2, feetY - 1 - (far && step ? 1 : 0), far ? PX.pal({ leather: '#3a2618' }) : P); };
             if (!seat) leg(hipX - step * 3, true);
             const swing = step * 2;
@@ -576,7 +576,7 @@
             B.map(TORSO_S, x + 1, y + 8, P);
             if (o.armor) { B.map(PLATE_S, x + 2, y + 8, P); }
             if (o.brute) { B.set(x + 5, y + 11, P.k); for (let i = 0; i < 5; i++) B.set(x + 2 + (i >> 1), y + 9 + i, P.v); B.map(M(`|vvyv|\n|jJjx|\n|jjxX|\n|.xX.|`), x + 2, y + 13, PF); }
-            draconic(B, o, view, x, y, hip + sink, 1);
+            draconic(B, o, view, x, y, hip + sink, 1); outfit(B, o, view, x, y, hip + sink, 1);
             if (o.apron) { const pa = PX.pal({ c2: o.apron }); for (let j = 0; j < 7; j++) B.line(x + 5, y + 10 + j, x + 6, y + 10 + j, j % 3 ? pa.p : pa.q); }
             if (o.robe && !seat) { for (let j = 0; j < legN + 1; j++) { B.line(x + 1 - (j >> 2), legTop + j, x + 6 + (j >> 2), legTop + j, j === legN ? P.A : (j & 1 ? P.c : P.a)); B.set(x + 2, legTop + j, P.C); } }
             B.map(HEAD_S, x, y, P);
@@ -597,7 +597,7 @@
                 if (hs === 3) { B.line(x, y + 5, x, y + 7, P.g); B.line(x + 1, y + 5, x + 1, y + 6, P.h); }
             }
             if (beard) B.map(BEARD_S, x + 2, y + 5, beard);
-            hat(B, o, 'side', x, y, P, PH); draconic(B, o, view, x, y, hip + sink, 2);
+            hat(B, o, 'side', x, y, P, PH); outfit(B, o, view, x, y, hip + sink, 2); draconic(B, o, view, x, y, hip + sink, 2);
             // braço da frente + arma (o braço sai do ombro e vai até a mão)
             const ang = wk === 'bow' ? PI / 2 : 0.3 - wind * 1.1 + hit * 2.3;
             const hxp = x + 4 + (wk ? Math.round(sin(ang) * 3) + 1 : -swing), hyp = y + 14 + raise - (wk ? Math.round((1 - cos(ang)) * 1.5) : 0);
@@ -611,10 +611,11 @@
                 for (let j = 0; j < 5; j++) { const ax = Math.round(x + 3 + (hx2 - x - 3) * j / 5); B.set(ax - 1, y + 9 + j, P.A); B.set(ax, y + 9 + j, j < 2 ? P.C : P.c); B.set(ax + 1, y + 9 + j, P.a); }
                 B.set(hx2, y + 14, P.s); B.set(hx2 + 1, y + 14, P.k); B.set(hx2, y + 15, P.k);
             }
+            outfit(B, o, view, x, y, hip + sink, 3);
         } else {
             const back = view === 'back';
             const st = o.step == null ? (f ? f * 2 : -1) : o.step, lUp = st < 0 ? 0 : STEP[view][st], rUp = st < 0 ? 0 : STEP[view][(st + 4) & 7], sw = st < 0 ? 0 : ARMS[st];
-            draconic(B, o, view, x, y, hip + sink, 0);
+            draconic(B, o, view, x, y, hip + sink, 0); outfit(B, o, view, x, y, hip + sink, 0);
             if (!back && o.cape) { const pc = PX.pal({ c1: o.cape }); B.rect(x - 1, y + 9, 10, 14, pc.a); }
             if (back && o.shield && wk === 'bow') B.map(SHIELD_ROUND, x, y + 9, PS);
             const la = f === 1 ? -1 : f === 3 ? 1 : 0;
@@ -647,7 +648,7 @@
             B.map(ARM_L, x - 2, y + 9 - sw + armWy, P); B.map(ARM_R, x + 8, y + 9 + sw + armSy, P);
             if (o.armor) { B.map(PAULD_L, x - 2, y + 8 + armWy, P); B.map(PAULD_R, x + 8, y + 8 + armSy, P); }
             if (o.brute) { if (back) B.map(FUR_PAD, x + 6, y + 7 + armSy, PF); else B.map(FUR_PAD, x - 3, y + 7 + armWy, PF); }
-            draconic(B, o, view, x, y, hip + sink, 1);
+            draconic(B, o, view, x, y, hip + sink, 1); outfit(B, o, view, x, y, hip + sink, 1);
             // cabeça
             B.map(back ? HEAD_B : (F ? HEAD_FF : HEAD_F), x, y, P);
             if (race === 'elf') { B.set(x - 1, y + 4, P.s); B.set(x - 1, y + 3, P.s); B.set(x - 2, y + 2, P.S); B.set(x + 8, y + 4, P.k); B.set(x + 8, y + 3, P.k); B.set(x + 9, y + 2, P.s); }
@@ -667,7 +668,7 @@
                 } else B.map(HAIR_F[hs], x - 1, y - HAIR_F_DY[hs], P);
             }
             if (beard && !back) B.map(BEARD_F, x, y + 4, beard);
-            hat(B, o, view, x, y, P, PH); draconic(B, o, view, x, y, hip + sink, 2);
+            hat(B, o, view, x, y, P, PH); outfit(B, o, view, x, y, hip + sink, 2); draconic(B, o, view, x, y, hip + sink, 2);
             if (!back && o.shield && wk !== 'bow') B.map(o.shield === 'book' ? SHIELD_BOOK : o.shield === 'heater' ? SHIELD_HEATER : SHIELD_ROUND, x + 7, y + 12 + sw, PS);
             if (back && o.shield && wk !== 'bow') B.map(SHIELD_SIDE, x - 3, y + 11, PS);
             if (wk && !back) weapon(B, wk, whx + 1, why, ang, o.wpnCol, o.t, o.wpnForm);
@@ -693,6 +694,7 @@
        As asas são da base comum (wings.js) e quem desenha é o pixelhook.js, para baterem sem ficar presas aos 4 quadros da passada. */
     const DTAIL_S = [[-1, 17], [-2, 18], [-3, 19], [-4, 20], [-5, 20], [-6, 20], [-7, 19], [-8, 18]];
     function dracoPal(c) { return { D: PX.mix(c, '#1a0a10', 0.55), d: PX.mix(c, '#1a0a10', 0.25), c, m: PX.mix(c, '#2a0c14', 0.4), s: PX.mix(c, '#1a0a10', 0.62), h: PX.mix(c, '#ffd9a0', 0.3), l: PX.mix(c, '#fff0c0', 0.55), H: '#f4e6c4', G: '#cdb488', K: '#8c7450' }; }
+    const outfit = (B, o, view, x, y, hip, fase) => { if (o.outfit && PX.Outfit) PX.Outfit.draw(B, o, view, x, y, hip, fase); };   // trajes do VIP e do Fundador (outfits.js)
     function draconic(B, o, view, x, y, legTop, fase) {
         const c = o.draco; if (!c) return; const Q = dracoPal(c), f = o.frame | 0, sw = f === 1 ? 1 : f === 3 ? -1 : 0, put = (a, b, k) => B.set(a, b, k);
         const tail = (pts, w) => pts.forEach((p, i) => { const k = i / pts.length; put(p[0], p[1], Q.c); if (k < 0.7) put(p[0], p[1] + 1, Q.d); if (k < 0.35 && w) put(p[0], p[1] - 1, Q.h); if (i % 2 && k < 0.85) put(p[0], p[1] - 1 - (k < 0.35 && w ? 1 : 0), Q.l); });
@@ -930,7 +932,7 @@
     }
     const cycOf = g => ({ walk: GAIT[g].S / MDUTY.walk, run: GAIT[g].Sr / MDUTY.run });
 
-    function key(o) { return ['h', o.view, o.view === 'side' || o.step == null ? o.frame : 's' + o.step, Math.round((o.atk || 0) * 8), o.sex, o.race, o.hairStyle, o.skin, o.hair, o.shirt, o.pants, o.beard, o.armor, o.robe ? 1 : 0, o.helm, o.helmCol, o.wpn, o.wpnCol, o.wpnForm, o.shield, o.shieldCol, o.apron, o.cape, o.pack ? 1 : 0, o.prop, o.mini ? 1 : 0, o.ears, o.face, o.glow, o.ribs ? 1 : 0, o.brute ? 1 : 0, o.fur, o.bald ? 1 : 0, o.sit | 0, o.lift | 0, o.sink | 0, o.mask ? 1 : 0, o.draco || '', o.oid || '', o.mane ? 1 : 0].join('|') + (o.mob ? '|' + o.gait + '|' + o.mob.w + '|' + (o.mob.run ? 1 : 0) + '|' + o.mob.act : ''); }
+    function key(o) { return ['h', o.view, o.view === 'side' || o.step == null ? o.frame : 's' + o.step, Math.round((o.atk || 0) * 8), o.sex, o.race, o.hairStyle, o.skin, o.hair, o.shirt, o.pants, o.beard, o.armor, o.robe ? 1 : 0, o.helm, o.helmCol, o.wpn, o.wpnCol, o.wpnForm, o.shield, o.shieldCol, o.apron, o.cape, o.pack ? 1 : 0, o.prop, o.mini ? 1 : 0, o.ears, o.face, o.glow, o.ribs ? 1 : 0, o.brute ? 1 : 0, o.fur, o.bald ? 1 : 0, o.sit | 0, o.lift | 0, o.sink | 0, o.mask ? 1 : 0, o.draco || '', o.outfit || '', o.oid || '', o.mane ? 1 : 0].join('|') + (o.mob ? '|' + o.gait + '|' + o.mob.w + '|' + (o.mob.run ? 1 : 0) + '|' + o.mob.act : ''); }
     function frameCanvas(o) { return PX.cached(key(o), () => (o.mob ? buildMob(o) : build(o)).canvas()); }
     PX.dracoPal = dracoPal;
     PX.Hum = { W, H, FX, FY, MFX: FX + 8, MFY: FY + 6, frameCanvas, build, cycOf, GAIT };

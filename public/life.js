@@ -143,9 +143,9 @@
     }
 
     /* ---------- emotes ---------- */
-    const EM = ['smile', 'laugh', 'heart', 'angry', 'ask', 'alert', 'sleep', 'music']; const EM_NAME = { smile: 'Sorrir', laugh: 'Rir', heart: 'Coração', angry: 'Bravo', ask: 'Dúvida', alert: 'Alerta', sleep: 'Sono', music: 'Cantar' };
+    const EM = ['smile', 'laugh', 'heart', 'angry', 'ask', 'alert', 'sleep', 'music', ...Balance.VIP_EMOTES]; const EM_NAME = { smile: 'Sorrir', laugh: 'Rir', heart: 'Coração', angry: 'Bravo', ask: 'Dúvida', alert: 'Alerta', sleep: 'Sono', music: 'Cantar', crown: 'Coroa', swords: 'Duelo', dragon: 'Dragão', cheers: 'Brinde' };   // os quatro últimos são do VIP Lord e do VIP Rei
     let lastEm = 0, emSend = null;
-    function emote(k) { if (!EM.includes(k) || NOW() - lastEm < 1500 || !ok()) return false; lastEm = NOW(); player._em = { k, until: NOW() + 3200 }; emSend = k; sfx('click'); return true; }
+    function emote(k) { if (Balance.VIP_EMOTES.includes(k) && Balance.perks(userRole).rank < 2) { setActionText('Esse emote é do VIP Lord e do VIP Rei.', '#f1c40f'); return false; } if (!EM.includes(k) || NOW() - lastEm < 1500 || !ok()) return false; lastEm = NOW(); player._em = { k, until: NOW() + 3200 }; emSend = k; sfx('click'); return true; }
     function drawEmote(ctx, x, y, em) {
         if (!em || !EM.includes(em.k)) return; const left = em.until - NOW(); if (left <= 0) return; const age = 3200 - left;
         const pop = age < 220 ? 0.4 + 0.6 * Math.sin(age / 220 * Math.PI / 2) * 1.05 : 1, a = left < 500 ? left / 500 : 1, bob = Math.sin(age / 260) * 1.5;
@@ -162,6 +162,10 @@
         else if (em.k === 'alert') { ctx.font = 'bold 20px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#d6301f'; ctx.fillText('!', 0, 1.5); }
         else if (em.k === 'sleep') { ctx.font = 'bold 11px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#5a6bb0'; ctx.fillText('Z', -4, 3); ctx.font = 'bold 8px Georgia'; ctx.fillText('z', 3, -4); ctx.font = 'bold 6px Georgia'; ctx.fillText('z', 7, -8); }
         else if (em.k === 'music') { ctx.fillStyle = '#3a2a14'; ctx.beginPath(); ctx.ellipse(-2.5, 5, 3.4, 2.6, -0.4, 0, 6.283); ctx.fill(); ctx.beginPath(); ctx.moveTo(0.2, 4); ctx.lineTo(0.2, -7); ctx.quadraticCurveTo(6, -5, 6, 0); ctx.stroke(); }
+        else if (em.k === 'crown') { ctx.fillStyle = '#ffc93c'; ctx.beginPath(); ctx.moveTo(-8, 6); ctx.lineTo(-9, -5); ctx.lineTo(-4, 0); ctx.lineTo(0, -8); ctx.lineTo(4, 0); ctx.lineTo(9, -5); ctx.lineTo(8, 6); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#d6304a'; ctx.beginPath(); ctx.arc(0, 2.4, 1.8, 0, 6.283); ctx.fill(); ctx.fillStyle = '#3a8fe0'; ctx.beginPath(); ctx.arc(-4.8, 2.8, 1.3, 0, 6.283); ctx.arc(4.8, 2.8, 1.3, 0, 6.283); ctx.fill(); }
+        else if (em.k === 'swords') { for (const s of [-1, 1]) { ctx.save(); ctx.scale(s, 1); ctx.rotate(0.75); ctx.fillStyle = '#c9d6e6'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-1.6, 4); ctx.lineTo(-1.6, -8); ctx.lineTo(0, -10.5); ctx.lineTo(1.6, -8); ctx.lineTo(1.6, 4); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#d8a634'; ctx.fillRect(-4, 4, 8, 2); ctx.fillStyle = '#6a3a1e'; ctx.fillRect(-1.1, 6, 2.2, 4); ctx.restore(); } }
+        else if (em.k === 'dragon') { ctx.fillStyle = '#d0402c'; ctx.beginPath(); ctx.moveTo(-7, 7); ctx.quadraticCurveTo(-9, -3, -4, -6); ctx.lineTo(-6, -10); ctx.lineTo(0, -7); ctx.quadraticCurveTo(5, -5, 9, 0); ctx.lineTo(9, 3); ctx.lineTo(2, 3.5); ctx.quadraticCurveTo(1, 7, 2, 8); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ffe066'; ctx.beginPath(); ctx.arc(0.5, -2.6, 1.6, 0, 6.283); ctx.fill(); ctx.fillStyle = '#ff9a2a'; ctx.beginPath(); ctx.moveTo(4, 4.6); ctx.lineTo(11, 5); ctx.lineTo(6, 8.6); ctx.closePath(); ctx.fill(); }
+        else if (em.k === 'cheers') { for (const s of [-1, 1]) { ctx.save(); ctx.translate(s * 4.6, 1); ctx.rotate(s * -0.22); ctx.fillStyle = '#f0a92e'; ctx.fillRect(-3.4, -4, 6.8, 9.5); ctx.strokeRect(-3.4, -4, 6.8, 9.5); ctx.beginPath(); ctx.arc(s * 4.4, 0.8, 2.4, 0, 6.283); ctx.stroke(); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(-2, -4.6, 2, 0, 6.283); ctx.arc(1.4, -5, 2.3, 0, 6.283); ctx.fill(); ctx.restore(); } }
         ctx.restore();
     }
     window.Emotes = { draw: drawEmote, list: EM, names: EM_NAME };

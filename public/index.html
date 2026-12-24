@@ -242,6 +242,7 @@
     <script src="pixelfont.js"></script>
     <script src="wings.js"></script>
     <script src="pixelhum.js"></script>
+    <script src="outfits.js"></script>
     <script src="pixelmob.js"></script>
     <script src="pixelbeast.js"></script>
     <script src="pixelfauna.js"></script>
@@ -917,6 +918,7 @@
                 if (data.lock) noteSaveLock(data.lock); else if (_saveLockUntil && _saveWhy === 'LOCKED') { _saveLockUntil = 0; _saveWhy = ''; }
                 if (data.irev && data.irev !== (player.irev | 0)) adminInvResync();   // o admin mexeu no inventário desta conta (Dev > Inventários)
                 try { if (window.Net) Net.onSync(data); } catch (e) { console.error(e); }
+                try { if (window.VipPromo) VipPromo.stamp(); } catch (e) { console.error(e); }   // traje e brasão no próprio boneco
                 try { if (window.HouseRent) HouseRent.onSync(data); } catch (e) { console.error(e); }   // aluguel da casa
                 try { if (window.RoyalFavor) RoyalFavor.onSync(data); } catch (e) { console.error(e); }   // favores do Rei
 
@@ -1307,7 +1309,7 @@
                             </select>
                             <button class="dev-save-btn" style="width:auto; margin:0; padding:4px 8px;" data-u="${esc(u)}" onclick="changeUserRole(this.dataset.u, this.parentNode.querySelector('.role-sel'))">Salvar</button>
                             <button class="dev-save-btn" style="width:auto; margin:0; padding:4px 8px; background:#8e5a2b;" title="Ver e remover itens" data-u="${esc(u)}" onclick="if(window.DevInv) DevInv.open(this.dataset.u)">Inventário</button>
-                        </div>
+                        </div>${window.VipPromo ? VipPromo.devRow(data.users[u]) : ''}
                     </div>`;
                 }
                 document.getElementById('dev-players-list').innerHTML = html;
