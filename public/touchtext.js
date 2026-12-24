@@ -14,7 +14,7 @@
         [/<li>Passe o mouse sobre árvores[^<]*<\/li>/g, ''],
         [/Botão direito num slot da barra o limpa\./g, ''],
         [/clique duplo \(ou toque duplo\) usa direto; Esc cancela/g, 'toque duplo usa direto'],
-        [/<b>Ctrl<\/b> ou o botão Atacar bate/g, 'O botão <b>Atacar</b> (espada) bate'],
+        [/<b>Ctrl<\/b> ou o botão Atacar bate/g, 'O botão <b>Atacar</b> (espada) bate'], [/Para trocar, clique em outro/g, 'Para trocar, toque em outro'],
         [/Passe o mouse na arma/g, 'Toque na arma na mochila'],
         [/<b>Enter<\/b> abre o chat; digite e aperte Enter para enviar — o campo continua aberto para você seguir escrevendo\. <b>Esc<\/b> ou Enter com o campo vazio fecha\./g, 'O botão do <b>balão</b>, no topo, abre o chat; digite e envie pelo teclado do celular.'],
         [/<li>Atalhos: <b>H<\/b>[^]*?<\/li>/g, ''],

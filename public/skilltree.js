@@ -118,10 +118,10 @@
     function pickTarget(range, needLos) {
         const px = player.x, py = player.y - 8; let best = null, bd = 1e9, blocked = false;
         const ok = (o) => { if (!alive(o)) return -1; const d = Math.hypot(ex(o) - player.x, ey(o) - player.y) - er(o) * 0.4; if (d > range) return -1; if (needLos !== false && !los(px, py, ex(o), ey(o))) { blocked = true; return -1; } return d; };
-        let rt = null; try { rt = rangedTarget; } catch (e) { }
+        let rt = null; try { rt = liveFocus() || rangedTarget; } catch (e) { }   // o alvo marcado vem antes do mais perto
         if (rt && ok(rt) >= 0) return rt;
         const l = enemies(); for (let i = 0; i < l.length; i++) { const d = ok(l[i]); if (d >= 0 && d < bd) { bd = d; best = l[i]; } }
-        S.blocked = blocked && !best; return best;
+        S.blocked = blocked && !best; if (best && !rt && needLos !== false) { try { setFocus(best); } catch (e) { } } return best;
     }
     function aoe(cx, cy, r, max, fromLos) {   // até "max" inimigos vivos num círculo, os mais próximos primeiro (lista reutilizada: não guarde o resultado)
         const out = S.tmp; out.length = 0; const l = enemies();
