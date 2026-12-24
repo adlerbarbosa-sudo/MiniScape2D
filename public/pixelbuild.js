@@ -61,6 +61,18 @@
         if (bud.used >= bud.ms) { bud.miss++; return null; }
         v = make(); bud.used += performance.now() - t0; cache.set(key, v); if (cache.size > 1200) cache.delete(cache.keys().next().value); return v;
     }
+    /* peça da conversão nítida: feita em fatias, sem passar do tempo do quadro; null = ainda não ficou pronta. all: precisa sair agora (fora da tela do jogo) */
+    const jobs = new Map();
+    function sliced(key, W, H, draw, tile, end, all) {
+        if (cache.has(key) || !PX.crisp) return cached(key, () => end(pixelize(W, H, draw)));
+        if (!root.Warm) { const f = Math.floor(performance.now() / 16); if (f !== bud.frame) { bud.frame = f; bud.used = 0; } }
+        let j = jobs.get(key); if (!j) { j = { it: PX.crisp.job(W, H, draw, tile), end }; jobs.set(key, j); if (jobs.size > 60) jobs.delete(jobs.keys().next().value); }
+        while (all || bud.used < bud.ms) {
+            const t0 = performance.now(), r = j.it.next(); if (r.done) { const v = j.end(r.value); jobs.delete(key); bud.used += performance.now() - t0; cache.set(key, v); if (cache.size > 1200) cache.delete(cache.keys().next().value); return v; }
+            bud.used += performance.now() - t0;
+        }
+        bud.miss++; return null;
+    }
     const later = (ctx) => !!(root.Warm && ctx.canvas && ctx.canvas._lw);   // na tela do jogo, a peça que não coube no tempo deste quadro aparece alguns quadros depois (o desenho vetorial no lugar dela custava mais que tudo e travava a chegada nas cidades)
     function blit(ctx, cv, x, y) { const pre = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.drawImage(cv, rnd(x), rnd(y), cv.width * U, cv.height * U); ctx.imageSmoothingEnabled = pre; }
 
@@ -80,7 +92,9 @@
         if (ow * oh > 400000) return callOrig('drawBuilding', this, arguments);
         const W = (d.w + ML + MR) * sx, H = (d.h + MT + MB) * sy;
         const base = 'b|' + style + '|' + rnd(ow) + 'x' + rnd(oh) + '|' + (o.v || 0) + '|' + (o.sign || '');
-        const cv = cached(base + '|' + ((o.id || 1) % 3), () => { let rec = []; const c = pixelize(W, H, (g) => { g.translate(ML * sx, MT * sy); g.scale(sx, sy); rec = Art.recBuild(() => B[style](g, 0, Object.assign({}, o, { x: 0, y: 0 }))); }); c._rec = rec; return c; });
+        let rec = [], y0 = 0; const cv = sliced(base + '|' + ((o.id || 1) % 3), W, H, (g, dy) => { y0 = dy || 0; g.translate(ML * sx, MT * sy); g.scale(sx, sy); rec = Art.recBuild(() => B[style](g, 0, Object.assign({}, o, { x: 0, y: 0 }))); }, false, (c) => {
+            if (PX.crisp) rec.forEach((r) => { const m = r.m, k = 1 / PX.crisp.SS; r.m = { a: m.a * k, b: m.b * k, c: m.c * k, d: m.d * k, e: m.e * k, f: (m.f + y0) * k }; }); c._rec = rec; return c;
+        }, !later(ctx));
         if (!cv) { if (!later(ctx)) callOrig('drawBuilding', this, arguments); return; }
         ctx.fillStyle = 'rgba(0,0,0,0.24)'; ctx.beginPath(); ctx.ellipse(o.x + ow / 2 + 6, o.y + oh - 2, ow * 0.5, Math.max(6, oh * 0.06), 0, 0, TAU); ctx.fill();
         const X = rnd(o.x - ML * sx), Y = rnd(o.y - MT * sy); front(ctx, cv, X, Y);
@@ -104,7 +118,7 @@
     const lastPart = new Map();
     function movingPart(ctx, X, Y, r, key, t) {
         const m = r.m, b = r.box, n = r.fr, f = ((Math.floor(t / r.per * n) % n) + n) % n, px = Math.floor(m.a * b[0] + m.e), py = Math.floor(m.d * b[1] + m.f);
-        let cv = cached(key + '|' + f, () => pixelize((m.a * b[2] + 2) * U, (m.d * b[3] + 2) * U, (g) => { g.scale(U, U); g.translate(m.e - px, m.f - py); g.scale(m.a, m.d); const a = r.a.slice(); a[r.ti] = f / n * r.per; r.f(g, ...a); }));
+        let cv = sliced(key + '|' + f, (m.a * b[2] + 2) * U, (m.d * b[3] + 2) * U, (g) => { g.scale(U, U); g.translate(m.e - px, m.f - py); g.scale(m.a, m.d); const a = r.a.slice(); a[r.ti] = f / n * r.per; r.f(g, ...a); }, false, (c) => c, !later(ctx));
         if (cv) { lastPart.set(key, cv); if (lastPart.size > 400) lastPart.delete(lastPart.keys().next().value); } else cv = lastPart.get(key);
         if (cv) blit(ctx, cv, X + px * U, Y + py * U);
     }
@@ -140,10 +154,9 @@
         const n = Number(o.id), vr = (isFinite(n) ? Math.abs(Math.floor(n)) : 0) % (o.kind === 'flowers' ? 12 : 3) + 1;   // o desenho sai do mesmo número da chave: a cor da flor não depende mais de qual foi desenhada primeiro
         const fo = Object.assign({}, o, { _px: 1, id: vr }); let dk = 'd|' + o.kind + '|' + rnd(ow) + 'x' + rnd(oh) + '|' + (o.v || 0) + '|' + vr + '|' + (o.tone || '') + (eaten ? '|e' + eaten : '');
         const so = root.Rooted ? Rooted.tone(src) : null; if (so) { fo.soil = so; dk += '|' + so.k; }   // planta puxa para a cor do chão e ganha neve (rooted.js)
-        const cv = cached(dk + '|' + tk, () => {
-            const N = PX.Decor; if (N && N.has(o.kind)) return N.make(o.kind, ow, oh, d, fo, tk, W, H, ML, MT);   // móveis e enfeites pintados direto na grade (pixeldecor.js)
-            const c = pixelize(W, H, (g) => { g.translate(ML - o.x, MT - o.y); callOrig('drawDecor', null, [g, fo, live ? tk / live.n * live.per : 0]); }); return N ? N.ground(c, o.kind, d, ow, oh, ML, MT) : c;
-        });
+        const N = PX.Decor, key = dk + '|' + tk;
+        const cv = N && N.has(o.kind) ? cached(key, () => N.make(o.kind, ow, oh, d, fo, tk, W, H, ML, MT))   // móveis e enfeites pintados direto na grade (pixeldecor.js)
+            : sliced(key, W, H, (g) => { g.translate(ML - o.x, MT - o.y); callOrig('drawDecor', null, [g, fo, live ? tk / live.n * live.per : 0]); }, o.kind === 'castle_wall' || o.kind === 'castle_top', (c) => (N ? N.ground(c, o.kind, d, ow, oh, ML, MT) : c), !later(ctx));
         if (!cv) { const old = live && lastPart.get(dk); if (old) blit(ctx, old, o.x - ML, o.y - MT); else if (!later(ctx)) callOrig('drawDecor', this, arguments); return; }
         if (live) lastPart.set(dk, cv);
         blit(ctx, cv, o.x - ML, o.y - MT);
