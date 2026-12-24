@@ -68,7 +68,8 @@
     function S(x0, x1, y, z0, z1, f) { return { s: [x0, x1, y, z0, z1], f }; }
     function F(x0, y0, x1, y1, z, f) { return { p: [x0, y0, x1, y1, z], f }; }
     function Q(q, c) { return { q, c }; }
-    function legs(x0, x1, y0, y1, h, c, back) { return (back ? [[x0, y0], [x1 - 5, y0]] : []).concat([[x0, y1 - 1], [x1 - 5, y1 - 1]]).map((p) => ({ l: [p[0], p[1], h], c })); }   // pernas finas: só o que aparece debaixo do tampo
+    /* pernas: cada par é um desenho só, em pé e vazado no meio; só o que aparece debaixo do tampo */
+    function legs(x0, x1, y0, y1, h, c, back) { const f = (g, w, H) => [0, w - 5].forEach((x) => { box(g, x, 0, 5, H, OUT); box(g, x + 1.5, 0, 2, H - 1.5, c); }); return (back ? [y0] : []).concat(y1 - 1).map((y) => S(x0, x1, y, 0, h, f)); }
     function flag(x, y, c) { return S(x - 2, x + 12, y, 31, 46, (g, w, h) => { box(g, 1, 0, 2, h, '#5a3a20'); g.fillStyle = OUT; g.beginPath(); g.moveTo(3, 0); g.lineTo(w, h * 0.27); g.lineTo(3, h * 0.55); g.fill(); g.fillStyle = c; g.beginPath(); g.moveTo(3, 1.6); g.lineTo(w - 4, h * 0.27); g.lineTo(3, h * 0.46); g.fill(); }); }
 
     /* cama de dossel: cabeceira, colchão com a colcha caindo dos lados, travesseiros encostados, pé da cama e meio dossel só sobre a cabeceira (inteiro, taparia a cama) */
@@ -129,7 +130,7 @@
         const T = (key, w, h, fn) => { if (!fn) return null; const n = fn.n || 1, L = []; for (let i = 0; i < n; i++) jobs.push(() => { L[i] = tex('tf' + id + '|' + key + '|' + i, w * s, h * s, (g, a, b) => (n > 1 ? fn.at(i / n) : fn)(g, a, b)); }); return (k) => L[n > 1 ? k % n : 0]; };
         parts.forEach((p, i) => {
             if (p.b) { const b = p.b, W = b[2] - b[0], E = b[3] - b[1], H = b[5] - b[4]; p.F = T(i + 'F', W, H, p.f); p.S = T(i + 'S', E, H, p.s); p.T = T(i + 'T', W, E, p.t) || (() => null); }
-            else if (p.s) p.F = T(i + 'F', p.s[1] - p.s[0], p.s[4] - p.s[3], p.f); else if (p.p) p.F = T(i + 'F', p.p[2] - p.p[0], p.p[3] - p.p[1], p.f); else if (p.c && !p.q && !p.l) p.F = T(i + 'F', p.c[2] - p.c[1], p.c[4] - p.c[3], p.f);
+            else if (p.s) p.F = T(i + 'F', p.s[1] - p.s[0], p.s[4] - p.s[3], p.f); else if (p.p) p.F = T(i + 'F', p.p[2] - p.p[0], p.p[3] - p.p[1], p.f); else if (p.c && !p.q) p.F = T(i + 'F', p.c[2] - p.c[1], p.c[4] - p.c[3], p.f);
         });
         m = { px: pxOn(), s, d, parts, jobs, D: D * s, tall: Math.max(...parts.map((p) => (p.b ? p.b[5] : p.s ? p.s[4] : 0))) * s, n: PER[o.kind] || 1, foot: f, h }; built.set(id, m); return m;
     }
@@ -146,15 +147,22 @@
     /* peça alta entre a câmera e o próprio jogador: fica translúcida, para ele nunca sumir */
     function hides(o, m, yb) { const px = renderPX || player.x, py = (renderPY || player.y) + 8; if (m.tall < 70 || py >= yb || px < o.x - 12 || px > o.x + o.w + 12) return false; return P(px, yb, m.tall).y < P(px, py, 0).y - 20; }
 
+    /* fora da tela: nem começa a desenhar (as faixas de cada face custam mesmo quando ninguém as vê) */
+    function offscreen(x0, x1, y0, y1, z) {
+        const v = root.Tilt.S; let l = Infinity, r = -Infinity, t = Infinity, b = -Infinity;
+        for (const x of [x0 - 16, x1 + 16]) for (const y of [y0 - 8, y1 + 12]) for (const h of [0, z + 12]) { const p = P(x, y, h); l = Math.min(l, p.x); r = Math.max(r, p.x); t = Math.min(t, p.y); b = Math.max(b, p.y); }
+        return r < 0 || l > v.LW || b < 0 || t > v.LH;
+    }
+
     function draw(g, o, m, ghost) {
         const s = m.s, x = o.x, yb = base(o) - (m.foot[3] < 1 ? m.h * (1 - m.foot[3]) : 0), y = FLOOR[o.kind] ? o.y : yb - m.D, k = m.n > 1 ? Math.floor(performance.now() / 1000 * m.n + o.x) : 0; g.imageSmoothingEnabled = !pxOn() || TW.smooth(); tilted();
+        if (offscreen(x, x + o.w, y, FLOOR[o.kind] ? o.y + m.h : yb, m.tall)) return;
         if (ghost) g.globalAlpha = 0.72; else if (!FLOOR[o.kind] && hides(o, m, yb)) g.globalAlpha = 0.5;
         if (!FLOOR[o.kind]) { const e = x + o.w / 2 < midX() ? 7 : -7; poly(g, [[x + 1, y], [x + o.w - 1, y], [x + o.w - 1 + Math.max(1, e), yb + 5], [x + 1 + Math.min(-1, e), yb + 5]], 'rgba(20,8,2,.28)'); }
         for (const p of m.parts) {
             if (p.b) { const b = p.b; block(g, [x + b[0] * s, y + b[1] * s, x + b[2] * s, y + b[3] * s, b[4] * s, b[5] * s], (q) => (q[0] === 'F' ? p.F(k) : q[0] === 'T' ? p.T(k) : p.S(k))); }
             else if (p.s) { const b = p.s; front(g, p.F(k), x + b[0] * s, x + b[1] * s, y + b[2] * s, b[3] * s, b[4] * s); }
             else if (p.p) { const b = p.p, r = m.h / (m.d.h * s); top(g, p.F(k), x + b[0] * s, x + b[2] * s, y + b[1] * s * (FLOOR[o.kind] ? r : 1), y + b[3] * s * (FLOOR[o.kind] ? r : 1), b[4] * s); }
-            else if (p.l) { const b = p.l, a = P(x + b[0] * s, y + b[1] * s, 0), e = P(x + b[0] * s, y + b[1] * s, b[2] * s), w = 5 * s * a.f; HR.K.screen(g); [[0, OUT], [1.5, p.c]].forEach((q) => { g.fillStyle = q[1]; g.beginPath(); g.moveTo(e.x + q[0], e.y); g.lineTo(e.x + w - q[0], e.y); g.lineTo(a.x + w - q[0], a.y - q[0]); g.lineTo(a.x + q[0], a.y - q[0]); g.fill(); }); }
             else if (!p.q) { const b = p.c; HR.K.side(g, p.F(k), x + b[0] * s, y + b[1] * s, y + b[2] * s, b[3] * s, b[4] * s, false); }
             else poly(g, p.q.map((c) => [x + c[0] * s, y + c[1] * s, c[2] * s]), p.c, OUT, 1.6);
         }
