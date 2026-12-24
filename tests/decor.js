@@ -39,10 +39,10 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FALHOU ') + m); if (!c) f
         ok(/^(1,2,?)+$/.test(h.cidade) && h.rei === 2 && !h.salvo, 'par de estátuas da cidade: Sir Aldren à esquerda e o rei à direita, sem gravar nada no mundo (' + h.cidade + ')');
         const s = await page.evaluate(async () => {
             const wait = (ms) => new Promise((q) => setTimeout(q, ms)), m = gameMaps.vila_alta, pick = () => JSON.stringify(m.entities.filter((e) => e.type === 'decor')); switchMap('vila_alta', 1195, 1035); const before = pick();
-            for (const c of ['flat', 'tilt']) { Tilt.set(c); await wait(700); draw(); } const real = PX.Decor.make; let n = 0; PX.Decor.make = function () { n++; return real.apply(this, arguments); };
-            for (let i = 0; i < 20; i++) draw(); const again = n; PX.set(false); draw(); await wait(200); draw(); const classic = n - again; PX.set(true); PX.Decor.make = real; return { same: before === pick(), again, classic };
+            for (const c of ['flat', 'tilt']) { Tilt.set(c); await wait(700); draw(); } const real = PX.Decor.make; let n = 0, rep = 0; const done = new Set(); PX.Decor.make = function (k, w, h, d, o, f) { n++; const q = [k, w, h, o.id, o.v, o.tone, f].join('|'); if (done.has(q)) rep++; done.add(q); return real.apply(this, arguments); };   // peça com fogo ou bandeira tem vários quadros: cada um só pode ser pintado uma vez
+            for (let i = 0; i < 20; i++) { draw(); await wait(60); } const again = n; PX.set(false); draw(); await wait(200); draw(); const classic = n - again; PX.set(true); PX.Decor.make = real; return { same: before === pick(), rep, classic };
         });
-        ok(s.same, 'desenhar não muda as peças do mapa'); ok(s.again <= 3, 'peça pronta fica guardada, não é pintada de novo a cada quadro'); ok(s.classic === 0, 'modo Clássico segue com o desenho antigo'); ok(!errs.length, 'sem erro no jogo' + (errs.length ? ': ' + errs.slice(0, 4).join(' | ') : ''));
+        ok(s.same, 'desenhar não muda as peças do mapa'); ok(s.rep === 0, 'peça pronta fica guardada, não é pintada de novo a cada quadro'); ok(s.classic === 0, 'modo Clássico segue com o desenho antigo'); ok(!errs.length, 'sem erro no jogo' + (errs.length ? ': ' + errs.slice(0, 4).join(' | ') : ''));
     } finally { await browser.close(); const end = new Promise((r) => srv.once('exit', r)); srv.kill(); await end; fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
     console.log(failed ? failed + ' falha(s)' : 'tudo certo'); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
