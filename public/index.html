@@ -263,6 +263,7 @@
     <script src="ninfaart.js"></script>
     <script src="ninfas.js"></script>
     <script src="natgroup.js"></script>
+    <script src="waterlife.js"></script>
     <script src="tilt.js"></script>
     <script src="tiltwalls.js"></script>
     <script src="roundtowers.js"></script>
@@ -527,7 +528,7 @@
             'Bronze Arrow': { name: 'Bronze Arrow', icon: '↗️', type: 'equipment', slot: 'ammo', bonusDmg: 1, stackable: true, weight: 0.01, desc: 'Munição arco.', recipe: 'Logs,1|Copper Ore,1', craftQty: 10 },
             'Iron Arrow': { name: 'Iron Arrow', icon: '➵', type: 'equipment', slot: 'ammo', bonusDmg: 3, stackable: true, weight: 0.01, desc: 'Munição forte.', recipe: 'Logs,1|Iron Ore,1', craftQty: 10 },
             'Tinderbox': { name: 'Tinderbox', icon: '🧯', type: 'tool', stackable: false, weight: 0.5, desc: 'Acende uma fogueira usando Lenha.' },
-            'Rede de Pesca': { name: 'Rede de Pesca', icon: '🕸️', type: 'tool', tool: 'net', stackable: false, weight: 0.5, desc: 'Pesca rápida de peixes comuns, sem isca. Use no ponto de pesca.' },
+            'Rede de Pesca': { name: 'Rede de Pesca', icon: '🕸️', type: 'tool', tool: 'net', stackable: false, weight: 0.5, desc: 'Pesca rápida de peixes comuns, sem isca. Use em qualquer lago ou rio.' },
             'Copper Ore': { name: 'Copper Ore', icon: '🪨', type: 'resource', stackable: true, weight: 2.2, desc: 'Cobre bruto.' },
             'Tin Ore': { name: 'Tin Ore', icon: '🪨', type: 'resource', stackable: true, weight: 2.2, desc: 'Estanho bruto.' },
             'Iron Ore': { name: 'Iron Ore', icon: '🪨', type: 'resource', stackable: true, weight: 2.2, desc: 'Ferro bruto.' },
@@ -1492,7 +1493,7 @@
             for(let o of cur) { if(o && o.active && o.type === 'ground_item') { let d = Math.hypot(player.x - (o.x+10), player.y - (o.y+10)); if(d < minDItem) { minDItem = d; cItem = o; } } }
             if(cItem) { if(addInvItem(cItem.item, cItem.qty)) { cItem.active = false; addPickupText(cItem.item, cItem.qty); updateUI(); saveDataLogic(); } else setActionText("Mochila cheia!", "#e74c3c"); return; }
 
-            const cObj = nearestUsable(cur);
+            const cObj = nearestUsable(cur) || (window.Fishing && Fishing.nearWater()) || null;
             if(cObj) {
                 let dx = cObj.x + (cObj.w||30)/2 - player.x; let dy = cObj.y + (cObj.h||30)/2 - player.y; 
                 if(Math.abs(dx) > Math.abs(dy)) { player.facing.x = dx>0?1:-1; player.facing.y = 0; } else { player.facing.x = 0; player.facing.y = dy>0?1:-1; }
@@ -1715,6 +1716,7 @@
                             if(cObj.type === 'rift_next') addMenuOption(`Descer`, () => setPendingAction(cObj));
                             if(cObj.type === 'ground_item') addMenuOption(`Pegar ${itemDB[cObj.item]?itemDB[cObj.item].name:cObj.item}`, () => setPendingAction(cObj));
                         }
+                        if (!cObj && window.Fishing) { const ws = Fishing.waterSpot(pos.x, pos.y); if (ws) Fishing.menu(ws, addMenuOption, setPendingAction); }   // qualquer lago ou rio
                         addMenuOption("Andar aqui", () => { if (window.Seat) Seat.cancel(); rangedTarget = null; player.destX = pos.x; player.destY = pos.y; player.isPerformingAction = false; player.pendingAutoAction = null; }); 
                         addMenuOption("Cancelar", () => {});
                         
@@ -1729,7 +1731,7 @@
                 if (isDevBuildMode) { MapEdit.click(pos, false); return; }   // editor de mapa (mapedit.js)
 
                 // SMART CLICK (JOGADOR NORMAL)
-                const cur = curM.entities || [], clickedEntity = entityAt(cur, pos.x, pos.y, pos);
+                const cur = curM.entities || [], clickedEntity = entityAt(cur, pos.x, pos.y, pos) || (window.Fishing && Fishing.clickWater(pos.x, pos.y)) || null;   // clicar na água com vara ou rede: pesca ali
 
                 if(!osrsMenu.contains(e.target) && !document.getElementById('custom-modal-overlay').contains(e.target) && !document.getElementById('chat-container').contains(e.target)) { 
                     if (window.Seat && Seat.click(clickedEntity, pos)) { if (isNPCOpen) { closeMenus(); openTab('inv'); } }   // banco ou cadeira: vai até lá e senta
@@ -2262,6 +2264,7 @@
                 renderQueue.push({ type: 'player', op: player, px: _mx, py: _my, name: currentUser || 'Player', isMain: true, sortY: _mSort });
                 if (window.Pets) Pets.queue(renderQueue, VW);   // pets seguidores entram na ordenação por y
                 if (window.SpellTerrain) { SpellTerrain.tick(); SpellTerrain.queue(renderQueue); }   // árvores tombando e lascas
+                if (window.WaterLife) WaterLife.queue(renderQueue, mapObj, VW, T);   // sapos, taboas e peixes pulando (waterlife.js)
                 if (window.NatGroup) NatGroup.queue(renderQueue, VW, T);   // abelhas e beija-flor dos jardins
                 if (window.Ninfas) Ninfas.queue(renderQueue, VW, T);   // vaga-lumes que levam ao altar da ninfa
                 if (window.SpellFx) SpellFx.queue(renderQueue);   // peças em pé das magias
