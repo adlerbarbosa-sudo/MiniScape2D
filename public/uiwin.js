@@ -23,7 +23,7 @@
     function apply() { Z = calc(); document.documentElement.style.setProperty('--ui', Z); }
     function setSize(v) { if (!SIZES[v]) return; size = v; try { localStorage.setItem('ms_uisize', v); } catch (e) { } apply(); window.dispatchEvent(new Event('resize')); }
     /* câmera no computador: telas maiores ampliam o mundo em vez de só mostrar mais mapa com tudo miúdo */
-    const viewZoom = (w, h) => (touch() || window.innerWidth <= 850 ? 1 : Math.max(1, Math.min(w / 1560, h / 930)));
+    const viewZoom = (w, h) => { if (touch() || window.innerWidth <= 850) return 1; if (window.HudFull && HudFull.on()) ({ w, h } = HudFull.normal()); return Math.max(1, Math.min(w / 1560, h / 930)); };   // em tela cheia (hudfull.js) o zoom não muda: aparece mais mapa
     apply(); window.addEventListener('resize', apply, true);
 
     /* ============ moldura ============ */
