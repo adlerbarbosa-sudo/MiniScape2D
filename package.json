@@ -26,6 +26,7 @@
     "test:rift": "node tests/rift.js",
     "test:colosso": "node tests/colosso.js",
     "test:wings": "node tests/wings.js",
+    "test:pets": "node tests/pets.js",
     "test:royal": "node tests/royal.js",
     "test:mapedit": "node tests/mapedit.js",
     "test:fence": "node tests/fence.js",
