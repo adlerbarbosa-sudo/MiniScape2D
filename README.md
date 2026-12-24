@@ -675,6 +675,13 @@ Continente para jogadores fortes (pensado para vitalidade/defesa ~30-40 e muito 
 
 **Auditar conexões** lista mapas soltos (sem caminho a partir da Vila por portais ou bordas) e becos sem saída. **Ligar mapas soltos** cria portais de ida e volta em pontos livres (vizinho mais próximo na grade, senão a Vila) e é desfazível por "Desfazer último". Código: `Packs.audit` / `Packs.autoLink`.
 
+### Água viva e pesca em qualquer lago (`public/waterlife.js`)
+- **Medida da água**: cada mancha de água do mapa é medida a partir de `Art.waterGrid`, inclusive a que o admin acabou de pintar (atualiza em até 1 s). A partir de 8 quadrados de 40x40 (`FISH_AREA`) é lago ou rio e dá para pescar; menos que isso é poça. As águas dos dois lados de uma ponte contam como uma só.
+- **Pescar**: com vara ou rede, clicar na água (ou Espaço/Agir na beira) pesca ali; o botão direito também oferece "Andar aqui". Quem já está dentro da água anda ao clicar. O lugar clicado vira um ponto de pesca temporário (`Fishing.waterSpot`, `wild: 1`) que nunca entra no mapa. Os `fishing_spot` dos mapas continuam valendo e aparecem como um cardume (`WaterLife.shoal`); no modo construção mostram a marca antiga.
+- **Vida**: correnteza nos rios, ondinhas na margem, peixes que nadam e fogem de quem entra, pulos em lugares sorteados, pedrinhas, algas, taboas, vitórias-régias e sapinhos (só em água doce), conforme `ZONES`. Plantas e pedras saem da posição do lago (iguais para todos); os bichos são só visuais, na tela de cada um. Nada é salvo. Gráficos no Baixo: sem ondas e com menos peixes.
+- **Terra e pedra por cima da água** contam como chão seco em `Art.waterGrid`, como já apareciam na tela (o cais do Lago Cristalino afundava o jogador).
+- Teste: `npm run test:water`.
+
 ### Pesca da margem
 Vara: o jogador para na beira da água (alcance até ~270px) e lança longe. Rede: entra cerca de 30px na água, mais perto do ponto. Lógica em `Fishing.arrived` (usada no movimento de `index.html`).
 

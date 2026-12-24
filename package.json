@@ -30,6 +30,7 @@
     "test:mapedit": "node tests/mapedit.js",
     "test:fence": "node tests/fence.js",
     "test:natgroup": "node tests/natgroup.js",
+    "test:water": "node tests/water.js",
     "test:mobs": "node tests/mobs.js",
     "test:walk": "node tests/walk.js",
     "test:house": "node tests/house.js",
