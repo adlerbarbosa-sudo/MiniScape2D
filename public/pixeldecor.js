@@ -220,11 +220,19 @@
     function shade(d, w, h, cx, base, rx) {
         const ry = max(2, min(4.5, rx * 0.2)), cy = base - 0.5; for (let y = max(0, Math.floor(cy - ry)); y < min(h, cy + ry + 1); y++) for (let x = max(0, Math.floor(cx - rx)); x < min(w, cx + rx + 1); x++) { const i = (y * w + x) * 4, u = (x + 0.5 - cx) / rx, v = (y + 0.5 - cy) / ry; if (!d[i + 3] && u * u + v * v < 1) { d[i] = 16; d[i + 1] = 10; d[i + 2] = 26; d[i + 3] = 84; } }
     }
+    /* planta em cima da neve, da areia...: a folhagem puxa para a cor do chão, e a neve assenta em cima dela (rooted.js) */
+    function soiled(s, q) {
+        const src = s.p.slice(), at = (x, y) => (y < 0 ? null : src[y * s.w + x]), to = {}; if (q.a) [LEAF, HEDGE].forEach((P) => { const T = root.Rooted.tint(P, q); P.forEach((c, i) => { to[c] = T[i]; }); });
+        for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
+            const c = at(x, y); if (!c) continue; if (to[c]) s.p[y * s.w + x] = to[c]; if (!q.s) continue; let up = 0; while (up < 4 && at(x, y - up - 1)) up++;
+            const n = h2(x >> 1, y >> 1, 5); if (up < 1 + rnd(h2(x >> 1, 3, 9) * q.s) || ((c === LEAF[3] || c === HEDGE[3]) && n < 0.5)) s.p[y * s.w + x] = up > 1 && n > 0.6 ? '#cfdfee' : '#f4f9ff';
+        }
+    }
     function make(kind, ow, oh, d, o, f, W, H, ox, oy) {
         const w = max(1, Math.ceil(W / 2)), h = max(1, Math.ceil(H / 2)), z = kind === 'statue' ? max(0.5, min(ow / d.w, oh / d.h) / 2 / K) : 1, dw = NATIVE[kind] ? ow / 2 : d.w * K * z, dh = NATIVE[kind] ? oh / 2 : d.h * K * z,   // z: peça de contornos é pintada já no tamanho final
             kx = ow / 2 / dw, ky = oh / 2 / dh, same = abs(kx - 1) < 0.06 && abs(ky - 1) < 0.06, X = rnd(ox / 2), Y = rnd(oy / 2), M = Math.ceil((kind === 'statue' ? 15 : 8) * z);
         const s = new PX.Buf(rnd(dw) + M * 2, rnd(dh) + M * 2), set = s.set, off = Object.create(s);   // pinta com folga em volta (galho e flor passam um pouco da caixa)
-        off.set = (x, y, c) => set.call(s, rnd(x) + M, rnd(y) + M, c); off.get = (x, y) => s.get(rnd(x) + M, rnd(y) + M); D[kind](off, o, f || 0, z, rnd(dw), rnd(dh));
+        off.set = (x, y, c) => set.call(s, rnd(x) + M, rnd(y) + M, c); off.get = (x, y) => s.get(rnd(x) + M, rnd(y) + M); D[kind](off, o, f || 0, z, rnd(dw), rnd(dh)); if (o.soil) soiled(s, o.soil);
         const b = new PX.Buf(w, h), base = Y + rnd(oh / 2), sb = rnd(dh);
         if (same) { for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) b.set(x - M + X, y - M - sb + base, s.p[y * s.w + x]); }
         else for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) b.set(x, y, s.get(Math.floor((x + 0.5 - X) / kx) + M, Math.floor((y + 0.5 - base) / ky) + sb + M));   // peça esticada no editor

@@ -128,7 +128,7 @@
     function drawDecor(ctx, o, t) {
         if (busy) return callOrig('drawDecor', this, arguments);
         if (!PX.on()) return callOrig('drawDecor', this, arguments);
-        const d = CAT().DECOR[o.kind]; if (!d) return callOrig('drawDecor', this, arguments); if (d.own) return d.own(ctx, o, t);   // peça que se desenha sozinha, já em pixel (ninfaart.js)
+        const d = CAT().DECOR[o.kind], src = o; if (!d) return callOrig('drawDecor', this, arguments); if (d.own) return d.own(ctx, o, t);   // peça que se desenha sozinha, já em pixel (ninfaart.js)
         if (d.frame) { const fr = d.frame(o); if (fr) o = Object.assign({}, o, { tone: fr }); }   // peça com estado (porta aberta/fechada): cada estado é um desenho guardado
         if (o.kind === 'statue' && PX.Decor) { const v = PX.Decor.look(o); if (v !== o.v) o = Object.assign({}, o, { v }); }   // qual herói (pixeldecor.js)
         const eaten = o.kind === 'bush' && root.Wildlife ? Wildlife.eaten(o) : 0; if (eaten) o = Object.assign({}, o, { eaten });   // arbusto com menos frutinhas (wildlife.js)
@@ -138,7 +138,8 @@
         const live = LIVE[o.kind];
         const tk = live ? Math.floor((t + (live.ph ? (o.x || 0) * 0.013 : 0)) / live.per * live.n) % live.n : 0;
         const n = Number(o.id), vr = (isFinite(n) ? Math.abs(Math.floor(n)) : 0) % (o.kind === 'flowers' ? 12 : 3) + 1;   // o desenho sai do mesmo número da chave: a cor da flor não depende mais de qual foi desenhada primeiro
-        const fo = Object.assign({}, o, { _px: 1, id: vr }), dk = 'd|' + o.kind + '|' + rnd(ow) + 'x' + rnd(oh) + '|' + (o.v || 0) + '|' + vr + '|' + (o.tone || '') + (eaten ? '|e' + eaten : '');
+        const fo = Object.assign({}, o, { _px: 1, id: vr }); let dk = 'd|' + o.kind + '|' + rnd(ow) + 'x' + rnd(oh) + '|' + (o.v || 0) + '|' + vr + '|' + (o.tone || '') + (eaten ? '|e' + eaten : '');
+        const so = root.Rooted ? Rooted.tone(src) : null; if (so) { fo.soil = so; dk += '|' + so.k; }   // planta puxa para a cor do chão e ganha neve (rooted.js)
         const cv = cached(dk + '|' + tk, () => {
             const N = PX.Decor; if (N && N.has(o.kind)) return N.make(o.kind, ow, oh, d, fo, tk, W, H, ML, MT);   // móveis e enfeites pintados direto na grade (pixeldecor.js)
             const c = pixelize(W, H, (g) => { g.translate(ML - o.x, MT - o.y); callOrig('drawDecor', null, [g, fo, live ? tk / live.n * live.per : 0]); }); return N ? N.ground(c, o.kind, d, ow, oh, ML, MT) : c;
