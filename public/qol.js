@@ -46,7 +46,7 @@
         const count = (t) => { if (!el.offsetParent) { t0 = 0; return; } n++; if (!t0) { t0 = t; n = 0; } else if (t - t0 >= 1000) { show(Math.round(n * 1000 / (t - t0))); t0 = t; n = 0; } requestAnimationFrame(count); };
         const show = (fps) => {
             const off = !name || /swiftshader|llvmpipe|software|basic render/i.test(name), short = (/ANGLE \([^,]*, ([^,(]*)/.exec(name) || [])[1] || name;
-            el.textContent = (off ? 'O navegador está sem a placa de vídeo, e o jogo fica pesado. Ligue a "aceleração gráfica" nas configurações do navegador (parte Sistema) e reinicie ele.' : 'Placa de vídeo em uso: ' + short.trim() + '.') + ' Agora: ' + fps + ' quadros por segundo.'; el.style.color = off ? '#e74c3c' : '';
+            el.textContent = (off ? 'O navegador não está usando a placa de vídeo, e o jogo pode ficar pesado. Ligue a "aceleração gráfica" nas configurações do navegador (parte Sistema) e reinicie ele.' : 'Placa de vídeo em uso: ' + short.trim() + '.') + ' Agora: ' + fps + ' quadros por segundo.'; el.style.color = off ? '#e74c3c' : '';
         };
         setInterval(() => { if (t0 || !el.offsetParent) return; if (name === null) name = gpuName(); t0 = 0; n = 0; requestAnimationFrame(count); }, 1000);
     }
