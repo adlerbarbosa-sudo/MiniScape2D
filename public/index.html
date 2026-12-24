@@ -232,6 +232,7 @@
     <script src="mapfix.js"></script>
     <script src="mapedge.js"></script>
     <script src="newmobs.js"></script>
+    <script src="wildlife.js"></script>
     <script src="townlife.js"></script>
     <script src="terrain.js"></script>
     <script src="petart.js"></script>
@@ -242,6 +243,7 @@
     <script src="pixelfont.js"></script>
     <script src="wings.js"></script>
     <script src="pixelhum.js"></script>
+    <script src="outfits.js"></script>
     <script src="pixelmob.js"></script>
     <script src="pixelbeast.js"></script>
     <script src="pixelfauna.js"></script>
@@ -263,6 +265,7 @@
     <script src="ninfaart.js"></script>
     <script src="ninfas.js"></script>
     <script src="natgroup.js"></script>
+    <script src="rooted.js"></script>
     <script src="waterlife.js"></script>
     <script src="tilt.js"></script>
     <script src="tiltwalls.js"></script>
@@ -902,15 +905,16 @@
                 let _mpSnap = null;
                 if (isMapHost) {   // host: lista completa a cada ~2 s (ou ao trocar de mapa / virar host); no meio, só os monstros que andaram
                     const mp = {}; const cm = gameMaps[currentMap];
-                    if (cm && cm.entities) cm.entities.forEach(o => { if (o.type === 'enemy' && o.id != null) mp[o.id] = { x: Math.round(o.x * 10) / 10, y: Math.round(o.y * 10) / 10 }; });
+                    if (cm && cm.entities) cm.entities.forEach(o => { if (o.type === 'enemy' && o.id != null) { const e = mp[o.id] = { x: Math.round(o.x * 10) / 10, y: Math.round(o.y * 10) / 10 }, wa = Wildlife.code(o); if (wa) e.a = wa; } });   // a: pastando, bebendo… (wildlife.js)
                     if (_mpFull || !_mpWasHost || _mpSentMap !== payload.map || ++_mpTick >= 20) { payload.mobPos = mp; _mpFull = false; _mpTick = 0; }
-                    else { const d = {}; let k = 0; for (const id in mp) { const l = _mpLast[id]; if (!l || l.x !== mp[id].x || l.y !== mp[id].y) { d[id] = mp[id]; k++; } } payload.mpd = 1; if (k) payload.mobD = d; }
+                    else { const d = {}; let k = 0; for (const id in mp) { const l = _mpLast[id]; if (!l || l.x !== mp[id].x || l.y !== mp[id].y || l.a !== mp[id].a) { d[id] = mp[id]; k++; } } payload.mpd = 1; if (k) payload.mobD = d; }
                     _mpSnap = mp; _mpLast = mp; _mpSentMap = payload.map; _mpv = null; _mpHaveMap = '';
                 } else if (_mpv && _mpHaveMap === payload.map) { payload.mpv = _mpv; payload.mpm = _mpHaveMap; }
-                _mpWasHost = isMapHost;
+                _mpWasHost = isMapHost; Wildlife.send(payload);
                 let data;
-                try { data = await (window.Net ? Net.sync(payload) : api('/sync', payload)); } catch(e) { if (window.Idle) Idle.undo(_ac); if (_mpSnap) _mpFull = true; pendingCombatLogs = sentLogs.concat(pendingCombatLogs); lastEqStr = ''; lastLookStr = ''; if (payload.tp) window._tpPending = true; throw e; }
+                try { data = await (window.Net ? Net.sync(payload) : api('/sync', payload)); } catch(e) { Wildlife.undo(); if (window.Idle) Idle.undo(_ac); if (_mpSnap) _mpFull = true; pendingCombatLogs = sentLogs.concat(pendingCombatLogs); lastEqStr = ''; lastLookStr = ''; if (payload.tp) window._tpPending = true; throw e; }
                 if (data && data.code === 'session_replaced') { onSessionReplaced(); isSyncing = false; return; }
+                if (data.error) Wildlife.undo(); else Wildlife.recv(data.wf, payload.map);   // frutinhas dos arbustos
                 if (data.error && window.Idle) Idle.undo(_ac);
                 if (!data.error && window.Idle && Idle.onSync(data.idle)) return;   // desconectado por ficar parado: isSyncing continua ligado e nada mais é enviado
                 if (data.error && _mpSnap) _mpFull = true;   // o servidor não recebeu: a próxima leva a lista completa
@@ -924,6 +928,7 @@
                 if (data.lock) noteSaveLock(data.lock); else if (_saveLockUntil && _saveWhy === 'LOCKED') { _saveLockUntil = 0; _saveWhy = ''; }
                 if (data.irev && data.irev !== (player.irev | 0)) adminInvResync();   // o admin mexeu no inventário desta conta (Dev > Inventários)
                 try { if (window.Net) Net.onSync(data); } catch (e) { console.error(e); }
+                try { if (window.VipPromo) VipPromo.stamp(); } catch (e) { console.error(e); }   // traje e brasão no próprio boneco
                 try { if (window.HouseRent) HouseRent.onSync(data); } catch (e) { console.error(e); }   // aluguel da casa
                 try { if (window.RoyalFavor) RoyalFavor.onSync(data); } catch (e) { console.error(e); }   // favores do Rei
 
@@ -958,7 +963,7 @@
                                 else if (o.type === 'enemy' && o.active === false && !o.wb && o.id != null && Date.now() - (o._kd || 0) > 4000 && !pendingCombatLogs.some(l => l.id === o.id)) {   // o servidor não tem registro de morte (já renasceu, ou o mapa ficou vazio): volta inteiro e em casa
                                     o.active = true; o.hp = o.maxHp || (npcDB[o.dbKey] && npcDB[o.dbKey].hp) || o.hp || 1; o.aggroTarget = null; o._kd = 0; if (o.homeX !== undefined) { o.x = o.homeX; o.y = o.homeY; }
                                 }
-                                if (!isMapHost && o.type === 'enemy' && mobPosFromHost[o.id]) { o.netX = mobPosFromHost[o.id].x; o.netY = mobPosFromHost[o.id].y; netPush(o, o.netX, o.netY, data.mpa); }
+                                if (!isMapHost && o.type === 'enemy' && mobPosFromHost[o.id]) { o.netX = mobPosFromHost[o.id].x; o.netY = mobPosFromHost[o.id].y; netPush(o, o.netX, o.netY, data.mpa); Wildlife.set(o, mobPosFromHost[o.id].a | 0); }
                             }
                         });
                     }
@@ -1315,7 +1320,7 @@
                             </select>
                             <button class="dev-save-btn" style="width:auto; margin:0; padding:4px 8px;" data-u="${esc(u)}" onclick="changeUserRole(this.dataset.u, this.parentNode.querySelector('.role-sel'))">Salvar</button>
                             <button class="dev-save-btn" style="width:auto; margin:0; padding:4px 8px; background:#8e5a2b;" title="Ver e remover itens" data-u="${esc(u)}" onclick="if(window.DevInv) DevInv.open(this.dataset.u)">Inventário</button>
-                        </div>
+                        </div>${window.VipPromo ? VipPromo.devRow(data.users[u]) : ''}
                     </div>`;
                 }
                 document.getElementById('dev-players-list').innerHTML = html;
@@ -1878,6 +1883,7 @@
         }
 
         const SWIMMERS = ['snake'];
+        let _wtick = 0;   // passos do jogo (wildlife.js)
         function mobMedium(o) {   // 'fly' (voa), 'swim' (nada) ou 'land' (terrestre: evita a água)
             if (o._medK === o.dbKey && o._med) return o._med; const def = npcDB[o.dbKey] || {}; const sp = window.Art ? Art.speciesOf(o.dbKey, def) : ''; const S0 = window.Art && Art.S && Art.S[sp];
             o._medK = o.dbKey; o._med = (S0 && S0.fly > 0) || def.fly ? 'fly' : (def.aquatic || SWIMMERS.includes(sp)) ? 'swim' : 'land'; return o._med;
@@ -2032,6 +2038,7 @@
                     }
                 } else { player.actionToolItem = null; if (player.isPerformingAction) { player.isPerformingAction = false; player.actionTarget = null; } }
 
+                _wtick++;
                 for (let i = cur.length - 1; i >= 0; i--) { const o = cur[i];
                     if(!o || !o.type) continue; 
                     if(o.type === 'fire') { if(!o.active) { cur.splice(i, 1); continue; } o.life--; if(o.life <= 0) o.active = false; }
@@ -2063,6 +2070,7 @@
                             else if (otherPlayers[o.aggroTarget]) { const op = otherPlayers[o.aggroTarget]; threat = { x: op.displayX !== undefined ? op.displayX : op.x, y: op.displayY !== undefined ? op.displayY : op.y }; }
                         }
                         if (threat) {
+                            if (simulate) Wildlife.stop(o);
                             let ex = threat.x - cxm; let ey = threat.y - cym; let ed = Math.hypot(ex, ey) || 1;
                             if (harmless) {   // bicho manso: só foge de quem bateu nele
                                 if (simulate && ed < 240) mobStep(o, cur, -ex, -ey, ed, Math.min(spd * 1.6, 2.2), ow, oh);
@@ -2088,9 +2096,9 @@
                                 let best = null, bd = def.range || 100;
                                 const chk = (x, y) => { const d = Math.hypot(x - cxm, y - cym); if (d < bd) { bd = d; best = { x, y, d }; } };
                                 chk(player.x, player.y); Object.keys(otherPlayers).forEach(u => { const op = otherPlayers[u]; chk(op.displayX !== undefined ? op.displayX : op.x, op.displayY !== undefined ? op.displayY : op.y); });
-                                if (best) { mobStep(o, cur, cxm - best.x, cym - best.y, best.d || 1, Math.min(spd * 1.6, 2.2), ow, oh); fled = true; o._wt = 0; }
+                                if (best) { mobStep(o, cur, cxm - best.x, cym - best.y, best.d || 1, Math.min(spd * 1.6, 2.2), ow, oh); fled = true; o._wt = 0; Wildlife.stop(o); }
                             }
-                            if (!fled) {   // passeia perto do ponto de origem, com pausas
+                            if (!fled && !Wildlife.step(o, cur, curM, spd, ow, oh, _wtick)) {   // come, cisca, bebe (wildlife.js) ou passeia perto do ponto de origem, com pausas
                                 if (o._wt > 0) { o._wt--; const ex = o.destX - o.x, ey = o.destY - o.y, ed = Math.hypot(ex, ey); if (ed > 2) { if (mobStep(o, cur, ex, ey, ed, spd * 0.35, ow, oh)) o._stuck = 0; else if (++o._stuck > 20) { o._wt = 0; o._stuck = 0; } } else o._wt = 0; }
                                 else { o._idle = (o._idle === undefined ? Math.random() * 200 : o._idle) - 1; if (o._idle <= 0) { const R = (beh === 'passive' || beh === 'skittish') ? 110 : 70, a = Math.random() * 6.283, r = 20 + Math.random() * R; o.destX = Math.max(20, Math.min(mapW - ow - 20, o.homeX + Math.cos(a) * r)); o.destY = Math.max(20, Math.min(mapH - oh - 20, o.homeY + Math.sin(a) * r)); o._wt = 320; o._idle = 90 + Math.random() * 260; } }
                             }
@@ -2118,8 +2126,8 @@
             else if (FarmGround.is(o)) FarmGround.one(ctx, o, T);   // canteiro avulso (visão fantasma); os do mapa são desenhados com o chão
             else if (t === 'house_wall') { /* invisível: a sala é desenhada pelo World2 */ }
             else if (t === 'house') { if (isHologram || !window.RoundTowers || !RoundTowers.draw(ctx, o, T)) Art.drawBuilding(ctx, o, T); }   // moinho e torre do mago redondos na câmera inclinada
-            else if (t === 'decor') { if (window.NatGroup && ((o.kind === 'flowers' && NatGroup.flower(ctx, o)) || (o.kind === 'crates' && !o.hf && NatGroup.crate(ctx, o, T)))) return; Art.drawDecor(ctx, o, T); if (o.kind === 'royal_window' && !isHologram && window.WindowView) WindowView.over(ctx, o); }   // vista de fora pela janela (windowview.js)
-            else if (t === 'tree') { if (o.active === false) Art.drawStump(ctx, o); else Art.drawTree(ctx, o, T); }
+            else if (t === 'decor') { if (window.NatGroup && ((o.kind === 'flowers' && NatGroup.flower(ctx, o)) || (o.kind === 'crates' && !o.hf && NatGroup.crate(ctx, o, T)))) return; Art.drawDecor(ctx, o, T); if (window.Rooted) Rooted.cover(ctx, o); if (o.kind === 'royal_window' && !isHologram && window.WindowView) WindowView.over(ctx, o); }   // vista de fora pela janela (windowview.js)
+            else if (t === 'tree') { if (o.active === false) Art.drawStump(ctx, o); else Art.drawTree(ctx, o, T); if (window.Rooted) Rooted.cover(ctx, o); }
             else if (typeof t === 'string' && t.startsWith('rock')) Art.drawRock(ctx, o, T);
             else if (t === 'enemy' || t === 'npc') drawMonster(ctx, o);
             else if (t === 'portal' && currentMap === 'casa') HouseRoom.exit(ctx, o, T);
@@ -2226,6 +2234,7 @@
 
                 if (currentMap === 'casa') { for (let i = 0; i < cur.length; i++) { const o = cur[i]; if (o && o.room) renderEntity(g, o, false); } for (let i = 0; i < cur.length; i++) { const o = cur[i]; if (o && o.hf && o.type === 'paint' && !o.room) renderEntity(g, o, false); } }
                 FarmGround.draw(g, cur, VW, T, mapObj);   // plantações: parte do terreno (farmground.js)
+                if (window.Rooted) Rooted.ground(g, VW, cur, _ghs, _veil);   // raízes, sombra e folhas embaixo de árvores e arbustos (rooted.js)
                 if (window.NatGroup) NatGroup.ground(g, VW);   // buraco dos minérios e terra dos jardins
                 _ghs.forEach(gh => { if (FarmGround.is(gh)) MapEdit.drawGhost(g, gh); });
                 if (window.SpellTerrain) SpellTerrain.ground(g, VW);   // crateras e marcas das magias

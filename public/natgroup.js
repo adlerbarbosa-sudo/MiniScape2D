@@ -7,7 +7,7 @@
    • Caixas: uma pilha arrumada, com fileira de baixo, camadas de cima e caixas de vários tipos. A de trás fica mais alta.
    Só o desenho se junta: cada minério continua sendo uma peça separada, minerada e esgotada sozinha, e o mundo salvo não muda.
    A visão fantasma do editor entra na conta, então a prévia já mostra a peça encostando no grupo. Modo Clássico: nada muda.
-   API: frame(mapa, fantasmas) · ground(ctx, área) · flower(ctx, o) · queue(fila, área, T) · crate(ctx, o) · hit(o, caixa) · of(o)
+   API: frame(mapa, fantasmas) · ground(ctx, área) · flower(ctx, o) · queue(fila, área, T) · crate(ctx, o) · terrain(x, y) = chão naquele ponto · hit(o, caixa) · of(o)
    Minerar no grupo: stand(o) = onde o personagem para · touch(o) = dá para minerar daqui · pick(x, y, at) = minério debaixo do clique
    ============================================================ */
 (function (root) {
@@ -35,7 +35,7 @@
     }
     function terrainAt(m, paints, x, y) {
         let best = null, br = -1; for (const p of paints) if (x >= p.x && x < p.x + (p.w || 40) && y >= p.y && y < p.y + (p.h || 40)) { const r = p.color in RANK ? RANK[p.color] : 1; if (r >= br) { br = r; best = p.color; } }
-        if (best === '#3498db') return { kind: 'water', col: '#3489c8' }; const col = best ? SHOWN[best] || best : (m && m.color) || '#4a6b2d'; return kindOf(/^#[0-9a-f]{6}$/i.test(col) ? col : '#4a6b2d');
+        if (best === '#3498db') return { kind: 'water', col: '#3489c8' }; const col = best ? SHOWN[best] || best : (m && root.Biomes && Biomes.colorAt ? Biomes.colorAt(m, x, y) : m && m.color) || '#4a6b2d'; return kindOf(/^#[0-9a-f]{6}$/i.test(col) ? col : '#4a6b2d');
     }
 
     /* ---------- quem está perto de quem ---------- */
@@ -56,7 +56,7 @@
         const n = L.length; for (const o of ghosts || []) if (isRock(o) || isFlower(o) || isCrate(o)) L.push(o);
         for (const o of L) { add(o.x); add(o.y); add(W(o)); add(H(o)); add(typeof o.id === 'number' ? o.id : String(o.id).length); add(o.type.length + (isCrate(o) ? 50 : 0)); } add(n);
         if (state.m === m && state.sig === s && state.n === L.length && L.every((o) => info.has(o))) return;
-        const paints = E.filter((o) => o && o.type === 'paint' && !o.room); info = new WeakMap(); state = { m, sig: s, n: L.length, rocks: [], beds: [], piles: [] }; const at = (o) => terrainAt(m, paints, CX(o), FY(o) - 3);
+        const paints = E.filter((o) => o && o.type === 'paint' && !o.room); info = new WeakMap(); state = { m, sig: s, n: L.length, rocks: [], beds: [], piles: [], paints }; const at = (o) => terrainAt(m, paints, CX(o), FY(o) - 3);
         for (const [is, gap, to] of [[isRock, GAP.rock, state.rocks], [isCrate, GAP.crate, state.piles]]) for (const G of gather(L.filter(is), gap)) {
             const g = { G, rows: lines(G, gap[0]), box: boxOf(G, 34) }; to.push(g); G.forEach((o) => info.set(o, { g, t: at(o), seed: seedOf(o) }));
             g.rows.forEach((r) => r.forEach((o, i) => Object.assign(info.get(o), { row: r, i, up: g.rows.some((q) => q !== r && q.some((p) => FY(p) > FY(o) + 8 && p.x < o.x + W(o) && p.x + W(p) > o.x)) ? 1 : 0 })));
@@ -366,5 +366,5 @@
         }
     }
 
-    const NG = root.NatGroup = { frame, ground, flower, crate, queue, hit, touch, stand, pick, of: (o) => { const f = info.get(o); return f && f.g ? f.g.G : [o]; }, _t: 0, _state: () => state, _row: rowOf };
+    const NG = root.NatGroup = { frame, ground, terrain: (x, y) => terrainAt(state.m, state.paints || [], x, y), flower, crate, queue, hit, touch, stand, pick, of: (o) => { const f = info.get(o); return f && f.g ? f.g.G : [o]; }, _t: 0, _state: () => state, _row: rowOf };
 })(typeof window !== 'undefined' ? window : globalThis);

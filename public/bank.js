@@ -7,7 +7,7 @@
 (function () {
     'use strict';
     const $ = (id) => document.getElementById(id);
-    const BANK_SLOTS = 120, CHEST_SLOTS = 60, DBL_MS = 450;
+    const BANK_SLOTS = 120, bankMax = () => { try { return Balance.perks(userRole).bank; } catch (e) { return BANK_SLOTS; } }, CHEST_SLOTS = 60, DBL_MS = 450;
     const say = (t, c) => { try { setActionText(t, c || '#e74c3c'); } catch (e) { } };
     const fmt = (n) => (window.fmtNum ? fmtNum(n) : String(n));
     const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -19,7 +19,7 @@
     const MAXQ = () => (window.STACK_MAX || 2147483647);
     const slotsMax = () => (typeof INV_SLOTS !== 'undefined' ? INV_SLOTS : 30);
     /* onde a janela está mexendo: 'bank', 'chest' (dentro de casa) ou 'held' (baú de uma casa que não abre: só retirar) */
-    let mode = 'bank', held = false; const key = () => (mode === 'bank' ? 'bank' : 'chest'), cap = () => (mode === 'bank' ? BANK_SLOTS : CHEST_SLOTS), NAME = () => (mode === 'bank' ? 'Banco' : 'Baú'), place = () => NAME().toLowerCase();
+    let mode = 'bank', held = false; const key = () => (mode === 'bank' ? 'bank' : 'chest'), cap = () => (mode === 'bank' ? bankMax() : CHEST_SLOTS), NAME = () => (mode === 'bank' ? 'Banco' : 'Baú'), place = () => NAME().toLowerCase();
     const L = () => { if (!Array.isArray(player[key()])) player[key()] = []; return player[key()]; };
     const houseShut = () => { try { const s = window.HouseRent ? HouseRent.state().s : ''; return s === 'late' || s === 'gone' || !World2.hasDoor(currentUser); } catch (e) { return true; } };
     let open = false, win = null, sel = null, last = { ref: null, t: 0 }, search = '', origin = null, Q = null, lastSig = '';
@@ -182,7 +182,7 @@
         window.addEventListener('load', () => { const om = window.openModal; if (typeof om === 'function') window.openModal = function () { close(); return om.apply(this, arguments); }; });
     }
     window.Bank = {
-        open: openBank, close, isOpen: () => open, SLOTS: BANK_SLOTS, CHEST_SLOTS, list: L, render,
+        open: openBank, close, isOpen: () => open, SLOTS: BANK_SLOTS, cap: bankMax, CHEST_SLOTS, list: L, render,
         deposit: (item) => { if (guard()) ask('dep', item); }, depositQty: doDeposit, withdraw: (item) => { if (guard()) ask('wd', item); }, withdrawQty: doWithdraw, depositAll,
         get selected() { return sel; }
     };

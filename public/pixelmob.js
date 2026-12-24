@@ -174,22 +174,23 @@
     SP.chicken = padded({
         cw: 18, ch: 18, fx: 9, fy: 17, w: 24, cyc: { walk: 5 / 0.6, run: 8 / 0.48 }, draw(B, P0, st) {
             const R = PX.ramp(st.c1 || '#f4f0e6'), view = st.view, side = view === 'side', a = st.act | 0, walk = st.w >= 0, t = walk ? st.w / NW : 0, S = st.run ? 8 : 5, duty = st.run ? 0.48 : 0.6, leg = '#e8a030', legF = '#b87820';
-            const s = strike(a, [-1.5, 1.5, -2, 0], [4, -4, 2, 1], [5, 0, 3, 4]), red = '#d8342b', r = Math.round;   // [avanço, corpo y, cabeça x, cabeça y]
+            const gz = st.gz | 0, s = gz ? [[0, 1.4, 1, 4], [0, 2.6, 1.6, 7.6], [0, 2.4, 1, 6.4], [0, 0, 1, 1], [0, 0, 2, 2], [0, 1.2, 0, 3], [0, 1.2, 0, 3], [0, 0.7, 0.5, 2], [0, 2, 1.4, 6]][gz - 1] : strike(a, [-1.5, 1.5, -2, 0], [4, -4, 2, 1], [5, 0, 3, 4]), red = '#d8342b', r = Math.round;   // [avanço, corpo y, cabeça x, cabeça y]
             const bob = (walk ? -0.5 + 0.5 * cos(t * 4 * PI) : 0) + s[1], k = (t * 2) % 1, thrust = walk ? (k < 0.65 ? 1.2 - 2.4 * k / 0.65 : -1.2 + 2.4 * ease((k - 0.65) / 0.35)) : 0, flap = a >= 4 && a <= 6;
             const [ox, oy] = depth(st, s[0]), air = a === 4 || a === 5 ? 3 : 0;
-            const foot = (ph) => walk ? gait(t + ph, S, 2.4, duty) : [0, 0];
+            const foot = (ph) => walk ? gait(t + ph, S, 2.4, duty) : gz === 6 && !ph ? [3, 1.5] : gz === 7 && !ph ? [-3.5, 0] : [0, 0];   // gz 6-7: cisca, a pata raspa o chão para trás
             if (side) {
                 const lg = (g, x, c) => { const fx = x + g[0] + ox, fy = 16 - g[1] - air, hx = x + ox - 0.5, hy = 13 + bob, kx = (hx + fx) / 2 - 1 - g[1] * 0.4, ky = (hy + fy) / 2; B.line(hx, hy, kx, ky, c); B.line(kx, ky, fx, fy, c); B.set(r(fx) + 1, r(fy), c); if (!g[1]) B.set(r(fx) - 1, r(fy), c); };   // a junta visível é o tornozelo: dobra para trás
                 lg(foot(0.5), 9.5, legF);
                 const bx = 8 + ox, Y = r(bob), X = r(ox); blob(B, bx, 10 + bob, 5, 3.5, R); B.line(3 + X, 8 + Y, 2 + X, 5 + Y, R[1]); B.line(4 + X, 8 + Y, 3 + X, 5 + Y, R[2]);
                 lg(foot(0), 8, leg);
                 const hx = r(12 + ox + thrust + s[2]), hy = r(6 + bob * 0.4 + s[3]); B.line(11 + X, 9 + Y, hx, hy + 1, R[2]); B.line(10 + X, 9 + Y, hx - 1, hy + 1, R[2]); B.line(12 + X, 10 + Y, hx + 1, hy + 2, R[1]);
+                if (gz && s[3] > 3) [[-3, -1], [-3, 0], [-3, 1], [-2, -2], [-1, -3]].forEach(q => B.set(hx + q[0], hy + q[1], R[0]));   // cabeça baixa: sombra que separa a cabeça do corpo
                 blob(B, hx, hy, 2.5, 2.5, R); B.set(hx, hy - 3, red); B.set(hx + 1, hy - 3, red); B.set(hx + 3, hy, '#f0b030'); B.set(hx + 3, hy + 1, '#c08020'); if (a >= 4 && a <= 7) B.set(hx + 4, hy + 1, '#f0b030'); B.set(hx + 1, hy - 1, P0.e); B.set(hx + 1, hy + 2, red);
                 if (flap) { for (let i = 0; i < 4; i++) B.line(9 + X - i, 9 + Y, 5 + X - i, 4 + Y + i, i & 1 ? R[1] : R[3]); } else { B.line(5 + X, 10 + Y, 9 + X, 11 + Y, R[1]); B.line(6 + X, 11 + Y, 8 + X, 12 + Y, R[1]); }
             } else {
                 const sg = view === 'back' ? -1 : 1, Y = r(bob + oy), sw = walk ? r(sin(t * 2 * PI) * 0.8) : 0;
                 [[0, -1.5], [0.5, 1.5]].forEach(q => { const g = foot(q[0]), x = r(8.5 + q[1]), y = r(16 - g[1] + g[0] * 0.35 * sg - air + (a ? oy : 0)); B.line(x + sw, 13 + Y, x, y, leg); B.set(x - 1, y, leg); B.set(x + 1, y, leg); });
-                const head = () => { const hy = r(5 + bob * 0.4 + oy + thrust * 0.5 * sg + (view === 'back' ? 0 : s[3] * 0.8)); blob(B, 8.5 + sw, hy, 2.6, 2.6, R); B.set(8 + sw, hy - 3, red); B.set(9 + sw, hy - 3, red); if (sg > 0) { B.set(7 + sw, hy, P0.e); B.set(10 + sw, hy, P0.e); B.set(8 + sw, hy + 1, '#f0b030'); B.set(9 + sw, hy + 1, '#c08020'); B.set(8 + sw, hy + 2, red); } };
+                const head = () => { const hy = r(5 + bob * 0.4 + oy + thrust * 0.5 * sg + (view === 'back' ? 0 : s[3] * (gz ? 0.7 : 0.8))); blob(B, 8.5 + sw, hy, 2.6, 2.6, R); B.set(8 + sw, hy - 3, red); B.set(9 + sw, hy - 3, red); if (sg > 0) { B.set(7 + sw, hy, P0.e); B.set(10 + sw, hy, P0.e); B.set(8 + sw, hy + 1, '#f0b030'); B.set(9 + sw, hy + 1, '#c08020'); B.set(8 + sw, hy + 2, red); } };
                 if (sg < 0) head(); blob(B, 8.5 + sw, 10 + Y, 4.5, 4, R);
                 if (flap) for (const m of [-1, 1]) for (let i = 0; i < 3; i++) B.line(8.5 + m * 3, 9 + Y + i, 8.5 + m * 8, 6 + Y + i * 2, i & 1 ? R[1] : R[3]);
                 if (sg > 0) head(); else { B.set(8 + sw, 12 + Y, R[1]); B.set(9 + sw, 11 + Y, R[1]); B.set(9 + sw, 12 + Y, R[3]); }
@@ -238,12 +239,13 @@
             const R = PX.ramp(st.c1), S = PX.ramp(st.c2), side = st.view === 'side', back = st.view === 'back', run = st.run, h = hop(st, run ? 20 : 13, run ? 0.3 : 0.45), a = st.act | 0, r = Math.round;
             let fw = h.x, up = h.up * (run ? 4.5 : 3.5), str = !h.on ? 0 : h.u < 0 ? -0.8 : h.u < 0.55 ? 1 : h.u < 0.85 ? 0.4 : -0.4, tilt = !h.on || h.u < 0 ? 0 : cos(PI * h.u) * 1.6;   // str: esticado / encolhido; tilt: frente para cima / para baixo
             if (a) { const s = strike(a, [-1.5, 0, -1, -0.5], [5, 3.5, 1, 1.5], [6, 1, 0.6, -1.5]); fw = s[0]; up = s[1]; str = s[2]; tilt = s[3]; }
-            const [ox, oy] = depth(st, fw), pk = '#e8a0a8';
+            const gz = st.gz | 0; if (gz) tilt = [-1.2, -2.4, -1.6, 1.5, 1, 0, 0, -0.6, -1.8][gz - 1] || 0;   // cabeça na graminha (1-3) ou esticada para o arbusto (4-5)
+            const [ox, oy] = depth(st, fw), pk = '#e8a0a8', sit = gz && tilt < -1 ? 1 : 0;   // sit: agacha, o corpo encosta no chão
             if (side) {
-                const y = 10 - up, X = 7 + ox, hx = r(11 + ox + str * 1.4), hy = r(8 - up - tilt), kick = str > 0.5, ear = str > 0 ? 2 : 0;
+                const y = 10 - up + sit, X = 7 + ox, hx = r(11 + ox + str * 1.4), hy = r(8 - up - tilt + sit), kick = str > 0.5, ear = str > 0 ? 2 : 0;
                 // pata de trás: pé comprido, esticado para trás no impulso
-                if (kick) { B.line(X - 3, y + 2, X - 7, y + 4 + tilt, R[1]); B.line(X - 3, y + 1, X - 6, y + 3 + tilt, R[2]); } else B.rect(r(X - 3 + (h.u > 0.55 ? 2 : 0)), r(y + 4), 5, 1, R[1]);
-                const fx = X + 4 + str * 2; B.line(X + 3, y + 1, fx, y + 4 - (kick ? 1.5 : 0), R[1]); B.set(r(fx) + 1, r(y + 4 - (kick ? 1.5 : 0)), R[2]);
+                if (kick) { B.line(X - 3, y + 2, X - 7, y + 4 + tilt, R[1]); B.line(X - 3, y + 1, X - 6, y + 3 + tilt, R[2]); } else B.rect(r(X - 3 + (h.u > 0.55 ? 2 : 0)), r(y + 4 - sit), 5, 1, R[1]);
+                const fx = X + 4 + str * 2; B.line(X + 3, y + 1, fx, y + 4 - sit - (kick ? 1.5 : 0), R[1]); B.set(r(fx) + 1, r(y + 4 - sit - (kick ? 1.5 : 0)), R[2]);
                 blob(B, X - 1 - str * 0.5, y + 0.3 + tilt * 0.4, 3.8, 3.3 - str * 0.3, R); blob(B, X + 2 + str * 0.5, y - tilt * 0.5, 3, 2.6, R); B.set(r(X - 5 - str), r(y - 1 + tilt * 0.4), S[3]); B.set(r(X - 5 - str), r(y + tilt * 0.4), S[3]);
                 blob(B, hx, hy, 2.6, 2.4, R); B.line(hx - 1, hy - 2, hx - 2 - ear, hy - 6 + ear, R[2]); B.line(hx, hy - 2, hx - 1 - ear, hy - 6 + ear, R[1]); B.set(hx + 1, hy - 1, EYE); B.set(hx + 2, hy + 1, pk); if (a >= 4 && a <= 7) B.set(hx + 2, hy + 2, '#ffffff');
             } else {
@@ -285,10 +287,10 @@
         const view = D.sideOnly ? 'side' : VIEWS[st.view] ? st.view : 'side';
         const act = st.act | 0, w = act || st.w == null || st.w < 0 ? -1 : st.w % NW;
         const u = D.flap ? Math.floor((st.t || 0) * D.flap * 12) % 12 : 0;   // bichos que batem asa ou tremulam o tempo todo: 12 quadros por batida, D.flap batidas por segundo
-        const q = { view, w: D.nowalk && w >= 0 ? 0 : w, run: w >= 0 && !!st.run, act, c1: st.c1, c2: st.c2, v: st.v || '', u, t: st.t };
+        const q = { view, w: D.nowalk && w >= 0 ? 0 : w, run: w >= 0 && !!st.run, act, c1: st.c1, c2: st.c2, v: st.v || '', u, t: st.t, gz: w < 0 && !act ? st.gz | 0 : 0 };
         if (D.hum) return { cv: D.draw(q), fx: PX.Hum.MFX, fy: PX.Hum.MFY, scale: D.big || 1, alpha: D.alpha || 1, view, shw: 44, dead: 47 };
         const fl = sp === 'bat' ? Math.floor((st.t || 0) * 10) % 4 : sp === 'dragon' ? Math.floor((st.t || 0) * 5) % 6 : sp === 'whelp' ? Math.floor((st.t || 0) * 7) % 6 : sp === 'ghost' ? Math.floor((st.t || 0) * 5) % 4 : D.flick && w < 0 && !act ? Math.floor((st.t || 0) * D.flick[0]) % D.flick[1] : 0; q.fl = fl;   // flick: [quadros por segundo, quantos] do bicho parado
-        const key = 'm|' + sp + '|' + q.v + '|' + u + '|' + view + '|' + q.w + '|' + (q.run ? 1 : 0) + '|' + act + '|' + q.c1 + '|' + q.c2 + '|' + fl;
+        const key = 'm|' + sp + '|' + q.v + '|' + u + '|' + view + '|' + q.w + '|' + (q.run ? 1 : 0) + '|' + act + '|' + q.c1 + '|' + q.c2 + '|' + fl + (q.gz ? '|g' + q.gz : '');
         const cv = PX.cached(key, () => { const B = new PX.Buf(D.cw, D.ch); D.draw(B, PX.pal({}), q); B.outline(); return B.canvas(); });
         return { cv, fx: D.fx, fy: D.fy, scale: 1, alpha: D.alpha || 1, view, shw: D.shw, dead: D.dead };
     }

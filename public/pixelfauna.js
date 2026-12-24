@@ -280,7 +280,7 @@
     const goatCol = (x, y, col, up, dn, lu, b, c) => { const R = c.R1; if (dn === 0) return (x & 1) ? R[1] : R[0]; if (dn < 3 && (x + y) % 3 === 0) return R[1]; return up > 1 && (x * 2 + y * 3) % 9 === 0 ? R[1] : null; };
     const HOOF = ['#2a2024', 2, 2];
     SP.goat = animal({
-        cw: 40, ch: 34, w: 44, pad: [6, 6, 14, 5], rise: 0, S: 8, Sr: 13, lift: 3.4, bob: 0.7, k: 0.95, atk: 'butt', extra: (c) => ({ '6': '#a89a80', '7': '#6e6250', z: '#2a1a18', B: PX.mix(c.c1, '#ffffff', 0.35) }),
+        cw: 40, ch: 34, w: 44, pad: [6, 6, 14, 5], rise: 0, S: 8, Sr: 13, lift: 3.4, bob: 0.7, k: 0.95, atk: 'butt', gz: { p: [30, 12], m: [37, 13], dx: 1, cr: [8, 5.5], r: [4, 2.8], f: 9, b: [1, 3] }, extra: (c) => ({ '6': '#a89a80', '7': '#6e6250', z: '#2a1a18', B: PX.mix(c.c1, '#ffffff', 0.35) }),
         side: {
             F: [25.5, 19], Hd: [12, 18.5], hx: 32, neck: [26, 16, 4.4, 31, 11.5, 3],
             LF: { l: [4.4, 5.2, 3.8], w: [3, 2, 2, 2], bend: 1, top: [2.8, 1.7], hoof: HOOF }, LH: { l: [4.8, 5, 4.4], w: [3, 2, 2, 2], bend: -1, top: [3.6, 1.9], hoof: HOOF },
@@ -288,7 +288,7 @@
             col: goatCol, tail(B, c, dx, b) { B.line(6 + dx, 15 + b, 4 + dx, 12 + b, c.R1[2]); B.line(7 + dx, 15 + b, 5 + dx, 12 + b, c.R1[3]); B.set(4 + dx, 11 + b, c.R1[3]); },
             head(B, c, dx, dy) { const bt = c.q.j === 2; B.map(bt ? GOAT_HA : GOAT_H, 26 + dx, (bt ? 5 : 3) + dy, c.P); }
         },
-        front: { F: [2.8, 21], Hd: [4.6, 20], LF: { w: [3, 2, 2, 2], hoof: HOOF }, LH: { w: [2, 2, 2, 2], hoof: HOOF }, body(m, cx, b) { m.ell(cx, 18 + b, 6, 6); m.cap(cx, 17 + b, 4, cx, 11 + b, 3); }, col: goatCol, head(B, c, cx, b) { B.map(GOAT_HF, cx - 6, 1 + b, c.P); } },
+        front: { F: [2.8, 21], Hd: [4.6, 20], LF: { w: [3, 2, 2, 2], hoof: HOOF }, LH: { w: [2, 2, 2, 2], hoof: HOOF }, body(m, cx, b, low) { m.ell(cx, 18 + b, 6, 6); if (!low) m.cap(cx, 17 + b, 4, cx, 11 + b, 3); }, col: goatCol, head(B, c, cx, b) { B.map(GOAT_HF, cx - 6, 1 + b, c.P); } },
         back: { F: [4.6, 20], Hd: [3, 21], LF: { w: [2, 2, 2, 2], hoof: HOOF }, LH: { w: [3, 2, 2, 2], hoof: HOOF }, body(m, cx, b) { m.ell(cx, 18 + b, 6.4, 6); }, col: goatCol, tail(B, c, cx, b) { const s = rnd(c.q.sway); B.rect(cx - 1 + s, 11 + b, 2, 4, c.R1[3]); B.set(cx - 1 + s, 14 + b, c.R1[1]); }, head(B, c, cx, b) { B.map(GOAT_HB, cx - 6, 2 + b, c.P); } }
     });
 
