@@ -15,6 +15,11 @@ function sprites() {   // roda no navegador
             for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 60) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
             const id = sp + '/' + view + '/' + gz; if (x0 < 1 || y0 < 1 || x1 > w - 2 || y1 > h - 2) out.push(id + ' cortado'); if (Math.abs(y1 - r.fy) > 3) out.push(id + ' pés ' + (y1 - r.fy)); if (view === 'side' && gz < 4 && d.join() === b0) out.push(id + ' igual ao parado');
         } }); });
+    /* a cabeça desce inteira: o rosto comendo é o mesmo desenho do bicho em pé, só que mais embaixo (não estica nem inclina) */
+    ['cow', 'sheep', 'pig', 'deer', 'boar', 'goat'].forEach((sp) => { const def = npcDB[K[sp]], get = (gz) => { const r = PX.Mob.frame(sp, { view: 'side', w: -1, gz, c1: def.c1, c2: def.c2, t: 0 }); return { d: new Uint32Array(px(r).buffer), w: r.cv.width, h: r.cv.height }; };
+        const S = get(0); let x1 = 0; for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) if (S.d[y * S.w + x] >>> 24 > 60) x1 = Math.max(x1, x);
+        const face = []; for (let y = 0; y < S.h * 0.6; y++) for (let x = x1 - 5; x < x1; x++) { const c = S.d[y * S.w + x], solid = [[1, 0], [-1, 0], [0, 1], [0, -1]].every((q) => S.d[(y + q[1]) * S.w + x + q[0]] >>> 24 > 60); if (c >>> 24 > 60 && solid) face.push([x, y, c]); }   // sem o contorno
+        for (const gz of [8, 1, 9, 2, 3]) { const G = get(gz); let best = 0; for (let dy = 0; dy < 32; dy++) for (let dx = -8; dx <= 8; dx++) { let k = 0; for (const f of face) if (G.d[(f[1] + dy) * G.w + f[0] + dx] === f[2]) k++; best = Math.max(best, k / face.length); } if (!(best > 0.9)) out.push(sp + '/' + gz + ' rosto deformado ' + best.toFixed(2)); } });
     return { n, out };
 }
 (async () => {
@@ -31,7 +36,7 @@ function sprites() {   // roda no navegador
     try {
         for (let i = 0; i < 80; i++) { try { if ((await fetch(base + '/healthz')).ok) break; } catch (e) { } await new Promise((r) => setTimeout(r, 150)); }
         const A = await open('Admin', PW); await A.evaluate(() => saveDataLogic(false, true)); await A.waitForTimeout(1500);
-        const s = await A.evaluate(sprites); ok(!s.out.length, s.n + ' poses sem erro, sem corte e com os pés no chão' + (s.out.length ? ': ' + s.out.join(' | ') : ''));
+        const s = await A.evaluate(sprites); ok(!s.out.length, s.n + ' poses sem erro, sem corte, com os pés no chão e o rosto inteiro' + (s.out.length ? ': ' + s.out.join(' | ') : ''));
         for (const u of ['Bia', 'Caio']) { const r = await (await fetch(base + '/api/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: u, password: PASS }) })).json(); if (!r.success) throw new Error('conta ' + JSON.stringify(r)); }
         await go(A, 1000, 700); await until(A, () => isMapHost && currentMap === 'campos'); const B = await open('Bia', PASS); await go(B, 1000, 760); ok(await until(B, () => !isMapHost && !!otherPlayers.Admin), 'dois jogadores no mesmo mapa');
 

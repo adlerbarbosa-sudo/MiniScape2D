@@ -95,7 +95,7 @@
     /* no máximo uma imagem nova por quadro; enquanto a certa não fica pronta, usa a mais parecida (near) */
     function image(key, w, h, draw, near) {
         const id = key + (pixel() ? '|p' : '|l'); let c = tex.get(id); if (c) return c; const f = Math.floor(performance.now() / 16), old = near && tex.get(near + (pixel() ? '|p' : '|l')); if (f !== madeAt) { madeAt = f; made = 0; } if (old && made >= 1) return old; made++;
-        if (pixel()) c = PX.pixelize(w, h, draw); else { c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2; const g = c.getContext('2d'); g.scale(2, 2); draw(g); }
+        if (pixel()) c = (PX.crisp || PX.pixelize)(w, h, draw); else { c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2; const g = c.getContext('2d'); g.scale(2, 2); draw(g); }
         tex.set(id, c); return c;
     }
     let orbCv = null;   // luz mágica: brilho suave com miolo em pixel

@@ -27,7 +27,7 @@
     const mem = new Map();
     function tex(key, w, h, draw) {
         w = Math.max(2, Math.round(w)); h = Math.max(2, Math.round(h)); const px = pxOn(), id = key + '|' + w + 'x' + h + '|' + px; let t = mem.get(id); if (t) return t; let c;
-        if (px) c = PX.pixelize(w, h, (g) => draw(g, w, h)); else { c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2; const g = c.getContext('2d'); g.scale(2, 2); draw(g, w, h); }
+        if (px) c = (PX.crisp || PX.pixelize)(w, h, (g) => draw(g, w, h), true); else { c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2; const g = c.getContext('2d'); g.scale(2, 2); draw(g, w, h); }
         t = { c, k: c.width / w, w, h }; mem.set(id, t); return t;
     }
     const box = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
