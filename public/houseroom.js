@@ -14,6 +14,7 @@
     let V = Tilt.S, flat = false; const FLATZ = 0.8;
     const P = (x, y, z) => (flat ? { x: x + V.off.x, y: y + V.off.y - (z || 0) * FLATZ, f: 1 } : TW.P(x, y, z || 0));
     function begin(canvas, off, LW, LH) { glassT++; flat = !Tilt.on(); V = flat ? { sx: canvas.width / LW, sy: canvas.height / LH, LW, LH, cx: LW / 2, off } : Tilt.S; }
+    const tilted = () => { V = Tilt.S; flat = false; };   // para quem desenha blocos fora da casa (tiltfurn.js)
     const screen = (g) => g.setTransform(V.sx, 0, 0, V.sy, 0, 0);   // coordenadas da tela, as que P devolve
     /* desenha algo com outra vista (miniatura do editor) e volta */
     function withView(v, fn) { const a = V, b = flat; V = v; flat = true; try { fn(); } finally { V = a; flat = b; } }
@@ -37,13 +38,16 @@
     };
 
     /* ---------- faces em perspectiva ---------- */
-    /* frente (y fixo) ou tampo (z fixo): faixas horizontais. Finas nas paredes, onde o degrau apareceria; mais largas nos móveis, que são pequenos */
-    function rows(g, t, x0, x1, n, at) {
-        g.setTransform(V.sx, 0, 0, V.sy, 0, 0); let p = at(0);
-        for (let i = 0; i < n; i++) { const q = at((i + 1) / n), f = (p.f + q.f) / 2; if (q.y > p.y && q.y > 0 && p.y < V.LH) g.drawImage(t.c, 0, i / n * t.c.height, t.c.width, t.c.height / n, V.cx + (x0 + V.off.x - V.cx) * f, p.y, (x1 - x0) * f + 0.4, q.y - p.y + 0.5); p = q; }
+    /* frente (y fixo) ou tampo (z fixo): poucas faixas, cada uma inclinada para emendar na seguinte. Faixa reta deixava a borda em degraus, e
+       estante, cama e janela pareciam empilhadas torto. O número de faixas sai do quanto a face abre: o erro na borda fica abaixo de 1 px */
+    function rows(g, t, x0, x1, at, min) {
+        let p = at(0); const e = at(1), w = x1 - x0, sw = t.c.width, n = Math.max(min || 1, Math.ceil(w * Math.abs(e.f - p.f) / (w > 200 ? 4 : 2.6))), sh = t.c.height / n, mx = (x0 + x1) / 2 + V.off.x - V.cx;
+        for (let i = 0; i < n; i++) {
+            const q = at((i + 1) / n), h = q.y - p.y; if (h > 0 && q.y > 0 && p.y < V.LH) { const f = (p.f + q.f) / 2, a = V.cx + mx * p.f, k = mx * (q.f - p.f); g.setTransform(V.sx * w * f / sw, 0, V.sx * k / sh, V.sy * h / sh, V.sx * (a - w * f / 2), V.sy * p.y); g.drawImage(t.c, 0, i * sh, sw, sh, 0, 0, sw + 0.3 * sw / (w * f), sh * (1 + 1 / h)); } p = q;
+        }
     }
-    const front = (g, t, x0, x1, y, z0, z1) => rows(g, t, x0, x1, Math.max(1, Math.ceil((z1 - z0) / (x1 - x0 > 110 ? 12 : 22))), (k) => P(0, y, z1 - (z1 - z0) * k));
-    const top = (g, t, x0, x1, ya, yb, z) => rows(g, t, x0, x1, Math.max(1, Math.ceil((yb - ya) / (yb - ya > 200 ? 8 : 22))), (k) => P(0, ya + (yb - ya) * k, z));
+    const front = (g, t, x0, x1, y, z0, z1) => rows(g, t, x0, x1, (k) => P(0, y, z1 - (z1 - z0) * k));
+    const top = (g, t, x0, x1, ya, yb, z) => rows(g, t, x0, x1, (k) => P(0, ya + (yb - ya) * k, z), Math.ceil((yb - ya) / 90));
     /* lado (x fixo): a textura é a face vista de fora; flip = face que olha para a direita */
     function side(g, t, x, ya, yb, z0, z1, flip, xb) {   // xb: x do fim, para um painel na diagonal
         const n = Math.max(1, Math.ceil((yb - ya) / (yb - ya > 200 ? 14 : 30))), sw = t.c.width / n, sh = t.c.height;
@@ -65,7 +69,7 @@
     function block(g, b, get) {
         const m = midX(), w = b[2] - b[0], d = b[3] - b[1], h = b[5] - b[4];
         if (!flat) { if (b[2] < m) side(g, dark(get(['R', d, h])), b[2], b[1], b[3], b[4], b[5], true); else if (b[0] > m) side(g, dark(get(['L', d, h])), b[0], b[1], b[3], b[4], b[5], false); }
-        front(g, get(['F', w, h]), b[0], b[2], b[3], b[4], b[5]); top(g, get(['T', w, d]), b[0], b[2], b[1], b[3], b[5]);
+        front(g, get(['F', w, h]), b[0], b[2], b[3], b[4], b[5]); const t = get(['T', w, d]); if (t) top(g, t, b[0], b[2], b[1], b[3], b[5]);   // sem tampo: há outra peça em cima
     }
 
     /* ============================ A SALA ============================ */
@@ -230,5 +234,5 @@
     }
     /* à noite: a lareira e as velas iluminam a sala (chamado por env.js) */
     function glow(at, k, T) { const p = P(450, FIRE, 20), c = [P(398, FIRE, 95), P(502, FIRE, 95)], fl = 0.9 + 0.1 * Math.sin(T * 9) * Math.sin(T * 5.3); at(p.x, p.y, 240, 'rgba(255,140,60,0.95)', 0.75 * k * fl); c.forEach((q) => at(q.x, q.y, 70, 'rgba(255,190,100,0.9)', 0.5 * k * fl)); }
-    root.HouseRoom = { begin, withView, drawRoom, back, queue, ghost, pick, floorPoly, onFloor, standAt, toPlane, rug, rugT, exit, glow, K: { P, screen, tex, box, edge, wood, poly, block, wallAt, shade, rnd, pxOn, midX, isFlat: () => flat, OUT, TAU } };
+    root.HouseRoom = { begin, withView, drawRoom, back, queue, ghost, pick, floorPoly, onFloor, standAt, toPlane, rug, rugT, exit, glow, K: { P, screen, tex, box, edge, wood, poly, block, front, top, side, tilted, wallAt, shade, rnd, pxOn, midX, isFlat: () => flat, OUT, TAU } };
 })(typeof window !== 'undefined' ? window : globalThis);
