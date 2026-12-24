@@ -214,21 +214,22 @@
     }
 
     /* ---------- acabamento ---------- */
-    const FLAT = { flowers: 1, mushrooms: 1 };
+    const FLAT = { flowers: 1, mushrooms: 1 }, NATIVE = {}, SLIM = {};   // FLAT: sem sombra redonda · SLIM: sombra mais estreita que a peça · NATIVE: a peça se pinta já no tamanho final, sem esticar pixel
     /* sombra de contato: só pinta onde está vazio, um degrau só, como a das casas e árvores */
     function shade(d, w, h, cx, base, rx) {
         const ry = max(2, min(4.5, rx * 0.2)), cy = base - 0.5; for (let y = max(0, Math.floor(cy - ry)); y < min(h, cy + ry + 1); y++) for (let x = max(0, Math.floor(cx - rx)); x < min(w, cx + rx + 1); x++) { const i = (y * w + x) * 4, u = (x + 0.5 - cx) / rx, v = (y + 0.5 - cy) / ry; if (!d[i + 3] && u * u + v * v < 1) { d[i] = 16; d[i + 1] = 10; d[i + 2] = 26; d[i + 3] = 84; } }
     }
     function make(kind, ow, oh, d, o, f, W, H, ox, oy) {
-        const w = max(1, Math.ceil(W / 2)), h = max(1, Math.ceil(H / 2)), z = kind === 'statue' ? max(0.5, min(ow / d.w, oh / d.h) / 2 / K) : 1, dw = d.w * K * z, dh = d.h * K * z,   // z: peça de contornos é pintada já no tamanho final
+        const w = max(1, Math.ceil(W / 2)), h = max(1, Math.ceil(H / 2)), z = kind === 'statue' ? max(0.5, min(ow / d.w, oh / d.h) / 2 / K) : 1, dw = NATIVE[kind] ? ow / 2 : d.w * K * z, dh = NATIVE[kind] ? oh / 2 : d.h * K * z,   // z: peça de contornos é pintada já no tamanho final
             kx = ow / 2 / dw, ky = oh / 2 / dh, same = abs(kx - 1) < 0.06 && abs(ky - 1) < 0.06, X = rnd(ox / 2), Y = rnd(oy / 2), M = Math.ceil((kind === 'statue' ? 15 : 8) * z);
         const s = new PX.Buf(rnd(dw) + M * 2, rnd(dh) + M * 2), set = s.set, off = Object.create(s);   // pinta com folga em volta (galho e flor passam um pouco da caixa)
-        off.set = (x, y, c) => set.call(s, rnd(x) + M, rnd(y) + M, c); off.get = (x, y) => s.get(rnd(x) + M, rnd(y) + M); D[kind](off, o, f, z);
+        off.set = (x, y, c) => set.call(s, rnd(x) + M, rnd(y) + M, c); off.get = (x, y) => s.get(rnd(x) + M, rnd(y) + M); D[kind](off, o, f || 0, z, rnd(dw), rnd(dh));
         const b = new PX.Buf(w, h), base = Y + rnd(oh / 2), sb = rnd(dh);
         if (same) { for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) b.set(x - M + X, y - M - sb + base, s.p[y * s.w + x]); }
         else for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) b.set(x, y, s.get(Math.floor((x + 0.5 - X) / kx) + M, Math.floor((y + 0.5 - base) / ky) + sb + M));   // peça esticada no editor
         const c = document.createElement('canvas'), im = b.outline().canvas().getContext('2d').getImageData(0, 0, w, h); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true });   // mesmo tipo de canvas do pixelize: o OffscreenCanvas do Buf custava mais para copiar na tela a cada quadro
-        if (!FLAT[kind]) shade(im.data, w, h, X + ow / 4 + 1, base, ow / 4 + 2); g.putImageData(im, 0, 0); return c;
+        const ft = d.foot && d.foot[2] < 0.5 ? d.foot : [0, 0, 1, 1];   // mastro: a sombra fica no pé, e não no meio da bandeira
+        if (!FLAT[kind]) shade(im.data, w, h, X + ow * (ft[0] + ft[2]) / 4 + 1, base, ow * (ft[2] - ft[0]) / 4 * (SLIM[kind] || 1) + 2); g.putImageData(im, 0, 0); return c;
     }
     /* peças que seguem com o desenho convertido também ganham a sombra; muros, bocas de caverna e o que fica na água, não */
     const NOSHADE = new Set(['wall_h', 'wall_v', 'fence_h', 'fence_v', 'castle_wall', 'castle_top', 'tomb', 'minegate', 'cavemouth', 'ruinarch', 'craterrim', 'boat', 'lava', 'reeds', 'bunting', 'clothesline', 'well', 'noticeboard', 'fountain']);
@@ -236,5 +237,9 @@
         if (!d.solid || d.wall || NOSHADE.has(kind)) return c; const f = d.foot || [0, 0, 1, 1], g = c.getContext('2d'), im = g.getImageData(0, 0, c.width, c.height);
         shade(im.data, c.width, c.height, (ox + ow * (f[0] + f[2]) / 2) / 2 + 1, (oy + oh * min(1, f[3])) / 2, ow * (f[2] - f[0]) / 4 + 2); g.putImageData(im, 0, 0); return c;
     }
-    PX.Decor = { has: (k) => !!D[k], look, make, ground, KINDS: Object.keys(D) };
+    /* outro arquivo de peças (pixelscene.js) entra na mesma lista: opt.flat, opt.native e opt.slim como acima, opt.live = { peça: [ciclo em s, quadros] }, opt.hidden = não é decoração */
+    const KINDS = Object.keys(D);
+    function add(parts, opt) { Object.keys(parts).forEach((k) => { if (!D[k] && !opt.hidden) KINDS.push(k); D[k] = parts[k]; }); (opt.flat || []).forEach((k) => { FLAT[k] = 1; }); (opt.native || []).forEach((k) => { NATIVE[k] = 1; }); Object.assign(SLIM, opt.slim); Object.assign(LIVE, opt.live); }
+    const LIVE = {};
+    PX.Decor = { has: (k) => !!D[k], look, make, ground, add, KINDS, LIVE, kit: { plank, post, oval, round, leaves, bloom, h2, C: { WOOD, DARKW, PALE, STONE, IRON, CLAY, LEAF, STRAW, PINK, PURP, GOLD, WHITE, RED, ORANGE, BLUE } } };
 })(typeof window !== 'undefined' ? window : globalThis);

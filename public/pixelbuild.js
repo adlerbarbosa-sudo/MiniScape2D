@@ -150,6 +150,7 @@
     const LIVE = { campfire: { per: 1, n: 6 }, fountain: { per: 1, n: 8 }, banner: { per: Math.PI, n: 14, ph: 1 }, lamp: { per: 1, n: 6 }, torch: { per: 1, n: 6 }, lily: { per: 1, n: 6 } };
     PX.liveDecor = (kind, per, n) => { LIVE[kind] = { per, n, ph: 1 }; };   // decoração animada de outros módulos (townart.js)
     (root._townLive || []).forEach((a) => PX.liveDecor(a[0], a[1], a[2]));
+    if (PX.Decor) Object.keys(PX.Decor.LIVE).forEach((k) => PX.liveDecor(k, ...PX.Decor.LIVE[k]));   // fogo e brilho das entradas e da lava (pixelscene.js)
 
     // outros módulos (edges.js, maps2.js) embrulham o drawDecor depois que o jogo carrega: o pixel fica sempre por fora, pegando todos eles
     drawBuilding._px = drawDecor._px = true;

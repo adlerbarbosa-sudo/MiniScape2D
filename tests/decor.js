@@ -29,18 +29,22 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FALHOU ') + m); if (!c) f
                 const w = Math.round(d.w * 1.3), h = Math.round(d.h * 1.3), o = { type: 'decor', kind: k, id: 1, x: 0, y: 0, w, h }, A = [], B = [], fn = Art.D[k];
                 for (let i = 0; i < 7; i++) { let t = performance.now(); N.make(k, w, h, d, o, 0, w + 36, h + 44, 18, 34); A.push(performance.now() - t); t = performance.now(); PX.pixelize(w + 36, h + 44, (g) => { g.translate(18, 34); g.scale(1.3, 1.3); fn(g, 0, o); }); B.push(performance.now() - t); } novo += med(A); velho += med(B);
             }
-            return { bad, novo, velho, n: N.KINDS.length };
+            const NEW = ['tomb', 'minegate', 'cavemouth', 'ruinarch', 'craterrim', 'cactus', 'palm', 'deadtree', 'pillar', 'boulder', 'bones', 'gravestone', 'crystal', 'icespire', 'lava', 'boat', 'well'].filter((k) => !N.has(k)), px = (t, id) => { const c = document.createElement('canvas'); c.width = 120; c.height = 140; const g = c.getContext('2d', { willReadFrequently: true }); Art.drawTree(g, { type: 'tree', tk: t, id, x: 20, y: 20, w: 76, h: 96, hp: 3 }, 0); return c.toDataURL(); };
+            return { bad, novo, velho, n: N.KINDS.length, falta: NEW, arv: ['dead', 'palm'].every((t) => px(t, 5) !== px(t, 6) && px(t, 5) === px(t, 5)) };
         });
         ok(!r.bad.length, r.n + ' peças desenham inteiras e com os pés no chão' + (r.bad.length ? ': ' + r.bad.slice(0, 8).join(' | ') : ''));
+        ok(!r.falta.length, 'cenário (pixelscene.js) entra na lista' + (r.falta.length ? ': falta ' + r.falta.join() : '')); ok(r.arv, 'árvore seca e palmeira de cortar: cada número tem o seu desenho, sempre o mesmo');
         ok(r.novo < r.velho * 1.5 + 10, 'pintar todas uma vez: ' + r.novo.toFixed(1) + ' ms (o desenho convertido levava ' + r.velho.toFixed(1) + ' ms)');
         const h = await page.evaluate(async () => { switchMap('vila_real', 1476, 520); await new Promise((q) => setTimeout(q, 500)); draw(); const L = gameMaps.vila_real.entities.filter((e) => e.kind === 'statue').sort((p, q) => p.y - q.y || p.x - q.x); return { cidade: L.map(PX.Decor.look).join(), rei: PX.Decor.look({ kind: 'statue', v: 2, x: 0, y: 0 }), salvo: L.some((e) => e.v) }; });
         ok(/^(1,2,?)+$/.test(h.cidade) && h.rei === 2 && !h.salvo, 'par de estátuas da cidade: Sir Aldren à esquerda e o rei à direita, sem gravar nada no mundo (' + h.cidade + ')');
         const s = await page.evaluate(async () => {
-            const wait = (ms) => new Promise((q) => setTimeout(q, ms)), m = gameMaps.vila_alta, pick = () => JSON.stringify(m.entities.filter((e) => e.type === 'decor')); switchMap('vila_alta', 1195, 1035); const before = pick();
-            for (const c of ['flat', 'tilt']) { Tilt.set(c); await wait(700); draw(); } const real = PX.Decor.make; let n = 0; PX.Decor.make = function () { n++; return real.apply(this, arguments); };
-            for (let i = 0; i < 20; i++) draw(); const again = n; PX.set(false); draw(); await wait(200); draw(); const classic = n - again; PX.set(true); PX.Decor.make = real; return { same: before === pick(), again, classic };
+            const wait = (ms) => new Promise((q) => setTimeout(q, ms)), pick = () => JSON.stringify(gameMaps.vila_alta.entities.filter((e) => e.type === 'decor')); const setup = () => window._worldHold > 0 || Towns.needs('vila_alta', gameMaps.vila_alta) || Object.keys(Biomes.pending(gameMaps)).length > 0;
+            for (let i = 0, ok = 0; i < 200 && ok < 5; i++) { ok = setup() ? 0 : ok + 1; await wait(200); }   // o primeiro login do admin remonta cidades e vegetação (towns.js, biomes.js): espera terminar
+            switchMap('vila_alta', 1195, 1035); await wait(400); const before = pick();
+            for (const c of ['flat', 'tilt']) { Tilt.set(c); await wait(700); draw(); } const real = PX.Decor.make; let n = 0, rep = 0; const done = new Set(); PX.Decor.make = function (k, w, h, d, o, f) { n++; const q = [k, w, h, o.id, o.v, o.tone, f].join('|'); if (done.has(q)) rep++; done.add(q); return real.apply(this, arguments); };   // peça com fogo ou bandeira tem vários quadros: cada um só pode ser pintado uma vez
+            for (let i = 0; i < 20; i++) { draw(); await wait(60); } const again = n; PX.set(false); draw(); await wait(200); draw(); const classic = n - again; PX.set(true); PX.Decor.make = real; return { same: before === pick(), rep, classic };
         });
-        ok(s.same, 'desenhar não muda as peças do mapa'); ok(s.again <= 3, 'peça pronta fica guardada, não é pintada de novo a cada quadro'); ok(s.classic === 0, 'modo Clássico segue com o desenho antigo'); ok(!errs.length, 'sem erro no jogo' + (errs.length ? ': ' + errs.slice(0, 4).join(' | ') : ''));
+        ok(s.same, 'desenhar não muda as peças do mapa'); ok(s.rep === 0, 'peça pronta fica guardada, não é pintada de novo a cada quadro'); ok(s.classic === 0, 'modo Clássico segue com o desenho antigo'); ok(!errs.length, 'sem erro no jogo' + (errs.length ? ': ' + errs.slice(0, 4).join(' | ') : ''));
     } finally { await browser.close(); const end = new Promise((r) => srv.once('exit', r)); srv.kill(); await end; fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
     console.log(failed ? failed + ' falha(s)' : 'tudo certo'); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
