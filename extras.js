@@ -147,10 +147,12 @@ module.exports = function createExtras(ctx) {
         return { ok: true, k: key, top: list.slice(0, 20).map((r, i) => ({ pos: i + 1, u: r.u, v: val(r), title: r.title, on: !!activePlayers[r.u] && now - activePlayers[r.u].lastSeen < 6000 })), me: idx >= 0 ? { pos: idx + 1, v: val(list[idx]) } : null, total: list.length };
     }
 
-    /* ---------- chefe de mundo: janela de 25 min a cada hora cheia ---------- */
-    function bossHour(t) { return Math.floor((t == null ? Date.now() : t) / BOSS_PERIOD); }
-    function bossOpen(t) { t = t == null ? Date.now() : t; return t % BOSS_PERIOD < BOSS_OPEN_MS; }
-    function bossInfo() { const t = Date.now(); return { h: bossHour(t), open: bossOpen(t), left: bossOpen(t) ? BOSS_OPEN_MS - (t % BOSS_PERIOD) : 0, next: bossOpen(t) ? 0 : BOSS_PERIOD - (t % BOSS_PERIOD) }; }
+    /* ---------- chefe de mundo (Colosso de Pedra): evento do admin (Dev > Eventos), db.toggles.colosso / colossoEm = { m, x, y } / colossoT = quando foi ligado ----------
+       Desperta na hora em que é ligado, fica 25 min e volta a cada 1 h contada dali. h = início da vez atual (ms): serve de "número" da vez. */
+    const bossT = () => { const g = db.toggles; return g && g.colosso === true && g.colossoEm ? g : null; };
+    function bossHour(t) { const g = bossT(); t = t == null ? Date.now() : t; const t0 = (g && g.colossoT) || 0; return t0 + Math.floor((t - t0) / BOSS_PERIOD) * BOSS_PERIOD; }
+    function bossInfo() { const g = bossT(); if (!g) return { on: false }; const t = Date.now(), h = bossHour(t), el = t - h, open = el < BOSS_OPEN_MS; return { on: true, h, open, left: open ? BOSS_OPEN_MS - el : 0, next: open ? 0 : BOSS_PERIOD - el, m: g.colossoEm.m, x: g.colossoEm.x, y: g.colossoEm.y }; }
+    function bossHere(map) { const i = bossInfo(); return i.on && i.open && i.m === map; }
 
 
     // ---- casas de jogadores (porta colocada pelo Dev, vinculada a um dono) ----
@@ -231,6 +233,6 @@ module.exports = function createExtras(ctx) {
         if (n) markDirty(); return n;
     }
     function rebind(nd) { db = nd; ensure(); rankCache = { t: 0, data: null }; }
-    return { giveMail, mailOf, mailRemove, fixGiftStacks, findUser, house, market, ranking, rebind, lotCost, cleanPetSync, cleanMountId, cleanMountStage, mountNeed, MOUNT_MAXLVL, cleanPetData, bossInfo, bossHour, bossOpen, cleanTitle: (s) => (typeof s === 'string' ? s.replace(/[^\p{L}\p{N} '\-]/gu, '').trim().slice(0, 28) : '') };
+    return { giveMail, mailOf, mailRemove, fixGiftStacks, findUser, house, market, ranking, rebind, lotCost, cleanPetSync, cleanMountId, cleanMountStage, mountNeed, MOUNT_MAXLVL, cleanPetData, bossInfo, bossHour, bossHere, cleanTitle: (s) => (typeof s === 'string' ? s.replace(/[^\p{L}\p{N} '\-]/gu, '').trim().slice(0, 28) : '') };
 };
 module.exports.cleanMarket = cleanMarket;

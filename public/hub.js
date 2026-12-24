@@ -74,7 +74,7 @@
         const d = Life.daily(); const now = new Date(), reset = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now;
         let h = `<div style="font-size:.78rem;opacity:.85;margin-bottom:4px">Renovam à meia-noite (em ${fmtMs(reset)}). Sequência: <b>${d.streak | 0}</b> dia(s) · melhor: ${d.best | 0}. Complete as três e ganhe um bônus que cresce com a sequência.</div>`;
         h += d.q.map((q, i) => `<div class="hub-row ${q.done ? 'done' : ''}"><div class="g"><b>${esc(Life.dText(q))}</b><small>Recompensa: ${fn(q.coins)} moedas + ${q.xp} XP</small>${bar(q.p, q.need)}<small>${Math.min(q.p, q.need)}/${q.need}</small></div>${q.claimed ? '<span style="color:#7bd68f">✔ recebida</span>' : `<button class="hb go" data-claim="${i}" ${q.done ? '' : 'disabled'}>Receber</button>`}</div>`).join('');
-        const b = Life.bossInfo(); h += `<h4 style="margin:12px 0 4px;color:#e8c469">Chefe de mundo</h4><div class="hub-row"><div class="g"><b>Colosso de Pedra</b><small>${b ? (b.open ? 'Está na Vila agora! Chame seus amigos.' : 'Desperta na Vila daqui a ' + fmtMs(b.next) + '.') : 'Indisponível offline.'} Todo dia, toda hora cheia, por 25 minutos.</small></div></div>`;
+        const b = Life.bossInfo(); h += `<h4 style="margin:12px 0 4px;color:#e8c469">Chefe de mundo</h4><div class="hub-row"><div class="g"><b>Colosso de Pedra</b><small>${!b ? 'Indisponível offline.' : !b.on || !b.place ? 'Está dormindo. Só aparece quando o evento é ligado.' : (b.open ? 'Está em ' + esc(b.place) + ' agora! Chame seus amigos.' : 'Desperta em ' + esc(b.place) + ' daqui a ' + fmtMs(b.next) + '.') + ' Volta a cada hora e fica 25 minutos.'}</small></div></div>`;
         return h;
     }
 

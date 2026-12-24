@@ -107,7 +107,7 @@ function emptyDB() {
         users: Object.create(null), worldData: null, itemDB: null, npcDB: null,
         chat: [{ sender: 'Sistema', msg: 'O reino está aberto. Boa aventura!', color: '#2ecc71' }], chatVer: 1,
         mapVersion: Date.now(), sessions: Object.create(null),
-        mobDeaths: Object.create(null), specialQuests: Object.create(null), specialClaims: Object.create(null), specialProg: Object.create(null), draco: Object.create(null), engage: createEngageSrv.cleanDB(null), royal: createRoyal.cleanDB(null), rent: Object.create(null), toggles: { fenda: false, especiais: true, pixel: true }
+        mobDeaths: Object.create(null), specialQuests: Object.create(null), specialClaims: Object.create(null), specialProg: Object.create(null), draco: Object.create(null), engage: createEngageSrv.cleanDB(null), royal: createRoyal.cleanDB(null), rent: Object.create(null), toggles: { fenda: false, especiais: true, pixel: true, colosso: false }
     };
 }
 function normalizeDB(d) {
@@ -143,6 +143,7 @@ function normalizeDB(d) {
     if (d.specialProg && typeof d.specialProg === 'object') for (const id of Object.keys(d.specialProg)) { const c = d.specialProg[id]; if (out.specialQuests[id] && c && typeof c === 'object' && !Array.isArray(c)) { const o = Object.create(null); for (const u of Object.keys(c)) if (Number.isFinite(c[u]) && c[u] >= 0) o[u] = Math.min(1e6, Math.floor(c[u])); out.specialProg[id] = o; } }
     out.toggles = { fenda: !!(d.toggles && d.toggles.fenda === true), especiais: !(d.toggles && d.toggles.especiais === false), pixel: !(d.toggles && d.toggles.pixel === false) };   // eventos ligados/desligados pelo admin (painel Dev > Eventos)
     { const at = cleanSpot(d.toggles && d.toggles.fendaEm); if (at) out.toggles.fendaEm = at; }   // onde o admin deixou a Fenda Instável
+    { const at = cleanSpot(d.toggles && d.toggles.colossoEm); out.toggles.colosso = !!at && d.toggles.colosso === true; if (at) { out.toggles.colossoEm = at; out.toggles.colossoT = Number.isFinite(d.toggles.colossoT) ? Math.min(d.toggles.colossoT, Date.now()) : 0; } }   // Colosso de Pedra: ligado, onde e desde quando
     out.guilds = Object.create(null);   // guildas (social.js): só nome, líder, membros e XP
     if (d.guilds && typeof d.guilds === 'object') for (const id of Object.keys(d.guilds).slice(0, 2000)) { const g = d.guilds[id]; if (!g || typeof g !== 'object' || typeof g.name !== 'string' || !Array.isArray(g.members)) continue; const ms = g.members.filter((m) => typeof m === 'string' && hasOwn(out.users, m)).slice(0, 20); if (!ms.length) continue; out.guilds[String(id).slice(0, 40)] = { name: g.name.slice(0, 16), leader: ms.includes(g.leader) ? g.leader : ms[0], members: ms, xp: Math.max(0, Math.min(2e9, Math.floor(Number(g.xp) || 0))), t: Number(g.t) || 0 }; }
     out.draco = createDraco.cleanDB(d.draco, out.users);   // contas draconianas
@@ -473,7 +474,7 @@ function chatFor(user) { return db.chat.filter(c => (!c.to || c.to === user) && 
 /* ---------- respawn autoritativo dos monstros e chefes ----------
    O servidor guarda o instante de cada morte (db.mobDeaths, persistido) e revive por relógio próprio: não depende de ter alguém no mapa, de ser o host nem de o admin estar online.
    MOB_RESPAWN_MS (padrão 15 s) vale para monstros comuns; BOSS_RESPAWN_MS (padrão = MOB_RESPAWN_MS) para chefes de área (npcDB group 'chefe').
-   O chefe de mundo (id 424242) tem regra própria: volta a cada hora cheia (extras.bossHour). Mapas casa_ não participam. */
+   O chefe de mundo (id 424242) tem regra própria: volta a cada 1 h contada de quando o admin ligou (extras.bossHour). Mapas casa_ não participam. */
 const MOB_RESPAWN_MS = Math.max(500, +process.env.MOB_RESPAWN_MS || 15000);
 const BOSS_RESPAWN_MS = Math.max(500, +process.env.BOSS_RESPAWN_MS || MOB_RESPAWN_MS);
 function mobEntity(map, id) { const m = db.worldData && hasOwn(db.worldData, map) ? db.worldData[map] : null; return m && Array.isArray(m.entities) ? m.entities.find(o => o && String(o.id) === String(id)) : null; }
@@ -481,6 +482,14 @@ function mobSpecies(map, id) { if (String(id) === '424242') return 'wboss_golem'
 function mobIsBoss(map, id) { const k = mobSpecies(map, id); const d = k && db.npcDB && hasOwn(db.npcDB, k) ? db.npcDB[k] : null; return !!(d && d.group === 'chefe'); }
 function respawnMs(map, id) { return mobIsBoss(map, id) ? BOSS_RESPAWN_MS : MOB_RESPAWN_MS; }
 function respawnDue(map, id, deadTime, now) { return String(id) === '424242' ? extras.bossHour(now) !== extras.bossHour(deadTime) : now - deadTime >= respawnMs(map, id); }
+const WB = '424242';
+function moveBoss(to) {   // o Colosso mudou de mapa: leva a vida (ou a morte) dele junto; to = '' (desligado) apaga
+    let sm = null, dead = 0;
+    for (const m of Object.keys(serverMobs)) if (m !== to && serverMobs[m][WB]) { sm = serverMobs[m][WB]; delete serverMobs[m][WB]; }
+    for (const m of Object.keys(db.mobDeaths)) if (m !== to && db.mobDeaths[m][WB]) { dead = db.mobDeaths[m][WB]; delete db.mobDeaths[m][WB]; if (!Object.keys(db.mobDeaths[m]).length) delete db.mobDeaths[m]; }
+    for (const m of Object.keys(mobPos)) if (m !== to && mobPos[m]) delete mobPos[m][WB];
+    if (!to) return; if (sm) { sm.aggro = null; (serverMobs[to] || (serverMobs[to] = Object.create(null)))[WB] = sm; } if (dead) (db.mobDeaths[to] || (db.mobDeaths[to] = Object.create(null)))[WB] = dead;
+}
 function noteDeath(map, id, t) { if (/^casa_/.test(map)) return; if (!db.mobDeaths[map]) db.mobDeaths[map] = Object.create(null); db.mobDeaths[map][id] = t; markDirty(); }
 function tickRespawns(now) {
     now = now || Date.now();
@@ -493,6 +502,7 @@ function tickRespawns(now) {
         }
         if (ch) { if (!Object.keys(dm).length) delete db.mobDeaths[map]; markDirty(); }
     }
+    { const h = extras.bossHour(now); for (const map of Object.keys(serverMobs)) { const sm = serverMobs[map][WB]; if (!sm) continue; if (sm.h !== undefined && sm.h !== h && !sm.isDead) { sm.hp = sm.maxHp; sm.aggro = null; } sm.h = h; } }   // sobreviveu à vez passada: na próxima acorda inteiro
     for (const map of Object.keys(serverMobs)) {   // mortos "soltos" (sem registro persistente) também voltam
         for (const id of Object.keys(serverMobs[map])) { const sm = serverMobs[map][id]; if (sm.isDead && respawnDue(map, id, sm.deadTime, now)) { sm.isDead = false; sm.hp = sm.maxHp; sm.aggro = null; } }
         if (!mapsLive(map) && !Object.keys(serverMobs[map]).length) delete serverMobs[map];
@@ -976,6 +986,7 @@ function doSync(user, b, ip) {
         for (const log of b.combatLogs.slice(0, 20)) {
             if (!log || (typeof log.id !== 'number' && typeof log.id !== 'string')) continue;
             const id = String(log.id); if (!ID_RE.test(id) || RESERVED.has(id.toLowerCase())) continue;
+            if (id === WB && !extras.bossHere(map)) continue;   // o Colosso só apanha acordado e no mapa dele
             const rawDmg = num(log.dmg); let dmg = Math.max(0, Math.min(250000, rawDmg)); let maxHp = Math.max(1, Math.min(2000000, num(log.maxHp, 10)));
             if (sec.STRICT() && role !== 'admin') {
                 if (dmg > cap) { sec.strike(user, ip, 'dmg', 1, 'golpe ' + Math.round(rawDmg) + ' acima do teto ' + cap + ' (mob ' + id + ' em ' + map + ')'); dmg = cap; }
@@ -1233,10 +1244,14 @@ app.get('/api/admin/worldbackups/cities', auth, adminOnly, userLimit('wbakc', 6,
 app.post('/api/admin/worldbackups', auth, adminOnly, userLimit('wbakr', 6, 60000), (req, res) => { const b = req.body || {}; res.json(restoreWorld(b.file, b.what, req.user)); });
 app.get('/api/admin/events', auth, adminOnly, userLimit('evadm', 60, 60000), (req, res) => res.json({ ok: true, toggles: db.toggles }));
 app.post('/api/admin/events', auth, adminOnly, userLimit('evadm', 60, 60000), (req, res) => {
-    const b = req.body || {}; if (b.k !== 'fenda' && b.k !== 'especiais' && b.k !== 'pixel') return res.json({ ok: false, error: 'Evento desconhecido.' });
+    const b = req.body || {}; if (!['fenda', 'especiais', 'pixel', 'colosso'].includes(b.k)) return res.json({ ok: false, error: 'Evento desconhecido.' });
     db.toggles = db.toggles || { fenda: false, especiais: true, pixel: true };
-    if (b.at !== undefined) { const at = b.k === 'fenda' ? cleanSpot(b.at) : null; if (!at || !db.worldData || !hasOwn(db.worldData, at.m)) return res.json({ ok: false, error: 'Lugar inválido.' }); db.toggles.fendaEm = at; }
-    db.toggles[b.k] = b.on === true; sec.slog('EVENT', req.user, SEC_IP(req), b.k + ' = ' + db.toggles[b.k]); persistNow(); res.json({ ok: true, toggles: db.toggles });
+    if (b.at !== undefined) { const at = b.k === 'fenda' || b.k === 'colosso' ? cleanSpot(b.at) : null; if (!at || !db.worldData || !hasOwn(db.worldData, at.m)) return res.json({ ok: false, error: 'Lugar inválido.' }); db.toggles[b.k + 'Em'] = at; }
+    if (b.k === 'colosso') {
+        if (b.on === true && !db.toggles.colossoEm) return res.json({ ok: false, error: 'Escolha um lugar no mapa primeiro.' });
+        if (b.on === true && db.toggles.colosso !== true) { moveBoss(''); db.toggles.colossoT = Date.now(); } else moveBoss(b.on === true ? db.toggles.colossoEm.m : '');   // ligar = desperta agora, inteiro; mudar de lugar mantém a vida e o relógio
+    }
+    db.toggles[b.k] = b.on === true; sec.slog('EVENT', req.user, SEC_IP(req), b.k + ' = ' + db.toggles[b.k]); persistNow(); res.json({ ok: true, toggles: db.toggles, boss: extras.bossInfo() });
 });
 app.get('/api/admin/specialquest', auth, adminOnly, userLimit('sqadm', 60, 60000), (req, res) => res.json({ ok: true, quests: sq.adminList(req.user) }));
 app.post('/api/admin/specialquest', auth, adminOnly, userLimit('sqadm', 60, 60000), (req, res) => res.json(sq.adminAct(req.user, req.body, SEC_IP(req))));
