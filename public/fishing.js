@@ -676,9 +676,9 @@
     let buffSig = '';
     function renderBuffs(force) {
         if (typeof player === 'undefined' || !player || !player.buffs) { const h0 = $('fb-hud'); if (h0 && h0.innerHTML) h0.innerHTML = ''; return; }
-        const now = Date.now(), act = []; for (const k of Object.keys(player.buffs)) { const b = player.buffs[k]; if (!BUFN[k]) continue; if (!b || b.until <= now) { delete player.buffs[k]; continue; } act.push([k, b]); }
+        const now = Date.now(), act = []; for (const k of Object.keys(player.buffs)) { const b = player.buffs[k]; if (!BUFN[k] && k !== 'ninfa') continue; if (!b || b.until <= now) { delete player.buffs[k]; continue; } act.push([k, b]); }
         css(); let h = $('fb-hud'); const gc = $('game-container'); if (!gc) return; if (!h) { h = document.createElement('div'); h.id = 'fb-hud'; gc.appendChild(h); }
-        const sig = act.map((a) => a[0] + a[1].v).join(','); if (sig !== buffSig || force) { buffSig = sig; h.innerHTML = act.map((a) => '<span class="fb-c" data-k="' + a[0] + '" title="' + BUFN[a[0]] + ' +' + (a[0] === 'regen' ? Balance.healOf(a[1].v) : a[0] === 'mregen' ? Balance.mpOf(a[1].v) : a[1].v) + (BUFPCT[a[0]] ? '%' : '') + '"><svg viewBox="0 0 16 16">' + BSVG[a[0]] + '</svg><i></i></span>').join(''); }
+        const sig = act.map((a) => a[0] + a[1].v).join(','); if (sig !== buffSig || force) { buffSig = sig; h.innerHTML = act.map((a) => a[0] === 'ninfa' ? (window.Ninfas ? '<span class="fb-c" data-k="ninfa" title="' + Ninfas.label(a[1]) + '">' + Ninfas.icon(a[1].v) + '<i></i></span>' : '') : '<span class="fb-c" data-k="' + a[0] + '" title="' + BUFN[a[0]] + ' +' + (a[0] === 'regen' ? Balance.healOf(a[1].v) : a[0] === 'mregen' ? Balance.mpOf(a[1].v) : a[1].v) + (BUFPCT[a[0]] ? '%' : '') + '"><svg viewBox="0 0 16 16">' + BSVG[a[0]] + '</svg><i></i></span>').join(''); }
         act.forEach((a) => { const e = h.querySelector('[data-k="' + a[0] + '"] i'); if (e) { const s = Math.max(0, Math.round((a[1].until - now) / 1000)), t = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); if (e.textContent !== t) e.textContent = t; } });
     }
     let regT = 0;

@@ -258,6 +258,8 @@
     <script src="pixelground.js"></script>
     <script src="pixelobj.js"></script>
     <script src="farmground.js"></script>
+    <script src="ninfaart.js"></script>
+    <script src="ninfas.js"></script>
     <script src="natgroup.js"></script>
     <script src="tilt.js"></script>
     <script src="tiltwalls.js"></script>
@@ -980,7 +982,7 @@
             const tempMaps = JSON.parse(JSON.stringify(gameMaps));
             for (const _k in tempMaps) { if (/^casa_/.test(_k) || _k === 'fenda') delete tempMaps[_k]; }
             if (tempMaps.casa && tempMaps.casa.entities) tempMaps.casa.entities = tempMaps.casa.entities.filter(o => o && !o.hf);
-            for (const _k in tempMaps) { const _m = tempMaps[_k]; if (_m && _m.entities) _m.entities = _m.entities.filter(o => o && !o.wb); }   // o chefe de mundo é temporário   // móveis são pessoais de cada jogador
+            for (const _k in tempMaps) { const _m = tempMaps[_k]; if (_m && _m.entities) _m.entities = _m.entities.filter(o => o && !o.wb && !o.nf); }   // o chefe de mundo é temporário   // móveis são pessoais de cada jogador
             // itens no chão: só entram no mundo salvo os colocados pelo Dev (wi). Drops de monstros e itens largados por jogadores (np) são temporários e NUNCA persistem; "pego" (tk) é estado do jogador, não do mundo.
             for (const _k in tempMaps) { const _m = tempMaps[_k]; if (_m && _m.entities) { _m.entities = _m.entities.filter(o => !(o.type === 'ground_item' && (o.np || o.owner || !o.wi))); _m.entities.forEach(o => { if (o.type === 'ground_item') { if (o.tk) o.active = true; delete o.tk; delete o.rt; o.life = 999999; } }); } }
             for (let map in tempMaps) { if (tempMaps[map] && tempMaps[map].entities) { tempMaps[map].entities.forEach(obj => { if(obj && obj.aggroTarget) obj.aggroTarget = null; if (obj && obj.type === 'enemy') { obj.active = true; if (obj.maxHp > 0) obj.hp = obj.maxHp; delete obj._kd; delete obj._lootDeferred; } }); } }   // monstro mortos nunca vão para o mundo salvo (quem está morto é o servidor)
@@ -1239,6 +1241,7 @@
             let mult = raw ? 1 : Balance.roleXpMul(userRole) * Balance.earlyMul(sk.level);   // VIP (+20%/+35%/+50%) e impulso de iniciante (balance.js)
             try { if (!raw && window.Engage && Engage.xpMul) mult *= Engage.xpMul(sK); } catch (e) { }   // evento Lua Cheia (+10%, deterministico pelo relogio do servidor), engage.js
             try { if (!raw && window.Prestige) mult *= Prestige.xpMul(sK); } catch (e) { }
+            try { if (!raw && window.Ninfas) mult *= Ninfas.xpMul(sK); } catch (e) { }   // bênção da dríade (ninfas.js)
             let f = raw ? a : a * Balance.XP_RATE * mult; if (!raw && !Balance.isCombatSkill(sK)) f *= Balance.tierScale(sk.level); if (!raw && player.race === 'human') f *= 1.05;
             const fl = Math.floor(f), finalXP = fl + (Math.random() < f - fl ? 1 : 0); if (!(finalXP > 0)) return;
             // parte do XP que vai para a montaria equipada (0..40%, depois dos Mímicos; pets.js). O jogador fica com o resto: soma exata.
@@ -1450,7 +1453,7 @@
 
         /* ---- em que o jogador está mexendo ----
            A parede da casa (type 'house') não faz nada sozinha e fica por cima da porta: ela nunca pode ganhar da porta, venha antes ou depois dela na lista do mapa. */
-        const usable = (o) => !!o && o.active && !!o.type && (!['ground_item', 'paint', 'decor', 'house_wall'].includes(o.type) || (o.type === 'decor' && ((!!window.Draco && Draco.isAltar(o)) || (!!window.Seat && Seat.is(o)))));
+        const usable = (o) => !!o && o.active && !!o.type && (!['ground_item', 'paint', 'decor', 'house_wall'].includes(o.type) || (o.type === 'decor' && ((!!window.Draco && Draco.isAltar(o)) || (!!window.Ninfas && Ninfas.is(o)) || (!!window.Seat && Seat.is(o)))));
         const isDoor = (o) => o.type === 'house_door' || o.type === 'portal';
         function doorOf(h, cur) { return cur.find((d) => d && d.active && d.type === 'house_door' && d.x + (d.w || 44) / 2 > h.x && d.x + (d.w || 44) / 2 < h.x + h.w && d.y + (d.h || 44) > h.y + h.h * 0.5 && d.y < h.y + h.h + 20); }
         function nearestUsable(cur) {   // espaço / botão Agir: o que está mais perto dos pés
@@ -1689,6 +1692,7 @@
                         if (cObj && cObj.type) { 
                             if(cObj.type === 'enemy') addMenuOption(`${(npcDB[cObj.dbKey] && npcDB[cObj.dbKey].behavior === 'passive' || npcDB[cObj.dbKey] && npcDB[cObj.dbKey].behavior === 'skittish') ? 'Caçar' : 'Atacar'} ${cObj.name}`, () => setPendingAction(cObj));
                             if (window.Draco && Draco.isAltar(cObj)) addMenuOption('Tocar o altar', () => Draco.approach(cObj));
+                            if (window.Ninfas && Ninfas.is(cObj)) addMenuOption('Falar com a ninfa', () => Ninfas.approach(cObj));
                             if (window.Seat && Seat.is(cObj)) addMenuOption('Sentar', () => Seat.go(cObj, pos));
                             if(cObj.type === 'npc') addMenuOption(`Falar com ${cObj.name}`, () => setPendingAction(cObj));
                             if(cObj.type === 'tree') addMenuOption(`Cortar ${cObj.name}`, () => setPendingAction(cObj));
@@ -1728,6 +1732,7 @@
                 if(!osrsMenu.contains(e.target) && !document.getElementById('custom-modal-overlay').contains(e.target) && !document.getElementById('chat-container').contains(e.target)) { 
                     if (window.Seat && Seat.click(clickedEntity, pos)) { if (isNPCOpen) { closeMenus(); openTab('inv'); } }   // banco ou cadeira: vai até lá e senta
                     else if (clickedEntity && window.Draco && Draco.isAltar(clickedEntity)) Draco.approach(clickedEntity);   // altar da raça draconiana
+                    else if (clickedEntity && window.Ninfas && Ninfas.is(clickedEntity)) Ninfas.approach(clickedEntity);   // altar das ninfas
                     else if (clickedEntity && beginAttack(clickedEntity)) { /* arco/cajado: ataca de longe */ }
                     else if (clickedEntity) {
                         rangedTarget = null; setFocus(clickedEntity);
@@ -2256,6 +2261,7 @@
                 if (window.Pets) Pets.queue(renderQueue, VW);   // pets seguidores entram na ordenação por y
                 if (window.SpellTerrain) { SpellTerrain.tick(); SpellTerrain.queue(renderQueue); }   // árvores tombando e lascas
                 if (window.NatGroup) NatGroup.queue(renderQueue, VW, T);   // abelhas e beija-flor dos jardins
+                if (window.Ninfas) Ninfas.queue(renderQueue, VW, T);   // vaga-lumes que levam ao altar da ninfa
                 if (window.SpellFx) SpellFx.queue(renderQueue);   // peças em pé das magias
                 if (TW) renderQueue.forEach((q) => { if (q.type === 'player') q.sortY = TW.beside(q.px, q.py + FEET_DY, q.sortY); });
                 if (window.Seat) Seat.sort(renderQueue);
