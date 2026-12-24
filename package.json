@@ -34,6 +34,7 @@
     "test:decor": "node tests/decor.js",
     "test:seats": "node tests/seats.js",
     "test:hudfull": "node tests/hudfull.js",
+    "test:idle": "node tests/idle.js",
     "test:prestige": "node tests/prestige.js"
   },
   "keywords": [],
