@@ -377,10 +377,20 @@
         // --- ATAQUE À DISTÂNCIA NO CLIQUE: arco/cajado param no alcance, viram para o alvo e atacam sozinhos; fora do alcance perseguem só até entrar ---
         const RANGED_RANGE = 220, MAGIC_RANGE = 200;
         let rangedTarget = null, _rtLx = 0, _rtLy = 0, _rtN = 0, _losMsgT = 0, _mpWait = false, _spMsgT = -1e9;
+        // --- ALVO MARCADO: o primeiro inimigo atacado fica marcado e o Ctrl só bate nele, mesmo que outro chegue mais perto. Troca ao clicar em outro inimigo; solta se ele morre, some do mapa ou fica longe demais ---
+        const FOCUS_LOSE = 500;
+        let focusTarget = null;
+        function setFocus(o) { if (o && o.type === 'enemy' && o.active) focusTarget = o; }
+        function liveFocus() {
+            const t = focusTarget; if (!t) return null;
+            const cur = (gameMaps[currentMap] || {}).entities || [], o = cur.indexOf(t) >= 0 ? t : (t.id != null && cur.find((q) => q && q.type === 'enemy' && q.id === t.id)) || null;   // o mapa pode ser recarregado no meio da luta: acha o mesmo bicho pelo id
+            return (focusTarget = o && o.active && o.hp > 0 && player.stats.hp > 0 && Math.hypot(o.x + (o.w || 30) / 2 - player.x, o.y + (o.h || 30) / 2 - player.y) < FOCUS_LOSE ? o : null);
+        }
         function rangedWeapon() { const w = player.equipment && player.equipment.weapon; return (w && (w.tool === 'ranged' || w.tool === 'magic')) ? w : null; }
         function attackRange(w) { return w && w.tool === 'ranged' ? RANGED_RANGE : MAGIC_RANGE; }
         function beginAttack(obj) {   // true = o clique virou ataque à distância
             if (!obj || obj.type !== 'enemy' || !obj.active || !rangedWeapon()) return false;
+            setFocus(obj);
             rangedTarget = obj; _rtLx = _rtLy = -1e9; _rtN = 0; player.pendingAutoAction = null; player.isPerformingAction = false; player.actionToolItem = null; player.destX = player.x; player.destY = player.y;
             if (isNPCOpen && obj.type !== 'npc') { closeMenus(); openTab('inv'); } osrsMenu.style.display = 'none'; return true;
         }
@@ -410,6 +420,7 @@
         }
         function setPendingAction(obj) { 
             if (beginAttack(obj)) return;
+            setFocus(obj);
             player.pendingAutoAction = obj; 
             headTo(obj);
             if(isNPCOpen && obj.type !== 'npc') { closeMenus(); openTab('inv'); } 
@@ -1394,7 +1405,7 @@
             MapEdit.commit({ id: newEntId(), type: 'portal', name: 'Portal', x: x, y: y, w: w, h: h, active: true, destMap: d, destX: isFinite(dx) ? dx : 400, destY: isFinite(dy) ? dy : 300 });
             closeModal(); setActionText('Portal criado!');
         }
-        function switchMap(targetMap, nx, ny) { if(!gameMaps[targetMap]) return; window._tpPending = true; rangedTarget = null; currentMap = targetMap; player.x = nx; player.y = ny; player.destX = nx; player.destY = ny; player.isPerformingAction = false; player.pendingAutoAction = null; player.actionTarget = null; player.actionToolItem = null; projectiles = []; try { const mm = gameMaps[currentMap]; player.x = Math.max(20, Math.min((mm.width || 800) - 20, player.x)); player.y = Math.max(20, Math.min((mm.height || 600) - 20, player.y)); player.destX = player.x; player.destY = player.y; ensurePlayerFree(); } catch (e) {} setActionText(`Viajou: ${gameMaps[currentMap].name}`); saveDataLogic(); loadDevMapManager(); }
+        function switchMap(targetMap, nx, ny) { if(!gameMaps[targetMap]) return; window._tpPending = true; rangedTarget = null; focusTarget = null; currentMap = targetMap; player.x = nx; player.y = ny; player.destX = nx; player.destY = ny; player.isPerformingAction = false; player.pendingAutoAction = null; player.actionTarget = null; player.actionToolItem = null; projectiles = []; try { const mm = gameMaps[currentMap]; player.x = Math.max(20, Math.min((mm.width || 800) - 20, player.x)); player.y = Math.max(20, Math.min((mm.height || 600) - 20, player.y)); player.destX = player.x; player.destY = player.y; ensurePlayerFree(); } catch (e) {} setActionText(`Viajou: ${gameMaps[currentMap].name}`); saveDataLogic(); loadDevMapManager(); }
         
         // --- SISTEMAS DE FÍSICA DE ATAQUE E COLISÃO ---
         function getHitbox(o) {
@@ -1463,8 +1474,15 @@
             let range = (wp && (wp.tool === 'magic' || wp.tool === 'ranged')) ? attackRange(wp) : 45;
             let curM = gameMaps[currentMap]; if(!curM) return;
             let cur = curM.entities || []; let cEnemy = null; let minDEnemy = range;
-            for(let o of cur) { if(o && o.active && o.type === 'enemy') { let d = Math.hypot(player.x - (o.x + (o.w||30)/2), player.y - (o.y + (o.h||30)/2)); if(d < minDEnemy && (!window.LOS || LOS.playerTo(o, cur))) { minDEnemy = d; cEnemy = o; } } }
+            const foc = liveFocus();
+            if (foc) {   // já tem alvo marcado: bate nele ou vai atrás dele, nunca no vizinho
+                const fx = foc.x + (foc.w||30)/2, fy = foc.y + (foc.h||30)/2, reach = rangedWeapon() ? range : Math.max(range, (foc.w||30)/2 + 14);
+                if (Math.hypot(player.x - fx, player.y - fy) < reach && (!window.LOS || LOS.playerTo(foc, cur))) cEnemy = foc;
+                else { if (rangedWeapon() ? rangedTarget !== foc : (player.pendingAutoAction !== foc || Math.hypot(player.destX - fx, player.destY - fy) > 24)) setPendingAction(foc); return; }   // Ctrl segurado repete: não refaz a rota à toa
+            }
+            else for(let o of cur) { if(o && o.active && o.type === 'enemy') { let d = Math.hypot(player.x - (o.x + (o.w||30)/2), player.y - (o.y + (o.h||30)/2)); if(d < minDEnemy && (!window.LOS || LOS.playerTo(o, cur))) { minDEnemy = d; cEnemy = o; } } }
             if(cEnemy) {
+                setFocus(cEnemy);
                 let dx = cEnemy.x + (cEnemy.w||30)/2 - player.x; let dy = cEnemy.y + (cEnemy.h||30)/2 - player.y; 
                 if(Math.abs(dx) > Math.abs(dy)) { player.facing.x = dx>0?1:-1; player.facing.y = 0; } else { player.facing.x = 0; player.facing.y = dy>0?1:-1; }
                 tryInteract(cEnemy);
@@ -1683,7 +1701,7 @@
                     if (clickedEntity && window.Draco && Draco.isAltar(clickedEntity)) Draco.approach(clickedEntity);   // altar da raça draconiana
                     else if (clickedEntity && beginAttack(clickedEntity)) { /* arco/cajado: ataca de longe */ }
                     else if (clickedEntity) {
-                        rangedTarget = null;
+                        rangedTarget = null; setFocus(clickedEntity);
                         player.pendingAutoAction = clickedEntity; 
                         headTo(clickedEntity); if (clickedEntity.type === 'house') { player.pendingAutoAction = null; player.isPerformingAction = false; }   // casa sem porta: só anda até a frente
                         if(isNPCOpen && clickedEntity.type !== 'npc') { closeMenus(); openTab('inv'); }
@@ -1874,6 +1892,7 @@
                 if (window.RemoteFx) RemoteFx.step();
                 for(let i = projectiles.length - 1; i >= 0; i--) { let p = projectiles[i]; if (p.target && p.target.active) { p.tx = p.target.x + (p.target.w||30) / 2; p.ty = p.target.y + (p.target.h||30) / 2; } let dx = p.tx - p.x; let dy = p.ty - p.y; let dist = Math.hypot(dx, dy); if (window.LOS && !(p._nl) && dist > 0 && !LOS.clear(p.x, p.y, p.x + (dx/dist)*Math.min(dist, p.speed + 4), p.y + (dy/dist)*Math.min(dist, p.speed + 4), cur)) { Art.burst(p.x, p.y, p.type === 'magic' ? (p.color || '#9ad') : '#cbb28a', 6, 0.8); projectiles.splice(i, 1); if (p.type === 'ranged' || p.type === 'magic') { if (!_losMsgT || performance.now() - _losMsgT > 1500) { _losMsgT = performance.now(); setActionText('O tiro bateu na parede.', '#e67e22'); } } continue; } if (dist < p.speed) { if(p.target && p.target.active) applyDamage(p.target, p.dmg, p.type); if (p.type === 'magic' && window.SpellFx) SpellFx.play('hit', { x: p.tx, y: p.ty, r: 30, c: p.color, el: p.el }); projectiles.splice(i, 1); } else { p.x += (dx/dist)*p.speed; p.y += (dy/dist)*p.speed; } }
 
+                if (focusTarget) liveFocus();
                 if (rangedTarget) rangedTick(cur);
                 let dxK = 0, dyK = 0;
                 if(keys.w || keys.arrowup) dyK -= 1; if(keys.s || keys.arrowdown) dyK += 1; if(keys.a || keys.arrowleft) dxK -= 1; if(keys.d || keys.arrowright) dxK += 1;
@@ -2231,7 +2250,7 @@
                 if (TL) Tilt.at(ctx, renderPY || player.y);   // efeitos, projéteis e números: na profundidade do jogador
 
                 Art.fxDraw(ctx); if (window.Fishing) Fishing.draw(ctx, T); if (window.World2 && World2.drawOverlay) World2.drawOverlay(ctx, T);
-                if (rangedTarget && rangedTarget.active) { const _rt = rangedTarget, _cx = _rt.x + (_rt.w || 30) / 2, _by = _rt.y + (_rt.h || 30); ctx.strokeStyle = 'rgba(255,90,70,0.85)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(_cx, _by - 1, Math.max(12, (_rt.w || 30) * 0.42) + Math.sin(T * 6) * 1.2, Math.max(4, (_rt.w || 30) * 0.14), 0, 0, 6.283); ctx.stroke(); }
+                if ((focusTarget || rangedTarget) && (focusTarget || rangedTarget).active) { const _rt = focusTarget || rangedTarget, _cx = _rt.x + (_rt.w || 30) / 2, _by = _rt.y + (_rt.h || 30); ctx.strokeStyle = 'rgba(255,90,70,0.85)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(_cx, _by - 1, Math.max(12, (_rt.w || 30) * 0.42) + Math.sin(T * 6) * 1.2, Math.max(4, (_rt.w || 30) * 0.14), 0, 0, 6.283); ctx.stroke(); }
                 if (Math.hypot(player.destX - player.x, player.destY - player.y) > player.speed && !player.isPerformingAction && !player.pendingAutoAction) { ctx.fillStyle = 'rgba(255, 255, 255, 0.4)'; ctx.beginPath(); ctx.arc(player.destX, player.destY, 5, 0, Math.PI*2); ctx.fill(); }
                 if (player.isPerformingAction && !(window.Fishing && Fishing.busy())) { const prg = 1 - (player.actionTimer / player.actionDelay); ctx.fillStyle = '#222'; ctx.fillRect(player.x - 15, player.y - 25, 30, 6); ctx.fillStyle = '#3498db'; ctx.fillRect(player.x - 14, player.y - 24, 28 * prg, 4); }
 
