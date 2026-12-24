@@ -1029,7 +1029,7 @@ function doSync(user, b, ip) {
         const M = mpMeta[map], have = Number.isInteger(b.mpv) && b.mpm === map ? b.mpv : -1;
         if (!M || have < M.reset || have > M.ver) out.mobPos = mobPos[map];
         else if (have < M.ver) { const d = {}; for (const id of Object.keys(M.v)) if (M.v[id] > have && mobPos[map][id]) d[id] = mobPos[map][id]; out.mobPosD = d; }
-        if (M) { out.mpv = M.ver; out.mpm = map; }
+        if (M) { out.mpv = M.ver; out.mpm = map; const h = activePlayers[M.by]; if (h) out.mpa = now - h.lastSeen; }   // mpa: idade destas posições em ms (o cliente desliza na hora certa)
     }
     if (b.lite === 1) {   // cliente novo: toggles e social só quando mudam (ele guarda o último e informa a assinatura)
         const tg = sig(JSON.stringify(out.toggles || null)), so = sig(JSON.stringify(out.social || null));
