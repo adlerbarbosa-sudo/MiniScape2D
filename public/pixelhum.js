@@ -547,7 +547,8 @@
         const bob = (f === 1 || f === 3) ? -1 : 0;
         const feetY = FY - 1;
         const legTop = feetY - 1 - legN;
-        const x = X0, y = legTop - 7 - 8 + bob;   // cabeça acima do tronco (tronco tem 7 linhas)
+        const seat = o.sit === 2, hip = legTop - (o.lift | 0), sink = o.sink | 0;   // sentado num assento (seat.js): lift sobe o quadril até ele; sink abaixa o corpo (joelhos dobrando)
+        const x = X0, y = hip - 7 - 8 + bob + sink;   // cabeça acima do tronco (tronco tem 7 linhas)
         const hs = (o.hairStyle | 0) & 7, long = hs === 4 || hs === 5;
         const hatCovers = o.helm && o.helm !== 'crown' && o.helm !== 'straw' && o.helm !== 'chef' && o.helm !== 'mitre';
         const beard = o.beard ? PX.pal({ hair: o.beard }) : null;
@@ -559,9 +560,9 @@
             const step = f === 1 ? 1 : f === 3 ? -1 : 0;
             const hipX = x + 4, hipY = legTop;
             if (o.cape) { const pc = PX.pal({ c1: o.cape }); for (let j = 0; j < 13; j++) B.line(x + 1 - (j > 7 ? 1 : 0), y + 9 + j, x + 3, y + 9 + j, j > 10 ? pc.a : pc.c); }
-            draconic(B, o, view, x, y, legTop, 0);
+            draconic(B, o, view, x, y, hip + sink, 0);
             const leg = (fx, far) => { const c1 = far ? P.q : P.p, c2 = far ? P.Q : P.q; B.line(hipX - 1, hipY, fx - 1, feetY - 2, c1); B.line(hipX, hipY, fx, feetY - 2, c2); B.map(BOOT_S, fx - 2, feetY - 1 - (far && step ? 1 : 0), far ? PX.pal({ leather: '#3a2618' }) : P); };
-            leg(hipX - step * 3, true);
+            if (!seat) leg(hipX - step * 3, true);
             const swing = step * 2;
             if (!o.robe) { B.line(x + 3, y + 10, x + 3 + swing, y + 14, P.a); B.set(x + 3 + swing, y + 15, P.k); }
             if (o.pack) B.map(M(`
@@ -571,13 +572,13 @@
 |vlll|
 |.vv.|`), x - 1, y + 9, P);
             if (o.shield && wk === 'bow') B.map(SHIELD_SIDE, x, y + 10, PS);
-            leg(hipX + step * 3, false);
+            if (seat) seatLegs(B, o, view, x, hip + sink, feetY, P); else leg(hipX + step * 3, false);
             B.map(TORSO_S, x + 1, y + 8, P);
             if (o.armor) { B.map(PLATE_S, x + 2, y + 8, P); }
             if (o.brute) { B.set(x + 5, y + 11, P.k); for (let i = 0; i < 5; i++) B.set(x + 2 + (i >> 1), y + 9 + i, P.v); B.map(M(`|vvyv|\n|jJjx|\n|jjxX|\n|.xX.|`), x + 2, y + 13, PF); }
-            draconic(B, o, view, x, y, legTop, 1);
+            draconic(B, o, view, x, y, hip + sink, 1);
             if (o.apron) { const pa = PX.pal({ c2: o.apron }); for (let j = 0; j < 7; j++) B.line(x + 5, y + 10 + j, x + 6, y + 10 + j, j % 3 ? pa.p : pa.q); }
-            if (o.robe) { for (let j = 0; j < legN + 1; j++) { B.line(x + 1 - (j >> 2), legTop + j, x + 6 + (j >> 2), legTop + j, j === legN ? P.A : (j & 1 ? P.c : P.a)); B.set(x + 2, legTop + j, P.C); } }
+            if (o.robe && !seat) { for (let j = 0; j < legN + 1; j++) { B.line(x + 1 - (j >> 2), legTop + j, x + 6 + (j >> 2), legTop + j, j === legN ? P.A : (j & 1 ? P.c : P.a)); B.set(x + 2, legTop + j, P.C); } }
             B.map(HEAD_S, x, y, P);
             B.set(x + 2, y + 4, P.k); B.set(x + 2, y + 5, P.K); B.set(x + 3, y + 5, P.k);   // orelha
             if (race === 'elf') { B.set(x + 2, y + 3, P.s); B.set(x + 1, y + 2, P.s); B.set(x + 1, y + 3, P.k); }
@@ -596,7 +597,7 @@
                 if (hs === 3) { B.line(x, y + 5, x, y + 7, P.g); B.line(x + 1, y + 5, x + 1, y + 6, P.h); }
             }
             if (beard) B.map(BEARD_S, x + 2, y + 5, beard);
-            hat(B, o, 'side', x, y, P, PH); draconic(B, o, view, x, y, legTop, 2);
+            hat(B, o, 'side', x, y, P, PH); draconic(B, o, view, x, y, hip + sink, 2);
             // braço da frente + arma (o braço sai do ombro e vai até a mão)
             const ang = wk === 'bow' ? PI / 2 : 0.3 - wind * 1.1 + hit * 2.3;
             const hxp = x + 4 + (wk ? Math.round(sin(ang) * 3) + 1 : -swing), hyp = y + 14 + raise - (wk ? Math.round((1 - cos(ang)) * 1.5) : 0);
@@ -613,7 +614,7 @@
         } else {
             const back = view === 'back';
             const st = o.step == null ? (f ? f * 2 : -1) : o.step, lUp = st < 0 ? 0 : STEP[view][st], rUp = st < 0 ? 0 : STEP[view][(st + 4) & 7], sw = st < 0 ? 0 : ARMS[st];
-            draconic(B, o, view, x, y, legTop, 0);
+            draconic(B, o, view, x, y, hip + sink, 0);
             if (!back && o.cape) { const pc = PX.pal({ c1: o.cape }); B.rect(x - 1, y + 9, 10, 14, pc.a); }
             if (back && o.shield && wk === 'bow') B.map(SHIELD_ROUND, x, y + 9, PS);
             const la = f === 1 ? -1 : f === 3 ? 1 : 0;
@@ -622,10 +623,10 @@
             if (wk && back) weapon(B, wk, whx, why, ang, o.wpnCol, o.t, o.wpnForm);
             // pernas
             const leg = (rows, lx, up) => { for (let j = 0; j < legN - up; j++) B.map([rows[Math.min(6, 7 - legN + j)]], lx, legTop + j, P); };   // o quadril fica; quem encurta ou estica é a perna
-            leg(LEG_L, x + 1, lUp); leg(LEG_R, x + 4, rUp);
-            B.map(BOOT_F, x, feetY - 1 - lUp, P); B.map(BOOT_F, x + 4, feetY - 1 - rUp, P, true);
-            if (o.robe) { for (let j = 0; j < legN + 2; j++) { const w = 8 + (j >> 1), rx = x + (j > legN - 3 ? sw : 0); B.rect(rx + 4 - (w >> 1), legTop - 1 + j, w, 1, j >= legN + 1 ? P.A : P.c); B.set(rx + 4 - (w >> 1), legTop - 1 + j, P.a); B.set(rx + 3 + (w >> 1) + (w & 1), legTop - 1 + j, P.A); if (!back) B.set(rx + 3, legTop - 1 + j, P.a); } }   // a barra da roupa balança com o passo
-            if (o.sit && !back) {   // sentado de frente: coxas vindo para a frente, joelhos separados e a barra da roupa caindo até os pés
+            if (!seat) { leg(LEG_L, x + 1, lUp); leg(LEG_R, x + 4, rUp); B.map(BOOT_F, x, feetY - 1 - lUp, P); B.map(BOOT_F, x + 4, feetY - 1 - rUp, P, true); }
+            else seatLegs(B, o, view, x, hip + sink, feetY, P);
+            if (o.robe && !seat) { for (let j = 0; j < legN + 2; j++) { const w = 8 + (j >> 1), rx = x + (j > legN - 3 ? sw : 0); B.rect(rx + 4 - (w >> 1), legTop - 1 + j, w, 1, j >= legN + 1 ? P.A : P.c); B.set(rx + 4 - (w >> 1), legTop - 1 + j, P.a); B.set(rx + 3 + (w >> 1) + (w & 1), legTop - 1 + j, P.A); if (!back) B.set(rx + 3, legTop - 1 + j, P.a); } }   // a barra da roupa balança com o passo
+            if (o.sit && !seat && !back) {   // sentado de frente: coxas vindo para a frente, joelhos separados e a barra da roupa caindo até os pés
                 const c1 = o.robe ? P.C : P.P || P.p, c2 = o.robe ? P.c : P.p, c3 = o.robe ? P.a : P.q; B.rect(x - 2, legTop - 1, 12, 3, c1); B.rect(x - 2, legTop + 2, 12, 1, c3); B.rect(x - 1, legTop + 3, 4, legN - 2, c2); B.rect(x + 5, legTop + 3, 4, legN - 2, c2); B.rect(x + 3, legTop + 2, 2, legN - 1, c3); if (o.robe) B.rect(x - 1, legTop + legN, 10, 1, P.A);
             }
             B.map(back ? TORSO_B : (F ? TORSO_FF : TORSO_F), x, y + 8, P);
@@ -646,7 +647,7 @@
             B.map(ARM_L, x - 2, y + 9 - sw + armWy, P); B.map(ARM_R, x + 8, y + 9 + sw + armSy, P);
             if (o.armor) { B.map(PAULD_L, x - 2, y + 8 + armWy, P); B.map(PAULD_R, x + 8, y + 8 + armSy, P); }
             if (o.brute) { if (back) B.map(FUR_PAD, x + 6, y + 7 + armSy, PF); else B.map(FUR_PAD, x - 3, y + 7 + armWy, PF); }
-            draconic(B, o, view, x, y, legTop, 1);
+            draconic(B, o, view, x, y, hip + sink, 1);
             // cabeça
             B.map(back ? HEAD_B : (F ? HEAD_FF : HEAD_F), x, y, P);
             if (race === 'elf') { B.set(x - 1, y + 4, P.s); B.set(x - 1, y + 3, P.s); B.set(x - 2, y + 2, P.S); B.set(x + 8, y + 4, P.k); B.set(x + 8, y + 3, P.k); B.set(x + 9, y + 2, P.s); }
@@ -666,7 +667,7 @@
                 } else B.map(HAIR_F[hs], x - 1, y - HAIR_F_DY[hs], P);
             }
             if (beard && !back) B.map(BEARD_F, x, y + 4, beard);
-            hat(B, o, view, x, y, P, PH); draconic(B, o, view, x, y, legTop, 2);
+            hat(B, o, view, x, y, P, PH); draconic(B, o, view, x, y, hip + sink, 2);
             if (!back && o.shield && wk !== 'bow') B.map(o.shield === 'book' ? SHIELD_BOOK : o.shield === 'heater' ? SHIELD_HEATER : SHIELD_ROUND, x + 7, y + 12 + sw, PS);
             if (back && o.shield && wk !== 'bow') B.map(SHIELD_SIDE, x - 3, y + 11, PS);
             if (wk && !back) weapon(B, wk, whx + 1, why, ang, o.wpnCol, o.t, o.wpnForm);
@@ -674,6 +675,19 @@
         }
         B.outline();
         return B;
+    }
+    /* pernas de quem está sentado: coxas para a frente na altura do quadril, canelas até o chão. De costas o encosto cobre as pernas */
+    function seatLegs(B, o, view, x, hip, feetY, P) {
+        const R = !!o.robe, a = R ? P.C : P.P || P.p, b = R ? P.c : P.p, c = R ? P.a : P.q, d = R ? P.A : P.Q, end = feetY - 2;
+        if (view === 'back') { B.rect(x, hip - 1, 8, 3, b); B.rect(x, hip + 1, 8, 1, c); return; }
+        if (view === 'side') {
+            const k = x + 7; B.rect(k + 1, hip + 1, 3, end - hip, d); B.map(BOOT_S, k + 1, feetY - 2, PX.pal({ leather: '#3a2618' }));   // perna de trás
+            B.rect(k - 1, hip + 1, 4, end - hip, b); B.rect(k + 2, hip + 2, 1, end - hip - 1, c); B.rect(x + 1, hip - 1, k + 1 - x, 4, b); B.rect(x + 2, hip - 1, k - x, 1, a); B.rect(x + 1, hip + 2, k - 2 - x, 1, c); if (R) B.rect(k - 1, end, 4, 1, d); B.map(BOOT_S, k - 1, feetY - 1, P); return;
+        }
+        [x - 1, x + 5].forEach((l) => { B.rect(l, hip + 2, 4, end - hip - 1, b); B.rect(l + 3, hip + 3, 1, end - hip - 2, c); });
+        if (R) { B.rect(x + 3, hip + 2, 2, end - hip, c); B.rect(x - 1, end, 10, 1, d); }
+        B.rect(x - 1, hip - 1, 10, 3, a); B.rect(x - 1, hip + 1, 10, 1, b); B.rect(x - 1, hip + 2, 4, 1, c); B.rect(x + 5, hip + 2, 4, 1, c); B.rect(x + 3, hip, 2, 2, d);
+        B.map(BOOT_F, x - 1, feetY - 1, P); B.map(BOOT_F, x + 5, feetY - 1, P, true);
     }
     /* raça draconiana (o.draco = cor das escamas): só acrescenta por cima da mesma pessoa. fase 0 = atrás do corpo, 1 = nas costas (vista de trás), 2 = por cima da cabeça.
        As asas são da base comum (wings.js) e quem desenha é o pixelhook.js, para baterem sem ficar presas aos 4 quadros da passada. */
@@ -905,7 +919,7 @@
     }
     const cycOf = g => ({ walk: GAIT[g].S / MDUTY.walk, run: GAIT[g].Sr / MDUTY.run });
 
-    function key(o) { return ['h', o.view, o.view === 'side' || o.step == null ? o.frame : 's' + o.step, Math.round((o.atk || 0) * 8), o.sex, o.race, o.hairStyle, o.skin, o.hair, o.shirt, o.pants, o.beard, o.armor, o.robe ? 1 : 0, o.helm, o.helmCol, o.wpn, o.wpnCol, o.wpnForm, o.shield, o.shieldCol, o.apron, o.cape, o.pack ? 1 : 0, o.prop, o.mini ? 1 : 0, o.ears, o.face, o.glow, o.ribs ? 1 : 0, o.brute ? 1 : 0, o.fur, o.bald ? 1 : 0, o.sit ? 1 : 0, o.mask ? 1 : 0, o.draco || ''].join('|') + (o.mob ? '|' + o.gait + '|' + o.mob.w + '|' + (o.mob.run ? 1 : 0) + '|' + o.mob.act : ''); }
+    function key(o) { return ['h', o.view, o.view === 'side' || o.step == null ? o.frame : 's' + o.step, Math.round((o.atk || 0) * 8), o.sex, o.race, o.hairStyle, o.skin, o.hair, o.shirt, o.pants, o.beard, o.armor, o.robe ? 1 : 0, o.helm, o.helmCol, o.wpn, o.wpnCol, o.wpnForm, o.shield, o.shieldCol, o.apron, o.cape, o.pack ? 1 : 0, o.prop, o.mini ? 1 : 0, o.ears, o.face, o.glow, o.ribs ? 1 : 0, o.brute ? 1 : 0, o.fur, o.bald ? 1 : 0, o.sit | 0, o.lift | 0, o.sink | 0, o.mask ? 1 : 0, o.draco || ''].join('|') + (o.mob ? '|' + o.gait + '|' + o.mob.w + '|' + (o.mob.run ? 1 : 0) + '|' + o.mob.act : ''); }
     function frameCanvas(o) { return PX.cached(key(o), () => (o.mob ? buildMob(o) : build(o)).canvas()); }
     PX.dracoPal = dracoPal;
     PX.Hum = { W, H, FX, FY, MFX: FX + 8, MFY: FY + 6, frameCanvas, build, cycOf };

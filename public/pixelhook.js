@@ -175,22 +175,22 @@
         const wv = facing.y < 0 ? 'back' : facing.y > 0 ? 'front' : 'side', wf = facing.x < 0 ? -1 : facing.x > 0 ? 1 : p.face;
         if (!p.view) p.view = wv; else if (wv !== p.view) { if (++p.vc >= 4) { p.view = wv; p.vc = 0; } } else p.vc = 0;
         if (wf !== p.face && p.view === 'side') { if (++p.fc >= 3) { p.face = wf; p.fc = 0; } } else if (p.view !== 'side') p.face = wf, p.fc = 0; else p.fc = 0;
-        const view = p.view, flip = p.face;
+        const seat = extra.seat || null; if (seat) { p.view = seat.view; p.face = seat.face; p.mv = 0; py -= seat.up; } const view = p.view, flip = p.face, top = seat ? (seat.lift - seat.sink) * 2 : 0;   // seat: sentado num banco ou cadeira (seat.js)
         const L = extra.look || Art.defaultLook(), D = Art.dimsOf(L.sex, L.race);
         if (extra.sit) { ctx.save(); ctx.beginPath(); ctx.rect(px - 70, py + 8 - 320, 140, 320 - 12); ctx.clip(); }
-        else if (shadowsOn() || true) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(px, py + 8, 10 * D.sx, 3.4, 0, 0, TAU); ctx.fill(); }
+        else if (!(seat && seat.sit)) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(px, py + 8, 10 * D.sx, 3.4, 0, 0, TAU); ctx.fill(); }
         root.__rodOut = !!(isMain && root.Fishing && root.Fishing.rodOut && root.Fishing.rodOut());
-        const o = personOpts(view, walkFrame(p.mv, p.ph), anim, equip, L); o.step = walkStep(p.mv, p.ph);
+        const o = personOpts(view, walkFrame(p.mv, p.ph), anim, equip, L); o.step = walkStep(p.mv, p.ph); if (seat) { o.frame = 0; o.step = -1; o.sit = seat.sit ? 2 : 0; o.lift = seat.lift; o.sink = seat.sink; }
         // batida das asas: contador contínuo por jogador (mudar de parado para correndo não dá pulo na asa)
         const wt = Math.min(0.1, p.wt ? now - p.wt : 0), run = p.mv > 0.35 && !extra.sit && (isMain ? !!(root.Stats && root.Stats.running) : !!(root.Pets && root.Pets.runningOf && root.Pets.runningOf(key))); p.wt = now;
         const wm = p.mv > 0.35 && !extra.sit ? (run ? 'fly' : 'walk') : 'idle'; p.wp = (p.wp || 0) + wt * WBEAT[wm]; o.wg = { u: p.wp, mode: wm };
         mine = !!isMain && !extra.sit; try {   // montado, quem encaixa na tela é a montaria inteira (pets.js)
-        mimicFx('under', ctx, px, py + 8, 1, view, flip, equip, o, now);
+        mimicFx('under', ctx, px, py + 8 - top, 1, view, flip, equip, o, now);
         blit(ctx, { cv: PX.Hum.frameCanvas(o), fx: PX.Hum.FX, fy: PX.Hum.FY, alpha: 1 }, px, py + 8, 1, view === 'side' && flip < 0, 0);
-        mimicFx('overlay', ctx, px, py + 8, 1, view, flip, equip, o, now);
+        mimicFx('overlay', ctx, px, py + 8 - top, 1, view, flip, equip, o, now);
         } finally { mine = false; }
         root.__rodOut = false;
-        ctx.font = 'bold 11px Arial'; ctx.textAlign = 'center'; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 3; const ny = py + 8 - ((equip && equip.head) ? (equip.head.hat === 'wizard' ? 66 : 56) : 54); ctx.strokeText(name, px, ny); ctx.fillStyle = isMain ? '#f1c40f' : '#ffffff'; ctx.fillText(name, px, ny); ctx.textAlign = 'start';
+        ctx.font = 'bold 11px Arial'; ctx.textAlign = 'center'; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 3; const ny = py + 8 - top - ((equip && equip.head) ? (equip.head.hat === 'wizard' ? 66 : 56) : 54); ctx.strokeText(name, px, ny); ctx.fillStyle = isMain ? '#f1c40f' : '#ffffff'; ctx.fillText(name, px, ny); ctx.textAlign = 'start';
         let ty = ny - 4;
         if (extra.title) { ctx.font = 'italic 10px Georgia, serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ty = ny - 13 * (ctx.canvas._fk || 1); const tt = '‹' + extra.title + '›'; ctx.strokeText(tt, px, ty); ctx.fillStyle = '#e8c469'; ctx.fillText(tt, px, ty); ctx.textAlign = 'start'; ty -= 6; }
         if (extra.emote && root.Emotes) root.Emotes.draw(ctx, px, ty - 4, extra.emote);

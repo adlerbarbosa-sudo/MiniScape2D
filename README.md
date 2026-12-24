@@ -21,6 +21,8 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 
 `npm run test:tilt` (`tests/tilt.js`) confere as paredes na câmera inclinada (`public/tiltwalls.js`): muros, paredes de castelo e cercas são desenhados como blocos em pé, com o lado visível conforme a distância do meio da tela, e as casas ganham lateral e telhado para trás sem pesar no quadro. Banco, fornalha, poço, quadro de avisos, mausoléu e bocas de caverna seguem a mesma regra (tabelas `HOUSE` e `BLOCK`). Moinho e torre do mago são redondos e têm desenho próprio em `public/roundtowers.js`. Só o desenho muda; colisão, posição e a câmera plana são os mesmos.
 
+`npm run test:seats` (`tests/seats.js`, aceita `mapas`, `clique` ou `casa` para rodar só uma parte) confere sentar nos bancos e cadeiras (`public/seat.js`): com mouse e dedo, nas duas câmeras, o clique leva até o assento e senta, os outros jogadores veem, lugar ocupado não aceita outro e quem levanta sai em chão livre. Vale para todo banco, mesa com banquetas, cadeira, sofá e trono, inclusive os que o Dev puser depois; para uma peça nova virar assento, acrescente o tipo dela em `KINDS`.
+
 `npm run test:walk` (`tests/walk.js`) confere o andar: de frente e de costas a passada tem 8 quadros e mexe tanto quanto a de lado, o boneco e a montaria do jogador não tremem na tela em nenhum eixo e o chão da câmera inclinada entra em pixel inteiro.
 
 `npm run test:biomes` (`tests/biomes.js`) confere a transição de biomas: os dois lados de cada passagem se encontram no meio, nada fica bloqueado, nada além de vegetação e pedra muda, o que o Dev editou depois não é tocado e a cópia do mundo antigo volta.

@@ -341,6 +341,7 @@
         if (typeof o.type === 'string' && o.type.startsWith('rock_')) return [NODE_LABEL[o.type] || 'Rocha', 'Botão direito: minerar (precisa de picareta)'];
         if (o.type === 'fishing_spot') return ['Ponto de pesca', 'Botão direito: pescar (Rede ou Vara de Pesca)'];
         if (o.type === 'house_door') return [o.owner ? 'Casa de ' + o.owner : 'Casa sem dono', (window.HouseRent && o.owner && String(o.owner).toLowerCase() === String(currentUser).toLowerCase() && HouseRent.status()) || 'Clique ou Espaço: entrar'];
+        if (window.Seat && Seat.is(o)) return [o.name || 'Banco', 'Clique para sentar'];
         if (o.type === 'furniture') return [o.name || 'Móvel', o.fk === 'bed' ? 'Botão direito: descansar' : (window.World2 && World2.TRAIN && World2.TRAIN[o.fk] ? 'Botão direito: treinar' : 'Peça da casa')];
         if (o.type === 'farm_plot') return ['Canteiro', 'Botão direito: plantar ou colher'];
         if (o.type === 'cauldron') return ['Caldeirão de Alquimia', 'Botão direito: preparar poções'];
