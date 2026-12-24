@@ -72,13 +72,24 @@
 
     /* ---------- estado de animação por entidade ---------- */
     function idn(o) { const n = Number(o.id); if (isFinite(n) && n) return n; return hash(String(o.id || 1)) * 977 + 1; }   // ids de texto (catacumbas, chefe) também viram número
+    /* a animação anda no passo do jogo (60 por segundo, contado em tickAll), não a cada quadro desenhado. Em tela de 144 Hz, ou desenhando duas vezes
+       (corpo e reflexo na água), há desenhos em que ninguém saiu do lugar: contados como "parado", faziam as pernas tremer entre andar e parar.
+       steps(st) = passos desde a última vez que este estado andou (0 = nada a fazer neste desenho). */
+    let _tick = 0; const STILL = 6;   // STILL: passos parado até a passada acabar de verdade (a rede atrasa e o bicho raspa em paredes)
+    const nextTick = () => { _tick++; };
+    function steps(st) { if (!_tick) return 1; const n = st.tk === undefined ? 1 : _tick - st.tk; st.tk = _tick; return min(n, 6); }
     function stepState(o, tx, ty) {
         let a = o._a;
         if (!a) a = o._a = { x: o.x, y: o.y, face: 1, mv: 0, ph: hash(idn(o) * 1.7) * 6, atk: 0, hurt: 0, lastHp: o.hp, seed: hash(idn(o) * 3.3) * 50, sinceMove: 0, view: null, vc: 0, turn: 0, wind: 0, aq: 0, atkOn: 0, lx: 0, ly: 0 };
-        const dx = o.x - a.x, dy = o.y - a.y, sp = Math.hypot(dx, dy);
-        if (sp > 60) { a.x = o.x; a.y = o.y; a.lastHp = o.hp; return a; }   // teleporte: não anima
-        a.x = o.x; a.y = o.y;
-        const moving = sp > 0.06;
+        const n = steps(a); if (!n) return a;
+        const dx = (o.x - a.x) / n, dy = (o.y - a.y) / n, sp = Math.hypot(dx, dy);
+        a.x = o.x; a.y = o.y; if (sp * n > 60) { a.lastHp = o.hp; return a; }   // teleporte: não anima
+        a.dist = (a.dist || 0) + sp * n; a.n = (a.n || 0) + n;   // total andado e total de passos (pixelhook.js)
+        for (let i = 0; i < n; i++) stepOnce(o, a, dx, dy, sp, tx, ty);
+        return a;
+    }
+    function stepOnce(o, a, dx, dy, sp, tx, ty) {
+        const moving = sp > 0.06; a.idle = moving ? 0 : (a.idle === undefined ? STILL : a.idle + 1);
         // vira de lado só depois de andar para o outro lado por alguns quadros (evita "tremer" ao raspar em paredes/outros bichos)
         let want = 0;
         if (abs(dx) > 0.12) want = dx > 0 ? 1 : -1;
@@ -94,7 +105,7 @@
         // para onde "olha" (cabeça/olhos): movimento ou alvo próximo
         let tlx = 0, tly = 0; if (moving) { tlx = max(-1, min(1, dx * 3)); tly = max(-1, min(1, dy * 3)); } else if (near) { tlx = max(-1, min(1, ex / 110)); tly = max(-1, min(1, ey / 110)); }
         a.lx += (tlx - a.lx) * 0.1; a.ly += (tly - a.ly) * 0.1; a.turn *= 0.82;
-        a.mv += ((moving ? 1 : 0) - a.mv) * 0.18;
+        a.mv += ((a.idle < STILL ? 1 : 0) - a.mv) * 0.18;
         a.ph += sp * 0.24 + 0.004;
         if (o.hp !== undefined && a.lastHp !== undefined && o.hp < a.lastHp) a.hurt = 1;
         a.lastHp = o.hp; a.hurt *= 0.9;
@@ -103,7 +114,6 @@
         if (cd > 62) { if (!a.atkOn) { a.atkOn = 1; a.aq = 5; } } else a.atkOn = 0;
         if (a.aq > 0) { a.aq--; a.wind = min(1, a.wind + 0.3); a.atk *= 0.9; } else { a.wind *= 0.55; if (a.atkOn) a.atk = 1; else a.atk *= 0.92; }
         if (a.atk < 0.02) a.atk = 0; if (a.hurt < 0.02) a.hurt = 0; if (a.wind < 0.02) a.wind = 0; if (a.turn < 0.02) a.turn = 0;
-        return a;
     }
 
     /* ============================================================
@@ -1891,22 +1901,28 @@
         if (equip && root.Mimic && ((hd && hd.mimic) || (body && body.mimic) || (wp && wp.mimic) || (sh && sh.mimic))) { try { root.Mimic.overlay(ctx, view, equip, info, now); } catch (e) { } }   // itens Mímicos (mimic.js)
         return info;
     }
+    /* passada de quem é desenhado por posição (jogador, montaria): atualiza x, y, mv e ph de st e diz se está andando.
+       O próprio jogador para na hora; os outros têm a folga STILL, porque a posição deles vem da rede. */
+    function walkStep(st, x, y, n, exact, k, kRun, run) {
+        if (!n) return !!st.mov; const d = Math.hypot(x - st.x, y - st.y), sp = d / n; st.x = x; st.y = y; if (d > 60) return (st.mov = false);
+        st.idle = sp > 0.08 ? 0 : (st.idle === undefined ? STILL : st.idle + n); st.mov = st.idle === 0; const on = exact ? st.mov : st.idle < STILL;
+        for (let i = 0; i < n; i++) st.mv += ((on ? 1 : 0) - st.mv) * 0.2; st.ph += d * (run ? kRun : k); return st.mov;
+    }
     function drawPlayer(ctx, px, py, facing, anim, equip, name, isMain, extra) {
         extra = extra || {}; const key = name || '_'; const now = performance.now() / 1000;
         const p = _pst[key] || (_pst[key] = { x: px, y: py, mv: 0, ph: 0, view: null, vc: 0, face: 1, fc: 0, turn: 0, lx: 0, still: now });
-        const dx = px - p.x, dy = py - p.y, sp = Math.hypot(dx, dy); let moving = false;
-        if (sp > 60) { p.x = px; p.y = py; }
-        else { p.x = px; p.y = py; moving = sp > 0.08; p.mv += ((moving ? 1 : 0) - p.mv) * 0.2; p.ph += sp * (isMain && root.Stats && root.Stats.running ? 0.095 : 0.085); }
+        const n = steps(p), dx = n ? (px - p.x) / n : 0; const moving = walkStep(p, px, py, n, isMain, 0.085, 0.095, isMain && root.Stats && root.Stats.running);
         if (moving || anim > 0) p.still = now;
         // vista pedida pelo facing (a direção do ÚLTIMO movimento). Parado, o personagem continua voltado para onde andou: nada de "virar para a frente" sozinho.
         // Sem componente horizontal no facing (andando para cima/baixo) o lado do espelho é mantido, para não piscar ao trocar de vista.
         const wv = facing.y < 0 ? 'back' : facing.y > 0 ? 'front' : 'side', wf = facing.x < 0 ? -1 : facing.x > 0 ? 1 : p.face;
         if (!p.view) p.view = wv;
+        else if (!n) { /* mesmo passo do jogo: nada muda */ }
         else if (wv !== p.view) { if (++p.vc >= 4) { p.view = wv; p.vc = 0; p.turn = 1; } } else p.vc = 0;
-        if (wf !== p.face && p.view === 'side') { if (++p.fc >= 3) { p.face = wf; p.fc = 0; p.turn = 1; } } else if (p.view !== 'side') p.face = wf, p.fc = 0; else p.fc = 0;
-        const view = p.view, flip = p.face; p.turn *= 0.8; if (p.turn < 0.02) p.turn = 0;
+        if (!n) { /* idem */ } else if (wf !== p.face && p.view === 'side') { if (++p.fc >= 3) { p.face = wf; p.fc = 0; p.turn = 1; } } else if (p.view !== 'side') p.face = wf, p.fc = 0; else p.fc = 0;
+        const view = p.view, flip = p.face; if (n) p.turn *= 0.8; if (p.turn < 0.02) p.turn = 0;
         // cabeça: gira para o lado do movimento (3/4 suave) e, parado de frente, olha em volta de leve
-        let tl = moving ? Math.max(-1, Math.min(1, dx * 0.7)) : (view === 'front' ? sin(now * 0.55 + sp) * 0.28 : 0); p.lx += (tl - p.lx) * 0.12;
+        let tl = moving ? Math.max(-1, Math.min(1, dx * 0.7)) : (view === 'front' ? sin(now * 0.55) * 0.28 : 0); if (n) p.lx += (tl - p.lx) * 0.12;
         const L = extra.look || _defLook, D = dimsOf(L.sex, L.race);
         const bobS = abs(sin(p.ph)) * p.mv;
         if (extra.sit) { ctx.save(); ctx.beginPath(); ctx.rect(px - 70, py + 8 - 320, 140, 320 - 12); ctx.clip(); }   // montado (pets.js): só da cintura para cima; as pernas ficam atrás da montaria
@@ -1964,6 +1980,6 @@
         const sp = speciesOf(o.dbKey, def), S0 = S[sp], ow = o.w || 30, oh = o.h || 30; if (NPCLOOK[sp]) return o.y + oh - Math.max(oh, 46) * 1.02;
         if (!S0) return o.y; const sc = ow / S0.w; return o.y + oh - (S0.h * (S0.bounds ? 1.12 : 1) + (S0.fly || 0)) * sc * 0.95;
     }
-    Object.assign(root.Art, { pstate: (k) => _pst[k] || null, creatureTop, hash, hex, shade, alpha, mix, ell, poly, rrect, limb, limb2, lg, rg, glow, tri, paint, OUT, PI, TAU, S, NPCLOOK, human, hat, prop, speciesOf, stepState, drawCreature, drawPlayer, drawLook, drawPortrait, defaultLook, cleanLook, dimsOf, PAL, SKIN, HAIR_NAMES });
+    Object.assign(root.Art, { steps, nextTick, walkStep, pstate: (k) => _pst[k] || null, creatureTop, hash, hex, shade, alpha, mix, ell, poly, rrect, limb, limb2, lg, rg, glow, tri, paint, OUT, PI, TAU, S, NPCLOOK, human, hat, prop, speciesOf, stepState, drawCreature, drawPlayer, drawLook, drawPortrait, defaultLook, cleanLook, dimsOf, PAL, SKIN, HAIR_NAMES });
 })(typeof window !== 'undefined' ? window : globalThis);
 

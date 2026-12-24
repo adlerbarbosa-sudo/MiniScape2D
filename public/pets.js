@@ -488,7 +488,7 @@
         if (F.idle > 540 && !goal) F.sleep = true; else if (F.idle < 20) F.sleep = false;
         if (P.xpDirty) { P.xpDirty = false; if (P.ui.open && (++_tickN & 7) === 0) renderPanel(true); }
     }
-    function mstate(key) { return P.mst[key] || (P.mst[key] = { ph: 0, mv: 0, lx: 0, ly: 0, view: null, vc: 0, face: 1, fc: 0, still: 0 }); }
+    function mstate(key) { return P.mst[key] || (P.mst[key] = { ph: 0, mv: 0, x: 0, y: 0, view: null, vc: 0, face: 1, fc: 0, still: 0 }); }
 
     /* ============================ DESENHO ============================ */
     function inView(VW, x, y, m) { return x > VW.x - m && x < VW.x + VW.w + m && y > VW.y - m && y < VW.y + VW.h + m; }
@@ -534,18 +534,16 @@
         const inf = P.others[item.name]; if (inf && inf.pet && inf.pet.m && PETS[inf.pet.id] && inf.pet.l >= PET_MLVL) return '@' + inf.pet.id;
         return inf && inf.mount && MOUNTS[inf.mount] ? inf.mount : null;
     }
-    function viewOf(st, px, py, facing, anim, now) {
-        const dx = px - st.lx, dy = py - st.ly, sp = hyp(dx, dy); let moving = false;
-        if (sp > 60 || st.view === null) { st.ph = st.ph; } else { moving = sp > 0.08; st.mv += ((moving ? 1 : 0) - st.mv) * 0.2; st.ph += sp * (st.run ? 0.055 : 0.076); }
-        st.lx = px; st.ly = py; if (moving || anim > 0) st.still = now;
+    function viewOf(st, px, py, facing, anim, now, main) {
+        const n = Art.steps(st), moving = Art.walkStep(st, px, py, n, main, 0.076, 0.055, st.run); if (moving || anim > 0) st.still = now;
         const wv = facing.y < 0 ? 'back' : facing.y > 0 ? 'front' : 'side', wf = facing.x < 0 ? -1 : facing.x > 0 ? 1 : st.face;   // igual ao Art.drawPlayer: parado continua voltado para onde andou (cavalo e cavaleiro iguais)
-        if (!st.view) st.view = wv; else if (wv !== st.view) { if (++st.vc >= 4) { st.view = wv; st.vc = 0; } } else st.vc = 0;
-        if (wf !== st.face && st.view === 'side') { if (++st.fc >= 3) { st.face = wf; st.fc = 0; } } else if (st.view !== 'side') { st.face = wf; st.fc = 0; } else st.fc = 0;
+        if (!st.view) st.view = wv; else if (!n) { /* mesmo passo do jogo: nada muda */ } else if (wv !== st.view) { if (++st.vc >= 4) { st.view = wv; st.vc = 0; } } else st.vc = 0;
+        if (!n) { /* idem */ } else if (wf !== st.face && st.view === 'side') { if (++st.fc >= 3) { st.face = wf; st.fc = 0; } } else if (st.view !== 'side') { st.face = wf; st.fc = 0; } else st.fc = 0;
         return moving;
     }
     function drawMounted(ctx, item, mid, equip, extra, T, mapObj) {
         const key = item.isMain ? 'me' : item.name, st = mstate(key), px = item.px, py = item.py, facing = item.op.facing || { x: 0, y: 1 }, now = T;
-        st.run = item.isMain ? !!(window.Stats && Stats.running) : !!(P.others[key] && P.others[key].rn); viewOf(st, px, py, facing, item.op.actionAnim || 0, now);
+        st.run = item.isMain ? !!(window.Stats && Stats.running) : !!(P.others[key] && P.others[key].rn); viewOf(st, px, py, facing, item.op.actionAnim || 0, now, item.isMain);
         const onP = mid.charAt(0) === '@', mk = onP ? mid.slice(1) : mid, gy = py + 8, fly = onP ? !!PETS[mk][3] : !!MOUNTS[mid][3], T0 = T + (item.isMain ? 0 : key.length);
         flapStep(st, mk, st.mv > 0.3, st.run); st.lift = liftStep(st.lift, fly ? overAt(px, py, 24) : 0); const up = Math.round(st.lift / 2) * 2;   // por cima de uma árvore ou pedra: ganha altura
         /* a própria montaria encaixa no pixel da tela, com o cavaleiro junto (como o boneco a pé em pixelhook.js): arredondada pelo mundo, tremia 1 px andando */
