@@ -38,7 +38,7 @@ function cleanMimicData(pd) {
     if (pd.mimicPct !== undefined) pd.mimicPct = pInt(pd.mimicPct, 0, 100, 0);
     /* campos visuais dos itens (msk/mst) sempre vêm do estado já limpo */
     const fix = (it) => { if (!it || typeof it !== 'object' || typeof it.name !== 'string' || !PIECES.has(it.name)) return; const s = pd.mimic && hasOwn(pd.mimic, it.name) ? pd.mimic[it.name] : null; if (s) { it.mst = stageOf(s.lvl); if (s.skin) it.msk = s.skin; else delete it.msk; if (s.form) it.mfm = s.form; else delete it.mfm; } else { delete it.msk; delete it.mst; delete it.mfm; } };
-    for (const l of [pd.inventory, pd.bank]) if (Array.isArray(l)) l.forEach(fix);
+    for (const l of [pd.inventory, pd.bank, pd.chest]) if (Array.isArray(l)) l.forEach(fix);
     if (pd.equipment && typeof pd.equipment === 'object') for (const s of Object.keys(pd.equipment)) fix(pd.equipment[s]);
 }
 /* equipamento enviado aos outros jogadores: estágio e aparência vêm do estado SALVO no servidor (o cliente não escolhe o que os outros veem) */

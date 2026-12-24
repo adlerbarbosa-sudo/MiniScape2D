@@ -5,7 +5,7 @@
     const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
     /* obj.type: 'have' (entregar itens que você carrega) | 'kill' (derrotar criaturas) | 'talk' (levar um recado: a missão é entregue a outro NPC, obj.npc)
-       reward: { coins, xp:{perícia:quantidade}, items:[[nome, qtd]] }  ·  req: id de missão que precisa estar concluída
+       reward: { coins, xp:{perícia:quantidade}, items:[[nome, qtd]] }  ·  req: id de missão que precisa estar concluída (ou lista: todas elas)
        where: texto curto com o lugar (aparece no objetivo)  ·  story/ch: capítulo da história (story.js, base do futuro modo história) */
     const QUESTS = [
         { id: 'q_wood', giver: 'guide_npc', title: 'Lenha para o Inverno', intro: 'O inverno se aproxima e a vila está sem lenha. Corte algumas árvores e traga 10 Lenha.', done: 'Isso vai aquecer muitas casas. Obrigado, aventureiro!', obj: { type: 'have', item: 'Logs', qty: 10 }, reward: { coins: 60, xp: { woodcutting: 40 } } },
@@ -18,7 +18,7 @@
         { id: 'q_pelt', giver: 'barkeep_npc', title: 'Peles para a Taverna', intro: 'Quero forrar os bancos da taverna. Traga 3 Pele de Lobo. Lobos só caem de lobos, claro.', done: 'Ficou uma beleza! Uma rodada por conta da casa.', obj: { type: 'have', item: 'Wolf Pelt', qty: 3 }, reward: { coins: 180, items: [['Cooked Meat', 4]] } },
         { id: 'q_orcs', giver: 'guard_npc', req: 'q_goblins', title: 'Cerco dos Orcs', intro: 'Agora os orcs. São fortes: leve boa armadura e comida. Derrote 4 orcs.', done: 'Você tem coragem! Isto é para você.', obj: { type: 'kill', mob: 'orc_base', qty: 4 }, reward: { coins: 300, xp: { combat: 120 }, items: [['Iron Sword', 1]] } },
         { id: 'q_troll', giver: 'guard_npc', req: 'q_orcs', title: 'O Troll da Caverna', intro: 'Um troll bloqueia a mina. Derrote-o e o povo poderá voltar a trabalhar.', done: 'Lendário! A vila lhe deve muito.', obj: { type: 'kill', mob: 'troll_base', qty: 1 }, reward: { coins: 600, xp: { combat: 250 }, items: [['Iron Shield', 1]] } },
-        { id: 'q_dragon', giver: 'guard_npc', req: 'q_troll', title: 'A Fúria do Dragão', intro: 'O Dragão Ancestral dorme no covil ao norte. Só os melhores voltam de lá. Derrote-o.', done: 'O reino está a salvo. Seu nome será cantado!', obj: { type: 'kill', mob: 'dragon_boss', qty: 1 }, reward: { coins: 2500, xp: { combat: 800 }, items: [['Dragonscale Shield', 1]] } }
+        { id: 'q_dragon', giver: 'guard_npc', req: 'q_troll', title: 'A Fúria do Dragão', intro: 'O Dragão Ancestral dorme no covil ao norte. Só os melhores voltam de lá. Derrote-o.', done: 'A vila está a salvo. Mas um dragão não acorda sozinho... alguma coisa o acordou.', obj: { type: 'kill', mob: 'dragon_boss', qty: 1 }, reward: { coins: 2500, xp: { combat: 800 }, items: [['Dragonscale Shield', 1]] } }
     ];
     QUESTS.push(
         { id: 'q_herbs', giver: 'farmer_npc', title: 'Horta Curativa', intro: 'Plante Semente de Erva nos canteiros (compre comigo) e traga 6 Erva Curativa. O Sacerdote vai amar!', done: 'Que ervas viçosas! Você tem mão boa para a terra.', obj: { type: 'have', item: 'Healing Herb', qty: 6 }, reward: { coins: 100, xp: { farming: 80 }, items: [['Herb Seed', 3]] } },
@@ -29,7 +29,7 @@
         { id: 'q_mithril', giver: 'smith_npc', req: 'q_steel', title: 'O Brilho do Mithril', intro: 'Mithril raro brilha no covil. Precisa de picareta de aço e Mineração 30. Traga 1 Barra de Mithril (1 minério + 3 carvão).', done: 'Uma lenda forjada! O reino agradece.', obj: { type: 'have', item: 'Mithril Bar', qty: 1 }, reward: { coins: 900, xp: { smithing: 400, mining: 200 } } }
 ,
         { id: 'q_cata', giver: 'guard_npc', req: 'q_steel', title: 'Sombras nas Catacumbas', intro: 'Há uma entrada nas profundezas do Covil do Dragão: as Catacumbas. Derrote 5 Cavaleiros Esqueléticos lá dentro.', done: 'Coragem de verdade! Tome, você mereceu.', obj: { type: 'kill', mob: 'skeleton_knight', qty: 5 }, reward: { coins: 500, xp: { combat: 300 }, items: [['Greater Health Potion', 3]] } },
-        { id: 'q_lich', giver: 'guard_npc', req: 'q_cata', title: 'O Rei sem Coroa', intro: 'O Lich Rei Ossian comanda os mortos. Destrua-o e o reino dormirá em paz.', done: 'Ele caiu! Uma lenda nasce hoje. O reino é seu devedor.', obj: { type: 'kill', mob: 'lich_boss', qty: 1 }, reward: { coins: 2000, xp: { combat: 1200, hp: 300 }, items: [['Soul Gem', 1]] } }
+        { id: 'q_lich', giver: 'guard_npc', req: 'q_cata', title: 'O Rei sem Coroa', intro: 'O Lich Rei Ossian comanda os mortos. Foi vencido há trezentos anos e nunca aceitou. Destrua-o.', done: 'Ele caiu rindo? E perguntou quem está usando a coroa dele? Isso não me deixa dormir. Conte ao Cronista Aurélio, em Vila Real.', obj: { type: 'kill', mob: 'lich_boss', qty: 1 }, reward: { coins: 2000, xp: { combat: 1200, hp: 300 }, items: [['Soul Gem', 1]] } }
     );
     function add(q) { if (!QUESTS.some((x) => x.id === q.id)) QUESTS.push(q); }
 
@@ -37,10 +37,11 @@
     const st = () => { if (typeof player === 'undefined') return {}; if (!player.quests || typeof player.quests !== 'object') player.quests = {}; return player.quests; };
     const done = (id) => { const s = st()[id]; return !!(s && s.s === 'done'); };
     const active = (id) => { const s = st()[id]; return !!(s && s.s === 'active'); };
+    const reqOk = (q) => !q.req || [].concat(q.req).every(done);
     const byId = (id) => QUESTS.find((q) => q.id === id);
     const isKnown = (q) => !q.obj.item || itemDB[q.obj.item];
     const level = () => (window.Balance && typeof player !== 'undefined' && player.stats ? Balance.combatLevel(player.stats.skills) : 1);
-    const open = (q) => !st()[q.id] && (!q.req || done(q.req)) && isKnown(q);
+    const open = (q) => !st()[q.id] && reqOk(q) && isKnown(q);
     const available = (q) => open(q) && !(q.lvl > level());
     const later = (q) => open(q) && q.lvl > level();   // já liberada pela história, mas o nível de combate ainda não basta
     function progress(q) {
@@ -73,11 +74,12 @@
         Object.keys(r.xp || {}).forEach((k) => addXP(k, r.xp[k] * XPQ));
         st()[id] = { s: 'done', p: need(q) };
         if (window.Sfx) Sfx.play('quest'); setActionText(`Missão concluída: ${q.title}!`, '#2ecc71'); addFloatingText(player.x, player.y - 30, 'Missão concluída!', '#f1c40f');
-        saveDataLogic(); updateUI(); render(); refreshTracker();
+        saveDataLogic(); updateUI(); render(); refreshTracker(); tell('done', q);
     }
+    const tell = (what, q) => { try { window.dispatchEvent(new CustomEvent('ms-quest', { detail: { what, id: q.id } })); } catch (e) { } };   // lore.js mostra as cenas da história
     function onKill(dbKey) {
         let changed = false;
-        QUESTS.forEach((q) => { if (q.obj.type === 'kill' && q.obj.mob === dbKey && active(q.id)) { const s = st()[q.id]; if ((s.p || 0) < q.obj.qty) { s.p = (s.p || 0) + 1; changed = true; if (s.p >= q.obj.qty) { setActionText(`Missão "${q.title}": volte ao NPC!`, '#f1c40f'); if (window.Sfx) Sfx.play('accept'); } } } });
+        QUESTS.forEach((q) => { if (q.obj.type === 'kill' && q.obj.mob === dbKey && active(q.id)) { const s = st()[q.id]; if ((s.p || 0) < q.obj.qty) { s.p = (s.p || 0) + 1; changed = true; if (s.p >= q.obj.qty) { tell('killed', q); setActionText(`Missão "${q.title}": volte ao NPC!`, '#f1c40f'); if (window.Sfx) Sfx.play('accept'); } } } });
         if (changed) { render(); refreshTracker(); }
     }
 
@@ -119,13 +121,22 @@
     function summary() { return QUESTS.filter((q) => active(q.id)).map((q) => ({ id: q.id, title: q.title, giverName: mobName(q.giver), text: objText(q), cur: progress(q), need: need(q), ready: ready(q), story: q.story || null, ch: q.ch || 0 })); }
     function refreshTracker() { if (window.refreshQuestTracker) window.refreshQuestTracker(); }
 
+    /* ---------- criatura que você feriu e outro jogador terminou: também conta ---------- */
+    const hurt = new Map();
+    const wanted = (key) => QUESTS.some((q) => q.obj.type === 'kill' && q.obj.mob === key && active(q.id));
+    function checkHurt() {
+        const now = Date.now(), here = typeof currentMap !== 'undefined' ? currentMap : '';
+        hurt.forEach((h, id) => { if (h.map !== here || now - h.at > 60000) { hurt.delete(id); return; } if (h.t.active === false || h.t.hp <= 0) { hurt.delete(id); onKill(h.t.dbKey); } });
+    }
+    setInterval(() => { try { if (hurt.size) checkHurt(); } catch (e) { } }, 500);
+
     /* ---------- ligações com o jogo ---------- */
     function wire() {
         ensureHost();
         const oi = window.tryInteract; if (typeof oi === 'function') window.tryInteract = function (t) { if (t && t.type === 'npc') { npcKey = t.dbKey; ensureHost(); } const r = oi.apply(this, arguments); if (t && t.type === 'npc') render(); return r; };
-        const od = window.applyDamage; if (typeof od === 'function') window.applyDamage = function (t, dmg, s) { const was = t && t.type === 'enemy' && t.active !== false && t.hp > 0; const r = od.apply(this, arguments); try { if (was && t.hp <= 0) onKill(t.dbKey); } catch (e) {} return r; };
+        const od = window.applyDamage; if (typeof od === 'function') window.applyDamage = function (t, dmg, s) { const was = t && t.type === 'enemy' && t.active !== false && t.hp > 0; const r = od.apply(this, arguments); try { if (was && t.hp <= 0) { hurt.delete(t.id); onKill(t.dbKey); } else if (was && dmg > 0 && wanted(t.dbKey)) hurt.set(t.id, { t, map: currentMap, at: Date.now() }); } catch (e) {} return r; };
         const ou = window.updateUI; if (typeof ou === 'function') window.updateUI = function () { const r = ou.apply(this, arguments); try { render(); } catch (e) {} return r; };
     }
     window.addEventListener('load', wire);
-    window.Quests = { QUESTS, add, accept, turnIn, onKill, available, markerFor, drawMarker, summary, render, done, active, ready, readyAt, progress };
+    window.Quests = { QUESTS, add, accept, turnIn, onKill, available, markerFor, drawMarker, summary, render, byId, reqOk, level, done, active, ready, readyAt, progress };
 })();

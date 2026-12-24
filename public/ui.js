@@ -306,7 +306,7 @@
         while (qStep < STEPS.length && STEPS[qStep].done()) qStep++;
         qAllDone = qStep >= STEPS.length;
         el.classList.toggle('done', qAllDone); el.classList.toggle('min', qMin);
-        const pct = Math.round((qStep / STEPS.length) * 100);
+        const pct = Math.round((qStep / STEPS.length) * 100), vp = window.VipPromo ? VipPromo.hint() : '';
         const nq = (qAllDone && window.Quests) ? window.Quests.summary() : [];
         if (qAllDone && !nq.length) { el.style.display = 'none'; return; }   // tutorial concluído e sem missões de NPC: o painel some de vez
         el.style.display = '';
@@ -314,7 +314,7 @@
             ? `<h4>${IC('flag')} Missões de NPC (${nq.length}) <span class="q-x">${qMin ? 'expandir' : 'minimizar'}</span></h4><div class="q-title">${esc(nq[0].title)}</div><div class="q-hint">${nq[0].ready ? 'Pronta! Volte ao ' + esc(nq[0].giverName) + ' para entregar.' : esc(nq[0].text) + ' <b>(' + nq[0].cur + '/' + nq[0].need + ')</b>'}${(window.QuestNav && QuestNav.hint()) ? '<div class="q-hint" style="color:#ffd54a">' + esc(QuestNav.hint()) + '</div>' : ''}</div><div class="q-bar"><i style="width:${Math.round(nq[0].cur / nq[0].need * 100)}%"></i></div>`
             : qAllDone
             ? `<h4>${IC('flag')} Diário do Aventureiro <span class="q-x">ocultar</span></h4><div class="q-title">Você aprendeu o básico!</div><div class="q-hint">Fale com os NPCs da vila: quem tem um <b style="color:#b07a1a">!</b> sobre a cabeça oferece uma missão. Consulte o Guia (tecla H) quando precisar.</div><div class="q-bar"><i style="width:100%"></i></div>`
-            : `<h4>${IC('flag')} Missão ${qStep + 1}/${STEPS.length} <span class="q-x">${qMin ? 'expandir' : 'minimizar'}</span></h4><div class="q-title">${esc(STEPS[qStep].t)}</div><div class="q-hint">${TT(STEPS[qStep].h)}</div><div class="q-bar"><i style="width:${pct}%"></i></div>`;
+            : `<h4>${IC('flag')} Missão ${qStep + 1}/${STEPS.length} <span class="q-x">${qMin ? 'expandir' : 'minimizar'}</span></h4><div class="q-title">${esc(STEPS[qStep].t)}</div><div class="q-hint">${TT(STEPS[qStep].h)}${vp ? '<br><b>' + esc(vp) + '</b>' : ''}</div><div class="q-bar"><i style="width:${pct}%"></i></div>`;
     }
     window.refreshQuestTracker = function () { renderQuest(); };
     window.resetQuestTracker = function () { qStep = 0; qMin = false; $('quest-tracker').style.display = ''; renderQuest(); };
@@ -342,7 +342,7 @@
         if (o.type === 'fishing_spot') return ['Ponto de pesca', 'Botão direito: pescar (Rede ou Vara de Pesca)'];
         if (o.type === 'house_door') return [o.owner ? 'Casa de ' + o.owner : 'Casa sem dono', (window.HouseRent && o.owner && String(o.owner).toLowerCase() === String(currentUser).toLowerCase() && HouseRent.status()) || 'Clique ou Espaço: entrar'];
         if (window.Seat && Seat.is(o)) return [o.name || 'Banco', 'Clique para sentar'];
-        if (o.type === 'furniture') return [o.name || 'Móvel', o.fk === 'bed' ? 'Botão direito: descansar' : (window.World2 && World2.TRAIN && World2.TRAIN[o.fk] ? 'Botão direito: treinar' : 'Peça da casa')];
+        if (o.type === 'furniture') return [o.name || 'Móvel', o.fk === 'bed' ? 'Botão direito: descansar' : o.fk === 'chest' ? 'Clique ou Espaço: abrir (só o dono)' : (window.World2 && World2.TRAIN && World2.TRAIN[o.fk] ? 'Botão direito: treinar' : 'Peça da casa')];
         if (o.type === 'farm_plot') return ['Canteiro', 'Botão direito: plantar ou colher'];
         if (o.type === 'cauldron') return ['Caldeirão de Alquimia', 'Botão direito: preparar poções'];
         if (o.type === 'enchant_table') return ['Mesa de Encantamento', 'Botão direito: encantar equipamento'];

@@ -192,14 +192,15 @@ module.exports = function createSecurity(opts) {
         const each = (it) => { if (it && typeof it.name === 'string') add(it.name, (typeof it.qty === 'number' ? it.qty : 1), it.stackable === true || typeof it.qty === 'number'); };
         for (const it of (pd.inventory || [])) each(it);
         for (const it of (pd.bank || [])) each(it);
+        for (const it of (pd.chest || [])) each(it);   // baú da casa
         if (pd.equipment) for (const s of Object.keys(pd.equipment)) each(pd.equipment[s]);
         if (pd.escrow && Array.isArray(pd.escrow.items)) for (const e of pd.escrow.items) if (Array.isArray(e) && typeof e[0] === 'string' && typeof e[1] === 'number') add(e[0], e[1], true);
         if (pd.mkt) { if (pd.mkt.create && typeof pd.mkt.create.item === 'string' && typeof pd.mkt.create.qty === 'number') add(pd.mkt.create.item, pd.mkt.create.qty, true); if (pd.mkt.buy && typeof pd.mkt.buy.price === 'number') add('Coins', pd.mkt.buy.price, true); }
         return { t, ns };
     }
-    function trim(pd, name, excess) {   // tira "excess" unidades de "name" (mochila, depois banco, depois equipamento)
+    function trim(pd, name, excess) {   // tira "excess" unidades de "name" (mochila, depois banco, depois baú da casa, depois equipamento)
         const cut = (list) => { for (let i = list.length - 1; i >= 0 && excess > 0; i--) { const it = list[i]; if (!it || it.name !== name) continue; if (typeof it.qty === 'number') { const r = Math.min(it.qty, excess); it.qty -= r; excess -= r; if (it.qty <= 0) list.splice(i, 1); } else { list.splice(i, 1); excess--; } } };
-        cut(pd.inventory || []); cut(pd.bank || []);
+        cut(pd.inventory || []); cut(pd.bank || []); cut(pd.chest || []);
         if (excess > 0 && pd.equipment) for (const s of SLOTS) { const it = pd.equipment[s]; if (excess > 0 && it && it.name === name) { if (typeof it.qty === 'number') { const r = Math.min(it.qty, excess); it.qty -= r; excess -= r; if (it.qty <= 0) pd.equipment[s] = null; } else { pd.equipment[s] = null; excess--; } } }
     }
 
@@ -264,12 +265,13 @@ module.exports = function createSecurity(opts) {
         const pd = scrub(pd0); if (pd === undefined || !pd || typeof pd !== 'object' || Array.isArray(pd)) return { error: 'Não foi possível salvar o seu progresso agora. Tente de novo em instantes.' };
         const admin = role === 'admin', strict = STRICT() && !admin;
         const ctx = { prevNames: new Set(), clamped: 0, badQty: 0, dropped: 0 };
-        if (prev) { for (const l of [prev.inventory, prev.bank]) if (Array.isArray(l)) for (const it of l) if (it && typeof it.name === 'string') ctx.prevNames.add(it.name); if (prev.equipment) for (const s of Object.keys(prev.equipment)) if (prev.equipment[s] && prev.equipment[s].name) ctx.prevNames.add(prev.equipment[s].name); }
+        if (!Array.isArray(pd.chest) && prev && Array.isArray(prev.chest)) pd.chest = JSON.parse(JSON.stringify(prev.chest));   // página antiga, que não conhece o baú da casa: o que está guardado continua lá
+        if (prev) { for (const l of [prev.inventory, prev.bank, prev.chest]) if (Array.isArray(l)) for (const it of l) if (it && typeof it.name === 'string') ctx.prevNames.add(it.name); if (prev.equipment) for (const s of Object.keys(prev.equipment)) if (prev.equipment[s] && prev.equipment[s].name) ctx.prevNames.add(prev.equipment[s].name); }
         const notes = [], env = []; let n = 0;
         /* 1) envelope: listas de itens, equipamento, posição, stats */
         if (admin) { /* admin: mantém o conteúdo, só passou pela varredura profunda */ }
         else {
-            pd.inventory = cleanList(pd.inventory, 120, ctx); pd.bank = cleanList(pd.bank, 130, ctx); pd.equipment = cleanEquip(pd.equipment, ctx);
+            pd.inventory = cleanList(pd.inventory, 120, ctx); pd.bank = cleanList(pd.bank, 130, ctx); pd.chest = cleanList(pd.chest, 70, ctx); pd.equipment = cleanEquip(pd.equipment, ctx);
             if (pd.escrow !== undefined && pd.escrow !== null) {
                 const e = pd.escrow; if (!e || typeof e !== 'object' || !Array.isArray(e.items) || typeof e.id !== 'string') pd.escrow = null;
                 else pd.escrow = { id: e.id.slice(0, 60), items: e.items.slice(0, 8).filter(x => Array.isArray(x) && typeof x[0] === 'string' && ITEM_RE.test(x[0]) && Number.isInteger(x[1]) && x[1] >= 1 && x[1] <= MAXQ).map(x => [x[0], x[1]]) };

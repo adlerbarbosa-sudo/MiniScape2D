@@ -6,6 +6,7 @@
    Tudo o que está no mapa pode ser editado, inclusive o que o próprio jogo criou: Selecionar (V) pega qualquer peça ou trecho de chão,
    arrastar move, arrastar no vazio seleciona uma área, Del apaga, Ctrl+C/Ctrl+V leva para outro lugar ou outro mapa.
    Todo mapa editado ganha m.ed = 1: os ajustes automáticos do login (towns.js, packauto.js, content.js, edges.js) não mexem mais nele.
+   Cercas e muros são colocados em linha, com dois cliques, e grudam uns nos outros (as contas estão em mapline.js).
    Atalhos (Modo Construção ligado): V seleciona, R troca o modelo, X liga a borracha, Ctrl+Z desfaz, Esc volta/sai.
    ============================================================ */
 (function (root) {
@@ -21,6 +22,7 @@
     const G = 40, UNDO_MAX = 60, HEX = /^#[0-9a-f]{6}$/i;
     let mode = 'put', sel = [], soilSel = null, drag = null, clip = null, shift = false, touch = false;   // mode: put (colocar) | sel (selecionar) | paste (colar)
     let ptr = null, eraser = false, look = null, ghostObj = null, prev = null, stroke = null, bar = null, barSig = '';
+    let line = null, lineObjs = null;   // cerca/muro sendo esticado: { a: começo, map, val, d: onde o botão desceu }
     const undo = [];
 
     const on = () => { try { return !!isDevBuildMode && userRole === 'admin'; } catch (e) { return false; } };
@@ -78,7 +80,7 @@
     /* ---------- prévia ---------- */
     function pos() { return ptr ? getCoords(ptr) : null; }   // refeito a cada quadro: a câmera anda e a prévia continua embaixo do cursor
     function ghost() {
-        const val = selectedDevEntity; if (!on() || !putting() || eraser || !ptr || !val || isPaint(val) || modalOpen()) return null;
+        const val = selectedDevEntity; if (!on() || !putting() || eraser || !ptr || !val || isPaint(val) || lining() || modalOpen()) return null;
         return build(val, pos());
     }
     function build(val, p) {
@@ -89,8 +91,33 @@
         return o;
     }
     function fits(o) { if (o.type === 'rift_gate') return Fendas.canPlace(map(), o); if (o.wb) return Life.boss.canPlace(map(), o); const m = map(), cx = o.x + o.w / 2, by = o.y + o.h; return !!m && cx >= 0 && cx <= (m.width || 800) && by >= 0 && by <= (m.height || 600); }
+    /* ---------- cercas e muros em linha (mapline.js) ---------- */
+    const lining = () => on() && putting() && !eraser && !!root.MapLine && MapLine.is(selectedDevEntity);
+    const lift = () => (root.Tilt && Tilt.on() ? 50 : 0);
+    function lineNow(p) {   // o que o próximo clique coloca; null = nada para mostrar
+        if (line && (line.map !== currentMap || line.val !== selectedDevEntity || !lining())) line = null;
+        const m = map(); if (!m || !lining() || (!line && !p)) return null; const val = selectedDevEntity, ents = m.entities || [];
+        return MapLine.plan(val, line ? line.a : MapLine.snap(p, ents, lift()), line ? p : null, { ents, lift: lift(), W: m.width || 800, H: m.height || 600, size: (k) => ('d_' + k === val ? size(val) : devDefaultSize('d_' + k)) });
+    }
+    function lineGhosts(p) {
+        const L = lineNow(p); if (!L) return []; const key = JSON.stringify(L.parts); if (lineObjs && lineObjs.key === key) return lineObjs.list;
+        const list = L.parts.map((q) => { const o = make('d_' + q.kind, q.x, q.y, q.w, q.h, newEntId()); Object.defineProperty(o, '_line', { value: true }); return o; }); lineObjs = { key, list }; return list;
+    }
+    function lineClick(p) {
+        const m = map(); if (!m) return; lineNow(p); if (!line) { line = { a: MapLine.snap(p, m.entities, lift()), map: currentMap, val: selectedDevEntity, d: touch ? null : p }; return; }
+        const list = lineGhosts(p).map((o) => Object.assign({}, o)); line = null; lineObjs = null; if (!list.length) { setActionText('Já tem uma aí.', '#f1c40f'); return; }
+        const cur = m.entities || (m.entities = []), ops = list.map((o) => { cur.push(o); return { i: cur.length - 1, del: [], add: [o] }; }); addFloatingText(p.x, p.y, 'Colocado', '#2ecc71'); done(ops);   // a linha inteira é um passo só do Desfazer
+    }
+    function lineDrop() { const d = line && line.d, p = d && pos(); if (line) line.d = null; if (p && lining() && Math.hypot(p.x - d.x, p.y - d.y) > 40) lineClick(p); }   // quem prefere segurar e arrastar: soltar também fecha
+    function drawLine(ctx, p, TL) {
+        const L = lineNow(p); if (!L) return; const pr = (q) => { if (!TL) return q; const s = Tilt.proj(q.x, q.y); return { x: s.x - Tilt.S.off.x, y: s.y - Tilt.S.off.y }; };
+        const dot = (q) => { const c = pr(q); ctx.beginPath(); ctx.arc(c.x, c.y, q.on ? 7 : 4.5, 0, 7); ctx.fillStyle = q.on ? '#7dff9a' : '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(0,0,0,.65)'; ctx.stroke(); };
+        ctx.save(); if (L.guide) { const a = pr(L.b), b = pr(L.guide); ctx.setLineDash([6, 5]); ctx.lineWidth = 1.5; ctx.strokeStyle = '#ffe27a'; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]); }
+        dot(L.a); if (line && !L.stub) dot(L.b); ctx.restore();   // verde e maior = grudou
+    }
     let gc = null;
     function drawGhost(ctx, o) {   // tela à parte: a peça fica translúcida por inteiro (sem mostrar uma camada através da outra)
+        if (o._line) { ctx.save(); ctx.globalAlpha = 0.72; renderEntity(ctx, o, true); ctx.restore(); return; }   // cerca e muro: um desenho só por peça, não precisa da tela à parte (uma linha tem dezenas)
         const c = ctx.canvas; if (!gc) gc = document.createElement('canvas'); if (gc.width !== c.width || gc.height !== c.height) { gc.width = c.width; gc.height = c.height; }
         const g = gc.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, gc.width, gc.height); g.save(); g.setTransform(ctx.getTransform());
         try { if (o.type === 'ground_item') Art.drawGroundItem(g, o, performance.now() / 1000, itemDB[o.item] ? itemDB[o.item].icon : '?'); else { Object.defineProperty(o, '_ghost', { value: true, configurable: true }); renderEntity(g, o, true); } } finally { g.restore(); }
@@ -98,7 +125,7 @@
     }
     // nome/contorno por cima de tudo (inclusive da noite): chamado depois da iluminação, com o ctx já na câmera
     function drawOverlay(ctx) {
-        if (!on()) return; syncBar(); const p = pos() || (touch && mode === 'sel' ? { x: -1e6, y: -1e6 } : null); if (!p || modalOpen()) return;
+        if (!on()) return; syncBar(); if (lining() && !modalOpen()) { drawLine(ctx, pos(), !!(root.Tilt && Tilt.on())); return; } const p = pos() || (touch && mode === 'sel' ? { x: -1e6, y: -1e6 } : null); if (!p || modalOpen()) return;
         const TL = root.Tilt && Tilt.on(), val = selectedDevEntity;
         const box = (o, col, dash) => { if (TL && ((root.TiltWalls && TiltWalls.is(o)) || FarmGround.is(o))) return zone(o, col, dash); ctx.save(); if (TL && !(o.type === 'house' && root.TiltWalls && TiltWalls.place(ctx, o))) Tilt.at(ctx, o.y + (o.h || 30)); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.strokeRect(o.x - 1, o.y - 1, (o.w || 30) + 2, (o.h || 30) + 2); ctx.setLineDash(dash || []); ctx.strokeStyle = col; ctx.strokeRect(o.x, o.y, o.w || 30, o.h || 30); ctx.setLineDash([]); ctx.restore(); };
         const tag = (o, txt, col) => { ctx.save(); if (TL) Tilt.at(ctx, o.y + (o.h || 30)); ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; const w = ctx.measureText(txt).width + 12, cx = o.x + (o.w || 30) / 2, y = o.y + (o.h || 30) + 6; ctx.fillStyle = 'rgba(20,12,6,.82)'; ctx.fillRect(cx - w / 2, y, w, 16); ctx.fillStyle = col; ctx.fillText(txt, cx, y + 12); ctx.restore(); };
@@ -178,7 +205,7 @@
     function push(mk, ops) { undo.push({ map: mk, ops }); if (undo.length > UNDO_MAX) undo.shift(); touchMap(mk); ops.forEach((o) => { if (o.m) touchMap(o.m); }); }
     function touchMap(mk) { const m = gameMaps[mk]; if (m) m.ed = 1; }   // editado à mão: daqui em diante só o admin mexe
     function undoLast() {
-        if (stroke) endStroke(); const u = undo.pop(); if (!u) { setActionText('Nada para desfazer.', '#f1c40f'); return; }
+        if (line) { line = null; return; } if (stroke) endStroke(); const u = undo.pop(); if (!u) { setActionText('Nada para desfazer.', '#f1c40f'); return; }
         const m = gameMaps[u.map]; if (!m) return; const soils = [];
         for (let k = u.ops.length - 1; k >= 0; k--) {
             const op = u.ops[k], mm = op.m ? gameMaps[op.m] : m; if (!mm) continue; const cur = mm.entities || (mm.entities = []); let at = -1;
@@ -230,8 +257,8 @@
         const o = pick(p); if (!o) return; if (o.type === 'rift_gate') { removeAll([o]); return; } removeAll([o]); addFloatingText(p.x, p.y, 'Apagado', '#e74c3c');
     }
     function click(p, right) {
-        if (right) { if (mode === 'paste') setMode('sel'); else erase(p); return; }
-        if (mode === 'sel') selClick(p); else if (mode === 'paste') paste(p); else if (eraser) erase(p); else place(p);
+        if (right) { if (line) line = null; else if (mode === 'paste') setMode('sel'); else erase(p); return; }
+        if (mode === 'sel') selClick(p); else if (mode === 'paste') paste(p); else if (eraser) erase(p); else if (lining()) lineClick(p); else place(p);
     }
 
     /* ---------- selecionar, mover e modificar o que já está no mapa ---------- */
@@ -244,7 +271,7 @@
     const rectOf = (a, b) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) });
     const editable = (o) => o && o.type && o.type !== 'paint' && o.type !== 'house_wall' && !o.hf && !o.wb && !o.nf && !(o.type === 'ground_item' && !o.wi);
     function floorAt(p) { let best = null; for (const o of map().entities || []) if (soil(o) && hits(o, { x: p.x, y: p.y, w: 0.01, h: 0.01 }) && (!best || rankOf(o.color) >= rankOf(best.color))) best = o; return best; }
-    function setMode(k) { if (drag) endDrag(); mode = k; eraser = false; ghostObj = null; prev = null; if (k !== 'sel') { sel = []; soilSel = null; } }
+    function setMode(k) { if (drag) endDrag(); mode = k; eraser = false; line = null; ghostObj = null; prev = null; if (k !== 'sel') { sel = []; soilSel = null; } }
     function selClick(p) {
         const L = picked(), o = pick(p);
         if (touch) { if (!o && L.length) { const b = bounds(L); begin(L, p); dragTo({ x: p.x + p.x - (b.x + b.w / 2), y: p.y + p.y - (b.y + b.h / 2) }); endDrag(); } else setSel(o ? [o] : []); return; }   // toque: escolhe a peça e toca no lugar novo
@@ -320,7 +347,7 @@
         const cur = map().entities || (map().entities = []), ops = []; L.forEach((o, k) => { const n = clean(o); if (n.walk) { const c = clip[k]; n.walk = String(n.walk).split(';').map((s) => { const q = s.split(',').map(Number); return Math.round(q[0] + n.x - c.x0) + ',' + Math.round(q[1] + n.y - c.y0); }).join(';'); } cur.push(n); ops.push({ i: cur.length - 1, del: [], add: [n] }); });
         addFloatingText(p.x, p.y, L.length > 1 ? L.length + ' colocadas' : 'Colocado', '#2ecc71'); done(ops); renew();
     }
-    function ghosts() { if (!on() || modalOpen()) return []; if (mode === 'paste') return clipAt(pos()); const g = ghost(); return g ? [g] : []; }
+    function ghosts() { if (!on() || modalOpen()) return []; if (mode === 'paste') return clipAt(pos()); if (lining()) return lineGhosts(pos()); const g = ghost(); return g ? [g] : []; }
     /* janela "Editar": os campos que fazem sentido para a peça */
     const attr = (v) => String(v === undefined || v === null ? '' : v).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
     const SIGNS = { caneca: 'Taverna', pao: 'Padaria', pocao: 'Poções', espada: 'Armas', peixe: 'Peixaria', livro: 'Livros', cama: 'Estalagem', tecido: 'Tecidos', flor: 'Flores', queijo: 'Queijos', moeda: 'Banco', bigorna: 'Ferraria', lua: 'Magia', cenoura: 'Verduras', tesoura: 'Alfaiate' };
@@ -355,12 +382,12 @@
             canvas.parentNode.appendChild(bar);
             bar.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; b.blur(); ACT[b.dataset.a](); });
         }
-        const v = selectedDevEntity, L = act ? picked() : [], f = act ? soil1() : null, sig = [act, v, mode, eraser, undo.length > 0, L.map((o) => o.id), f && f.id, L[0] && L[0].name].join('|'); if (sig === barSig) return; barSig = sig;
+        const v = selectedDevEntity, L = act ? picked() : [], f = act ? soil1() : null, sig = [act, v, mode, eraser, lining() && (line ? 2 : 1), undo.length > 0, L.map((o) => o.id), f && f.id, L[0] && L[0].name].join('|'); if (sig === barSig) return; barSig = sig;
         bar.style.display = act ? '' : 'none'; const el = document.querySelector('.dev-ent-item.selected'), one = L.length === 1, any = L.length > 0;
-        bar.querySelector('.n').textContent = mode === 'paste' ? 'Clique para colocar a cópia' : mode === 'sel' ? (any ? (one ? label(L[0]) : L.length + ' peças') : f ? 'Chão: ' + (FNAME[f.color] || 'cor livre') : touch ? 'Toque numa peça' : 'Clique numa peça ou arraste uma área') : eraser ? (isPaint(v) ? 'Apagando chão' : 'Apagando objetos') : (el && el.dataset.name) || (isPaint(v) ? 'Chão copiado' : v === 'rift_gate' ? 'Clique onde a fenda deve ficar' : v === 'wboss' ? 'Clique onde o Colosso deve ficar' : 'Árvore');
+        bar.querySelector('.n').textContent = mode === 'paste' ? 'Clique para colocar a cópia' : mode === 'sel' ? (any ? (one ? label(L[0]) : L.length + ' peças') : f ? 'Chão: ' + (FNAME[f.color] || 'cor livre') : touch ? 'Toque numa peça' : 'Clique numa peça ou arraste uma área') : eraser ? (isPaint(v) ? 'Apagando chão' : 'Apagando objetos') : lining() ? (line ? (touch ? 'Toque' : 'Clique') + ' onde termina' : ((el && el.dataset.name) || 'Cerca').replace(/ \(.*/, '') + ': ' + (touch ? 'toque' : 'clique') + ' onde começa') : (el && el.dataset.name) || (isPaint(v) ? 'Chão copiado' : v === 'rift_gate' ? 'Clique onde a fenda deve ficar' : v === 'wboss' ? 'Clique onde o Colosso deve ficar' : 'Árvore');
         const show = { p: 1, s: 1, x: 1, u: 1, q: 1, r: mode === 'sel' ? L.some((o) => varies(valOf(o))) : putting() && !eraser && varies(v), e: one || f, c: any, f: f, d: any || f };
         BTN.forEach((b) => { bar.querySelector(`[data-a=${b[0]}]`).style.display = show[b[0]] ? '' : 'none'; }); const lit = (a, k) => bar.querySelector(`[data-a=${a}]`).classList.toggle('on', !!k);
-        lit('p', putting() && !eraser); lit('s', mode === 'sel'); lit('x', eraser); bar.querySelector('[data-a=u]').disabled = !undo.length;
+        lit('p', putting() && !eraser); lit('s', mode === 'sel'); lit('x', eraser); bar.querySelector('[data-a=u]').disabled = !undo.length && !line;
     }
     function toggled() { endStroke(); setMode('put'); prev = null; ghostObj = null; barSig = ''; syncBar(); }
     function selected() { setMode('put'); look = null; }
@@ -371,15 +398,15 @@
         touch = false; if (!stroke && !drag) return; if (!(e.buttons & 3) || !on()) { endStroke(); return; } if (!ptr) return; if (drag) { const p = pos(); dragTo(p); if (drag.kind === 'box') drag.end = p; } else strokeAt(pos());
     });
     document.addEventListener('mousedown', (e) => { shift = e.shiftKey; touch = false; }, true); document.addEventListener('touchstart', () => { shift = false; touch = true; ptr = null; }, { capture: true, passive: true }); window.addEventListener('keyup', (e) => { shift = e.shiftKey; }, true);
-    document.addEventListener('mouseleave', () => { ptr = null; }); document.addEventListener('mouseup', endStroke); document.addEventListener('touchcancel', endStroke); document.addEventListener('touchend', endStroke); window.addEventListener('blur', endStroke);
+    document.addEventListener('mouseleave', () => { ptr = null; }); document.addEventListener('mouseup', () => { endStroke(); lineDrop(); }); document.addEventListener('touchcancel', endStroke); document.addEventListener('touchend', endStroke); window.addEventListener('blur', endStroke);
     window.addEventListener('keydown', (e) => {
         if (!on() || modalOpen() || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || '')) return; const k = (e.key || '').toLowerCase(), c = e.ctrlKey || e.metaKey, S = mode === 'sel', has = S && (sel.length > 0 || !!soilSel), AR = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k]; shift = e.shiftKey;
         if (c && k === 'z') undoLast(); else if (c && k === 'c' && S && sel.length) copySel(); else if (c && k === 'v' && clip) { setMode('paste'); } else if (c || e.altKey) return;
         else if (AR && has) nudge(AR[0], AR[1]); else if ((k === 'delete' || k === 'backspace') && has) removeSel(); else if (k === 'e' && has) openProps(); else if (k === 'v') setMode(S ? 'put' : 'sel');
         else if (k === 'r' && S && sel.length) nextModel(); else if (k === 'r' && putting() && varies(selectedDevEntity)) reroll(selectedDevEntity, true); else if (k === 'x') ACT.x();
-        else if (k === 'escape') { if (eraser) eraser = false; else if (mode === 'paste') setMode('sel'); else if (has) setSel([]); else toggleDevBuild(); } else return;
+        else if (k === 'escape') { if (line) line = null; else if (eraser) eraser = false; else if (mode === 'paste') setMode('sel'); else if (has) setSel([]); else toggleDevBuild(); } else return;
         e.preventDefault(); e.stopImmediatePropagation();
     }, true);
 
-    root.MapEdit = { on, click, ghost, ghosts, FLOORS, touchMap, setMode, setSel, picked, removeSel, copySel, change, openProps, drawGhost, drawGround, drawOverlay, commit, toggled, selected, make, size, undo: undoLast, reroll, _state: () => ({ mode, sel: sel.map((q) => q.id), soil: soilSel && soilSel.id, look, eraser, undo: undo.length }) };
+    root.MapEdit = { on, click, ghost, ghosts, FLOORS, touchMap, setMode, setSel, picked, removeSel, copySel, change, openProps, drawGhost, drawGround, drawOverlay, commit, toggled, selected, make, size, undo: undoLast, reroll, _state: () => ({ mode, sel: sel.map((q) => q.id), soil: soilSel && soilSel.id, look, eraser, undo: undo.length, line: !!line }) };
 })(window);

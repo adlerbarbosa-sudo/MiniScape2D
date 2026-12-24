@@ -116,7 +116,7 @@
     function migrate(p) {   // itens já no personagem (mochila, banco, equipamento, barra rápida)
         try {
             const fix = (it) => { if (it && OLD[it.name]) { const q = it.qty; Object.assign(it, itemDB[NET] || ITEMS[NET]); if (q) it.qty = q; } };
-            (p.inventory || []).forEach(fix); (p.bank || []).forEach(fix); if (p.equipment) for (const k in p.equipment) fix(p.equipment[k]);
+            (p.inventory || []).forEach(fix); (p.bank || []).forEach(fix); (p.chest || []).forEach(fix); if (p.equipment) for (const k in p.equipment) fix(p.equipment[k]);
             if (Array.isArray(p.qb)) p.qb = p.qb.map((n) => OLD[n] ? NET : n);
             // diário e bônus vindos do servidor/cache: só estruturas pequenas e válidas
             const f = {}; if (p.fish && typeof p.fish === 'object' && !Array.isArray(p.fish)) for (const id of Object.keys(p.fish)) { const v = p.fish[id]; if (BYID[id] && v && typeof v === 'object' && isFinite(v.max) && v.max > 0) f[id] = { max: +v.max, kg: isFinite(v.kg) ? +v.kg : 0, count: Math.max(1, v.count | 0) }; }

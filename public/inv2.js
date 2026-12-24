@@ -90,7 +90,7 @@
     let D = null, ghost = null, hover = null, suppressUntil = 0, lastTouch = false;
     const cellOf = (el) => el && el.closest ? el.closest('#inv-grid .item-slot') : null;
     const bankCellOf = (el) => el && el.closest ? el.closest('#bank-grid .item-slot[data-i]') : null;
-    const markSrc = () => { if (!D) return; const c = D.type === 'inv' ? $('inv-grid').children[player.inventory.indexOf(D.item)] : D.type === 'bank' ? $('bank-grid').querySelector('[data-i="' + player.bank.indexOf(D.item) + '"]') : null; if (c) c.classList.add('inv2-src'); };
+    const markSrc = () => { if (!D) return; const c = D.type === 'inv' ? $('inv-grid').children[player.inventory.indexOf(D.item)] : D.type === 'bank' ? $('bank-grid').querySelector('[data-i="' + Bank.list().indexOf(D.item) + '"]') : null; if (c) c.classList.add('inv2-src'); };
     const qsOf = (el) => el && el.closest ? el.closest('#qb .qb-s') : null;
     function setHover(el) { if (hover === el) return; if (hover) hover.classList.remove('inv2-over'); hover = el; if (el) el.classList.add('inv2-over'); }
     function zone(x, y) {   // onde o ponteiro está: 'out' (fora da janela), 'cell', 'qb', 'panel', 'world'
@@ -106,7 +106,7 @@
         if (D || !e.isPrimary || e.button !== 0 || !gameOn()) return;
         const cell = cellOf(e.target), qs = qsOf(e.target), bc = bankCellOf(e.target); let d = null;
         if (cell) { const idx = Array.prototype.indexOf.call($('inv-grid').children, cell); const item = player.inventory[idx]; if (!item) return; d = { type: 'inv', item, name: item.name }; }
-        else if (bc) { const item = player.bank[+bc.dataset.i]; if (!item) return; d = { type: 'bank', item, name: item.name }; }
+        else if (bc) { const item = Bank.list()[+bc.dataset.i]; if (!item) return; d = { type: 'bank', item, name: item.name }; }
         else if (qs) { const slot = +qs.dataset.i, name = Array.isArray(player.qb) ? player.qb[slot] : null; if (!name) return; d = { type: 'qb', slot, name }; }
         else return;
         d.id = e.pointerId; d.sx = e.clientX; d.sy = e.clientY; d.on = false; D = d;
@@ -156,9 +156,9 @@
             else if (z.k === 'qb') {
                 const r = blockReason(); if (r) { say(r); return; } if (player.inventory.indexOf(d.item) < 0) return;
                 if (window.QuickBar && QuickBar.set(+z.el.dataset.i, d.name)) say(d.name + ' na barra rápida (tecla ' + (+z.el.dataset.i + 1) + ').', '#f1c40f');
-            } else if (z.k === 'world') { if (bankOn()) say('Solte o item dentro da janela do banco para guardá-lo.', '#f1c40f'); else askDrop(d.item); }
+            } else if (z.k === 'world') { if (bankOn()) say('Solte o item dentro da janela aberta para guardá-lo.', '#f1c40f'); else askDrop(d.item); }
         } else if (d.type === 'bank') {
-            if ((z.k === 'cell' || z.k === 'panel') && bankOn() && player.bank.indexOf(d.item) >= 0) Bank.withdraw(d.item);
+            if ((z.k === 'cell' || z.k === 'panel') && bankOn() && Bank.list().indexOf(d.item) >= 0) Bank.withdraw(d.item);
         } else if (window.QuickBar) {
             if (z.k === 'qb') QuickBar.swap(d.slot, +z.el.dataset.i); else if (z.k === 'world') QuickBar.clear(d.slot);
         }

@@ -143,7 +143,9 @@
         elemental_gelo: [44, 'common'], gigante_gelo_menor: [46, 'elite'], harpia_gelida: [50, 'common'], golem_cristal: [52, 'elite'], serpe_gelo: [54, 'elite'], guardiao_cristalino: [58, 'elite'], serpe_ancestral: [62, 'elite'], halvora: [66, 'boss'],
         corvo_carniceiro: [26, 'trash'], lobo_sarnento: [28, 'common'], espantalho: [30, 'common'], aranha_nevoa: [36, 'common'], arvore_sombria: [38, 'elite'], lobisomem: [41, 'elite'], morcego_vampiro: [44, 'common'], servo_carmesim: [48, 'elite'], feiticeira_sanguinea: [50, 'elite'], cavaleiro_carmesim: [53, 'elite'], vesperina: [70, 'boss'],
         gosma_musgo: [18, 'light'], fada_travessa: [19, 'common'], lobo_bosque: [20, 'common'], bode_montes: [23, 'common'], bandido_colinas: [24, 'common'], ogro_colinas: [28, 'elite'], harpia_ventos: [33, 'common'], orc_alturas: [34, 'common'], gargula: [36, 'elite'],
-        anao_morto: [42, 'common'], forjador_espectral: [44, 'common'], automato_bronze: [46, 'elite'], durmak: [54, 'boss'], cultista_eclipse: [24, 'common']
+        anao_morto: [42, 'common'], forjador_espectral: [44, 'common'], automato_bronze: [46, 'elite'], durmak: [54, 'boss'], cultista_eclipse: [24, 'common'],
+        // bichos espalhados pelos mapas que já existiam (newmobs.js)
+        raposa_vermelha: [4, 'critter'], caranguejo_gigante: [12, 'common'], urso_pardo: [13, 'common'], crocodilo: [17, 'common'], vespa_gigante: [21, 'common'], planta_carnivora: [26, 'common'], minotauro: [34, 'elite']
     };
     function legacyLevel(def) {   // criatura que não está na tabela (criada no editor): estima o nível pelo dano máximo antigo
         const mh = Number(def && def.maxHit) || 0, hp = Number(def && def.hp) || 0;
@@ -229,10 +231,11 @@
     const MAX_TREE_HP = 3000, MAX_TREE_MP = 1500;           // limite de segurança dos bônus da árvore se o servidor não souber calcular
     const maxHpAllowed = (vit, tree) => HP_BASE + HP_PER_LEVEL * (lv1(vit) - 1) + 70 + Math.max(0, Number(tree) || 0) + 40;
     const maxMpAllowed = (mag, tree) => MP_BASE + MP_PER_LEVEL * (lv1(mag) - 1) + 60 + Math.max(0, Number(tree) || 0) + 40;
-    // XP por minuto por perícia que o servidor aceita (orçamento do balde): base para "player"; VIPs ganham 2x/4x de XP no jogo
+    // XP por minuto por perícia que o servidor aceita (orçamento do balde): base para "player"; o servidor aceita 4x isso, bem acima do VIP Rei (1,5x) somado aos outros bônus
     const XP_BUDGET = { perMin: 70000, cap: 500000 };
-    /* VIP MODESTO (sem pay-to-win): só um empurrãozinho de XP (+10% Light, +15% Full; admin = Full). Drop, velocidade e dano NÃO mudam com VIP; o resto do VIP é conveniência/cosmético (cor e [VIP] no chat). */
-    const VIP_XP = { vip_light: 1.10, vip_full: 1.15, admin: 1.15 };
+    /* VIP (sem pay-to-win): só acelera o XP (Nobre +20%, Lord +35%, Rei +50%; admin = Rei). Drop, velocidade, dano e o nível máximo NÃO mudam com VIP; o resto é cosmético (cor e título no chat). */
+    const VIP = { vip_light: { name: 'Nobre', xp: 1.20, color: '#3498db' }, vip_full: { name: 'Lord', xp: 1.35, color: '#f1c40f' }, vip_rei: { name: 'Rei', xp: 1.50, color: '#c77dff' } };
+    const VIP_XP = { vip_light: VIP.vip_light.xp, vip_full: VIP.vip_full.xp, vip_rei: VIP.vip_rei.xp, admin: VIP.vip_rei.xp };
     const roleXpMul = (role) => (typeof role === 'string' && Object.prototype.hasOwnProperty.call(VIP_XP, role)) ? VIP_XP[role] : 1;
     /* Impulso de iniciante: as primeiras horas são mais rápidas (x1,6 no nível 1, caindo linear até x1,0 no nível 30) para o jogador não sentir o ritmo longo logo de cara. */
     const earlyMul = (L) => 1 + 0.6 * Math.max(0, Math.min(1, (30 - lv1(L)) / 29));
@@ -287,7 +290,7 @@
         LEVEL_POWER, RATING_W, LO, HI, weaponMult, dmgBase, rangeOf, playerDmgRange, rollDmg, avgOf,
         ARMOR_W, DEF_K, RED_CAP, defRating, dmgReduction, mobHitChance, levelEdge, combatLevel, relevance, xpFromDealt, damageTakenXp,
         reqLevel, TIERS, MOBS, typRating, typArmor, typDefR, mobTable, mobSpec, legacyLevel, MOB_HP_LVL, BOSS_HP_LVL, MAX_MOB_HP, MAX_MOB_XP, hpPerLevel, mobHp, defaultXp, mobXpBase, mobXpFor, xpPerHp, admDamage, applyMob, applyNpcDB, applyWorld, mobDamage, mobLevelOf,
-        ratingMax, critMax, hitCap, dmgPerSecCap, clientSkillPerSec, MAX_TREE_HP, MAX_TREE_MP, maxHpAllowed, maxMpAllowed, XP_BUDGET, roleXpMul, VIP_XP, earlyMul, EVENT_XP_CAP,
+        ratingMax, critMax, hitCap, dmgPerSecCap, clientSkillPerSec, MAX_TREE_HP, MAX_TREE_MP, maxHpAllowed, maxMpAllowed, XP_BUDGET, roleXpMul, VIP, VIP_XP, earlyMul, EVENT_XP_CAP,
         SKILL_NAMES, SKILL_KEYS, convertOld, migratePlayer, fmtNum, fmtK, fixDesc
     };
 });

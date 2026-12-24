@@ -25,11 +25,15 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 
 `npm run test:seats` (`tests/seats.js`, aceita `mapas`, `clique` ou `casa` para rodar só uma parte) confere sentar nos bancos e cadeiras (`public/seat.js`): com mouse e dedo, nas duas câmeras, o clique leva até o assento e senta, os outros jogadores veem, lugar ocupado não aceita outro e quem levanta sai em chão livre. Vale para todo banco, mesa com banquetas, cadeira, sofá e trono, inclusive os que o Dev puser depois; para uma peça nova virar assento, acrescente o tipo dela em `KINDS`.
 
+`npm run test:fence` (`tests/fence.js`, aceita `flat` ou `tilt` e `fence` ou `wall` para rodar só uma parte) confere cercas e muros em linha no Modo Construção (`public/mapline.js`): um clique começa, outro fecha, as pontas grudam no que já existe (reto, quina ou T), o cercado fecha sem mirar e sem vão, e Ctrl+Z tira a linha inteira.
+
 `npm run test:walk` (`tests/walk.js`) confere o andar: de frente e de costas a passada tem 8 quadros e mexe tanto quanto a de lado, o boneco e a montaria do jogador não tremem na tela em nenhum eixo, o chão da câmera inclinada entra em pixel inteiro e as pernas de moradores, monstros, outros jogadores e montarias não tremem em telas de 30 a 240 Hz. A animação anda no passo do jogo (`Art.steps`, contado em `Art.tickAll`), nunca por quadro desenhado: estado de animação novo deve usar `Art.steps`.
 
 `npm run test:biomes` (`tests/biomes.js`) confere a transição de biomas: os dois lados de cada passagem se encontram no meio, nada fica bloqueado, nada além de vegetação e pedra muda, o que o Dev editou depois não é tocado e a cópia do mundo antigo volta.
 
 `npm run test:borders` (`tests/borders.js`) confere as bordas dos mapas: não sobra fileira de pedra, saídas, moradores e recursos continuam ao alcance, o que o Dev colocou não some, rodar de novo não muda nada, o relevo pintado emenda entre os blocos do chão e a cópia do mundo antigo volta.
+
+`npm run test:mobs` (`tests/mobs.js`) confere os monstros redesenhados: cada um desenha em todas as vistas, passos e golpes sem erro, sem corte e com os pés no chão, o andar não pula entre quadros, a troca de desenho vale na Fenda e respeita a espécie escolhida pelo admin, e os bichos novos entram uma vez só em cada mapa. O desenho de cada monstro fica na tabela `LOOKS` de `public/mobkinds.js` (nome, vida, drops e jeito de andar não mudam); os corpos ficam em `public/pixelfauna.js` (bichos) e `public/pixelfolk.js` (gente, mortos e gigantes). Os bichos novos e os mapas onde entram ficam em `public/newmobs.js` (marca `m.nm1`, nunca em mapa editado no Dev; o nível fica em `balance.js`).
 
 `npm run test:maps` (`tests/maps.js`) confere o acesso: um jogador comum clica no portão do castelo e em todas as passagens e entra, todo mapa tem caminho, a porta do castelo não se perde nas trocas de versão e os retoques dos mapas (`public/mapfix.js`, marca `m.c11`, uma vez por mapa e nunca em mapa editado no Dev) não se repetem.
 
@@ -37,7 +41,11 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 
 `npm run test:window` (`tests/window.js`) confere a vista das janelas (`public/windowview.js`): de dentro da casa ou do castelo aparece uma cena animada do lugar onde a porta fica, com clima, hora do dia e as casas de perto, sem pesar; o castelo dá para o jardim dele. Para uma região nova, acrescente uma linha em `T`.
 
+`npm run test:idle` (`tests/idle.js`) confere os jogadores parados (`idlekick.js`, `public/idle.js`): aviso com contagem, qualquer tecla ou clique cancela, quem segue parado salva e cai mesmo com o personagem agindo sozinho, e dono, convidado e Admin não caem.
+
 `npm run test:rent` (`tests/rent.js`) confere o aluguel das casas: casa sem prazo ou em dia nunca é apagada, vencida fecha com tudo guardado, só some 15 dias depois, e aba antiga não a traz de volta. `STORAGE=sqlite` testa o outro banco.
+
+`npm run test:vip` (`tests/vip.js`) confere o VIP com prazo e a promoção de lançamento (`vippromo.js`): conta nova que termina as 8 primeiras missões até 31/01/2027 ganha 30 dias de VIP Lord uma vez só, conta antiga e outros cargos não mudam, o VIP acaba sozinho e o cargo que o Admin escolhe na mão não tem prazo. `STORAGE=sqlite` testa o outro banco.
 
 `npm run test:housesign` (`tests/housesign.js`) confere a plaquinha com o nick do dono (`public/housesign.js`): aparece em cima da porta quando o Admin define o dono, balança de leve, não recebe clique e não pesa.
 
@@ -59,6 +67,8 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 | `SECURITY_STRICT` | `1` (padrão) aplica as correções da validação de save/sync; `0` só registra no `security.log` (modo observação) |
 | `SEC_LOCK_STRIKES` | nº de infrações em 30 min que suspende os saves por 10 min (padrão 40) |
 | `MOB_RESPAWN_MS` | tempo para monstros comuns voltarem depois de mortos (padrão 15000). O servidor decide, mesmo sem admin online e com o mapa vazio |
+| `IDLE_KICK_MIN` | minutos parado no mundo até ser desconectado (padrão 20; `0` desliga). Dentro de casa não conta |
+| `IDLE_WARN_MIN` | quantos minutos antes de cair o aviso aparece (padrão 2) |
 | `BOSS_RESPAWN_MS` | idem para chefes de área, `group:'chefe'` (padrão = `MOB_RESPAWN_MS`; o chefe de mundo volta a cada hora cheia) |
 
 ## Segurança
@@ -137,6 +147,7 @@ O cliente (`public/index.html`, `hub.js`, `net.js`) fala exatamente este protoco
   - **Aluguel (Dev > Casas):** o Admin recebe por fora e libera a casa por um tempo; renovar soma ao que falta. Os prazos ficam em `db.rent` (`houserent.js`; a tela é `public/houserent.js`), nunca no save do jogador.
     - Vencida: a casa fecha para o dono e os convidados, com tudo guardado, e quem está dentro sai. O Admin sempre entra.
     - 15 dias depois (`GRACE_MS`, contados de quando o servidor viu vencer): móveis, estoque e convidados são apagados e as portas ficam sem dono. O que havia vai para `casas-removidas.log` na pasta de dados, fora do banco; sem conseguir gravar esse registro, nada é apagado.
+    - **Baú da casa** (`playerData.chest`, 60 espaços, janela de `bank.js`): vem com a casa (`World2.ensureChest`), só o dono abre e o conteúdo nunca vai para os convidados (`/api/house` só manda os móveis). Fica fora de `playerData.house`, então nem o fim do aluguel nem a troca de dono da porta o apagam: com a casa fechada, encerrada ou sem porta, o banco mostra a aba *Baú da casa*, só para retirar. `npm run test:chest`.
     - **Casa sem registro em `db.rent` não tem prazo** e nunca é apagada. É o caso de todas as que já existiam.
     - `playerData.house.rv` conta quantas vezes a casa foi apagada: um save com `rv` diferente do servidor (aba antiga) não traz os móveis de volta. Mundo salvo com dono de casa encerrada também perde o dono até ela ser liberada de novo.
   - **Porta de casa (Dev):** no painel Dev > Estações, "Porta de Casa (dono)" — coloque sobre a porta de qualquer construção e informe o nome do dono. A peça é invisível (só aparece tracejada no modo Dev e como plaquinha quando o jogador chega perto). O dono decora e convida jogadores por nome (Decorar > Visitantes autorizados); a lista fica em `playerData.house.guests` e o acesso é checado no servidor (`POST /api/house`). Cada casa é uma instância separada no multiplayer (`casa_<dono>`).
@@ -200,6 +211,14 @@ O cliente (`public/index.html`, `hub.js`, `net.js`) fala exatamente este protoco
 Também: 61 criaturas novas (níveis na tabela `MOBS` do `balance.js`), 55 NPCs com nome próprio (cada um com `dbKey` próprio, então diálogo, loja e missões são só deles), clima/música por região (`env.js`, `music.js`), pesca (`fishing.js`), árvores (`econ.js`) e posições no mapa-múndi (`hub.js`). O Cronista Aurélio é colocado na Vila Real uma vez (marca `m.c8`).
 
 **Missões (`story.js`): 84** = 53 da história (`story:'coroa'`, `ch` 0 a 6, base do futuro modo história; `Story.CHAPTERS` e `Story.list(ch)`) + 31 secundárias que ensinam ofícios nas cidades novas (pesca, cozinha, mineração, forja, agricultura, alquimia). Novo tipo de objetivo em `quests.js`: `talk` (levar um recado; a missão é entregue ao NPC de destino, que ganha o `?`). Campo `where` mostra o lugar no objetivo.
+
+### História em seis livros (`public/lore.js`)
+As seis pedras da coroa são brasas do sol apagado de Solaris e trancam o Abismo; quem usa a coroa vai sendo esquecido (foi o que houve com Aldric). Os livros 1 (Primeiros Passos) e 2 (A Coroa Partida) usam missões que já existiam; `lore.js` acrescenta **41 missões**: livro 3 em Solaris (13, nível 7-58), livro 4 sobre Aldric (8, 50-60, depois das missões do Rei), livro 5 sobre Kharzul (8, 60-78) e livro 6 nas Terras Sombrias (12, 56-78, exige os livros 2 e 3).
+- `Story.BOOKS` alimenta a aba História do Diário. `req` de uma missão aceita uma lista (todas concluídas) e `lvl` é o nível de combate mínimo.
+- `SCENES`: legenda na tela na queda de um chefe da história. `TALK`: fala que muda depois de uma missão. `Lore.caption`: legenda de quadros que muda para quem já fez a missão.
+- `Lore.fix`: troca nomes antigos gravados no mundo salvo (Conselheiro Celso, Rainha Beatriz, Porto de Marés...), só onde o texto ainda é o original.
+- Missão de derrotar: conta também a criatura que você feriu e outro jogador terminou (até 60 s, no mesmo mapa).
+- **Teste**: `npm run test:lore` (`SHOTS=pasta` grava fotos).
 
 ### Passagens naturais entre mapas (`public/edges.js`)
 Os mapas antigos e novos se ligam como um mundo contínuo: o jogador **anda até uma abertura de estrada na borda** e passa ao mapa vizinho (fade curto), chegando na abertura correspondente do outro lado. Nada de portal no meio do mato.
@@ -578,7 +597,7 @@ Armas e ativas nos níveis altos (melhor arma do nível):
 
 ### Segurança e migração
 
-- `security.js` usa `Balance`: o nível é derivado do XP (nível sem XP = revertido), orçamento de XP por perícia de ~4.600 XP/s sustentados ou 1.000.000 de uma vez (jogo limpo nunca chega perto; VIP x4 e humano x1,05 inclusos), `maxHp <= 100 + 10 x (Vit-1) + 70 (classe/raça) + árvore + 40` (mana análoga), golpe máximo `Balance.hitCap(nível)` (melhor arma do nível x habilidade até x4,2 x dano% da árvore x crítico x conjunto/marca, com folga; habilidades ativas só existem a partir do nível 5) e dano por segundo `hitCap x 3,3` (L1: 54 / 179 por s; L30: 2.229 / 7.356; L99: 42.137 / 139.053). A vida dos monstros vem do catálogo/mundo do servidor (`expectedMaxHp`, até 2.000.000). Admin continua isento.
+- `security.js` usa `Balance`: o nível é derivado do XP (nível sem XP = revertido), orçamento de XP por perícia de ~4.600 XP/s sustentados ou 1.000.000 de uma vez (jogo limpo nunca chega perto; VIP Rei x1,5 e humano x1,05 inclusos), `maxHp <= 100 + 10 x (Vit-1) + 70 (classe/raça) + árvore + 40` (mana análoga), golpe máximo `Balance.hitCap(nível)` (melhor arma do nível x habilidade até x4,2 x dano% da árvore x crítico x conjunto/marca, com folga; habilidades ativas só existem a partir do nível 5) e dano por segundo `hitCap x 3,3` (L1: 54 / 179 por s; L30: 2.229 / 7.356; L99: 42.137 / 139.053). A vida dos monstros vem do catálogo/mundo do servidor (`expectedMaxHp`, até 2.000.000). Admin continua isento.
 - **Migração das contas** (`playerData.balV = 2`, idempotente): o nível de cada perícia é preservado; o XP antigo vira o XP mínimo daquele nível na tabela nova **mais a mesma fração de progresso** dentro do nível (save com só o nível = XP mínimo do nível). A Defesa nasce igual ao nível de Combate antigo. Vida e mana máximas são recalculadas pela fórmula nova (com classe, raça e árvore) e curadas por inteiro; inventário e o resto não mudam. Roda **no servidor ao iniciar** (`balanceMigrate` em `server.js`: contas, `npcDB` salvo e criaturas do mundo salvo; também depois de `/api/restore`) e **no cliente no login** (caso o servidor entregue um save antigo). Um cliente desatualizado que tente salvar sem `balV` recebe `409 {code:'OUTDATED'}` ("recarregue a página").
 - Monstros do `npcDB`/mundo salvos antes do balanceamento (sem `balV`) são convertidos uma vez; os que o admin editar depois no DEV já saem com `balV` e valem como digitados.
 

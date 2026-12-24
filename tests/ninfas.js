@@ -72,7 +72,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
         ok(await q.evaluate(() => { switchMap('floresta', 1000, 700); Ninfas._tick(); const a = JSON.stringify(Ninfas.altar()); Ninfas._shift(Ninfas.PERIOD); const b = JSON.stringify(Ninfas.altar()), n = gameMaps.floresta.entities.filter((o) => o.nf).length; Ninfas._shift(0); return a !== b && n === 1; }), 'quando o período vira, o altar muda de lugar sem deixar outro para trás');
 
         /* mundo salvo */
-        await p.evaluate(async () => { Ninfas._tick(); worldDirty = true; await saveDataNow(true); }); await wait(1500); const d = JSON.parse(fs.readFileSync(path.join(dir, 'database.json'), 'utf8')); ok(await p.evaluate(() => !!Ninfas.altar()) && !Object.values(d.worldData).some((m) => (m.entities || []).some((e) => e && (e.nf || e.kind === 'ninfa_altar'))), 'o altar não entra no mundo salvo');
+        const live = await p.evaluate(async () => { player.stats.hp = player.stats.maxHp; switchMap('floresta', 1000, 700); Ninfas._tick(); const on = gameMaps.floresta.entities.some((o) => o.nf); worldDirty = true; const saved = await saveDataNow(true); return [on, saved, currentMap]; }); await wait(1500);   // o admin ficou parado na floresta e pode ter morrido: volta para lá
+        const d = JSON.parse(fs.readFileSync(path.join(dir, 'database.json'), 'utf8')), left = Object.keys(d.worldData).filter((k) => (d.worldData[k].entities || []).some((e) => e && (e.nf || e.kind === 'ninfa_altar')));
+        ok(live[0] && live[1], 'o admin salva o mundo com um altar no mapa', live); ok(!left.length && !!d.worldData.floresta, 'o altar não entra no mundo salvo', left);
         ok(errs.length === 0, 'sem erros na página', errs.slice(0, 4));
     } catch (e) { console.error(e); failed++; } finally { await browser.close(); srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); }
     console.log(failed ? 'FALHOU: ' + failed : 'TUDO CERTO'); process.exit(failed ? 1 : 0);

@@ -106,7 +106,7 @@
     }
     Art.drawCreature = function (ctx, o, def, tx, ty) {
         if (!PX.on()) return orig.drawCreature.apply(this, arguments);
-        const sp = Art.speciesOf(o.dbKey || '', def), look = Art.NPCLOOK[sp];
+        const kind = PX.Kinds ? PX.Kinds.of(o.dbKey, def) : null, sp = kind ? kind.sp : Art.speciesOf(o.dbKey || '', def), look = kind ? null : Art.NPCLOOK[sp];   // mobkinds.js: o desenho certo para cada nome
         if (!look && !PX.Mob.has(sp)) return orig.drawCreature.apply(this, arguments);
         const a = Art.stepState(o, tx, ty), now = performance.now() / 1000;
         const ow = o.w || 30, oh = o.h || 30, fx = o.x + ow / 2, fy = o.y + oh;
@@ -125,7 +125,7 @@
         const D = PX.Mob.SP[sp];
         const view = a.view || 'side';
         const s = ow / D.w, g = mobGait(a, D, s * U * (D.big || 1)), act = mobAct(o, a, now, tx, ty);
-        const r = PX.Mob.frame(sp, { view, w: g, run: a.run, act, c1: (def && def.c1) || '#8e44ad', c2: (def && def.c2) || '#f1c27d', t: now + a.seed });
+        const r = PX.Mob.frame(sp, { view, w: g, run: a.run, act, c1: (def && def.c1) || '#8e44ad', c2: (def && def.c2) || '#f1c27d', v: kind ? kind.v : '', t: now + a.seed });
         const fly = (D.fly || 0) * s * (1 + sin(now * 2 + a.seed) * 0.12);
         if (shadowsOn()) { const sw = Math.max(8, (D.shw || r.cv.width) * U * s * (r.scale || 1) * 0.3); ctx.fillStyle = 'rgba(0,0,0,0.26)'; ctx.beginPath(); ctx.ellipse(fx, fy - 1, D.hum ? 10 * s * (r.scale || 1) : sw, (D.hum ? 3 : 3.4) * s, 0, 0, TAU); ctx.fill(); }
         const side = r.view === 'side';   // o avanço do golpe já está desenhado no sprite (corpo inteiro), por isso não se desloca a figura aqui

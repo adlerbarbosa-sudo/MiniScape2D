@@ -24,7 +24,7 @@
 
     /* ---------------- Prólogo ---------------- */
     q('h0_cronica', 0, 'npc_aurelio', null, 'A Coroa Partida',
-        'Sente-se, aventureiro. Quando o Rei Esquecido caiu, a coroa dele se partiu em fragmentos que prendiam os males antigos do reino. Agora alguém está caçando esses pedaços: a Ordem do Eclipse. Comece pela costa oeste: o farol que vigia o mar se apagou de repente. Vá pela Trilha Élfica até as Falésias do Vento e procure a Faroleira Marina, na Vila do Farol.',
+        'Sente-se, aventureiro. Quando o Rei Esquecido caiu, a coroa dele rachou e as seis pedras voaram para longe. Eram elas que prendiam os males antigos do reino. Agora alguém está caçando esses fragmentos: a Ordem do Eclipse. Comece pela costa oeste: o farol que vigia o mar se apagou de repente. Vá pela Trilha Élfica até as Falésias do Vento e procure a Faroleira Marina, na Vila do Farol.',
         'O Aurélio te mandou? Então o farol apagado não foi acidente. Ainda bem que você chegou.',
         talk('npc_marina'), R(80, { combat: 30 }), 'Vila do Farol, a oeste das Falésias do Vento');
     q('h0_cultistas', 0, 'npc_aurelio', 'h0_cronica', 'O Broche do Sol Apagado',
@@ -350,11 +350,11 @@
         kill('cavaleiro_carmesim', 4), R(1000, { combat: 500 }), 'Solar Carmesim');
     q('h6_vesperina', 6, 'npc_livia', 'h6_cavaleiros', 'Vesperina, Senhora do Eclipse',
         'Vesperina tem o sexto fragmento e quer apagar o sol. Derrote Vesperina no salão do trono do Solar Carmesim.',
-        'Ela caiu! O sexto fragmento é seu. O sol nasceu mais bonito hoje. Leve tudo ao Cronista.',
+        'Ela caiu! O sexto fragmento é seu. Mas o que foi aquilo que ela disse, sobre olhar para baixo? Leve tudo ao Cronista.',
         kill('vesperina', 1), R(2500, { combat: 1200, magic: 200, hp: 250 }, [['Amulet of Warding', 1], ['Greater Health Potion', 5]]), 'Solar Carmesim');
     q('h6_coroa', 6, 'npc_livia', 'h6_vesperina', 'A Coroa Restaurada',
         'Os seis fragmentos estão com você. Leve-os ao Cronista Aurélio, na Vila Real, para que a coroa volte a ser uma só.',
-        'Seis fragmentos, uma coroa. O reino está selado de novo, e o seu nome vai abrir o próximo capítulo da crônica. Obrigado, herói.',
+        'Seis fragmentos, uma coroa. A tranca está fechada de novo, por enquanto. Vesperina passou a vida com medo de alguma coisa lá embaixo, e eu quero saber o quê. De onde vieram estas pedras? Dizem que em Solaris ainda há quem lembre.',
         talk('npc_aurelio'), R(3000, { combat: 800, hp: 300 }, [['Soul Gem', 2], ['Dragonscale Helmet', 1]]), 'Vila Real');
     // secundárias de Corvália
     q('h6s_ecto', null, 'npc_morgana', null, 'Ectoplasma Fresco',
