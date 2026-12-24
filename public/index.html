@@ -264,6 +264,7 @@
     <script src="dracoskills.js"></script>
     <script src="spellart.js"></script>
     <script src="spellterrain.js"></script>
+    <script src="seat.js"></script>
     <script src="kingguard.js"></script>
     <script src="royaladmin.js"></script>
     <script src="sqadmin.js"></script>
@@ -851,6 +852,7 @@
                 try { payload.au = (window.SkillTree && SkillTree.aura && SkillTree.aura()) || null; } catch (e) { }
                 if (window.RemoteFx) { const fxo = RemoteFx.take(); if (fxo.length) payload.fx = fxo; }
                 try { if (window.World2 && World2.trainState) { const _ts = World2.trainState(), _tk = _ts ? _ts.k + _ts.fx + _ts.fy : ''; if (_tk !== window._lastTr || eqTick === 0) { window._lastTr = _tk; payload.tr = _ts; } } } catch (e) { }
+                if (window.Seat && Seat.on()) payload.st = 1;   // sentado (seat.js)
                 const _slim = {}; ['weapon','shield','body','head','legs','feet','hands','cape','ring','amulet','ammo'].concat(Object.keys(player.equipment || {})).forEach(sl => { const it = player.equipment && player.equipment[sl]; if (_slim[sl] !== undefined) return; if (!it) { _slim[sl] = null; return; } const o = { name: it.name }; ['tool','hat','slot','type','set','col','gem','robe','mimic','stackable','mst','msk','ench','qty','icon'].forEach(k => { if (it[k] !== undefined && it[k] !== null && it[k] !== false) o[k] = it[k]; }); _slim[sl] = o; });
                 const eqStr = JSON.stringify(_slim); if (eqStr !== lastEqStr || ++eqTick >= 40) { payload.equipment = _slim; lastEqStr = eqStr; eqTick = 0; }   // enxuto (o servidor ignora pedidos grandes) e reenviado de tempos em tempos (reinício do servidor perde o estado)
                 if (player.look) { const lkStr = JSON.stringify(player.look); if (lkStr !== lastLookStr || ++lookTick >= 100) { payload.look = player.look; lastLookStr = lkStr; lookTick = 0; } }
@@ -894,7 +896,7 @@
                             otherPlayers[u] = data.players[u]; otherPlayers[u].displayX = data.players[u].x; otherPlayers[u].displayY = data.players[u].y; netPush(otherPlayers[u], data.players[u].x, data.players[u].y);
                         } else {
                             netPush(otherPlayers[u], data.players[u].x, data.players[u].y); otherPlayers[u].x = data.players[u].x; otherPlayers[u].y = data.players[u].y; otherPlayers[u].map = data.players[u].map;
-                            otherPlayers[u].facing = data.players[u].facing; otherPlayers[u].tr = data.players[u].tr || null; otherPlayers[u].actionAnim = data.players[u].actionAnim; otherPlayers[u].equipment = data.players[u].equipment; if (data.players[u].look) otherPlayers[u].look = data.players[u].look;
+                            otherPlayers[u].facing = data.players[u].facing; otherPlayers[u].tr = data.players[u].tr || null; otherPlayers[u].st = data.players[u].st || 0; otherPlayers[u].actionAnim = data.players[u].actionAnim; otherPlayers[u].equipment = data.players[u].equipment; if (data.players[u].look) otherPlayers[u].look = data.players[u].look;
                         }
                     });
                     Object.keys(otherPlayers).forEach(u => { if(!data.players[u]) delete otherPlayers[u]; });
@@ -1376,7 +1378,7 @@
 
         // se o mundo mudou e o jogador ficou "dentro" de uma construção, tira ele de lá (procura o ponto livre mais próximo)
         function ensurePlayerFree() {
-            if (window.World2 && World2.training && World2.training()) return;   // quem está treinando na casa está no lugar certo (na banheira, na poltrona...)
+            if (window.Seat && Seat.on()) return; if (window.World2 && World2.training && World2.training()) return;   // sentado (seat.js) ou quem está treinando na casa está no lugar certo (na banheira, na poltrona...)
             const m = gameMaps[currentMap]; if (!m || !m.entities) return; const W = m.width || 800, H = m.height || 600;
             const solid = m.entities.filter(o => o && o.active && !['ground_item','fishing_spot','farm_plot','rift_gate','rift_next','portal','house_door','fire','paint','enemy','npc'].includes(o.type) && !flyOver(o));
             const hits = (x, y) => solid.some(o => { const h = getHitbox(o); return h && x - 10 < h.x + h.w && x + 10 > h.x && y - 10 < h.y + h.h && y + 10 > h.y; });
@@ -1412,7 +1414,7 @@
 
         /* ---- em que o jogador está mexendo ----
            A parede da casa (type 'house') não faz nada sozinha e fica por cima da porta: ela nunca pode ganhar da porta, venha antes ou depois dela na lista do mapa. */
-        const usable = (o) => !!o && o.active && !!o.type && (!['ground_item', 'paint', 'decor', 'house_wall'].includes(o.type) || (o.type === 'decor' && !!window.Draco && Draco.isAltar(o)));
+        const usable = (o) => !!o && o.active && !!o.type && (!['ground_item', 'paint', 'decor', 'house_wall'].includes(o.type) || (o.type === 'decor' && ((!!window.Draco && Draco.isAltar(o)) || (!!window.Seat && Seat.is(o)))));
         const isDoor = (o) => o.type === 'house_door' || o.type === 'portal';
         function doorOf(h, cur) { return cur.find((d) => d && d.active && d.type === 'house_door' && d.x + (d.w || 44) / 2 > h.x && d.x + (d.w || 44) / 2 < h.x + h.w && d.y + (d.h || 44) > h.y + h.h * 0.5 && d.y < h.y + h.h + 20); }
         function nearestUsable(cur) {   // espaço / botão Agir: o que está mais perto dos pés
@@ -1421,7 +1423,8 @@
                 if (!usable(o) || o.type === 'house' || (o.type === 'house_door' && player.y < o.y)) continue; const w = o.w || 30, h = o.h || 30, d = Math.hypot(player.x - (o.x + w / 2), player.y - (o.y + h / 2));
                 if (d >= 45 + w / 2 && !((TOUCH.has(o.type) || o.type === 'house_door') && nearRect(o, 20))) continue;
                 const b = isDoor(o) || o.type === 'decor' ? o : getHitbox(o) || o, bw = b.w || 30, bh = b.h || 30, e = Math.hypot(Math.max(b.x - player.x, 0, player.x - b.x - bw), Math.max(b.y - player.y, 0, player.y - b.y - bh)) + d / 1000 - (o.type === 'house_door' && Math.abs(player.x - o.x - w / 2) < w / 2 && player.y < o.y + h + 34 ? 30 : 0);   // até a beirada; empate: o meio mais perto. Parado bem na frente da porta, ela ganha do morador que passa ao lado
-                if (e < bd) { bd = e; best = o; }
+                const e2 = window.Seat && Seat.is(o) ? e + (Seat.on() ? 0 : 60) : e;   // assento: só se não houver mais nada por perto (sentado, o Espaço levanta)
+                if (e2 < bd) { bd = e2; best = o; }
             }
             return best;
         }
@@ -1430,6 +1433,7 @@
             for (let i = cur.length - 1; i >= 0; i--) { const o = cur[i]; if (!o || !(usable(o) || (o.active && o.type === 'ground_item')) || x < o.x || x > o.x + (o.w || 30) || y < o.y || y > o.y + (o.h || 30)) continue; if (!top || top.type === 'house') top = o; if (!door && isDoor(o)) door = o; }
             if (at && at.sx !== undefined && window.TiltWalls && !door && (!top || top.type === 'house' || top.type === 'tree')) top = TiltWalls.houseAt(at.sx, at.sy) || top;   // câmera inclinada: a casa fica em pé, e o clique na fachada ou no telhado caía no chão atrás dela
             if (currentMap === 'casa' && at) { const c = getCameraOffset(); top = HouseRoom.pick(at.sx !== undefined ? at.sx : x + c.x, at.sy !== undefined ? at.sy : y + c.y) || top; }   // dentro de casa: o móvel que aparece debaixo do clique
+            if (at && at.sx !== undefined && window.Seat && !door && (!top || top.type === 'tree' || Seat.is(top))) top = Seat.pick(at.sx, at.sy) || top;
             if (!top) return null; if (door && (top.type === 'house' || top.type === 'tree')) return door;
             return top.type === 'house' ? doorOf(top, cur) || top : top;
         }
@@ -1642,6 +1646,7 @@
                         if (cObj && cObj.type) { 
                             if(cObj.type === 'enemy') addMenuOption(`${(npcDB[cObj.dbKey] && npcDB[cObj.dbKey].behavior === 'passive' || npcDB[cObj.dbKey] && npcDB[cObj.dbKey].behavior === 'skittish') ? 'Caçar' : 'Atacar'} ${cObj.name}`, () => setPendingAction(cObj));
                             if (window.Draco && Draco.isAltar(cObj)) addMenuOption('Tocar o altar', () => Draco.approach(cObj));
+                            if (window.Seat && Seat.is(cObj)) addMenuOption('Sentar', () => Seat.go(cObj, pos));
                             if(cObj.type === 'npc') addMenuOption(`Falar com ${cObj.name}`, () => setPendingAction(cObj));
                             if(cObj.type === 'tree') addMenuOption(`Cortar ${cObj.name}`, () => setPendingAction(cObj));
                             if(cObj.type === 'fishing_spot') { if (window.Fishing) Fishing.menu(cObj, addMenuOption, setPendingAction); else addMenuOption(`Pescar`, () => setPendingAction(cObj)); }
@@ -1653,7 +1658,7 @@
                             if(cObj.type === 'enchant_table') addMenuOption(`Encantar equipamento`, () => setPendingAction(cObj));
                             if(cObj.type === 'house_door') addMenuOption(`Entrar em casa`, () => setPendingAction(cObj));
                             if(cObj.type === 'house_door' && userRole === 'admin' && window.World2) addMenuOption(`Definir dono da casa (Dev)`, () => World2.editDoor(cObj));
-                            if(cObj.type === 'furniture') addMenuOption(cObj.fk === 'bed' ? `Descansar` : (window.World2 && World2.TRAIN && World2.TRAIN[cObj.fk] ? `Treinar` : `Examinar`), () => setPendingAction(cObj));
+                            if(cObj.type === 'furniture' && cObj.fk !== 'chair') addMenuOption(cObj.fk === 'bed' ? `Descansar` : (window.World2 && World2.TRAIN && World2.TRAIN[cObj.fk] ? `Treinar` : `Examinar`), () => setPendingAction(cObj));
                             if(cObj.type === 'fire') addMenuOption(`Cozinhar`, () => setPendingAction(cObj));
                             if(cObj.type === 'bank') addMenuOption(`Usar Banco`, () => setPendingAction(cObj));
                             if(cObj.type === 'portal') addMenuOption(`Entrar`, () => setPendingAction(cObj));
@@ -1661,7 +1666,7 @@
                             if(cObj.type === 'rift_next') addMenuOption(`Descer`, () => setPendingAction(cObj));
                             if(cObj.type === 'ground_item') addMenuOption(`Pegar ${itemDB[cObj.item]?itemDB[cObj.item].name:cObj.item}`, () => setPendingAction(cObj));
                         }
-                        addMenuOption("Andar aqui", () => { rangedTarget = null; player.destX = pos.x; player.destY = pos.y; player.isPerformingAction = false; player.pendingAutoAction = null; }); 
+                        addMenuOption("Andar aqui", () => { if (window.Seat) Seat.cancel(); rangedTarget = null; player.destX = pos.x; player.destY = pos.y; player.isPerformingAction = false; player.pendingAutoAction = null; }); 
                         addMenuOption("Cancelar", () => {});
                         
                         osrsMenu.style.display = 'block'; { const k = UIWin.z(), mx = window.innerWidth - osrsMenu.offsetWidth * k - 6, my = window.innerHeight - osrsMenu.offsetHeight * k - 6; osrsMenu.style.left = Math.max(4, Math.min(pos.pageX, mx)) / k + 'px'; osrsMenu.style.top = Math.max(4, Math.min(pos.pageY, my)) / k + 'px'; }
@@ -1678,7 +1683,8 @@
                 const cur = curM.entities || [], clickedEntity = entityAt(cur, pos.x, pos.y, pos);
 
                 if(!osrsMenu.contains(e.target) && !document.getElementById('custom-modal-overlay').contains(e.target) && !document.getElementById('chat-container').contains(e.target)) { 
-                    if (clickedEntity && window.Draco && Draco.isAltar(clickedEntity)) Draco.approach(clickedEntity);   // altar da raça draconiana
+                    if (window.Seat && Seat.click(clickedEntity, pos)) { if (isNPCOpen) { closeMenus(); openTab('inv'); } }   // banco ou cadeira: vai até lá e senta
+                    else if (clickedEntity && window.Draco && Draco.isAltar(clickedEntity)) Draco.approach(clickedEntity);   // altar da raça draconiana
                     else if (clickedEntity && beginAttack(clickedEntity)) { /* arco/cajado: ataca de longe */ }
                     else if (clickedEntity) {
                         rangedTarget = null;
@@ -2205,6 +2211,7 @@
                 if (window.SpellTerrain) { SpellTerrain.tick(); SpellTerrain.queue(renderQueue); }   // árvores tombando e lascas
                 if (window.SpellFx) SpellFx.queue(renderQueue);   // peças em pé das magias
                 if (TW) renderQueue.forEach((q) => { if (q.type === 'player') q.sortY = TW.beside(q.px, q.py + FEET_DY, q.sortY); });
+                if (window.Seat) Seat.sort(renderQueue);
                 renderQueue.sort((a, b) => a.sortY - b.sortY);
                 
                 if (!_veil) renderQueue.forEach(item => {
@@ -2218,7 +2225,7 @@
                     } else {
                         let myWp = (item.isMain && player.isPerformingAction && player.actionToolItem) ? player.actionToolItem : (item.op.equipment ? item.op.equipment.weapon : null); 
                         let myEquip = { weapon: myWp, shield: item.op.equipment ? item.op.equipment.shield : null, body: item.op.equipment ? item.op.equipment.body : null, head: item.op.equipment ? item.op.equipment.head : null };
-                        const _pf0 = () => { const tp = item.isMain ? (window.World2 && World2.trainPose ? World2.trainPose(item.op, myEquip) : null) : (item.op.tr && window.World2 && World2.remotePose ? World2.remotePose(item.op, myEquip) : null); if (tp && tp.skip) { if (tp.draw) tp.draw(ctx, item.px, item.py, T, item.name); return; } drawCharacter(ctx, item.px, item.py, (tp && tp.facing) || item.op.facing || {x:0, y:1}, tp && tp.anim != null ? tp.anim : (item.op.actionAnim || 0), (tp && tp.equip) || myEquip, item.name, item.isMain, { title: item.op.title || '', emote: item.op._em || null, look: item.op.look || null }); };
+                        const _pf0 = () => { const tp = (window.Seat && Seat.pose(item)) || (item.isMain ? (window.World2 && World2.trainPose ? World2.trainPose(item.op, myEquip) : null) : (item.op.tr && window.World2 && World2.remotePose ? World2.remotePose(item.op, myEquip) : null)); if (tp && tp.skip) { if (tp.draw) tp.draw(ctx, item.px, item.py, T, item.name); return; } drawCharacter(ctx, item.px, item.py, (tp && tp.facing) || item.op.facing || {x:0, y:1}, tp && tp.anim != null ? tp.anim : (item.op.actionAnim || 0), (tp && tp.equip) || myEquip, item.name, item.isMain, { title: item.op.title || '', emote: item.op._em || null, look: item.op.look || null }); };
                         const _pf = window.Draco ? () => Draco.wrap(ctx, item, T, _pf0) : _pf0;   // salto e forma de dragão (draconic.js)
                         const _mt = window.Pets && Pets.mountOf(item);   // montado: o cavaleiro senta sobre a montaria (pets.js)
                         if (_mt) Pets.drawMounted(ctx, item, _mt, myEquip, { title: item.op.title || '', emote: item.op._em || null, look: item.op.look || null }, T, mapObj);

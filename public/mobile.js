@@ -101,7 +101,7 @@
         const m = typeof gameMaps !== 'undefined' && gameMaps[currentMap]; if (!m || isDevBuildMode || (window.Tilt && Tilt.on())) return t;
         const p = getCoords(fake(t, 0)), z = canvas._z || 1; let best = null, bd = 1;
         for (const o of m.entities || []) {
-            if (!o || !o.active || !o.type || /^(paint|decor|house|house_wall|unknown)$/.test(o.type)) continue;
+            if (!o || !o.active || !o.type || (/^(paint|decor|house|house_wall|unknown)$/.test(o.type) && !(window.Seat && Seat.is(o)))) continue;
             const x = Math.max(o.x + 1, Math.min(o.x + (o.w || 30) - 1, p.x)), y = Math.max(o.y + 1, Math.min(o.y + (o.h || 30) - 1, p.y)), d = Math.hypot(x - p.x, y - p.y) * z;
             if (d < 1.5) return t;   // acertou em cheio
             const k = d / (/^(enemy|npc|ground_item)$/.test(o.type) ? 18 : 10); if (k < bd) { bd = k; best = { x, y }; }
