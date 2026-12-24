@@ -30,6 +30,7 @@
     "test:mapedit": "node tests/mapedit.js",
     "test:fence": "node tests/fence.js",
     "test:natgroup": "node tests/natgroup.js",
+    "test:mobs": "node tests/mobs.js",
     "test:walk": "node tests/walk.js",
     "test:house": "node tests/house.js",
     "test:visit": "node tests/visit.js",
@@ -37,7 +38,8 @@
     "test:seats": "node tests/seats.js",
     "test:hudfull": "node tests/hudfull.js",
     "test:idle": "node tests/idle.js",
-    "test:prestige": "node tests/prestige.js"
+    "test:prestige": "node tests/prestige.js",
+    "test:lore": "node tests/lore.js"
   },
   "keywords": [],
   "author": "",

@@ -21,7 +21,7 @@ function compare(old) {   // roda no navegador
         count.maps++; count.before += w.entities.length; count.after += m.entities.length;
         const now = new Map(m.entities.map((o) => [String(o.id), o])), was = new Set(w.entities.map((o) => String(o.id))); if (now.size !== m.entities.length) out.push(id + ': ids repetidos');
         w.entities.forEach((o) => { if (o.kind !== 'boulder' && !o.wb && !['ground_item', 'enemy'].includes(o.type) && !now.has(String(o.id))) out.push(id + ': sumiu ' + (o.name || o.type)); });
-        m.entities.forEach((o) => { if (!was.has(String(o.id)) && !/^c12_/.test(o.id) && !o.wb && o.type !== 'ground_item') out.push(id + ': surgiu ' + (o.name || o.type)); });
+        m.entities.forEach((o) => { if (!was.has(String(o.id)) && !/^(c12|nm1)_/.test(o.id) && !o.wb && o.type !== 'ground_item') out.push(id + ': surgiu ' + (o.name || o.type)); });
         const B = flood(m), A = flood(w); m.edges.forEach((e) => { if (!B.edge(e)) out.push(id + ': saída para ' + e.to + ' bloqueada'); });
         m.entities.forEach((o) => { if (o.active !== false && (['npc', 'portal', 'bank', 'furnace', 'anvil', 'fishing_spot', 'tree'].includes(o.type) || /^rock/.test(o.type)) && !/^c12_/.test(o.id) && A.obj(o) && !B.obj(o)) out.push(id + ': ' + (o.name || o.type) + ' ficou sem acesso'); });
     });

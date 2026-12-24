@@ -33,6 +33,8 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 
 `npm run test:borders` (`tests/borders.js`) confere as bordas dos mapas: não sobra fileira de pedra, saídas, moradores e recursos continuam ao alcance, o que o Dev colocou não some, rodar de novo não muda nada, o relevo pintado emenda entre os blocos do chão e a cópia do mundo antigo volta.
 
+`npm run test:mobs` (`tests/mobs.js`) confere os monstros redesenhados: cada um desenha em todas as vistas, passos e golpes sem erro, sem corte e com os pés no chão, o andar não pula entre quadros, a troca de desenho vale na Fenda e respeita a espécie escolhida pelo admin, e os bichos novos entram uma vez só em cada mapa. O desenho de cada monstro fica na tabela `LOOKS` de `public/mobkinds.js` (nome, vida, drops e jeito de andar não mudam); os corpos ficam em `public/pixelfauna.js` (bichos) e `public/pixelfolk.js` (gente, mortos e gigantes). Os bichos novos e os mapas onde entram ficam em `public/newmobs.js` (marca `m.nm1`, nunca em mapa editado no Dev; o nível fica em `balance.js`).
+
 `npm run test:maps` (`tests/maps.js`) confere o acesso: um jogador comum clica no portão do castelo e em todas as passagens e entra, todo mapa tem caminho, a porta do castelo não se perde nas trocas de versão e os retoques dos mapas (`public/mapfix.js`, marca `m.c11`, uma vez por mapa e nunca em mapa editado no Dev) não se repetem.
 
 `npm run test:doors` (`tests/doors.js`) confere a entrada nas casas e o uso das coisas do mapa: com Espaço e com clique de verdade, nas câmeras plana e inclinada, a porta de casa abre em cada estilo de casa, o personagem dá a volta e para na frente dela, e o Espaço aciona cada passagem, morador e bancada.
@@ -207,6 +209,14 @@ O cliente (`public/index.html`, `hub.js`, `net.js`) fala exatamente este protoco
 Também: 61 criaturas novas (níveis na tabela `MOBS` do `balance.js`), 55 NPCs com nome próprio (cada um com `dbKey` próprio, então diálogo, loja e missões são só deles), clima/música por região (`env.js`, `music.js`), pesca (`fishing.js`), árvores (`econ.js`) e posições no mapa-múndi (`hub.js`). O Cronista Aurélio é colocado na Vila Real uma vez (marca `m.c8`).
 
 **Missões (`story.js`): 84** = 53 da história (`story:'coroa'`, `ch` 0 a 6, base do futuro modo história; `Story.CHAPTERS` e `Story.list(ch)`) + 31 secundárias que ensinam ofícios nas cidades novas (pesca, cozinha, mineração, forja, agricultura, alquimia). Novo tipo de objetivo em `quests.js`: `talk` (levar um recado; a missão é entregue ao NPC de destino, que ganha o `?`). Campo `where` mostra o lugar no objetivo.
+
+### História em seis livros (`public/lore.js`)
+As seis pedras da coroa são brasas do sol apagado de Solaris e trancam o Abismo; quem usa a coroa vai sendo esquecido (foi o que houve com Aldric). Os livros 1 (Primeiros Passos) e 2 (A Coroa Partida) usam missões que já existiam; `lore.js` acrescenta **41 missões**: livro 3 em Solaris (13, nível 7-58), livro 4 sobre Aldric (8, 50-60, depois das missões do Rei), livro 5 sobre Kharzul (8, 60-78) e livro 6 nas Terras Sombrias (12, 56-78, exige os livros 2 e 3).
+- `Story.BOOKS` alimenta a aba História do Diário. `req` de uma missão aceita uma lista (todas concluídas) e `lvl` é o nível de combate mínimo.
+- `SCENES`: legenda na tela na queda de um chefe da história. `TALK`: fala que muda depois de uma missão. `Lore.caption`: legenda de quadros que muda para quem já fez a missão.
+- `Lore.fix`: troca nomes antigos gravados no mundo salvo (Conselheiro Celso, Rainha Beatriz, Porto de Marés...), só onde o texto ainda é o original.
+- Missão de derrotar: conta também a criatura que você feriu e outro jogador terminou (até 60 s, no mesmo mapa).
+- **Teste**: `npm run test:lore` (`SHOTS=pasta` grava fotos).
 
 ### Passagens naturais entre mapas (`public/edges.js`)
 Os mapas antigos e novos se ligam como um mundo contínuo: o jogador **anda até uma abertura de estrada na borda** e passa ao mapa vizinho (fade curto), chegando na abertura correspondente do outro lado. Nada de portal no meio do mato.

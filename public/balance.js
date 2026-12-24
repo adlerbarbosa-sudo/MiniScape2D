@@ -143,7 +143,9 @@
         elemental_gelo: [44, 'common'], gigante_gelo_menor: [46, 'elite'], harpia_gelida: [50, 'common'], golem_cristal: [52, 'elite'], serpe_gelo: [54, 'elite'], guardiao_cristalino: [58, 'elite'], serpe_ancestral: [62, 'elite'], halvora: [66, 'boss'],
         corvo_carniceiro: [26, 'trash'], lobo_sarnento: [28, 'common'], espantalho: [30, 'common'], aranha_nevoa: [36, 'common'], arvore_sombria: [38, 'elite'], lobisomem: [41, 'elite'], morcego_vampiro: [44, 'common'], servo_carmesim: [48, 'elite'], feiticeira_sanguinea: [50, 'elite'], cavaleiro_carmesim: [53, 'elite'], vesperina: [70, 'boss'],
         gosma_musgo: [18, 'light'], fada_travessa: [19, 'common'], lobo_bosque: [20, 'common'], bode_montes: [23, 'common'], bandido_colinas: [24, 'common'], ogro_colinas: [28, 'elite'], harpia_ventos: [33, 'common'], orc_alturas: [34, 'common'], gargula: [36, 'elite'],
-        anao_morto: [42, 'common'], forjador_espectral: [44, 'common'], automato_bronze: [46, 'elite'], durmak: [54, 'boss'], cultista_eclipse: [24, 'common']
+        anao_morto: [42, 'common'], forjador_espectral: [44, 'common'], automato_bronze: [46, 'elite'], durmak: [54, 'boss'], cultista_eclipse: [24, 'common'],
+        // bichos espalhados pelos mapas que já existiam (newmobs.js)
+        raposa_vermelha: [4, 'critter'], caranguejo_gigante: [12, 'common'], urso_pardo: [13, 'common'], crocodilo: [17, 'common'], vespa_gigante: [21, 'common'], planta_carnivora: [26, 'common'], minotauro: [34, 'elite']
     };
     function legacyLevel(def) {   // criatura que não está na tabela (criada no editor): estima o nível pelo dano máximo antigo
         const mh = Number(def && def.maxHit) || 0, hp = Number(def && def.hp) || 0;

@@ -13,9 +13,9 @@
     const RELICS = {
         presa_kharzul: ['relic_fang', 0, 'Presa de Kharzul', 'A presa que falta no crânio do Dragão Negro.'],
         asa_kharzul: ['relic_wing', 0, 'Asa de Kharzul', 'Couro que nenhuma flecha atravessou.'],
-        coroa_aldric: ['relic_case', 1, 'Coroa Rachada de Aldric', 'Rachou sozinha na noite em que o rei sumiu.'],
+        coroa_aldric: ['relic_case', 1, 'Coroa Rachada de Aldric', 'Rachou sozinha na noite em que o rei sumiu. Faltam as seis pedras.'],
         machado_hrimgar: ['relic_axe', 0, 'Machado de Hrimgar', 'O gelo do gigante nunca derreteu.'],
-        cetro_sahrkal: ['relic_case', 4, 'Cetro de Sahrkal', 'O faraó ainda manda procurar por ele.'],
+        cetro_sahrkal: ['relic_case', 4, 'Cetro de Sahr-Kal', 'O faraó ainda manda procurar por ele.'],
         arco_silvaluz: ['relic_bow', 0, 'Arco de Silvaluz', 'A madeira ainda brota na primavera.'],
         escudo_baldur: ['relic_shield', 0, 'Escudo do General Baldur', 'Segurou a ponte sozinho com ele.'],
         grimorio_zarthul: ['relic_tome', 1, 'Grimório de Zarthul', 'Dizem que o olho da página acompanha quem lê.'],
@@ -54,7 +54,7 @@
         wallH(24, 440, 0, 8); wallH(464, 1296, 0, 5); wallH(1320, W - 24, 0, 10); wallV(0, 0, H); wallV(W - 24, 0, H, 2); [440, 1296].forEach((x, i) => { wallV(x, 0, 890); wallV(x, 1050, H); side(x, 880, 1060, i ? 4 : 1); }); topH(0, cx - 60, H - 24); topH(cx + 60, W, H - 24);
         /* centro */
         d('trophy_head', cx, 66); X(80).forEach((x) => d('wall_sconce', x, 78)); X(190).forEach((x) => d('tapestry', x, 100, 1)); X(365).forEach((x) => d('wall_sconce', x, 78)); say(d('kingdom_painting', cx - 285, 80, 4), 'A Queda do Dragão', 'Kharzul caiu, e esta sala nasceu para guardar o que sobrou.'); say(d('kingdom_painting', cx + 285, 80, 8), 'Batalha dos Dois Estandartes', 'Metade deste ouro foi o resgate pago naquele dia.');
-        d('throne_dais', cx, 400, 0, 1.15); say(d('dragon_skull', cx, 345), 'Crânio de Kharzul, o Dragão Negro', 'Os olhos ainda brilham. Ninguém sabe explicar.'); X(120).forEach((x) => d('candelabra', x, 340));
+        d('throne_dais', cx, 400, 0, 1.15); say(d('dragon_skull', cx, 345), 'Crânio de Kharzul, o Dragão Negro', 'Os olhos voltaram a brilhar há pouco tempo. Ninguém sabe explicar.'); X(120).forEach((x) => d('candelabra', x, 340));
         relic('asa_kharzul', 612, 350); relic('presa_kharzul', 1082, 350); relic('machado_hrimgar', 1210, 350); [[500, 205, 1], [1228, 180, 2], [1105, 175, 1]].forEach((q) => d('gold_heap', q[0] + 45 * (q[0] < cx), q[1], q[2], q[0] < cx ? 1 : 0.8)); d('gold_bars', 660, 175);
         relic('escudo_baldur', 610, 590); relic('arco_silvaluz', 1150, 590); say(d('relic_case', 510, 590, 5, 1.2), 'Ovo de Grifo', 'Frio há duzentos anos. Pertence ao reino e não sai daqui.'); say(d('relic_case', 1250, 590, 6, 1.2), 'Pena de Fênix', 'Queima sem se apagar. Pertence ao reino e não sai daqui.');
         relic('coroa_aldric', 660, 800); relic('cetro_sahrkal', 535, 800); relic('olho_serpente', 1100, 800); relic('anel_fundador', 1225, 800); X(262).forEach((x) => d('velvet_rope', x, 410)); X(130).forEach((x) => { d('castle_column', x, 560); d('castle_column', x, 880); }); [[490, 440], [1270, 440], [718, 620], [1042, 620]].forEach((q) => d('candelabra', q[0], q[1]));
