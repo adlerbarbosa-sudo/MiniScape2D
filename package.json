@@ -22,9 +22,11 @@
     "test:basic": "node tests/basicattack.js",
     "test:focus": "node tests/focus.js",
     "test:rift": "node tests/rift.js",
+    "test:colosso": "node tests/colosso.js",
     "test:wings": "node tests/wings.js",
     "test:royal": "node tests/royal.js",
     "test:mapedit": "node tests/mapedit.js",
+    "test:fence": "node tests/fence.js",
     "test:natgroup": "node tests/natgroup.js",
     "test:walk": "node tests/walk.js",
     "test:house": "node tests/house.js",
@@ -32,8 +34,13 @@
     "test:decor": "node tests/decor.js",
     "test:seats": "node tests/seats.js",
     "test:hudfull": "node tests/hudfull.js",
+<<<<<<< HEAD
     "test:prestige": "node tests/prestige.js",
     "test:lore": "node tests/lore.js"
+=======
+    "test:idle": "node tests/idle.js",
+    "test:prestige": "node tests/prestige.js"
+>>>>>>> origin/main
   },
   "keywords": [],
   "author": "",

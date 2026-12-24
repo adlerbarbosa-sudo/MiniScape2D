@@ -67,8 +67,8 @@ async function run(label, extraEnv) {
             canvas.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: x, clientY: y }));
             for (const el of document.querySelectorAll('.dev-ent-item')) {
                 const v = el.getAttribute('onclick').split("'")[1]; if (/^(i_|portal|house_door|paint_|rift_gate)/.test(v)) continue;   // a fenda fica com o evento, não no mapa (tests/rift.js)
-                el.click(); const g = MapEdit.ghost(), n = ents().length; if (!g) { bad.push(v + ': sem prévia'); continue; }
-                const want = JSON.stringify([g.id, g.type, g.x, g.y, g.w, g.h, g.tk, g.kind, g.style, g.dbKey]); MapEdit.click(getCoords({ clientX: x, clientY: y }), false); const o = ents()[ents().length - 1];
+                el.click(); const g = MapEdit.ghosts()[0], n = ents().length; if (!g) { bad.push(v + ': sem prévia'); continue; }
+                const want = JSON.stringify([g.id, g.type, g.x, g.y, g.w, g.h, g.tk, g.kind, g.style, g.dbKey]); MapEdit.click(getCoords({ clientX: x, clientY: y }), false); if (MapLine.is(v)) { if (ents().length !== n) bad.push(v + ': colocou no primeiro clique'); MapEdit.click(getCoords({ clientX: x, clientY: y }), false); } /* cerca e muro: começo e fim */ const o = ents()[ents().length - 1];
                 if (ents().length !== n + 1 || JSON.stringify([o.id, o.type, o.x, o.y, o.w, o.h, o.tk, o.kind, o.style, o.dbKey]) !== want) bad.push(v + ': diferente da prévia'); MapEdit.undo(); if (ents().length !== n) bad.push(v + ': desfazer');
             }
             const before = JSON.stringify(ents().filter((o) => o.type === 'paint')); for (const v of ['paint_grass', 'paint_water', 'paint_dirt', 'paint_stone']) { [...document.querySelectorAll('.dev-ent-item')].find((e) => e.getAttribute('onclick').includes("'" + v + "'")).click(); MapEdit.click({ x: 980, y: 800 }, false); document.dispatchEvent(new MouseEvent('mouseup')); }
