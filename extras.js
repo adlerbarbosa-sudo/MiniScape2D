@@ -8,7 +8,8 @@ const MIMIC = require('./mimicnames');
 const RELIC_NAMES = require('./public/royalitems').NAMES;
 const ITEM_RE = /^[\p{L}\p{N}_.'’()+%!:\- ]{1,40}$/u;
 const NONCE_RE = /^[A-Za-z0-9_\-]{6,40}$/;
-const MAX_LISTINGS = 8, LIST_MS = 3 * 86400000, FEE = 0.05, MAX_MAIL = 60, MAIL_HARD = 1000, MAIL_SOFT = 900;   // MAIL_SOFT: acima disso o mercado recusa novas entregas para esse correio (nada é descartado em silêncio)
+const perksOf = require('./public/balance.js').perks;   // perks(cargo).ads: anúncios ao mesmo tempo (8; mais no VIP)
+const LIST_MS = 3 * 86400000, FEE = 0.05, MAX_MAIL = 60, MAIL_HARD = 1000, MAIL_SOFT = 900;   // MAIL_SOFT: acima disso o mercado recusa novas entregas para esse correio (nada é descartado em silêncio)
 const BOSS_PERIOD = 3600000, BOSS_OPEN_MS = 25 * 60000;
 const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 /* preço de n unidades de um anúncio (qty unidades, preço total price): o lote inteiro custa exatamente o preço; uma parte custa o teto proporcional (nunca 0 e nunca o preço todo).
@@ -76,7 +77,7 @@ module.exports = function createExtras(ctx) {
                 if (ctx.knownItem && !ctx.knownItem(item)) return err('Esse item não pode ser anunciado.');
                 const pc = (pendingMkt(user) || {}).create;   // o cliente tira o item da mochila e GRAVA o pendente antes de anunciar: sem pendente salvo, não há anúncio
                 if (!pc || pc.nonce !== b.nonce || pc.item !== item || pc.qty !== qty || pc.price !== price) return err('Guardando o seu progresso. Tente de novo em instantes.', 'PENDING');
-                if (Object.values(m.listings).filter((l) => l.seller === user).length >= MAX_LISTINGS) return err('Você já tem ' + MAX_LISTINGS + ' anúncios.');
+                const ads = perksOf(hasOwn(db.users, user) ? db.users[user].role : '').ads; if (Object.values(m.listings).filter((l) => l.seller === user).length >= ads) return err('Você já tem ' + ads + ' anúncios.');
                 m.listings[id] = { id, seller: user, item, qty, price, t: Date.now() }; markDirty(); return { ok: true, id };
             }
             case 'buy': {

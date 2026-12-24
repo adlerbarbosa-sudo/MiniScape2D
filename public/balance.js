@@ -233,8 +233,13 @@
     const maxMpAllowed = (mag, tree) => MP_BASE + MP_PER_LEVEL * (lv1(mag) - 1) + 60 + Math.max(0, Number(tree) || 0) + 40;
     // XP por minuto por perícia que o servidor aceita (orçamento do balde): base para "player"; o servidor aceita 4x isso, bem acima do VIP Rei (1,5x) somado aos outros bônus
     const XP_BUDGET = { perMin: 70000, cap: 500000 };
-    /* VIP (sem pay-to-win): só acelera o XP (Nobre +20%, Lord +35%, Rei +50%; admin = Rei). Drop, velocidade, dano e o nível máximo NÃO mudam com VIP; o resto é cosmético (cor e título no chat). */
-    const VIP = { vip_light: { name: 'Nobre', xp: 1.20, color: '#3498db' }, vip_full: { name: 'Lord', xp: 1.35, color: '#f1c40f' }, vip_rei: { name: 'Rei', xp: 1.50, color: '#c77dff' } };
+    /* VIP (sem pay-to-win): só acelera o XP (Nobre +20%, Lord +35%, Rei +50%; admin = Rei). Drop, velocidade, dano e o nível máximo NÃO mudam com VIP; o resto é visual e conforto. */
+    const VIP = { vip_light: { name: 'Nobre', xp: 1.20, color: '#3498db', rank: 1, badge: 'n', bank: 160, ads: 12 }, vip_full: { name: 'Lord', xp: 1.35, color: '#f1c40f', rank: 2, badge: 'l', bank: 200, ads: 16 }, vip_rei: { name: 'Rei', xp: 1.50, color: '#c77dff', rank: 3, badge: 'r', bank: 200, ads: 16 } };
+    /* conforto de cada cargo: rank 0..3, brasão, espaços no banco e anúncios no mercado (admin = Rei, sem brasão). Traje e emotes: OUTFITS e VIP_EMOTES (Lord e Rei). */
+    const perks = (role) => (role === 'admin' ? Object.assign({}, VIP.vip_rei, { badge: '' }) : typeof role === 'string' && Object.prototype.hasOwnProperty.call(VIP, role) ? VIP[role] : { rank: 0, badge: '', bank: 120, ads: 8 });
+    const OUTFITS = { nobre: { name: 'Capa de Nobre', rank: 1 }, lord: { name: 'Traje de Lord', rank: 2 }, rei: { name: 'Coroa e Manto do Rei', rank: 3 }, founder: { name: 'Traje do Fundador', founder: 1 } };
+    const canWear = (id, role, founder) => typeof id === 'string' && Object.prototype.hasOwnProperty.call(OUTFITS, id) && (OUTFITS[id].founder ? !!founder || role === 'admin' : perks(role).rank >= OUTFITS[id].rank);
+    const VIP_EMOTES = ['crown', 'swords', 'dragon', 'cheers'], FOUNDER_TITLE = 'Fundador';
     const VIP_XP = { vip_light: VIP.vip_light.xp, vip_full: VIP.vip_full.xp, vip_rei: VIP.vip_rei.xp, admin: VIP.vip_rei.xp };
     const roleXpMul = (role) => (typeof role === 'string' && Object.prototype.hasOwnProperty.call(VIP_XP, role)) ? VIP_XP[role] : 1;
     /* Impulso de iniciante: as primeiras horas são mais rápidas (x1,6 no nível 1, caindo linear até x1,0 no nível 30) para o jogador não sentir o ritmo longo logo de cara. */
@@ -290,7 +295,7 @@
         LEVEL_POWER, RATING_W, LO, HI, weaponMult, dmgBase, rangeOf, playerDmgRange, rollDmg, avgOf,
         ARMOR_W, DEF_K, RED_CAP, defRating, dmgReduction, mobHitChance, levelEdge, combatLevel, relevance, xpFromDealt, damageTakenXp,
         reqLevel, TIERS, MOBS, typRating, typArmor, typDefR, mobTable, mobSpec, legacyLevel, MOB_HP_LVL, BOSS_HP_LVL, MAX_MOB_HP, MAX_MOB_XP, hpPerLevel, mobHp, defaultXp, mobXpBase, mobXpFor, xpPerHp, admDamage, applyMob, applyNpcDB, applyWorld, mobDamage, mobLevelOf,
-        ratingMax, critMax, hitCap, dmgPerSecCap, clientSkillPerSec, MAX_TREE_HP, MAX_TREE_MP, maxHpAllowed, maxMpAllowed, XP_BUDGET, roleXpMul, VIP, VIP_XP, earlyMul, EVENT_XP_CAP,
+        ratingMax, critMax, hitCap, dmgPerSecCap, clientSkillPerSec, MAX_TREE_HP, MAX_TREE_MP, maxHpAllowed, maxMpAllowed, XP_BUDGET, roleXpMul, VIP, VIP_XP, perks, OUTFITS, canWear, VIP_EMOTES, FOUNDER_TITLE, earlyMul, EVENT_XP_CAP,
         SKILL_NAMES, SKILL_KEYS, convertOld, migratePlayer, fmtNum, fmtK, fixDesc
     };
 });

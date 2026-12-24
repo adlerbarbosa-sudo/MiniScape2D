@@ -96,8 +96,13 @@ module.exports = function createRent(ctx) {
         const until = (b.a === 'add' && old.until > now ? old.until : now) + ms; if (until - now > MAX_MS) return { ok: false, error: 'O prazo total não pode passar de 3 anos.' };
         db.rent[u] = Object.assign(keep, { until }); sec.slog('RENT-SET', admin, ip, u + ' até ' + new Date(until).toISOString() + ' (' + b.a + ')', true); return one({ was });
     }
+    /* VIP Rei: a casa vem junto pelo mesmo tempo. Quem já tem casa sem prazo continua sem prazo. Devolve o recado para o Admin */
+    function include(u, ms, admin, ip) {
+        const doors = doorMap().get(u); if (!state(u) && doors) return 'A casa já é sem prazo e continua assim.';
+        const r = adminAct(admin, { a: 'add', user: u, ms }, ip); return !r.ok ? 'A casa não entrou: ' + r.error : doors ? 'O aluguel da casa ganhou o mesmo tempo.' : 'A casa foi liberada pelo mesmo tempo. Falta definir a porta dela em Dev > Casas.';
+    }
     /* depois de restaurar um backup: quem aparece vencido ganha os 15 dias de novo (o backup não sabe das renovações mais novas) */
     function rebind() { const R = getDB().rent || {}; for (const u of Object.keys(R)) delete R[u].seen; }
-    return { state, shut, whyShut, sig, strip, tick, guard, adminList, adminAct, rebind, blocks: (user, owner) => !!owner && !isAdmin(user) && shut(owner) };
+    return { state, shut, whyShut, sig, strip, tick, guard, adminList, adminAct, include, rebind, blocks: (user, owner) => !!owner && !isAdmin(user) && shut(owner) };
 };
 module.exports.cleanDB = cleanDB; module.exports.GRACE_MS = GRACE_MS; module.exports.LOG = LOG;
