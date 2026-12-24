@@ -825,9 +825,9 @@
             if (typeof player.x !== 'number' || isNaN(player.x)) player.x = 400; if (typeof player.y !== 'number' || isNaN(player.y)) player.y = 300;
             if (!player.facing) player.facing = { x: 0, y: 1 }; if (!player.equipment) player.equipment = { head: null, body: null, weapon: null, shield: null, ammo: null, amulet: null, ring: null };
             { const _q = player.equipment; if (_q) { if (!('amulet' in _q)) _q.amulet = null; if (!('ring' in _q)) _q.ring = null; } } if (typeof player.energy !== 'number' || !isFinite(player.energy)) player.energy = 100;
-            if (!player.inventory) player.inventory = []; if (!player.bank) player.bank = []; player.actionAnim = player.actionAnim || 0;
+            if (!player.inventory) player.inventory = []; if (!player.bank) player.bank = []; if (!Array.isArray(player.chest)) player.chest = []; player.actionAnim = player.actionAnim || 0;
             try { if (window.Fishing) Fishing.migrate(player); } catch (e) { console.error(e); }
-            try { mergeStacks(player.inventory); mergeStacks(player.bank); } catch (e) { console.error(e); }
+            try { mergeStacks(player.inventory); mergeStacks(player.bank); mergeStacks(player.chest); } catch (e) { console.error(e); }
             { const _lk = Art.cleanLook(player.look); player.look = _lk || Object.assign({}, Art.defaultLook()); }
             try { if (window.Content) Content.onLogin(); } catch (e) { console.error(e); }
             currentMap = player.currentMap || 'lumbridge'; if(!gameMaps[currentMap]) currentMap = 'lumbridge'; try { ensurePlayerFree(); } catch (e) {}
@@ -992,10 +992,10 @@
             if (Date.now() - _resyncT < 15000 || _sessionDead) return; _resyncT = Date.now();
             try {
                 const r = await api('/me'); if (!r || !r.ok || !r.playerData || typeof r.playerData !== 'object') return; const sp = r.playerData;
-                if (Array.isArray(sp.inventory)) player.inventory = sp.inventory; if (Array.isArray(sp.bank)) player.bank = sp.bank; if (sp.equipment && typeof sp.equipment === 'object') player.equipment = Object.assign({ head: null, body: null, weapon: null, shield: null, ammo: null, amulet: null, ring: null }, sp.equipment);
+                if (Array.isArray(sp.inventory)) player.inventory = sp.inventory; if (Array.isArray(sp.bank)) player.bank = sp.bank; if (Array.isArray(sp.chest)) player.chest = sp.chest; if (sp.equipment && typeof sp.equipment === 'object') player.equipment = Object.assign({ head: null, body: null, weapon: null, shield: null, ammo: null, amulet: null, ring: null }, sp.equipment);
                 if (sp.stats && sp.stats.skills) { Object.keys(sp.stats.skills).forEach((k) => { if (player.stats.skills[k]) Object.assign(player.stats.skills[k], sp.stats.skills[k]); else player.stats.skills[k] = sp.stats.skills[k]; }); if (Number.isFinite(sp.stats.maxHp)) { player.stats.maxHp = sp.stats.maxHp; player.stats.hp = Math.min(player.stats.hp, sp.stats.maxHp); } }
                 if (sp.mimic && typeof sp.mimic === 'object') player.mimic = sp.mimic;
-                try { mergeStacks(player.inventory); mergeStacks(player.bank); } catch (e) { }
+                try { mergeStacks(player.inventory); mergeStacks(player.bank); mergeStacks(player.chest); } catch (e) { }
                 updateUI(); try { if (window.Stats && Stats.invalidate) Stats.invalidate(); } catch (e) { }
             } catch (e) { /* sem rede: tenta no próximo aviso */ }
         }
@@ -1008,13 +1008,13 @@
             try {
                 const r = await api('/me'); if (!r || !r.ok || !r.playerData || typeof r.playerData !== 'object') return; const sp = r.playerData;
                 try { if (window.Inv2) Inv2.cancel(); if (window.ItemSel) ItemSel.clear(); } catch (e) { }
-                player.inventory = Array.isArray(sp.inventory) ? sp.inventory : []; player.bank = Array.isArray(sp.bank) ? sp.bank : [];
+                player.inventory = Array.isArray(sp.inventory) ? sp.inventory : []; player.bank = Array.isArray(sp.bank) ? sp.bank : []; player.chest = Array.isArray(sp.chest) ? sp.chest : [];
                 player.equipment = Object.assign({ head: null, body: null, weapon: null, shield: null, ammo: null, amulet: null, ring: null }, sp.equipment && typeof sp.equipment === 'object' ? sp.equipment : {});
                 player.mailDone = Array.isArray(sp.mailDone) ? sp.mailDone : []; player.tradeDone = Array.isArray(sp.tradeDone) ? sp.tradeDone : [];
                 player.escrow = sp.escrow || null; player.mkt = sp.mkt || null;
                 if (sp.mimic && typeof sp.mimic === 'object') player.mimic = sp.mimic;
                 player.irev = sp.irev | 0; try { if (window.Draco) Draco.adopt(sp); } catch (e) { console.error(e); }
-                try { mergeStacks(player.inventory); mergeStacks(player.bank); } catch (e) { }
+                try { mergeStacks(player.inventory); mergeStacks(player.bank); mergeStacks(player.chest); } catch (e) { }
                 try { if (window.Stats && Stats.invalidate) Stats.invalidate(); } catch (e) { }
                 updateUI(); try { if (window.Bank && Bank.isOpen()) Bank.render(); } catch (e) { }
                 try { setActionText('O administrador atualizou o seu inventário.', '#f1c40f'); } catch (e) { }
@@ -1694,7 +1694,7 @@
                             if(cObj.type === 'enchant_table') addMenuOption(`Encantar equipamento`, () => setPendingAction(cObj));
                             if(cObj.type === 'house_door') addMenuOption(`Entrar em casa`, () => setPendingAction(cObj));
                             if(cObj.type === 'house_door' && userRole === 'admin' && window.World2) addMenuOption(`Definir dono da casa (Dev)`, () => World2.editDoor(cObj));
-                            if(cObj.type === 'furniture' && cObj.fk !== 'chair') addMenuOption(cObj.fk === 'bed' ? `Descansar` : (window.World2 && World2.TRAIN && World2.TRAIN[cObj.fk] ? `Treinar` : `Examinar`), () => setPendingAction(cObj));
+                            if(cObj.type === 'furniture' && cObj.fk !== 'chair') addMenuOption(cObj.fk === 'bed' ? `Descansar` : cObj.fk === 'chest' ? `Abrir baú` : (window.World2 && World2.TRAIN && World2.TRAIN[cObj.fk] ? `Treinar` : `Examinar`), () => setPendingAction(cObj));
                             if(cObj.type === 'fire') addMenuOption(`Cozinhar`, () => setPendingAction(cObj));
                             if(cObj.type === 'bank') addMenuOption(`Usar Banco`, () => setPendingAction(cObj));
                             if(cObj.type === 'portal') addMenuOption(`Entrar`, () => setPendingAction(cObj));
