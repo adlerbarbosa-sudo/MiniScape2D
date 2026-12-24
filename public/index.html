@@ -248,6 +248,8 @@
     <script src="pixelfolk.js"></script>
     <script src="mobkinds.js"></script>
     <script src="pixelcolosso.js"></script>
+    <script src="pixelgolem.js"></script>
+    <script src="pixelcrypt.js"></script>
     <script src="pixeldrake.js"></script>
     <script src="pixelpet.js"></script>
     <script src="pixelhook.js"></script>
@@ -258,8 +260,11 @@
     <script src="pixelground.js"></script>
     <script src="pixelobj.js"></script>
     <script src="farmground.js"></script>
+    <script src="ninfaart.js"></script>
+    <script src="ninfas.js"></script>
     <script src="natgroup.js"></script>
     <script src="rooted.js"></script>
+    <script src="waterlife.js"></script>
     <script src="tilt.js"></script>
     <script src="tiltwalls.js"></script>
     <script src="roundtowers.js"></script>
@@ -524,7 +529,7 @@
             'Bronze Arrow': { name: 'Bronze Arrow', icon: '↗️', type: 'equipment', slot: 'ammo', bonusDmg: 1, stackable: true, weight: 0.01, desc: 'Munição arco.', recipe: 'Logs,1|Copper Ore,1', craftQty: 10 },
             'Iron Arrow': { name: 'Iron Arrow', icon: '➵', type: 'equipment', slot: 'ammo', bonusDmg: 3, stackable: true, weight: 0.01, desc: 'Munição forte.', recipe: 'Logs,1|Iron Ore,1', craftQty: 10 },
             'Tinderbox': { name: 'Tinderbox', icon: '🧯', type: 'tool', stackable: false, weight: 0.5, desc: 'Acende uma fogueira usando Lenha.' },
-            'Rede de Pesca': { name: 'Rede de Pesca', icon: '🕸️', type: 'tool', tool: 'net', stackable: false, weight: 0.5, desc: 'Pesca rápida de peixes comuns, sem isca. Use no ponto de pesca.' },
+            'Rede de Pesca': { name: 'Rede de Pesca', icon: '🕸️', type: 'tool', tool: 'net', stackable: false, weight: 0.5, desc: 'Pesca rápida de peixes comuns, sem isca. Use em qualquer lago ou rio.' },
             'Copper Ore': { name: 'Copper Ore', icon: '🪨', type: 'resource', stackable: true, weight: 2.2, desc: 'Cobre bruto.' },
             'Tin Ore': { name: 'Tin Ore', icon: '🪨', type: 'resource', stackable: true, weight: 2.2, desc: 'Estanho bruto.' },
             'Iron Ore': { name: 'Iron Ore', icon: '🪨', type: 'resource', stackable: true, weight: 2.2, desc: 'Ferro bruto.' },
@@ -981,7 +986,7 @@
             const tempMaps = JSON.parse(JSON.stringify(gameMaps));
             for (const _k in tempMaps) { if (/^casa_/.test(_k) || _k === 'fenda') delete tempMaps[_k]; }
             if (tempMaps.casa && tempMaps.casa.entities) tempMaps.casa.entities = tempMaps.casa.entities.filter(o => o && !o.hf);
-            for (const _k in tempMaps) { const _m = tempMaps[_k]; if (_m && _m.entities) _m.entities = _m.entities.filter(o => o && !o.wb); }   // o chefe de mundo é temporário   // móveis são pessoais de cada jogador
+            for (const _k in tempMaps) { const _m = tempMaps[_k]; if (_m && _m.entities) _m.entities = _m.entities.filter(o => o && !o.wb && !o.nf); }   // o chefe de mundo é temporário   // móveis são pessoais de cada jogador
             // itens no chão: só entram no mundo salvo os colocados pelo Dev (wi). Drops de monstros e itens largados por jogadores (np) são temporários e NUNCA persistem; "pego" (tk) é estado do jogador, não do mundo.
             for (const _k in tempMaps) { const _m = tempMaps[_k]; if (_m && _m.entities) { _m.entities = _m.entities.filter(o => !(o.type === 'ground_item' && (o.np || o.owner || !o.wi))); _m.entities.forEach(o => { if (o.type === 'ground_item') { if (o.tk) o.active = true; delete o.tk; delete o.rt; o.life = 999999; } }); } }
             for (let map in tempMaps) { if (tempMaps[map] && tempMaps[map].entities) { tempMaps[map].entities.forEach(obj => { if(obj && obj.aggroTarget) obj.aggroTarget = null; if (obj && obj.type === 'enemy') { obj.active = true; if (obj.maxHp > 0) obj.hp = obj.maxHp; delete obj._kd; delete obj._lootDeferred; } }); } }   // monstro mortos nunca vão para o mundo salvo (quem está morto é o servidor)
@@ -1240,6 +1245,7 @@
             let mult = raw ? 1 : Balance.roleXpMul(userRole) * Balance.earlyMul(sk.level);   // VIP (+20%/+35%/+50%) e impulso de iniciante (balance.js)
             try { if (!raw && window.Engage && Engage.xpMul) mult *= Engage.xpMul(sK); } catch (e) { }   // evento Lua Cheia (+10%, deterministico pelo relogio do servidor), engage.js
             try { if (!raw && window.Prestige) mult *= Prestige.xpMul(sK); } catch (e) { }
+            try { if (!raw && window.Ninfas) mult *= Ninfas.xpMul(sK); } catch (e) { }   // bênção da dríade (ninfas.js)
             let f = raw ? a : a * Balance.XP_RATE * mult; if (!raw && !Balance.isCombatSkill(sK)) f *= Balance.tierScale(sk.level); if (!raw && player.race === 'human') f *= 1.05;
             const fl = Math.floor(f), finalXP = fl + (Math.random() < f - fl ? 1 : 0); if (!(finalXP > 0)) return;
             // parte do XP que vai para a montaria equipada (0..40%, depois dos Mímicos; pets.js). O jogador fica com o resto: soma exata.
@@ -1417,7 +1423,7 @@
         function ensurePlayerFree() {
             if (window.Seat && Seat.on()) return; if (window.World2 && World2.training && World2.training()) return;   // sentado (seat.js) ou quem está treinando na casa está no lugar certo (na banheira, na poltrona...)
             const m = gameMaps[currentMap]; if (!m || !m.entities) return; const W = m.width || 800, H = m.height || 600;
-            const solid = m.entities.filter(o => o && o.active && !['ground_item','fishing_spot','farm_plot','rift_gate','rift_next','portal','house_door','fire','paint','enemy','npc'].includes(o.type) && !flyOver(o));
+            const solid = m.entities.filter(o => o && o.type && blocks(o) && !['ground_item','fishing_spot','farm_plot','rift_gate','rift_next','portal','house_door','fire','paint','enemy','npc'].includes(o.type) && !flyOver(o));
             const hits = (x, y) => solid.some(o => { const h = getHitbox(o); return h && x - 10 < h.x + h.w && x + 10 > h.x && y - 10 < h.y + h.h && y + 10 > h.y; });
             if (!hits(player.x, player.y)) return;
             for (let r = 20; r < 600; r += 20) for (let a = 0; a < 16; a++) { const x = player.x + Math.cos(a / 16 * 6.283) * r, y = player.y + Math.sin(a / 16 * 6.283) * r; if (x > 20 && y > 20 && x < W - 20 && y < H - 20 && !(currentMap === 'casa' && window.World2 && World2.inRoom && !World2.inRoom(x, y)) && !hits(x, y)) { player.x = x; player.y = y; player.destX = x; player.destY = y; return; } }
@@ -1437,7 +1443,7 @@
         function getHitbox(o) {
             let hw = o.w || 30; let hh = o.h || 30; let hx = o.x; let hy = o.y;
             if (o.foot) return { x: o.foot.x, y: o.foot.y, w: o.foot.w, h: o.foot.h };   // móvel da casa: o que o desenho ocupa (housefurn.js)
-            if (o.type === 'decor') return window.Art ? Art.hitboxFor(o) : null;   // decoração não sólida = sem colisão
+            if (o.type === 'decor') { const hb = window.Art ? Art.hitboxFor(o) : null; return o.kind === 'crates' && window.NatGroup ? NatGroup.hit(o, hb) : hb; }   // decoração não sólida = sem colisão
             if (o.type === 'house' && window.Art) return Art.hitboxFor(o);
             if (o.bf && o.type === 'furniture') { const bh = hh * o.bf; return { x: hx, y: hy + hh - bh, w: hw, h: bh }; }   // móvel alto: só a base ocupa o chão
             if(o.type === 'tree') { const tw = Math.max(16, hw * 0.24), th = Math.max(12, hh * 0.17); hy += hh - th; hh = th; hx += hw/2 - tw/2; hw = tw; }
@@ -1451,14 +1457,14 @@
 
         /* ---- em que o jogador está mexendo ----
            A parede da casa (type 'house') não faz nada sozinha e fica por cima da porta: ela nunca pode ganhar da porta, venha antes ou depois dela na lista do mapa. */
-        const usable = (o) => !!o && o.active && !!o.type && (!['ground_item', 'paint', 'decor', 'house_wall'].includes(o.type) || (o.type === 'decor' && ((!!window.Draco && Draco.isAltar(o)) || (!!window.Seat && Seat.is(o)))));
+        const usable = (o) => !!o && o.active && !!o.type && (!['ground_item', 'paint', 'decor', 'house_wall'].includes(o.type) || (o.type === 'decor' && ((!!window.Draco && Draco.isAltar(o)) || (!!window.Ninfas && Ninfas.is(o)) || (!!window.Seat && Seat.is(o)))));
         const isDoor = (o) => o.type === 'house_door' || o.type === 'portal';
         function doorOf(h, cur) { return cur.find((d) => d && d.active && d.type === 'house_door' && d.x + (d.w || 44) / 2 > h.x && d.x + (d.w || 44) / 2 < h.x + h.w && d.y + (d.h || 44) > h.y + h.h * 0.5 && d.y < h.y + h.h + 20); }
         function nearestUsable(cur) {   // espaço / botão Agir: o que está mais perto dos pés
             let best = null, bd = Infinity;
             for (const o of cur) {
                 if (!usable(o) || o.type === 'house' || (o.type === 'house_door' && player.y < o.y)) continue; const w = o.w || 30, h = o.h || 30, d = Math.hypot(player.x - (o.x + w / 2), player.y - (o.y + h / 2));
-                if (d >= 45 + w / 2 && !((TOUCH.has(o.type) || o.type === 'house_door') && nearRect(o, 20))) continue;
+                if (d >= 45 + w / 2 && !(window.NatGroup && NatGroup.touch(o)) && !((TOUCH.has(o.type) || o.type === 'house_door') && nearRect(o, 20))) continue;
                 const b = isDoor(o) || o.type === 'decor' ? o : getHitbox(o) || o, bw = b.w || 30, bh = b.h || 30, e = Math.hypot(Math.max(b.x - player.x, 0, player.x - b.x - bw), Math.max(b.y - player.y, 0, player.y - b.y - bh)) + d / 1000 - (o.type === 'house_door' && Math.abs(player.x - o.x - w / 2) < w / 2 && player.y < o.y + h + 34 ? 30 : 0);   // até a beirada; empate: o meio mais perto. Parado bem na frente da porta, ela ganha do morador que passa ao lado
                 const e2 = window.Seat && Seat.is(o) ? e + (Seat.on() ? 0 : 60) : e;   // assento: só se não houver mais nada por perto (sentado, o Espaço levanta)
                 if (e2 < bd) { bd = e2; best = o; }
@@ -1471,13 +1477,16 @@
             if (at && at.sx !== undefined && window.TiltWalls && !door && (!top || top.type === 'house' || top.type === 'tree')) top = TiltWalls.houseAt(at.sx, at.sy) || top;   // câmera inclinada: a casa fica em pé, e o clique na fachada ou no telhado caía no chão atrás dela
             if (currentMap === 'casa' && at) { const c = getCameraOffset(); top = HouseRoom.pick(at.sx !== undefined ? at.sx : x + c.x, at.sy !== undefined ? at.sy : y + c.y) || top; }   // dentro de casa: o móvel que aparece debaixo do clique
             if (at && at.sx !== undefined && window.Seat && !door && (!top || top.type === 'tree' || Seat.is(top))) top = Seat.pick(at.sx, at.sy) || top;
+            if (window.NatGroup && at && !door && (!top || String(top.type).startsWith('rock'))) top = NatGroup.pick(x, y, at) || top;   // paredão de minério: vale a pedra que aparece debaixo do clique
             if (!top) return null; if (door && (top.type === 'house' || top.type === 'tree')) return door;
             return top.type === 'house' ? doorOf(top, cur) || top : top;
         }
+        let _stand = null;
         function headTo(o) {   // para onde andar ao clicar numa peça: casa e porta de casa, sempre o chão da FRENTE (o meio da casa é parede, e a rota ia parar atrás dela)
             let x = o.x + (o.w || 30) / 2, y = o.y + (o.h || 30) / 2; const cur = (gameMaps[currentMap] || {}).entities || [];
             if (o.type === 'house') y = o.y + o.h + 16;
             else if (isDoor(o)) { const h = cur.find((q) => q && q.active && q.type === 'house' && x > q.x && x < q.x + q.w && o.y + (o.h || 30) > q.y + q.h * 0.5 && o.y < q.y + q.h + 20); if (h) y = Math.max(o.y + (o.h || 30), h.y + h.h) + 16; else if (o.type === 'house_door') y = o.y + (o.h || 44) + 16; }
+            _stand = null; if (window.NatGroup && String(o.type).startsWith('rock')) { const s = NatGroup.stand(o); if (s) { x = s.x; y = s.y; _stand = { o, x, y }; } }   // minério: para do lado de fora do grupo, encostado nele
             player.destX = x; player.destY = y; pfKey = '';   // rota nova a cada clique: no segundo clique no mesmo lugar valia a rota da outra vez, já gasta, e ele andava reto contra a parede
         }
         function tryPickupOrInteract() {
@@ -1488,7 +1497,7 @@
             for(let o of cur) { if(o && o.active && o.type === 'ground_item') { let d = Math.hypot(player.x - (o.x+10), player.y - (o.y+10)); if(d < minDItem) { minDItem = d; cItem = o; } } }
             if(cItem) { if(addInvItem(cItem.item, cItem.qty)) { cItem.active = false; addPickupText(cItem.item, cItem.qty); updateUI(); saveDataLogic(); } else setActionText("Mochila cheia!", "#e74c3c"); return; }
 
-            const cObj = nearestUsable(cur);
+            const cObj = nearestUsable(cur) || (window.Fishing && Fishing.nearWater()) || null;
             if(cObj) {
                 let dx = cObj.x + (cObj.w||30)/2 - player.x; let dy = cObj.y + (cObj.h||30)/2 - player.y; 
                 if(Math.abs(dx) > Math.abs(dy)) { player.facing.x = dx>0?1:-1; player.facing.y = 0; } else { player.facing.x = 0; player.facing.y = dy>0?1:-1; }
@@ -1690,6 +1699,7 @@
                         if (cObj && cObj.type) { 
                             if(cObj.type === 'enemy') addMenuOption(`${(npcDB[cObj.dbKey] && npcDB[cObj.dbKey].behavior === 'passive' || npcDB[cObj.dbKey] && npcDB[cObj.dbKey].behavior === 'skittish') ? 'Caçar' : 'Atacar'} ${cObj.name}`, () => setPendingAction(cObj));
                             if (window.Draco && Draco.isAltar(cObj)) addMenuOption('Tocar o altar', () => Draco.approach(cObj));
+                            if (window.Ninfas && Ninfas.is(cObj)) addMenuOption('Falar com a ninfa', () => Ninfas.approach(cObj));
                             if (window.Seat && Seat.is(cObj)) addMenuOption('Sentar', () => Seat.go(cObj, pos));
                             if(cObj.type === 'npc') addMenuOption(`Falar com ${cObj.name}`, () => setPendingAction(cObj));
                             if(cObj.type === 'tree') addMenuOption(`Cortar ${cObj.name}`, () => setPendingAction(cObj));
@@ -1710,6 +1720,7 @@
                             if(cObj.type === 'rift_next') addMenuOption(`Descer`, () => setPendingAction(cObj));
                             if(cObj.type === 'ground_item') addMenuOption(`Pegar ${itemDB[cObj.item]?itemDB[cObj.item].name:cObj.item}`, () => setPendingAction(cObj));
                         }
+                        if (!cObj && window.Fishing) { const ws = Fishing.waterSpot(pos.x, pos.y); if (ws) Fishing.menu(ws, addMenuOption, setPendingAction); }   // qualquer lago ou rio
                         addMenuOption("Andar aqui", () => { if (window.Seat) Seat.cancel(); rangedTarget = null; player.destX = pos.x; player.destY = pos.y; player.isPerformingAction = false; player.pendingAutoAction = null; }); 
                         addMenuOption("Cancelar", () => {});
                         
@@ -1724,11 +1735,12 @@
                 if (isDevBuildMode) { MapEdit.click(pos, false); return; }   // editor de mapa (mapedit.js)
 
                 // SMART CLICK (JOGADOR NORMAL)
-                const cur = curM.entities || [], clickedEntity = entityAt(cur, pos.x, pos.y, pos);
+                const cur = curM.entities || [], clickedEntity = entityAt(cur, pos.x, pos.y, pos) || (window.Fishing && Fishing.clickWater(pos.x, pos.y)) || null;   // clicar na água com vara ou rede: pesca ali
 
                 if(!osrsMenu.contains(e.target) && !document.getElementById('custom-modal-overlay').contains(e.target) && !document.getElementById('chat-container').contains(e.target)) { 
                     if (window.Seat && Seat.click(clickedEntity, pos)) { if (isNPCOpen) { closeMenus(); openTab('inv'); } }   // banco ou cadeira: vai até lá e senta
                     else if (clickedEntity && window.Draco && Draco.isAltar(clickedEntity)) Draco.approach(clickedEntity);   // altar da raça draconiana
+                    else if (clickedEntity && window.Ninfas && Ninfas.is(clickedEntity)) Ninfas.approach(clickedEntity);   // altar das ninfas
                     else if (clickedEntity && beginAttack(clickedEntity)) { /* arco/cajado: ataca de longe */ }
                     else if (clickedEntity) {
                         rangedTarget = null; setFocus(clickedEntity);
@@ -1768,12 +1780,13 @@
         const isFlying = () => !!(window.Pets && Pets.flying && Pets.flying());
         function offBridge(x0, y0, x1, y1) { return !!(window.Art && Art.leavesDeck) && Art.leavesDeck(gameMaps[currentMap], x0, y0, x1, y1) && !isFlying(); }
         // --- PATHFINDING (A*) : o personagem contorna casas, árvores e paredes em vez de travar ---
+        const blocks = (o) => o.active || (typeof o.type === 'string' && o.type.startsWith('rock'));   // minério esgotado continua sendo pedra: ninguém entra no lugar dele
         const PF_CELL = 16; let pfKey = ''; let pfPath = []; let _edgeT = 0;
         const PF_SKIP = ['ground_item','fishing_spot','farm_plot','rift_gate','rift_next','portal','house_door','fire','paint','enemy'];
         function pfBlockedFn(cur, mapW, mapH) {
             const cols = Math.ceil(mapW / PF_CELL), rows = Math.ceil(mapH / PF_CELL); const grid = new Uint8Array(cols * rows); const m = 11;
             for (const o of cur) {
-                if (!o || !o.type || !o.active || PF_SKIP.includes(o.type) || flyOver(o)) continue;
+                if (!o || !o.type || !blocks(o) || PF_SKIP.includes(o.type) || flyOver(o)) continue;
                 const hb = getHitbox(o); if (!hb) continue;
                 const x0 = Math.max(0, Math.floor((hb.x - m) / PF_CELL)), x1 = Math.min(cols - 1, Math.floor((hb.x + hb.w + m) / PF_CELL));
                 const y0 = Math.max(0, Math.floor((hb.y - m) / PF_CELL)), y1 = Math.min(rows - 1, Math.floor((hb.y + hb.h + m) / PF_CELL));
@@ -1879,7 +1892,7 @@
         function mobStep(o, cur, ex, ey, ed, spd, ow, oh) {
             let nx = o.x + (ex/ed)*spd; let ny = o.y + (ey/ed)*spd; let cx = false, cy = false;
             for (const wo of solidsNear(o, cur, ow, oh)) {
-                if(!wo.active) continue;
+                if(!blocks(wo)) continue;
                 let hb = getHitbox(wo); if (!hb) continue;
                 const bw = Math.max(10, ow * 0.7), bh = Math.max(8, oh * 0.4);   // colisão pelos "pés" do bicho, não pela imagem toda
                 const ov = (px, py) => { const bx = px + (ow - bw) / 2, by = py + oh - bh; return bx < hb.x + hb.w && bx + bw > hb.x && by < hb.y + hb.h && by + bh > hb.y; };
@@ -1935,7 +1948,7 @@
                     let nX = player.x + mx; let nY = player.y + my; let colX = false, colY = false; let pw = 10, ph = 10;
                     
                     for(let o of cur) {
-                        if(!o || !o.type || !o.active || ['ground_item','fishing_spot','farm_plot','rift_gate','rift_next','portal','house_door','fire','paint'].includes(o.type) || flyOver(o)) continue;
+                        if(!o || !o.type || !blocks(o) || ['ground_item','fishing_spot','farm_plot','rift_gate','rift_next','portal','house_door','fire','paint'].includes(o.type) || flyOver(o)) continue;
                         let hb = getHitbox(o); if (!hb) continue;
                         let wasInside = (player.x-pw < hb.x+hb.w && player.x+pw > hb.x && player.y-ph < hb.y+hb.h && player.y+ph > hb.y);
                         if (wasInside && (o.type === 'enemy' || o.type === 'npc')) continue;
@@ -1952,7 +1965,8 @@
                     
                     if(player.pendingAutoAction) { 
                         let tW = player.pendingAutoAction.w || 30; let pType = player.pendingAutoAction.type;
-                        if (pType === 'enemy') { if (player.equipment && player.equipment.weapon && (player.equipment.weapon.tool === 'magic' || player.equipment.weapon.tool === 'ranged')) { sD = attackRange(player.equipment.weapon) - 40; } else { sD = (tW / 2) + 12; } } 
+                        if (_stand && _stand.o === player.pendingAutoAction && _stand.x === player.destX && _stand.y === player.destY) sD = Math.max(5, baseSD);
+                        else if (pType === 'enemy') { if (player.equipment && player.equipment.weapon && (player.equipment.weapon.tool === 'magic' || player.equipment.weapon.tool === 'ranged')) { sD = attackRange(player.equipment.weapon) - 40; } else { sD = (tW / 2) + 12; } } 
                         else if (pType === 'fishing_spot' && window.Fishing && Fishing.arrived && dist > 0 && Fishing.arrived(player.x, player.y, player.pendingAutoAction, Math.hypot(player.pendingAutoAction.x + (player.pendingAutoAction.w||46)/2 - player.x, player.pendingAutoAction.y + (player.pendingAutoAction.h||46)/2 - player.y), dx / dist, dy / dist)) sD = Infinity;
                         else if (TOUCH.has(pType) && nearRect(player.pendingAutoAction, 14)) sD = Infinity;   // porta alta (castelo, cofre) alguém sentado (o Rei) ou fornalha dentro da ferraria: o meio fica fora do alcance dos pés, então vale encostar na beirada
                         else if (pType === 'house_door') sD = nearRect(player.pendingAutoAction, 30) && player.y > player.pendingAutoAction.y + (player.pendingAutoAction.h||44) - 4 ? Infinity : 14;   // só abre pela frente
@@ -1963,7 +1977,7 @@
                         let sdx = dx, sdy = dy, sdist = dist; const wp = getSteerPoint(cur, mapW, mapH); if (wp) { sdx = wp.x - player.x; sdy = wp.y - player.y; sdist = Math.hypot(sdx, sdy) || 1; }
                         const _sp2 = window.Stats ? Stats.spd(true) : player.speed; const mx = (sdx / sdist) * _sp2; const my = (sdy / sdist) * _sp2; let nX = player.x + mx; let nY = player.y + my; let colX = false, colY = false; let pw = 10, ph = 10;
                         for(let o of cur) {
-                            if(!o || !o.type || !o.active || ['ground_item','fishing_spot','farm_plot','rift_gate','rift_next','portal','house_door','fire','paint'].includes(o.type) || flyOver(o)) continue;
+                            if(!o || !o.type || !blocks(o) || ['ground_item','fishing_spot','farm_plot','rift_gate','rift_next','portal','house_door','fire','paint'].includes(o.type) || flyOver(o)) continue;
                             let hb = getHitbox(o); if (!hb) continue;
                             let wasInside = (player.x-pw < hb.x+hb.w && player.x+pw > hb.x && player.y-ph < hb.y+hb.h && player.y+ph > hb.y);
                             if (wasInside && (o.type === 'enemy' || o.type === 'npc')) continue;
@@ -1979,7 +1993,7 @@
                         if(Math.abs(mx) > Math.abs(my)) { player.facing.x = mx > 0 ? 1 : -1; player.facing.y = 0; } else { player.facing.x = 0; player.facing.y = my > 0 ? 1 : -1; }
                     } else {
                         if (!player.pendingAutoAction) { player.x = player.destX; player.y = player.destY; } 
-                        else { let t = player.pendingAutoAction; player.pendingAutoAction = null; if (t.type === 'fishing_spot') { player.destX = player.x; player.destY = player.y; } const d2x = t.x + (t.w||30)/2 - player.x; const d2y = t.y + (t.h||30)/2 - player.y; if(Math.abs(d2x) > Math.abs(d2y)) { player.facing.x = d2x > 0 ? 1 : -1; player.facing.y = 0; } else { player.facing.x = 0; player.facing.y = d2y > 0 ? 1 : -1; } tryInteract(t); }
+                        else { let t = player.pendingAutoAction; player.pendingAutoAction = null; if (t.type === 'fishing_spot' || t.type === 'tree' || String(t.type).startsWith('rock')) { player.destX = player.x; player.destY = player.y; } const d2x = t.x + (t.w||30)/2 - player.x; const d2y = t.y + (t.h||30)/2 - player.y; if(Math.abs(d2x) > Math.abs(d2y)) { player.facing.x = d2x > 0 ? 1 : -1; player.facing.y = 0; } else { player.facing.x = 0; player.facing.y = d2y > 0 ? 1 : -1; } tryInteract(t); }
                     }
                 }
 
@@ -2105,7 +2119,7 @@
             else if (FarmGround.is(o)) FarmGround.one(ctx, o, T);   // canteiro avulso (visão fantasma); os do mapa são desenhados com o chão
             else if (t === 'house_wall') { /* invisível: a sala é desenhada pelo World2 */ }
             else if (t === 'house') { if (isHologram || !window.RoundTowers || !RoundTowers.draw(ctx, o, T)) Art.drawBuilding(ctx, o, T); }   // moinho e torre do mago redondos na câmera inclinada
-            else if (t === 'decor') { if (o.kind === 'flowers' && window.NatGroup && NatGroup.flower(ctx, o)) return; Art.drawDecor(ctx, o, T); if (window.Rooted) Rooted.cover(ctx, o); if (o.kind === 'royal_window' && !isHologram && window.WindowView) WindowView.over(ctx, o); }   // vista de fora pela janela (windowview.js)
+            else if (t === 'decor') { if (window.NatGroup && ((o.kind === 'flowers' && NatGroup.flower(ctx, o)) || (o.kind === 'crates' && !o.hf && NatGroup.crate(ctx, o, T)))) return; Art.drawDecor(ctx, o, T); if (window.Rooted) Rooted.cover(ctx, o); if (o.kind === 'royal_window' && !isHologram && window.WindowView) WindowView.over(ctx, o); }   // vista de fora pela janela (windowview.js)
             else if (t === 'tree') { if (o.active === false) Art.drawStump(ctx, o); else Art.drawTree(ctx, o, T); if (window.Rooted) Rooted.cover(ctx, o); }
             else if (typeof t === 'string' && t.startsWith('rock')) Art.drawRock(ctx, o, T);
             else if (t === 'enemy' || t === 'npc') drawMonster(ctx, o);
@@ -2257,7 +2271,9 @@
                 renderQueue.push({ type: 'player', op: player, px: _mx, py: _my, name: currentUser || 'Player', isMain: true, sortY: _mSort });
                 if (window.Pets) Pets.queue(renderQueue, VW);   // pets seguidores entram na ordenação por y
                 if (window.SpellTerrain) { SpellTerrain.tick(); SpellTerrain.queue(renderQueue); }   // árvores tombando e lascas
+                if (window.WaterLife) WaterLife.queue(renderQueue, mapObj, VW, T);   // sapos, taboas e peixes pulando (waterlife.js)
                 if (window.NatGroup) NatGroup.queue(renderQueue, VW, T);   // abelhas e beija-flor dos jardins
+                if (window.Ninfas) Ninfas.queue(renderQueue, VW, T);   // vaga-lumes que levam ao altar da ninfa
                 if (window.SpellFx) SpellFx.queue(renderQueue);   // peças em pé das magias
                 if (TW) renderQueue.forEach((q) => { if (q.type === 'player') q.sortY = TW.beside(q.px, q.py + FEET_DY, q.sortY); });
                 if (window.Seat) Seat.sort(renderQueue);

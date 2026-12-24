@@ -1,5 +1,5 @@
 'use strict';
-/* Teste dos monstros (public/pixelfauna.js, pixelfolk.js, mobkinds.js, newmobs.js). Uso: node tests/mobs.js   (precisa do playwright, como o smoke.js)
+/* Teste dos monstros (public/pixelfauna.js, pixelfolk.js, pixelgolem.js, pixelcrypt.js, mobkinds.js, newmobs.js). Uso: node tests/mobs.js   (precisa do playwright, como o smoke.js)
    Confere: cada monstro desenha em todas as vistas, passos e golpes sem erro, sem corte e com os pés no chão; o andar não treme (pé e cabeça firmes entre
    quadros seguidos); a troca de desenho vale na Fenda e respeita a espécie escolhida pelo admin; os bichos novos entram uma vez só em cada mapa. */
 const { spawn } = require('child_process'); const fs = require('fs'), os = require('os'), path = require('path');

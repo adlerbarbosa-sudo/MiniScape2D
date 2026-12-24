@@ -31,6 +31,7 @@
     "test:mapedit": "node tests/mapedit.js",
     "test:fence": "node tests/fence.js",
     "test:natgroup": "node tests/natgroup.js",
+    "test:water": "node tests/water.js",
     "test:mobs": "node tests/mobs.js",
     "test:walk": "node tests/walk.js",
     "test:house": "node tests/house.js",
@@ -38,8 +39,9 @@
     "test:decor": "node tests/decor.js",
     "test:seats": "node tests/seats.js",
     "test:hudfull": "node tests/hudfull.js",
-    "test:idle": "node tests/idle.js",
     "test:prestige": "node tests/prestige.js",
+    "test:nymphs": "node tests/ninfas.js",
+    "test:idle": "node tests/idle.js",
     "test:lore": "node tests/lore.js",
     "test:rooted": "node tests/rooted.js"
   },

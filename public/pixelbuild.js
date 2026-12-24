@@ -128,7 +128,7 @@
     function drawDecor(ctx, o, t) {
         if (busy) return callOrig('drawDecor', this, arguments);
         if (!PX.on()) return callOrig('drawDecor', this, arguments);
-        const d = CAT().DECOR[o.kind], src = o; if (!d) return callOrig('drawDecor', this, arguments);
+        const d = CAT().DECOR[o.kind], src = o; if (!d) return callOrig('drawDecor', this, arguments); if (d.own) return d.own(ctx, o, t);   // peça que se desenha sozinha, já em pixel (ninfaart.js)
         if (d.frame) { const fr = d.frame(o); if (fr) o = Object.assign({}, o, { tone: fr }); }   // peça com estado (porta aberta/fechada): cada estado é um desenho guardado
         if (o.kind === 'statue' && PX.Decor) { const v = PX.Decor.look(o); if (v !== o.v) o = Object.assign({}, o, { v }); }   // qual herói (pixeldecor.js)
         const ow = o.w || d.w, oh = o.h || d.h, ML = 14 * ow / d.w, MT = 26 * oh / d.h, W = ow + 28 * ow / d.w, H = oh + 34 * oh / d.h;

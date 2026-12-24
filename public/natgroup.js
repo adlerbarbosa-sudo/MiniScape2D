@@ -1,20 +1,22 @@
 /* ============================================================
-   MiniScape 2D - MINÉRIOS E FLORES QUE SE JUNTAM SOZINHOS
+   MiniScape 2D - MINÉRIOS, FLORES E CAIXAS QUE SE JUNTAM SOZINHOS
    Peças da mesma família colocadas perto umas das outras se reconhecem e viram uma coisa só:
    • Minérios: um paredão de rocha saindo de um buraco no chão. O formato sai dos próprios minérios (id e distância), então cada grupo
      fica diferente; a rocha e a beirada do buraco seguem o terreno embaixo de cada um (areia, neve, terra, grama, laje, cinza).
    • Flores: um jardim com terra, folhagem e flores misturadas, com abelhas e, de vez em quando, um beija-flor (só de dia e sem chuva).
+   • Caixas: uma pilha arrumada, com fileira de baixo, camadas de cima e caixas de vários tipos. A de trás fica mais alta.
    Só o desenho se junta: cada minério continua sendo uma peça separada, minerada e esgotada sozinha, e o mundo salvo não muda.
    A visão fantasma do editor entra na conta, então a prévia já mostra a peça encostando no grupo. Modo Clássico: nada muda.
-   API: frame(mapa, fantasmas) · ground(ctx, área) · flower(ctx, o) · queue(fila, área, T) · terrain(x, y) = chão naquele ponto · hit(o, caixa) · of(o)
+   API: frame(mapa, fantasmas) · ground(ctx, área) · flower(ctx, o) · queue(fila, área, T) · crate(ctx, o) · terrain(x, y) = chão naquele ponto · hit(o, caixa) · of(o)
+   Minerar no grupo: stand(o) = onde o personagem para · touch(o) = dá para minerar daqui · pick(x, y, at) = minério debaixo do clique
    ============================================================ */
 (function (root) {
     'use strict';
     const Art = root.Art, PX = root.PX; if (!Art || !PX || !PX.Buf) return;
     const U = 2, rnd = Math.round, floor = Math.floor, abs = Math.abs, max = Math.max, min = Math.min, sin = Math.sin, cos = Math.cos, TAU = Math.PI * 2;
-    const GAP = { rock: [26, 16], flower: [26, 20] };   // folga (px do mundo) na horizontal e na vertical que ainda junta duas peças
-    const isRock = (o) => typeof o.type === 'string' && o.type.startsWith('rock'), isFlower = (o) => o.type === 'decor' && o.kind === 'flowers' && !o.hf;
-    const W = (o) => o.w || (isRock(o) ? 38 : 30), H = (o) => o.h || (isRock(o) ? 38 : 22), CX = (o) => o.x + W(o) / 2, FY = (o) => o.y + H(o);
+    const GAP = { rock: [26, 16], flower: [26, 20], crate: [22, 16] };   // folga (px do mundo) na horizontal e na vertical que ainda junta duas peças
+    const isRock = (o) => typeof o.type === 'string' && o.type.startsWith('rock'), isFlower = (o) => o.type === 'decor' && o.kind === 'flowers' && !o.hf, isCrate = (o) => o.type === 'decor' && o.kind === 'crates' && !o.hf;
+    const W = (o) => o.w || (isRock(o) ? 38 : isCrate(o) ? 44 : 30), H = (o) => o.h || (isRock(o) || isCrate(o) ? 38 : 22), CX = (o) => o.x + W(o) / 2, FY = (o) => o.y + H(o);
     const h2 = (x, y, s) => { let h = (x * 374761393 + y * 668265263 + (s | 0) * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
     const soft = (x, y, d, s) => { x /= d; y /= d; const i = floor(x), j = floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return (h2(i, j, s) * (1 - a) + h2(i + 1, j, s) * a) * (1 - b) + (h2(i, j + 1, s) * (1 - a) + h2(i + 1, j + 1, s) * a) * b; };
     const seedOf = (o) => { const s = String(o.id); let h = 7; for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0; return floor(h2(h, h >>> 15, 3) * 1e6); };
@@ -37,27 +39,27 @@
     }
 
     /* ---------- quem está perto de quem ---------- */
-    let info = new WeakMap(), state = { m: null, sig: 0, rocks: [], beds: [] };
+    let info = new WeakMap(), state = { m: null, sig: 0, rocks: [], beds: [], piles: [] };
     function gather(L, gap) {
         const left = L.slice(), out = []; while (left.length) { const G = [left.pop()]; for (let i = 0; i < G.length; i++) for (let j = left.length - 1; j >= 0; j--) { const a = G[i], b = left[j]; if (b.x - a.x - W(a) <= gap[0] && a.x - b.x - W(b) <= gap[0] && b.y - a.y - H(a) <= gap[1] && a.y - b.y - H(b) <= gap[1]) G.push(left.splice(j, 1)[0]); } out.push(G); } return out;
     }
-    function lines(G) {   // o grupo de minérios em fileiras, da esquerda para a direita
+    function lines(G, gap) {   // o grupo em fileiras, da esquerda para a direita
         const R = []; G.slice().sort((a, b) => CX(a) - CX(b) || FY(a) - FY(b)).forEach((o) => {
-            let best = null, bd = 21; for (const r of R) { const p = r[r.length - 1], d = abs(FY(p) - FY(o)), dx = CX(o) - CX(p); if (d < bd && dx > 15 && dx - (W(p) + W(o)) / 2 <= GAP.rock[0] && r.every((q) => abs(FY(q) - FY(o)) <= 28)) { bd = d; best = r; } }
+            let best = null, bd = 21; for (const r of R) { const p = r[r.length - 1], d = abs(FY(p) - FY(o)), dx = CX(o) - CX(p); if (d < bd && dx > 15 && dx - (W(p) + W(o)) / 2 <= gap && r.every((q) => abs(FY(q) - FY(o)) <= 28)) { bd = d; best = r; } }
             if (best) best.push(o); else R.push([o]);
         });
         return R;
     }
     function frame(m, ghosts) {   // uma vez por quadro: só refaz a conta se algo mudou de lugar
         const E = (m && m.entities) || [], L = []; let s = E.length; const add = (v) => { s = (Math.imul(s, 31) + v) | 0; };
-        for (const o of E) { if (!o) continue; if (o.type === 'paint') { add(o.x); add(o.y); add(o.w); add(o.h); add(parseInt(String(o.color).slice(1), 16) || 0); } else if (isRock(o) || (isFlower(o) && o.active !== false)) L.push(o); }
-        const n = L.length; for (const o of ghosts || []) if (isRock(o) || isFlower(o)) L.push(o);
-        for (const o of L) { add(o.x); add(o.y); add(W(o)); add(H(o)); add(typeof o.id === 'number' ? o.id : String(o.id).length); add(o.type.length); } add(n);
+        for (const o of E) { if (!o) continue; if (o.type === 'paint') { add(o.x); add(o.y); add(o.w); add(o.h); add(parseInt(String(o.color).slice(1), 16) || 0); } else if (isRock(o) || ((isFlower(o) || isCrate(o)) && o.active !== false)) L.push(o); }
+        const n = L.length; for (const o of ghosts || []) if (isRock(o) || isFlower(o) || isCrate(o)) L.push(o);
+        for (const o of L) { add(o.x); add(o.y); add(W(o)); add(H(o)); add(typeof o.id === 'number' ? o.id : String(o.id).length); add(o.type.length + (isCrate(o) ? 50 : 0)); } add(n);
         if (state.m === m && state.sig === s && state.n === L.length && L.every((o) => info.has(o))) return;
-        const paints = E.filter((o) => o && o.type === 'paint' && !o.room); info = new WeakMap(); state = { m, sig: s, n: L.length, rocks: [], beds: [], paints }; const at = (o) => terrainAt(m, paints, CX(o), FY(o) - 3);
-        for (const G of gather(L.filter(isRock), GAP.rock)) {
-            const g = { G, rows: lines(G), box: boxOf(G, 34) }; state.rocks.push(g); G.forEach((o) => info.set(o, { g, t: at(o), seed: seedOf(o) }));
-            g.rows.forEach((r) => r.forEach((o, i) => Object.assign(info.get(o), { row: r, i })));
+        const paints = E.filter((o) => o && o.type === 'paint' && !o.room); info = new WeakMap(); state = { m, sig: s, n: L.length, rocks: [], beds: [], piles: [], paints }; const at = (o) => terrainAt(m, paints, CX(o), FY(o) - 3);
+        for (const [is, gap, to] of [[isRock, GAP.rock, state.rocks], [isCrate, GAP.crate, state.piles]]) for (const G of gather(L.filter(is), gap)) {
+            const g = { G, rows: lines(G, gap[0]), box: boxOf(G, 34) }; to.push(g); G.forEach((o) => info.set(o, { g, t: at(o), seed: seedOf(o) }));
+            g.rows.forEach((r) => r.forEach((o, i) => Object.assign(info.get(o), { row: r, i, up: g.rows.some((q) => q !== r && q.some((p) => FY(p) > FY(o) + 8 && p.x < o.x + W(o) && p.x + W(p) > o.x)) ? 1 : 0 })));
         }
         for (const G of gather(L.filter(isFlower), GAP.flower)) { if (G.length < 2) continue; G.sort((a, b) => a.x - b.x || a.y - b.y); const g = { G, box: boxOf(G, 30) }; state.beds.push(g); G.forEach((o, i) => info.set(o, { g, i, t: at(o), seed: seedOf(o) })); }
         for (const o of L) if (!info.has(o)) info.set(o, { solo: 1 });
@@ -163,23 +165,93 @@
         const f = info.get(o) || {}, R = f.row || [o], i = f.row ? f.i : 0, x0 = floor((min(...R.map((q) => CX(q) - W(q) * 0.5)) - 20) / U) * U, fy = max(...R.map(FY)), y0 = rnd(fy / U) * U - TOP * U;
         const S = R.map((q) => { const e = info.get(q) || {}, t = e.t || terrainAt(state.m, [], 0, 0); return { x: rnd((CX(q) - x0) / U), y: rnd((FY(q) - y0) / U) - 1, w: W(q) / U, seed: e.seed === undefined ? seedOf(q) : e.seed, type: q.type, ore: oreOf(q), kind: t.kind, col: t.col }; });
         const w = max(...S.map((q) => q.x + rnd(q.w / 2))) + 10, h = TOP + 4, big = max(1, ...S.map((q) => q.w / 19)), hh = big > 1.3 ? rnd(h * big) : h, dy = hh - h; if (dy) S.forEach((q) => { q.y += dy; });   // peça ampliada no editor
-        const key = S.map((q) => [q.x, q.y, rnd(q.w), q.seed, q.type, q.kind, q.col].join()).join(';') + '|' + (o.active === false ? 1 : 0), sp = sprites(key, () => { const b = buildRow(S, w, hh, o.active === false); return { c: solid(b.canvas()), glint: b.glint }; });
+        const pile = isCrate(o); if (pile) S.forEach((q, k) => { q.up = (info.get(R[k]) || {}).up | 0; }); const key = pile ? 'c' + w + '|' + S.map((q) => [q.x, q.y, rnd(q.w), q.seed, q.up].join()).join(';') : S.map((q) => [q.x, q.y, rnd(q.w), q.seed, q.type, q.kind, q.col].join()).join(';') + '|' + (o.active === false ? 1 : 0), sp = sprites(key, () => { const b = pile ? buildPile(S, w, hh) : buildRow(S, w, hh, o.active === false); return { c: solid(b.canvas()), glint: b.glint }; });
         return { sp, x: x0, y: y0 - dy * U, a: i ? floor((S[i - 1].x + S[i].x) / 2 + 0.5) : 0, b: i < S.length - 1 ? floor((S[i].x + S[i + 1].x) / 2 + 0.5) + 1 : w, h: hh, i, fy, n: S.length };
     }
     const solid = (cv) => { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; c.getContext('2d').drawImage(cv, 0, 0); return c; };
     const oldRock = Art.drawRock;
-    Art.drawRock = function (ctx, o, t) {
-        if (!PX.on()) return oldRock.apply(this, arguments);
+    Art.drawRock = function (ctx, o, t) { if (!PX.on()) return oldRock.apply(this, arguments); drawRow(ctx, o, t); };
+    function crate(ctx, o, t) { if (!PX.on()) return false; drawRow(ctx, o, t); return true; }
+    function drawRow(ctx, o, t) {
         const r = rowOf(o), pre = ctx.imageSmoothingEnabled, w = min(r.b, r.sp.c.width) - r.a, T = root.Tilt; ctx.save(); ctx.imageSmoothingEnabled = false;
         if (r.n > 1 && T && T.on() && r.fy !== FY(o)) { const x = CX(o), a = T.proj(x, r.fy), b = T.proj(x, FY(o)); ctx.translate((a.x - b.x) / b.f, (a.y - b.y) / b.f - (r.fy - FY(o))); }   // câmera inclinada: a fileira toda fica na mesma profundidade, sem degrau na emenda
         ctx.drawImage(r.sp.c, r.a, 0, w, r.h, r.x + r.a * U, r.y, w * U, r.h * U);
-        if (o.active !== false) { const L = r.sp.glint[r.i], k = t * 0.7 + (o.x % 17) * 0.31, p = L && L.length && k % 1 < 0.22 && L[floor(h2(floor(k), 1, o.x | 0) * L.length)]; if (p) { const X = r.x + (p[0] - 1) * U, Y = r.y + (p[1] - 1) * U; ctx.fillStyle = '#ffffff'; ctx.fillRect(X, Y, U, U); if (k % 1 > 0.06 && k % 1 < 0.16) { ctx.fillRect(X - U, Y, U * 3, U); ctx.fillRect(X, Y - U, U, U * 3); } } }
+        if (o.active !== false && r.sp.glint) { const L = r.sp.glint[r.i], k = t * 0.7 + (o.x % 17) * 0.31, p = L && L.length && k % 1 < 0.22 && L[floor(h2(floor(k), 1, o.x | 0) * L.length)]; if (p) { const X = r.x + (p[0] - 1) * U, Y = r.y + (p[1] - 1) * U; ctx.fillStyle = '#ffffff'; ctx.fillRect(X, Y, U, U); if (k % 1 > 0.06 && k % 1 < 0.16) { ctx.fillRect(X - U, Y, U * 3, U); ctx.fillRect(X, Y - U, U, U * 3); } } }
         ctx.restore(); ctx.imageSmoothingEnabled = pre;
-    };
-    /* o vão entre dois minérios da mesma fileira está fechado pela rocha: ninguém passa por dentro dela */
+    }
+    /* os vãos do grupo (entre vizinhos da fileira e até a fileira de trás) estão fechados: ninguém entra no meio, nem com o minério esgotado */
     function hit(o, b) {
-        const f = info.get(o); if (!f || !f.row || f.row.length < 2) return b; const L = f.row[f.i - 1], R = f.row[f.i + 1]; let x = b.x, r = b.x + b.w;
-        if (L && L.active !== false && L.x + W(L) < o.x + 4) x = min(x, (L.x + W(L) + o.x) / 2); if (R && R.active !== false && o.x + W(o) < R.x + 4) r = max(r, (o.x + W(o) + R.x) / 2); return { x, y: b.y, w: r - x, h: b.h };
+        const f = info.get(o); if (!b || !f || !f.row || f.g.G.length < 2) return b; const L = f.row[f.i - 1], R = f.row[f.i + 1]; let x = b.x, r = b.x + b.w, y = b.y;
+        if (L && L.x + W(L) < o.x + 4) x = min(x, (L.x + W(L) + o.x) / 2); if (R && o.x + W(o) < R.x + 4) r = max(r, (o.x + W(o) + R.x) / 2);
+        for (const q of f.g.G) if (q !== o && FY(q) < b.y && o.y - FY(q) <= GAP.rock[1] && q.x < o.x + W(o) - 6 && q.x + W(q) > o.x + 6) y = min(y, FY(q)); return { x, y, w: r - x, h: b.y + b.h - y };
+    }
+
+    /* ============================ MINERAR NO GRUPO ============================ */
+    const REACH = 150, apart = (b, x, y) => Math.hypot(max(b.x - x, 0, x - b.x - b.w), max(b.y - y, 0, y - b.y - b.h));   // REACH: o mais fundo que se alcança da beirada (px do mundo)
+    const mates = (o) => { const f = info.get(o); return f && f.g ? f.g.G : [o]; };
+    /* o personagem está encostado no grupo e o minério ao alcance? */
+    function touch(o) { if (!isRock(o) || apart(getHitbox(o), player.x, player.y) > REACH) return false; return mates(o).some((q) => apart(getHitbox(q), player.x, player.y) < 27); }
+    /* onde parar para minerar: o chão livre, encostado no grupo e com caminho, mais perto do minério; na frente dele quando dá. null = sem caminho */
+    function stand(o) {
+        const m = gameMaps[currentMap], E = (m && m.entities) || [], C = PF_CELL, b = getHitbox(o), G = mates(o).map((q) => getHitbox(q)); if (!m) return null;
+        if (apart(b, player.x, player.y) < 24 && apart(b, player.x, player.y) >= 9) return { x: player.x, y: player.y };   // já está do lado
+        const { cols, rows, grid } = pfBlockedFn(E, m.width || 800, m.height || 600), D = new Int32Array(cols * rows).fill(-1), s = max(0, min(rows - 1, floor(player.y / C))) * cols + max(0, min(cols - 1, floor(player.x / C))), Q = [s]; D[s] = 0; let best = null, bc = 1e9;
+        for (let h = 0; h < Q.length; h++) {
+            const i = Q[h], cx = i % cols, cy = (i / cols) | 0, x = cx * C + C / 2, y = cy * C + C / 2, e = apart(b, x, y);
+            if (e <= REACH && !grid[i] && G.some((q) => apart(q, x, y) < 27)) { const c = e + D[i] * C * 0.12 + (y < b.y ? 16 : 0) + (Art.isWater && Art.isWater(m, x, y) ? 60 : 0); if (c < bc) { bc = c; best = { x, y }; } }
+            if (cx && D[i - 1] < 0 && !grid[i - 1]) { D[i - 1] = D[i] + 1; Q.push(i - 1); } if (cx < cols - 1 && D[i + 1] < 0 && !grid[i + 1]) { D[i + 1] = D[i] + 1; Q.push(i + 1); }
+            if (cy && D[i - cols] < 0 && !grid[i - cols]) { D[i - cols] = D[i] + 1; Q.push(i - cols); } if (cy < rows - 1 && D[i + cols] < 0 && !grid[i + cols]) { D[i + cols] = D[i] + 1; Q.push(i + cols); }
+        }
+        return best;
+    }
+    /* minério debaixo do clique, pelo que aparece na tela (o paredão é mais alto que a área da peça); num esgotado vale o vizinho mais perto */
+    function pick(x, y, at) {
+        if (!PX.on()) return null; const T = root.Tilt, tl = T && T.on() && at && at.sx !== undefined; let top = null;
+        for (const g of state.rocks) { if (g.box.x > x + 300 || g.box.x + g.box.w < x - 300 || g.box.y > y + 400 || g.box.y + g.box.h < y - 400) continue; for (const o of g.G) {
+            if (top && FY(o) <= FY(top)) continue; const r = rowOf(o); let X = x, Y = y; if (tl) { const p = T.proj(CX(o), r.fy); X = CX(o) + (at.sx - p.x) / p.f; Y = r.fy + (at.sy - p.y) / p.f; }
+            const i = floor((X - r.x) / U), j = floor((Y - r.y) / U), c = r.sp.c; if (i < r.a || i >= r.b || j < 0 || j >= c.height || i >= c.width) continue; const d = r.sp.d || (r.sp.d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data); if (d[(j * c.width + i) * 4 + 3]) top = o;
+        } }
+        if (!top || top.active) return top; let best = null, bd = 64; for (const q of mates(top)) { const d = Math.hypot(CX(q) - CX(top), FY(q) - FY(top)); if (q.active && d < bd) { bd = d; best = q; } } return best;
+    }
+
+    /* ============================ CAIXAS ============================ */
+    /* madeira: [funda, sombra, base, luz, brilho] */
+    const PLANK = [['#3a2217', '#6b4327', '#9b6a3b', '#c4915a', '#e6bd84'], ['#2f1c17', '#573524', '#805334', '#a8754a', '#cc9c6c'], ['#4a3018', '#80592c', '#b58646', '#d9b06c', '#f4d89c']];
+    function box(B, x, base, w, h, P, kind, s) {   // caixa de madeira: tampo à vista em cima, frente com moldura. base = última linha
+        const y = base - h + 1, D = 4, set = (i, j, c) => B.set(x + i, y + j, c);
+        for (let j = -D; j < 0; j++) for (let i = 0; i < w; i++) set(i, j, j === -D ? P[3] : j === -1 ? P[4] : i === 0 || i === w - 1 ? P[3] : i % 4 === 3 ? P[2] : h2(i >> 1, j, s) > 0.8 ? P[4] : P[3]);
+        for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+            const fr = i < 2 || i >= w - 2 || j < 2 || j >= h - 2; let c = fr ? (j === 0 || i === 0 ? P[3] : j === h - 1 || i === w - 1 ? P[1] : P[2]) : kind === 2 ? (i % 3 === 1 ? P[0] : P[1]) : (j - 1) % 3 === 0 ? P[0] : h2(i >> 2, j, s) > 0.7 ? P[2] : P[1]; if (!fr && (i === 2 || j === 2)) c = P[0]; set(i, j, c);
+        }
+        const X = (k) => { for (let i = 2; i < w - 2; i++) { const j = 2 + rnd((i - 2) / (w - 5) * (h - 5)), u = k ? w - 1 - i : i; set(u, j, P[3]); if (j + 1 < h - 2) set(u, j + 1, P[2]); if (j + 2 < h - 2) set(u, j + 2, P[0]); } };
+        if (kind === 0) X(0); else if (kind === 1) { X(0); X(1); } else if (kind === 3) { const m = w >> 1; for (let j = 0; j < h; j++) { set(m - 1, j, P[3]); set(m, j, P[2]); set(m + 1, j, P[0]); } }   // travessa em pé
+        else if (kind === 4) { for (const u of [3, w - 5]) for (let j = -D; j < h; j++) { set(u, j, '#8c93a4'); set(u + 1, j, j < 0 ? '#c4cad6' : '#4a4d5c'); } }   // cintas de ferro
+        else if (kind === 5) { const m = w >> 1, n = 2 + ((h - 6) >> 1); [[0, 0], [-1, 1], [0, 1], [1, 1], [0, 2]].forEach((d) => set(m + d[0], n + d[1], '#c8443a')); }   // marca pintada
+        [[1, 1], [w - 2, 1], [1, h - 2], [w - 2, h - 2]].forEach((c) => set(c[0], c[1], P[0]));
+        if (kind === 6) { const F = [['#7a1c22', '#c43a34', '#f0705a'], ['#8a4a10', '#e08a24', '#ffc470'], ['#3a6a24', '#6aa83c', '#b0e070']][floor(h2(3, 3, s) * 3)]; for (let i = 1; i < w - 1; i++) { set(i, -1, P[0]); set(i, -2, F[0]); } for (let i = 1; i < w - 2; i += 3) { const t = -3 - (h2(i, 1, s) > 0.5 ? 1 : 0); set(i, t, F[2]); set(i + 1, t, F[1]); set(i, t + 1, F[1]); set(i + 1, t + 1, F[0]); set(i + 2, t + 1, F[0]); } }   // aberta, com frutas
+    }
+    function sack(B, x, base, s) { const C = ['#5c4630', '#8c7048', '#b89a66', '#dcc490']; [[3, 4], [2, 6], [1, 8], [0, 10], [0, 10], [0, 10], [1, 9]].forEach((q, j) => { for (let i = 0; i < q[1]; i++) B.set(x + q[0] + i, base - 6 + j, C[i < 2 ? 3 : i > q[1] - 3 ? 1 : j > 5 ? 1 : h2(i, j, s) > 0.8 ? 1 : 2]); }); B.rect(x + 3, base - 8, 4, 1, C[3]); B.rect(x + 4, base - 7, 3, 1, '#7a2a24'); }
+    function buildPile(S, w, h) {
+        const B = new PX.Buf(w, h), n = S.length, s0 = S.reduce((a, q) => (Math.imul(a, 31) + q.seed) | 0, n), R = (k) => h2(k, 17, s0), z = max(0.6, min(2, S[0].w / 22)), bh = rnd(12 * z), D = 4, x0 = rnd(S[0].x - S[0].w / 2), x1 = rnd(S[n - 1].x + S[n - 1].w / 2) + 1;
+        const footAt = (x) => { let a = S[0], b = S[0]; for (const q of S) { if (q.x <= x) a = q; if (b.x < x) b = q; } return a === b || b.x <= a.x ? a.y : rnd(a.y + (b.y - a.y) * (x - a.x) / (b.x - a.x)); }, up = Math.max(...S.map((q) => q.up)); let id = 0;
+        const kindOf = (last) => { const k = [0, 1, 0, 3, 4, 2, 5, 1, 0][floor(R(id + 200) * 9)]; return k === last ? (k + 1) % 6 : k; }, wood = () => PLANK[[0, 0, 1, 2, 0][floor(R(id + 300) * 5)]];
+        /* camada de baixo: caixas lado a lado, ocupando a fileira inteira */
+        const span = x1 - x0, c = max(n === 1 ? 2 : 3, rnd(span / (13.4 * z))), cuts = [x0]; for (let i = 1; i < c; i++) cuts.push(rnd(x0 + span * i / c + (R(i) - 0.5) * 3 * z)); cuts.push(x1);
+        let low = [], last = -1; for (let i = 0; i < c; i++) { const a = cuts[i], b = cuts[i + 1]; id++; last = kindOf(last); low.push({ a, b, y: footAt((a + b) / 2), k: last, P: wood(), s: s0 + id }); }
+        const layers = [low], most = (n === 1 ? 2 : n < 4 ? 2 : 3) + (n > 1 ? up : 0);
+        /* camadas de cima: cada caixa apoiada em duas de baixo (ou alinhada com uma), em blocos seguidos, menores a cada andar */
+        for (let l = 1; l < min(4, most); l++) {
+            const lo = layers[l - 1], T = []; if (!lo.length) break; const keep = l === 1 ? (n === 1 ? 0.5 : 0.78) : 0.55, m = lo.length, want = max(1, floor((m - (l === 1 && n === 1 ? 0 : 0.4)) * keep)), from = floor(R(l + 60) * (m - want + 0.99)), hole = want > 3 ? from + 1 + floor(R(l + 70) * (want - 2)) : -1, sh = R(l + 80) > 0.5 && from + want < m ? 0.5 : 0; last = -1;
+            for (let i = from; i < from + want; i++) { if (i === hole && l > 1) continue; const q = lo[i], e = lo[i + 1]; if (sh && (!e || e.a - q.b > 1)) continue; id++; last = kindOf(last); const wd = q.b - q.a, a = rnd(q.a + (sh ? wd * 0.5 : 0) + (R(id + 90) - 0.5) * 1.6), b = a + rnd(wd * (0.88 + R(id + 100) * 0.1)); if (T.length && a < T[T.length - 1].b) { const t = T[T.length - 1].b; T.push({ a: t, b: max(t + 8, b), y: (sh ? min(q.y, e.y) : q.y) - bh - 1, k: last, P: wood(), s: s0 + id }); } else T.push({ a, b, y: (sh ? min(q.y, e.y) : q.y) - bh - 1, k: last, P: wood(), s: s0 + id }); }
+            layers.push(T);
+        }
+        layers.forEach((T, l) => T.forEach((q, i) => {
+            const open = !(layers[l + 1] || []).some((t) => t.a < q.b && t.b > q.a); box(B, q.a, q.y, q.b - q.a, bh, q.P, open && h2(q.s, 5, 5) > 0.72 ? 6 : q.k, q.s); const t = T[i - 1]; if (t && q.a - t.b < 1) for (let j = 0; j < bh; j++) B.set(q.a, q.y - j, q.P[0]);   // fresta entre vizinhas
+            if (l) for (let i2 = q.a; i2 < q.b + 1; i2++) if (B.get(i2, q.y + 1)) B.set(i2, q.y + 1, '#2a1812');   // sombra no tampo de baixo
+        }));
+        /* na frente: um saco ou uma caixinha solta, de vez em quando */
+        S.forEach((q, i) => { const r = (k) => h2(k, 23, q.seed), x = rnd(q.x + (r(1) - 0.5) * 12); if (r(2) < (n === 1 ? 0.22 : 0.34)) { if (r(3) > 0.45) sack(B, x - 5, q.y + 1, q.seed); else box(B, x - 4, q.y + 1, 9, 7, PLANK[floor(r(4) * 3)], 3, q.seed); } });
+        return B.outline();
     }
 
     /* ============================ CHÃO ============================ */
@@ -207,6 +279,10 @@
             if (b < 0.09 * p) return (y & 1) ? lum(S, 0.6) : S; if (h2(x >> 1, y, s0 + 9) < 0.2 * p) return lum(c, n > 0.5 ? 1.18 : 0.8);
             if (k === 'stone' || k === 'ash') { const a = Math.atan2(wy - g.box.h / 2, wx - g.box.w / 2) * 5 + soft(wx, wy, 9, s0) * 1.5; if (abs(a - rnd(a)) < 0.05 + 0.04 * p && p > 0.35) return lum(c, 0.55); } return null;   // laje: rachas saindo do buraco
         });
+    }
+    function shade(g) {   // sombra das caixas e uma palhinha caída em volta
+        const s0 = g.G.reduce((a, o) => (a ^ info.get(o).seed) | 0, 3), F = field(g.G, GAP.crate, 4, 9, 6);
+        return paintPatch(g.G, g.box, F, (d, f, x, y, wx, wy) => { if (d + (h2(x, y, s0) - 0.5) * 2 < 0) return [16, 10, 26, 92]; return f.t.kind !== 'water' && d < 14 && h2(x >> 1, y, s0 + 3) < 0.05 ? ((x & 1) ? [214, 178, 96] : [150, 112, 50]) : null; });
     }
     const PXmix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 
@@ -253,7 +329,7 @@
     }
     function ground(g, V) {   // dentro da camada do chão: na câmera inclinada deita junto com ele
         if (!PX.on()) return; const pre = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false;
-        for (const [L, make, k] of [[state.rocks, hole, 'r'], [state.beds, soilBed, 'f']]) for (const q of L) {
+        for (const [L, make, k] of [[state.rocks, hole, 'r'], [state.beds, soilBed, 'f'], [state.piles, shade, 'c']]) for (const q of L) {
             if (!seen(q.box, V)) continue; if (!q.p) q.p = patches(k + (q.box.x & 1) + (q.box.y & 1) + q.G.map((o) => { const f = info.get(o); return [o.x - q.box.x, o.y - q.box.y, W(o), H(o), f.seed, f.t.kind, f.t.col].join(); }).join(';'), () => make(q));
             g.drawImage(q.p.c, q.box.x + q.p.x, q.box.y + q.p.y, q.p.w, q.p.h);
         }
@@ -290,5 +366,5 @@
         }
     }
 
-    const NG = root.NatGroup = { frame, ground, terrain: (x, y) => terrainAt(state.m, state.paints || [], x, y), flower, queue, hit, of: (o) => { const f = info.get(o); return f && f.g ? f.g.G : [o]; }, _t: 0, _state: () => state, _row: rowOf };
+    const NG = root.NatGroup = { frame, ground, terrain: (x, y) => terrainAt(state.m, state.paints || [], x, y), flower, crate, queue, hit, touch, stand, pick, of: (o) => { const f = info.get(o); return f && f.g ? f.g.G : [o]; }, _t: 0, _state: () => state, _row: rowOf };
 })(typeof window !== 'undefined' ? window : globalThis);

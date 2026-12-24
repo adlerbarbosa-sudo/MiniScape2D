@@ -122,6 +122,7 @@
             if (!on() || !o || (o.type !== 'portal' && o.type !== 'fishing_spot')) return o0.apply(this, arguments);
             const w = o.w || 30, h = o.h || 30;
             if (o.type === 'portal') { const m = Math.max(4, w * 0.45); return live(ctx, o, t, 8, [m, Math.max(m, 22), m, m], '', (g, tq) => o0.call(A, g, o, tq)); }
+            if (root.WaterLife && root.WaterLife.shoal(ctx, o, t)) return;   // na água: cardume (waterlife.js)
             return fish(ctx, o, Math.floor(t * 8) / 8);
         };
         f._pxo = true; Object.keys(o0).forEach((k) => { f[k] = o0[k]; }); A.drawStation = f; return true;
