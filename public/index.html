@@ -245,6 +245,7 @@
     <script src="pixelfauna.js"></script>
     <script src="pixelfolk.js"></script>
     <script src="mobkinds.js"></script>
+    <script src="pixelcolosso.js"></script>
     <script src="pixeldrake.js"></script>
     <script src="pixelhook.js"></script>
     <script src="pixelworld.js"></script>
@@ -253,6 +254,7 @@
     <script src="pixelground.js"></script>
     <script src="pixelobj.js"></script>
     <script src="farmground.js"></script>
+    <script src="natgroup.js"></script>
     <script src="tilt.js"></script>
     <script src="tiltwalls.js"></script>
     <script src="roundtowers.js"></script>
@@ -549,6 +551,7 @@
         function mergeCatalog() {
             const C = window.CATALOG; if (!C) return;
             Object.keys(C.CREATURES).forEach(k => { const cur = npcDB[k]; if (!cur || !cur.species) npcDB[k] = Object.assign({}, C.CREATURES[k]); });
+            { const cur = npcDB.wboss_golem, n = C.CREATURES.wboss_golem; if (cur && n && cur.species === 'golem') ['species', 'w', 'h', 'c1', 'c2', 'desc'].forEach(f => { cur[f] = n[f]; }); }   // mundos salvos antes do Colosso novo: só o visual muda
             Object.keys(C.ITEMS).forEach(k => { if (!itemDB[k]) itemDB[k] = Object.assign({}, C.ITEMS[k]); });
             if (itemDB['Raw Meat'] && !itemDB['Raw Meat'].cooksInto) { itemDB['Raw Meat'].cooksInto = 'Cooked Meat'; itemDB['Raw Meat'].cookXp = 10; }
             if (itemDB['Raw Fish'] && !itemDB['Raw Fish'].cooksInto) { itemDB['Raw Fish'].cooksInto = 'Cooked Fish'; itemDB['Raw Fish'].cookXp = 20; }
@@ -1429,7 +1432,7 @@
             if (o.type === 'house' && window.Art) return Art.hitboxFor(o);
             if (o.bf && o.type === 'furniture') { const bh = hh * o.bf; return { x: hx, y: hy + hh - bh, w: hw, h: bh }; }   // móvel alto: só a base ocupa o chão
             if(o.type === 'tree') { const tw = Math.max(16, hw * 0.24), th = Math.max(12, hh * 0.17); hy += hh - th; hh = th; hx += hw/2 - tw/2; hw = tw; }
-            else if(typeof o.type === 'string' && o.type.startsWith('rock')) { const bh = hh * 0.62; hy += hh - bh; hh = bh; hx += hw * 0.08; hw *= 0.84; }   // minério: só a base da pedra ocupa o chão
+            else if(typeof o.type === 'string' && o.type.startsWith('rock')) { const bh = hh * 0.62; hy += hh - bh; hh = bh; hx += hw * 0.08; hw *= 0.84; if (window.NatGroup) return NatGroup.hit(o, { x: hx, y: hy, w: hw, h: hh }); }   // minério: só a base da pedra ocupa o chão (e o vão fechado do paredão, natgroup.js)
             else if(o.type === 'anvil') { const bh = hh * 0.64; hy += hh - bh; hh = bh; hx += hw * 0.06; hw *= 0.88; }
             else if(o.type === 'house') { hy += hh - 30; hh = 30; }
             else if(o.type === 'furnace' || o.type === 'bank') { hy += hh - 20; hh = 20; }
@@ -2093,7 +2096,7 @@
             else if (FarmGround.is(o)) FarmGround.one(ctx, o, T);   // canteiro avulso (visão fantasma); os do mapa são desenhados com o chão
             else if (t === 'house_wall') { /* invisível: a sala é desenhada pelo World2 */ }
             else if (t === 'house') { if (isHologram || !window.RoundTowers || !RoundTowers.draw(ctx, o, T)) Art.drawBuilding(ctx, o, T); }   // moinho e torre do mago redondos na câmera inclinada
-            else if (t === 'decor') { Art.drawDecor(ctx, o, T); if (o.kind === 'royal_window' && !isHologram && window.WindowView) WindowView.over(ctx, o); }   // vista de fora pela janela (windowview.js)
+            else if (t === 'decor') { if (o.kind === 'flowers' && window.NatGroup && NatGroup.flower(ctx, o)) return; Art.drawDecor(ctx, o, T); if (o.kind === 'royal_window' && !isHologram && window.WindowView) WindowView.over(ctx, o); }   // vista de fora pela janela (windowview.js)
             else if (t === 'tree') { if (o.active === false) Art.drawStump(ctx, o); else Art.drawTree(ctx, o, T); }
             else if (typeof t === 'string' && t.startsWith('rock')) Art.drawRock(ctx, o, T);
             else if (t === 'enemy' || t === 'npc') drawMonster(ctx, o);
@@ -2186,6 +2189,7 @@
                 Art.cam(offset.x, offset.y); Art.veilFor(currentMap); Warm.begin(); const _veil = Art.veiled();
                 let cur = mapObj.entities || [];
                 const _ghs = isDevBuildMode && window.MapEdit ? MapEdit.ghosts() : [];
+                if (window.NatGroup) NatGroup.frame(mapObj, _ghs);   // minérios e flores vizinhos se juntam (natgroup.js)
                 // chão + pintura ficam num cache (refeito só quando o mapa muda); enquanto o admin edita, a pintura é desenhada ao vivo
                 const _ground = (g) => {
                 if (currentMap === 'fenda' && window.Fendas && Fendas.drawFloor(g, VW, T, mapObj)) { /* ilhas no vazio (riftart.js) */ }
@@ -2200,6 +2204,7 @@
 
                 if (currentMap === 'casa') { for (let i = 0; i < cur.length; i++) { const o = cur[i]; if (o && o.room) renderEntity(g, o, false); } for (let i = 0; i < cur.length; i++) { const o = cur[i]; if (o && o.hf && o.type === 'paint' && !o.room) renderEntity(g, o, false); } }
                 FarmGround.draw(g, cur, VW, T, mapObj);   // plantações: parte do terreno (farmground.js)
+                if (window.NatGroup) NatGroup.ground(g, VW);   // buraco dos minérios e terra dos jardins
                 _ghs.forEach(gh => { if (FarmGround.is(gh)) MapEdit.drawGhost(g, gh); });
                 if (window.SpellTerrain) SpellTerrain.ground(g, VW);   // crateras e marcas das magias
                 if (isDevBuildMode && window.MapEdit) MapEdit.drawGround(g, VW);
@@ -2242,6 +2247,7 @@
                 renderQueue.push({ type: 'player', op: player, px: _mx, py: _my, name: currentUser || 'Player', isMain: true, sortY: _mSort });
                 if (window.Pets) Pets.queue(renderQueue, VW);   // pets seguidores entram na ordenação por y
                 if (window.SpellTerrain) { SpellTerrain.tick(); SpellTerrain.queue(renderQueue); }   // árvores tombando e lascas
+                if (window.NatGroup) NatGroup.queue(renderQueue, VW, T);   // abelhas e beija-flor dos jardins
                 if (window.SpellFx) SpellFx.queue(renderQueue);   // peças em pé das magias
                 if (TW) renderQueue.forEach((q) => { if (q.type === 'player') q.sortY = TW.beside(q.px, q.py + FEET_DY, q.sortY); });
                 if (window.Seat) Seat.sort(renderQueue);

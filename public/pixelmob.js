@@ -287,7 +287,7 @@
         const u = D.flap ? Math.floor((st.t || 0) * D.flap * 12) % 12 : 0;   // bichos que batem asa ou tremulam o tempo todo: 12 quadros por batida, D.flap batidas por segundo
         const q = { view, w: D.nowalk && w >= 0 ? 0 : w, run: w >= 0 && !!st.run, act, c1: st.c1, c2: st.c2, v: st.v || '', u, t: st.t };
         if (D.hum) return { cv: D.draw(q), fx: PX.Hum.MFX, fy: PX.Hum.MFY, scale: D.big || 1, alpha: D.alpha || 1, view, shw: 44, dead: 47 };
-        const fl = sp === 'bat' ? Math.floor((st.t || 0) * 10) % 4 : sp === 'dragon' ? Math.floor((st.t || 0) * 5) % 6 : sp === 'whelp' ? Math.floor((st.t || 0) * 7) % 6 : sp === 'ghost' ? Math.floor((st.t || 0) * 5) % 4 : 0;
+        const fl = sp === 'bat' ? Math.floor((st.t || 0) * 10) % 4 : sp === 'dragon' ? Math.floor((st.t || 0) * 5) % 6 : sp === 'whelp' ? Math.floor((st.t || 0) * 7) % 6 : sp === 'ghost' ? Math.floor((st.t || 0) * 5) % 4 : D.flick && w < 0 && !act ? Math.floor((st.t || 0) * D.flick[0]) % D.flick[1] : 0; q.fl = fl;   // flick: [quadros por segundo, quantos] do bicho parado
         const key = 'm|' + sp + '|' + q.v + '|' + u + '|' + view + '|' + q.w + '|' + (q.run ? 1 : 0) + '|' + act + '|' + q.c1 + '|' + q.c2 + '|' + fl;
         const cv = PX.cached(key, () => { const B = new PX.Buf(D.cw, D.ch); D.draw(B, PX.pal({}), q); B.outline(); return B.canvas(); });
         return { cv, fx: D.fx, fy: D.fy, scale: 1, alpha: D.alpha || 1, view, shw: D.shw, dead: D.dead };
