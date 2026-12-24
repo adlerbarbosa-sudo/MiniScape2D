@@ -42,7 +42,8 @@
     "test:prestige": "node tests/prestige.js",
     "test:nymphs": "node tests/ninfas.js",
     "test:idle": "node tests/idle.js",
-    "test:lore": "node tests/lore.js"
+    "test:lore": "node tests/lore.js",
+    "test:rooted": "node tests/rooted.js"
   },
   "keywords": [],
   "author": "",
