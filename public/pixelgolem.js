@@ -10,7 +10,7 @@
 (function (root) {
     'use strict';
     const PX = root.PX; if (!PX || !PX.Stone || !PX.Mob) return;
-    const { stone, put, ramp6, h1 } = PX.Stone, { NW } = PX.Mob, M = PX.M, PI = Math.PI, sin = Math.sin, cos = Math.cos, rnd = Math.round, max = Math.max, min = Math.min, DEG = PI / 180, OX = 46, OY = 80;
+    const { stone, put, ramp6, h1 } = PX.Stone, { NW } = PX.Mob, M = PX.M, PI = Math.PI, sin = Math.sin, cos = Math.cos, rnd = Math.round, max = Math.max, min = Math.min, DEG = PI / 180, OX = 60, OY = 82;
     const mix = (a, b, k) => a + (b - a) * k, ease = (u) => u * u * (3 - 2 * u), GOLD = PX.ramp('#e0a83a');
 
     /* ---------- peças ---------- */
@@ -281,6 +281,6 @@
         loin(X, x, y, view) { const { B } = X, w = view === 'side' ? 8 : 10, sw = X.walk ? sin(X.t * 2 * PI) : 0; x = rnd(x); y = rnd(y); for (let j = 0; j < 10; j++) for (let i = -w; i < w; i++) { if (j > 6 && (i + 40) % 4 >= 11 - j) continue; B.set(x + i + (view === 'side' ? rnd(-sw * j / 7) : 0), y + j - 1, j < 2 ? hide[0] : i < -w + 2 ? hide[3] : (i * 3 + j * 5) % 11 === 0 ? hide[1] : hide[2]); } B.rect(x - 2, y - 2, 4, 3, '#e8dcc0'); }
     });
     // o arquivo do corpo macio usa a tanga por cima das coxas
-    const cell = (K, w) => ({ cw: 98, ch: 90, fx: OX, fy: OY + 1, w, shw: 38, dead: 42, flick: [2.2, 4], cyc: { walk: K.P.S / DUTY, run: K.P.S * 1.35 / DUTY }, draw: body(K) });
+    const cell = (K, w) => ({ cw: 124, ch: 92, fx: OX, fy: OY + 1, w, shw: 38, dead: 42, flick: [2.2, 4], cyc: { walk: K.P.S / DUTY, run: K.P.S * 1.35 / DUTY }, draw: body(K) });
     PX.Mob.SP.golem = cell(golem, 66); PX.Mob.SP.troll = cell(flesh('troll', TP, T_F, T_B, T_S), 62); PX.Mob.SP.ogre = cell(flesh('ogre', OP, O_F, O_B, O_S), 66);
 })(typeof window !== 'undefined' ? window : globalThis);
