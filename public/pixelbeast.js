@@ -159,7 +159,15 @@
         const k = act / 3, to = ATK[kind][3], o = {}; for (const n of ['P', 'C', 'H', 'F']) o[n] = to[n].map((v, i) => lerp(REST[n][i], v, k)); o.j = 0; o.T = to.T * k; return o;   // poses 1 e 2: a caminho do recolhimento
     }
     // K: { S, Sr (passada andando / trotando), lift, bob, k (tamanho), atk }  ->  { P, C, H, j, T, sway, f: { nh, nf, fh, ff } }
+    /* cabeça baixa (wildlife.js), st.gz: 1 = descendo, 2-3 = no chão mastigando, 4-5 = mordendo um arbusto na altura do peito.
+       K.gz = { p: [x, y] nuca, m: x da ponta do focinho, dx: quanto a cabeça avança, r: [raio do pescoço no ombro, na nuca], f: quanto desce de frente, b: [x, y] da mordida no arbusto } */
+    function grazePose(gz, K) {
+        const G = K.gz, k = K.k || 1, down = K.ch - 2 - G.p[1] - (G.m - G.p[0]) + (K.rise || 0), b = G.b || [1, 2];
+        const H = gz === 1 ? [G.dx * 0.7, down * 0.45] : gz === 2 ? [G.dx, down] : gz === 3 ? [G.dx - 1, down - 1] : gz === 4 ? b : [b[0] + 2, b[1] + 1], low = gz === 2 || gz === 3;
+        return { P: [0, 0], C: [0, low ? 0.6 : 0], H, j: 0, T: 0, sway: gz === 3 || gz === 5 ? 0.7 : -0.3, act: 0, gz, low, f: { nh: { x: -0.5, up: 0, a: 8 }, nf: { x: low ? 1.5 * k : 0, up: 0, a: 8 }, fh: { x: 1.5 * k, up: 0, a: 8 }, ff: { x: -2 * k, up: 0, a: 2 } } };
+    }
     function pose(st, K) {
+        if (st.gz && K.gz) return grazePose(st.gz, K);
         const act = st.act | 0, k = K.k || 1;
         if (act > 0 && act < 10) {
             const q = atkKey(K.atk || 'bite', act), m = v => [v[0] * k, v[1] * k], push = act >= 4 && act <= 8;
@@ -216,15 +224,21 @@
             if (D.under) near();
             const m = c.mask(); m.warp = (x, y) => { const d = at(x); return [x + d[0], y + d[1]]; }; D.body(m, 0, 0);
             m.warp = null; if (D.neck) { const h = at(x2), s = at(x1), n = D.neck; m.cap(n[0] + s[0], n[1] + s[1], n[2], n[3] + h[0], n[4] + h[1], n[5]); }
+            const G = q.gz && K.gz, hd = G && at(x2); if (G && q.gz < 4) { m.warp = null; m.cap(x1 + 1 + Cx, D.F[1] - 3 + Cy, G.r[0], G.p[0] + hd[0], G.p[1] + hd[1], G.r[1]); }   // pescoço até a cabeça baixa
             paint(B, m, D.R ? D.R(c) : R1, { top: D.top, fn: D.col ? (x, y, col, up, dn) => D.col(x, y, col, up, dn, rnd(Cx), rnd(mid[1]), c, rnd(Cy)) : null });
             if (D.deco) D.deco(B, c, rnd(mid[0]), rnd(mid[1]), x => at(x));
             if (!D.under) near();
-            const h = at(x2); D.head(B, c, rnd(h[0]), rnd(h[1]));
+            const h = at(x2), hx = rnd(h[0]), hy = rnd(h[1]);
+            if (q.low) {   // focinho para o chão: o mesmo desenho da cabeça, girado 90° em volta da nuca
+                const own = Object.prototype.hasOwnProperty.call(B, 'set'), set = B.set, px = G.p[0] + hx, py = G.p[1] + hy;
+                B.set = (x, y, col) => set.call(B, px - (Math.floor(y) - py), py + (Math.floor(x) - px), col); D.head(B, c, hx, hy); if (own) B.set = set; else delete B.set;
+            } else D.head(B, c, hx, hy);
         };
         // frente / costas: a passada vira profundidade (pé que vai à frente desce na tela quando o bicho olha para nós) e o corpo pende para o lado de apoio
         const fb = (V, back) => function (B, c) {
             const { q, R1 } = c, sg = back ? -1 : 1, dep = 0.42, sw = rnd(q.sway * (K.sw == null ? 0.8 : K.sw)), cx = (c.W >> 1);
             const cb = rnd(q.C[1] + q.C[0] * dep * sg) - rise, pb = rnd(q.P[1] + q.P[0] * dep * sg) - rise; let hb = rnd(q.C[1] + q.H[1] * 0.6 + (q.C[0] + q.H[0]) * dep * sg) - rise;
+            if (q.gz) hb = cb + rnd(K.gz.f * (q.gz === 1 ? 0.5 : q.gz === 3 ? 0.9 : q.gz > 3 ? 0.2 : 1));
             if (back) hb = Math.max(hb, cb) + 1;   // de costas a cabeça fica atrás do corpo, nunca solta dele
             const LR = V.legR ? V.legR(c) : R1, LRf = PX.ramp(LR[1]);
             const lg = (n, side, front, far) => {
@@ -239,7 +253,7 @@
             if (back && V.head) V.head(B, c, cx + sw, hb);
             A.forEach(a => lg(a[0], a[1], a[2], true));
             const near = () => N.forEach(a => lg(a[0], a[1], a[2], false)); if (V.under) near();
-            const b = back ? pb : cb, m = c.mask(); V.body(m, cx + sw, b); if (rnd(cb - pb)) V.body(m, cx + sw, back ? cb : pb);
+            const b = back ? pb : cb, m = c.mask(); V.body(m, cx + sw, b, q.low); if (rnd(cb - pb)) V.body(m, cx + sw, back ? cb : pb, q.low);   // low: cabeça no chão, sem o pescoço erguido
             paint(B, m, V.R ? V.R(c) : R1, { top: V.top, fn: V.col ? (x, y, col, up, dn) => V.col(x, y, col, up, dn, cx + sw, b, c) : null });
             if (!V.under) near();
             if (V.tail) V.tail(B, c, cx + sw, pb);
@@ -389,7 +403,7 @@
 |..acccccca..|`);
     const pigX = { '1': '#f7c4c4', '2': '#8a3a4a', z: '#5a2a34', w: '#f4ecd8', r: '#8a2a34' };
     SP.pig = animal({
-        cw: 36, ch: 22, w: 42, pad: [4, 4, 12, 4], rise: 1, S: 5, Sr: 7.5, lift: 2, bob: 0.5, k: 0.75, atk: 'gore', extra: c => Object.assign({}, pigX, { '1': PX.mix(c.c1, '#ffffff', 0.35) }),
+        cw: 36, ch: 22, w: 42, pad: [4, 4, 12, 4], rise: 1, S: 5, Sr: 7.5, lift: 2, bob: 0.5, k: 0.75, atk: 'gore', gz: { p: [26, 9], m: 34, dx: 1, r: [4, 3], f: 5, b: [1, 0] }, extra: c => Object.assign({}, pigX, { '1': PX.mix(c.c1, '#ffffff', 0.35) }),
         side: {
             F: [23, 13], Hd: [10, 13], hx: 29,
             LF: { l: [2.6, 3, 1.8], w: [3, 3, 2, 2], bend: 1, top: [2.4, 1.6], hoof: ['#7a4048', 3, 1] },
@@ -469,7 +483,7 @@
     const COW_SS = [[11, 10, 4.2, 3.4], [14, 15, 2.2, 2], [24, 9.5, 3.8, 3], [21, 16, 3, 2], [31, 12, 2.4, 3.2]], COW_SF = [[3, 14, 2.6, 3], [-4, 11, 2, 2]], COW_SB = [[-3, 12, 3.5, 3], [4, 17, 2.4, 2]];
     const cowX = { '1': '#f0a8b0', z: '#7a3a44', w: '#e9dfc4', e: '#1a1424' };
     SP.cow = animal({
-        cw: 46, ch: 31, w: 50, pad: [4, 6, 14, 6], rise: 2, S: 8.5, Sr: 13, lift: 2.5, bob: 0.6, k: 1, atk: 'gore', extra: cowX,
+        cw: 46, ch: 31, w: 50, pad: [4, 6, 14, 6], rise: 2, S: 8.5, Sr: 13, lift: 2.5, bob: 0.6, k: 1, atk: 'gore', gz: { p: [35, 9], m: 44, dx: 1, r: [5, 3.4], f: 12, b: [1, 2] }, extra: cowX,
         side: {
             F: [31, 16], Hd: [13, 15], hx: 38,
             LF: { l: [4.5, 5.5, 3.8], w: [4, 3, 3, 3], bend: 1, top: [3.4, 2], hoof: ['#2a2024', 3, 2] },
@@ -544,7 +558,7 @@
 |..acccccca..|`);
     const boarX = { '1': '#c88a7a', '2': '#4a2026', w: '#f4ecd8', R: '#e8402a', z: '#1a1010' };
     SP.boar = animal({
-        cw: 40, ch: 26, w: 44, pad: [5, 7, 14, 4], rise: 2, S: 7, Sr: 11, lift: 2.5, bob: 0.6, k: 0.95, atk: 'gore', extra: boarX,
+        cw: 40, ch: 26, w: 44, pad: [5, 7, 14, 4], rise: 2, S: 7, Sr: 11, lift: 2.5, bob: 0.6, k: 0.95, atk: 'gore', gz: { p: [31, 11], m: 40, dx: 0, r: [5, 3.4], f: 5, b: [1, 0] }, extra: boarX,
         side: {
             F: [27, 14], Hd: [12, 14], hx: 34,
             LF: { l: [3.8, 4.6, 3.2], w: [3, 2, 2, 2], bend: 1, top: [3, 1.8], hoof: ['#1e1612', 2, 1] },
@@ -614,7 +628,7 @@
     const woolCol = (x, y, col, up, dn, ox, b, c) => { const W = c.R1; if (up === 0) return W[3]; if (dn === 0) return W[1]; return ((x + y * 2) % 5 === 0 || (x * 3 + y) % 7 === 0) ? W[1] : (up < 2 ? W[3] : W[2]); };
     const woolBody = (m, pts) => pts.forEach(p => m.ell(p[0], p[1], p[2], p[2] * (p[3] || 1)));
     SP.sheep = animal({
-        cw: 38, ch: 25, w: 42, pad: [6, 9, 14, 4], rise: 3, S: 7.5, Sr: 11, lift: 3, bob: 0.6, k: 0.95, atk: 'butt', extra: c => ({ w: PX.ramp(c.c1)[2], W: PX.ramp(c.c1)[3], '1': '#d8a0a8' }),
+        cw: 38, ch: 25, w: 42, pad: [6, 9, 14, 4], rise: 3, S: 7.5, Sr: 11, lift: 3, bob: 0.6, k: 0.95, atk: 'butt', gz: { p: [29, 9], m: 36, dx: 1, r: [3.4, 2.4], f: 8, b: [1, 1] }, extra: c => ({ w: PX.ramp(c.c1)[2], W: PX.ramp(c.c1)[3], '1': '#d8a0a8' }),
         side: {
             F: [24.5, 13], Hd: [12, 12], hx: 31, under: true,
             LF: { l: [4.2, 5.2, 3.6], w: [2, 2, 2, 2], bend: 1, hoof: ['#1e1a20', 2, 1] },
@@ -694,7 +708,7 @@
 |...aCCCa...|`);
     const deerX = { '6': '#d8c49a', z: '#1a1010' };
     SP.deer = animal({
-        cw: 40, ch: 40, w: 46, pad: [6, 5, 14, 5], rise: 0, S: 10, Sr: 17, lift: 4, k: 1, atk: 'gore', extra: deerX,
+        cw: 40, ch: 40, w: 46, pad: [6, 5, 14, 5], rise: 0, S: 10, Sr: 17, lift: 4, k: 1, atk: 'gore', gz: { p: [29, 9], m: 35, dx: 4, r: [3, 2.2], f: 20, b: [2, 5] }, extra: deerX,
         side: {
             F: [26, 22], Hd: [13, 21], hx: 30,
             LF: { l: [5, 6.4, 5], w: [3, 2, 2, 2], bend: 1, top: [2.6, 1.6], hoof: ['#2a1c14', 2, 1] },
@@ -708,7 +722,7 @@
             F: [2.5, 25], Hd: [4.5, 24],
             LF: { w: [3, 2, 2, 2], hoof: ['#2a1c14', 2, 1] },
             LH: { w: [2, 2, 2, 2], hoof: ['#2a1c14', 2, 1] },
-            body(m, cx, b) { m.ell(cx, 21 + b, 5.5, 5); m.cap(cx, 18 + b, 3, cx, 12 + b, 2.5); },
+            body(m, cx, b, low) { m.ell(cx, 21 + b, 5.5, 5); if (!low) m.cap(cx, 18 + b, 3, cx, 12 + b, 2.5); },
             col(x, y, col, up, dn, cx, b, c) { if (abs(x + 0.5 - cx) < 2 && y > 13 + b) return c.R2[2]; },
             head(B, c, cx, b) { B.map(DEER_HF, cx - 5, 3 + b, c.P); }
         },
@@ -716,7 +730,7 @@
             F: [4.5, 24], Hd: [2.5, 25],
             LF: { w: [2, 2, 2, 2], hoof: ['#2a1c14', 2, 1] },
             LH: { w: [3, 2, 2, 2], hoof: ['#2a1c14', 2, 1] },
-            body(m, cx, b) { m.ell(cx, 21 + b, 5.5, 5); m.cap(cx, 18 + b, 3, cx, 12 + b, 2.5); },
+            body(m, cx, b, low) { m.ell(cx, 21 + b, 5.5, 5); if (!low) m.cap(cx, 18 + b, 3, cx, 12 + b, 2.5); },
             tail(B, c, cx, b) { B.rect(cx - 1, 18 + b, 2, 3, '#fbf3e0'); },
             head(B, c, cx, b) { B.map(DEER_HB, cx - 5, 3 + b, c.P); }
         }

@@ -31,6 +31,7 @@
     "test:fence": "node tests/fence.js",
     "test:natgroup": "node tests/natgroup.js",
     "test:mobs": "node tests/mobs.js",
+    "test:wildlife": "node tests/wildlife.js",
     "test:walk": "node tests/walk.js",
     "test:house": "node tests/house.js",
     "test:visit": "node tests/visit.js",

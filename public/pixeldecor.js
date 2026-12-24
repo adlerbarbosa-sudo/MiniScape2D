@@ -108,7 +108,8 @@
         },
         bush(b, o) {
             const n = o.id | 0, f = n === 2; leaves(b, [[6, 11.5, 6, 5.4], [17, 11, 6, 5.8], [11.5, 7, 7.6, 6.4], [11.5, 13, 7.4, 4.8]], LEAF, n * 7);
-            [[5, 9], [11, 4], [17, 8], [9, 11], [15, 13], [19, 12], [4, 13]].forEach((p, i) => { if (f) return i % 2 ? 0 : bloom(b, p[0], p[1], PINK, 1); if (n === 3 && i > 3) return; b.set(p[0], p[1], RED[2]); b.set(p[0] + 1, p[1], RED[1]); b.set(p[0], p[1] - 1, RED[3]); });
+            [[5, 9], [11, 4], [17, 8], [9, 11], [15, 13], [19, 12], [4, 13]].forEach((p, i) => { if (f) return i % 2 ? 0 : bloom(b, p[0], p[1], PINK, 1); if (n === 3 && i > 3 || i < (o.eaten | 0)) return;   // eaten: frutinhas que os bichos já comeram (wildlife.js)
+                b.set(p[0], p[1], RED[2]); b.set(p[0] + 1, p[1], RED[1]); b.set(p[0], p[1] - 1, RED[3]); });
         },
         flowers(b, o) {   // touceira: a cor segue a regra antiga, então cada canteiro do mapa continua da cor que tinha
             const c = Math.floor(Art.hash((o.id || 1) * 2.1) * 4), P = [PINK, PURP, GOLD, WHITE][c], s = (o.id | 0) * 5, n = 3 + (c === 3 ? (o.id | 0) % 2 : 0), S = [];
