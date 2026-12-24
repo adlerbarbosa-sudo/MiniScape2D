@@ -209,11 +209,17 @@
         if (val === 'tree') reroll(val); else { look = { val, id: varies(val) ? sameLook(val, look.id) : freshId(val), v: look.v }; ghostObj = null; }   // "sorteia pelo mapa" sorteia a próxima; escolhida a dedo continua igual até o R
         if (n.type === 'ground_item') openWorldItemModal(n); else if (n.type === 'house_door' && root.World2) World2.editDoor(n);
     }
+    // câmera inclinada: criatura fica em pé, então vale o desenho na tela (clicar na cabeça caía no chão atrás dela)
+    function under(o, p) {
+        const w = o.w || 30, h = o.h || 30;
+        if (p.sx !== undefined && (o.type === 'enemy' || o.type === 'npc')) { const s = Tilt.proj(o.x + w / 2, o.y + h); return Math.abs(p.sx - s.x) <= w / 2 * s.f && p.sy <= s.y && p.sy >= s.y - h * s.f; }
+        return p.x >= o.x && p.x <= o.x + w && p.y >= o.y && p.y <= o.y + h;
+    }
     function pick(p) {   // o que está visível por cima, embaixo do cursor (o chão nunca entra: ele é apagado com o pincel de chão)
         const m = map(), cur = (m && m.entities) || [], wi = findWorldItemAt(m, p.x, p.y); if (wi) return wi; const hs = houses(cur); let best = null, bs = -Infinity;
         for (const o of cur) {
             if (!o || !o.type || o.type === 'paint' || o.type === 'house_wall' || o.hf || o.wb || (!o.active && o.type !== 'tree' && !/^rock/.test(o.type))) continue;
-            if (p.x < o.x || p.x > o.x + (o.w || 30) || p.y < o.y || p.y > o.y + (o.h || 30)) continue; const s = sortYOf(o, hs); if (s >= bs) { bs = s; best = o; }
+            if (!under(o, p)) continue; const s = sortYOf(o, hs); if (s >= bs) { bs = s; best = o; }
         }
         return best;
     }
