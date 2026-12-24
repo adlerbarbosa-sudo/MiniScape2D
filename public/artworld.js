@@ -541,7 +541,7 @@
     function tilesDrop(prefix) { for (const k of Array.from(_tiles.keys())) if (k.startsWith(prefix)) { const c = _tiles.get(k); _tiles.delete(k); _stale.delete(k); freeTile(c); } }
     function buildBaseTile(m, W, H, tx, ty) {
         const ox = tx * TS, oy = ty * TS, tw = Math.min(TS + TPAD, W - ox), th = Math.min(TS + TPAD, H - oy);
-        const c = document.createElement('canvas'); c.width = tw; c.height = th; const g = c.getContext('2d'); g.translate(-ox, -oy); const base = m.color || '#4a6b2d';
+        const c = document.createElement('canvas'); c.width = tw; c.height = th; const g = c.getContext('2d', { willReadFrequently: pxG() !== null }); g.translate(-ox, -oy); const base = m.color || '#4a6b2d';
         g.fillStyle = base; g.fillRect(ox, oy, tw, th); g.fillStyle = patternOf(g, 'grass', base); g.fillRect(ox, oy, tw, th);
         if (root.Biomes) { try { Biomes.ground(g, m, ox, oy, tw, th, patternOf); } catch (e) { console.error('[biomas] chão', e); } }   // perto das saídas, o chão do vizinho vai aparecendo
         // manchas suaves de luz/sombra (mesma sequência determinística de antes; só desenha as que tocam este bloco)
@@ -555,7 +555,7 @@
         [[0, 0, W, b, 0, 1], [0, H - b, W, b, 0, -1], [0, 0, b, H, 1, 0], [W - b, 0, b, H, -1, 0]].forEach(s => { const gr = g.createLinearGradient(s[0] + (s[4] < 0 ? s[2] : 0), s[1] + (s[5] < 0 ? s[3] : 0), s[0] + (s[4] < 0 ? s[2] : 0) + s[4] * b, s[1] + (s[5] < 0 ? s[3] : 0) + s[5] * b); gr.addColorStop(0, 'rgba(0,0,0,0.28)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(s[0], s[1], s[2], s[3]); });
     }
     function buildCompTile(e, m, cur, W, H, tx, ty, baseTile) {   // chão + pintura de um bloco
-        const ox = tx * TS, oy = ty * TS, c = document.createElement('canvas'); c.width = baseTile.width; c.height = baseTile.height; const g = c.getContext('2d');
+        const ox = tx * TS, oy = ty * TS, c = document.createElement('canvas'); c.width = baseTile.width; c.height = baseTile.height; const g = c.getContext('2d', { willReadFrequently: pxG() !== null });
         g.drawImage(baseTile, 0, 0); g.translate(-ox, -oy);
         paintInto(g, cur, W, H, ox, oy, c); return pxPost(c);
     }
@@ -576,7 +576,7 @@
     /* mapa mais estreito que a tela: em vez do vazio preto, o mesmo chão segue escurecido para os lados */
     function outside(ctx, m, W, H, vw, ek) {
         const l = Math.floor(vw.x), t = Math.floor(vw.y), r = Math.ceil(vw.x + vw.w), b = Math.ceil(vw.y + vw.h); if (l >= 0 && t >= 0 && r <= W && b <= H) return;
-        const c = tileGet(ek, 'o', 0, 0, () => { const q = document.createElement('canvas'); q.width = q.height = 512; const g = q.getContext('2d'); g.fillStyle = patternOf(g, 'grass', m.color || '#4a6b2d'); g.fillRect(0, 0, 512, 512); g.fillStyle = 'rgba(8,8,12,0.62)'; g.fillRect(0, 0, 512, 512); return pxPost(q); });
+        const c = tileGet(ek, 'o', 0, 0, () => { const q = document.createElement('canvas'); q.width = q.height = 512; const g = q.getContext('2d', { willReadFrequently: pxG() !== null }); g.fillStyle = patternOf(g, 'grass', m.color || '#4a6b2d'); g.fillRect(0, 0, 512, 512); g.fillStyle = 'rgba(8,8,12,0.62)'; g.fillRect(0, 0, 512, 512); return pxPost(q); });
         ctx.save(); ctx.beginPath(); ctx.rect(l, t, r - l, b - t); ctx.clip();
         for (let y = Math.floor(t / 512) * 512; y < b; y += 512) for (let x = Math.floor(l / 512) * 512; x < r; x += 512) if (x < 0 || y < 0 || x + 512 > W || y + 512 > H) ctx.drawImage(c, x, y);
         ctx.restore();
@@ -872,7 +872,7 @@
     const SPR = new Map(); let sprPx = 0; const SPR_MAX = 14e6, SPR_N = 900, BUILD_PER_FRAME = 10;
     function sprTouch(k) { const v = SPR.get(k); if (v) { SPR.delete(k); SPR.set(k, v); } return v; }
     function sprPut(k, v) { SPR.set(k, v); sprPx += v.px; while ((sprPx > SPR_MAX || SPR.size > SPR_N) && SPR.size > 1) { const k0 = SPR.keys().next().value, v0 = SPR.get(k0); sprPx -= v0.px; SPR.delete(k0); } }
-    function mkCanvas(w, h, read) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return [c, c.getContext('2d', read ? { willReadFrequently: true } : undefined)]; }
+    function mkCanvas(w, h, read) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return [c, c.getContext('2d', read || (root.PX && PX.on && PX.on()) ? { willReadFrequently: true } : undefined)]; }   // em pixel art estes desenhos são copiados para outro canvas e lidos: se morassem na placa de vídeo, cada cópia parava o jogo esperando por ela
     const snapX = (x) => Math.round(x + _cam.x) - _cam.x, snapY = (y) => Math.round(y + _cam.y) - _cam.y;
     const same = (a, b) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
 

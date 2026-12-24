@@ -134,6 +134,24 @@
         if (w) Wildlife.fx(ctx, o, w, sp, fx, fy);
     };
 
+    /* desenhos que uma criatura vai precisar, do mais urgente ao menos: parada como está agora, depois a passada nas três vistas (warm.js prepara aos poucos).
+       Sem isso, o bicho que surge na tela é pintado quadro a quadro no meio do passo, e entrar num mapa cheio travava no primeiro quadro */
+    const FLAPS = { bat: [10, 4], dragon: [5, 6], whelp: [7, 6], ghost: [5, 4] };
+    Art.creatureSprites = function (o, def) {
+        if (!PX.on()) return null; const kind = PX.Kinds ? PX.Kinds.of(o.dbKey, def) : null, sp = kind ? kind.sp : Art.speciesOf(o.dbKey || '', def), look = kind ? null : Art.NPCLOOK[sp], out = [];
+        if (look) {
+            const L = npcLook(sp, def, look), add = (view, mv, ph) => out.push(() => PX.Hum.frameCanvas(Object.assign({}, L, { view, frame: walkFrame(mv, ph), step: walkStep(mv, ph), atk: 0, sit: !!o.sit })));
+            add('front', 0, 0); add('side', 0, 0); return { key: 'n|' + sp + '|' + ((def && def.c1) || '') + ((def && def.c2) || '') + (o.sit ? 's' : ''), now: 1, list: out };
+        }
+        if (!PX.Mob.has(sp)) return null; const D = PX.Mob.SP[sp], c1 = (def && def.c1) || '#8e44ad', c2 = (def && def.c2) || '#f1c27d', v = kind ? kind.v : '', view = (o._a && o._a.view) || 'side', views = D.sideOnly ? ['side'] : [view].concat(['side', 'front', 'back'].filter((q) => q !== view));
+        const beat = D.flap ? [D.flap * 12, 12] : FLAPS[sp] || null, add = (q, w, t) => out.push(() => PX.Mob.frame(sp, { view: q, w, run: false, act: 0, c1, c2, v, t }));
+        const still = (q) => { const b = beat || D.flick || [1, 1]; for (let i = 0; i < b[1]; i++) add(q, -1, (i + 0.5) / b[0]); };
+        still(views[0]); if (!beat && !(o._a && o._a.view)) views.slice(1).forEach(still); const now = out.length;   // ainda não apareceu: não se sabe para que lado vai olhar
+        if (!beat) for (const q of views) for (let w = 0; w < (D.nowalk ? 1 : PX.Mob.NW); w++) add(q, w, 0);   // quem bate asa o tempo todo combinaria asa com passada: são quadros demais para guardar
+        for (const q of views.slice(1)) still(q);
+        return { key: 'm|' + sp + '|' + v + c1 + c2, now, list: out };
+    };
+
     /* ---------------- jogador ---------------- */
     const _pst = {};
     const HEX6 = /^#[0-9a-fA-F]{6}$/;
@@ -272,7 +290,7 @@
         g.putImageData(im, 0, 0);
     }
     const _MFX = { w: 176, h: 136, ox: 88, oy: 112 };   // unidades do mundo; pés em (ox, oy)
-    const _mfx = (() => { const cv = document.createElement('canvas'); cv.width = _MFX.w / 2; cv.height = _MFX.h / 2; return { cv, g: cv.getContext('2d') }; })();
+    const _mfx = (() => { const cv = document.createElement('canvas'); cv.width = _MFX.w / 2; cv.height = _MFX.h / 2; return { cv, g: cv.getContext('2d', { willReadFrequently: true }) }; })();   // lido de volta a cada quadro: na memória comum, para não esperar a placa de vídeo
     /* ---------------- cavaleiro: cada montaria tem o seu jeito de montar (PX.Pet.RIDE, em pixelpet.js) ---------------- */
     /* o boneco do jogo com o corpo inclinado, uma linha de pixels de cada vez: do quadril para cima vai para a frente (lean);
        pendurado ou de pé, as pernas ficam para trás (trail). De frente e de costas, inclinar encurta o tronco. */

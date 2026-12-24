@@ -236,7 +236,7 @@
         const b = new PX.Buf(w, h), base = Y + rnd(oh / 2), sb = rnd(dh);
         if (same) { for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) b.set(x - M + X, y - M - sb + base, s.p[y * s.w + x]); }
         else for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) b.set(x, y, s.get(Math.floor((x + 0.5 - X) / kx) + M, Math.floor((y + 0.5 - base) / ky) + sb + M));   // peça esticada no editor
-        const c = document.createElement('canvas'), im = b.outline().canvas().getContext('2d').getImageData(0, 0, w, h); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true });   // mesmo tipo de canvas do pixelize: o OffscreenCanvas do Buf custava mais para copiar na tela a cada quadro
+        const c = document.createElement('canvas'), im = b.outline().image(); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true });
         const ft = d.foot && d.foot[2] < 0.5 ? d.foot : [0, 0, 1, 1];   // mastro: a sombra fica no pé, e não no meio da bandeira
         if (!FLAT[kind]) shade(im.data, w, h, X + ow * (ft[0] + ft[2]) / 4 + 1, base, ow * (ft[2] - ft[0]) / 4 * (SLIM[kind] || 1) + 2); g.putImageData(im, 0, 0); return c;
     }

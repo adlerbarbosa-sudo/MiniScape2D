@@ -245,7 +245,7 @@
             if (o.type !== 'house') return false; const px = renderPX || player.x, py = (renderPY || player.y) + 8, base = o.y + o.h; if (!o._ghost && py < base - o.w * 0.2 && py > base - o.h && Math.abs(px - o.x - o.w / 2) < o.w * 0.35) g.globalAlpha *= 0.55; return place(g, o);
         }
         if (!(root.SpellTerrain && SpellTerrain.isBroken(o.id))) {
-            const d = sp.d, B = sp.b, T = sp.T, kx = B.w / d.w, ky = B.h / d.h, base = B.y + B.h, F = plane(B, base), v = o.v || 0, z = room(o, sp), foot = base - B.h * (1 - d.foot[1]), dk = d === PCT ? 1 : kx; if (F.x < -B.w * 2 || F.x > S.LW + B.w * 2) return place(g, o);
+            const d = sp.d, B = sp.b, T = sp.T, kx = B.w / d.w, ky = B.h / d.h, base = B.y + B.h, F = plane(B, base), v = o.v || 0, z = room(o, sp), foot = base - B.h * (1 - d.foot[1]), dk = d === PCT ? 1 : kx; if (!prep && (F.x < -B.w * 2 || F.x > S.LW + B.w * 2)) return place(g, o);
             const px = renderPX || player.x, py = (renderPY || player.y) + 8, ga = g.globalAlpha; g.imageSmoothingEnabled = smooth();
             /* o contorno de trás do telhado desce da cumeeira até o beiral: só esconde o jogador se os pés dele estiverem abaixo dessa linha */
             const covers = () => { const h = T[0], N = plane(B, base - z.d), p = P(px, py, 0), hi = on(N, F.cx, B.y + (h.r ? Math.min.apply(null, h.r.filter((n, i) => i % 2)) : h.p[2]) * ky).y, lo = on(N, F.cx, B.y + (h.r ? h.r[1] : h.p[2]) * ky).y; return p.y > hi + (lo - hi) * Math.min(1, Math.abs(px - F.cx) / (B.w / 2)) + 8; };
@@ -255,6 +255,7 @@
                 const key = 'h' + sp.k + n + '|' + v + '|' + Math.round(B.w) + 'x' + Math.round(B.h) + 'x' + D + '|', c = (l) => (v && l.length > 1 ? l[1 + (v - 1) % (l.length - 1)] : l[0]), X = (x) => B.x + x * kx, Y = (y) => B.y + y * ky, w = q.p;
                 /* face que vai de a a b na fachada e recua D: só se o recuo apontar para fora dela. O recuo é medido na ponta mais alta: as duas águas do telhado se encontram certinho na cumeeira */
                 const quad = (k, ax, ay, bx, by, fn, dark) => {
+                    if (prep) { if (!prep.ok) return; const l = Math.round(Math.hypot((bx - ax) * kx, (by - ay) * ky)), had = tex.has(texId(key + k, dark)); if (had) return; if (performance.now() > prep.lim) { prep.ok = false; return; } make(key + k, D, l, fn(D, l), dark); return; }
                     const a = on(F, X(ax), Y(ay)), b = on(F, X(bx), Y(by)), hi = ay <= by, t0 = hi ? a : b, t1 = on(N, X(hi ? ax : bx), Y(hi ? ay : by)), vx = t1.x - t0.x, vy = t1.y - t0.y, e = { x: a.x + vx, y: a.y + vy }; if ((b.x - a.x) * vy - (b.y - a.y) * vx >= -1 || Math.min(a.y, b.y) + vy > S.LH || Math.max(a.y, b.y) < 0 || Math.max(a.x, b.x, a.x + vx, b.x + vx) < 0 || Math.min(a.x, b.x, a.x + vx, b.x + vx) > S.LW) return;
                     const len = Math.round(Math.hypot((bx - ax) * kx, (by - ay) * ky)), t = lazy(key + k, D, len, fn(D, len), dark); if (t) affine(g, t, 0, 0, D, len, a, e, b);
                 };
@@ -267,6 +268,10 @@
         }
         place(g, o); return true;
     }
+
+    /* prepara antes as laterais e o telhado de uma construção que está por aparecer (warm.js). false = o tempo acabou, falta terminar */
+    let prep = null;
+    function warm(g, o, lim) { if (!S.LW || !solid(o)) return true; prep = { lim, ok: true }; g.save(); try { house(g, o); return prep.ok; } catch (e) { return true; } finally { g.restore(); prep = null; } }
 
     /* ---------- o que fica preso na frente de uma parede ---------- */
     const LOOKS = new Set(['door', 'gate', 'vault', 'cellar']);
@@ -308,5 +313,5 @@
         }
         return best;
     }
-    root.TiltWalls = { house, houseAt, smooth, room, beside, is, queue, place, clip, point, info, P };
+    root.TiltWalls = { house, warm, houseAt, smooth, room, beside, is, queue, place, clip, point, info, P };
 })(typeof window !== 'undefined' ? window : globalThis);
