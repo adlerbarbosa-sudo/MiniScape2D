@@ -25,6 +25,7 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FALHOU ') + m); if (!c) f
             return { small, same, golem: size(PX.Pet.frame('pet', 'golem', 'front', 'idle', 3, 10, 0)).h * 2 };
         });
         ok(!art.small.length, 'todo pet cresce e a forma final é bem maior ' + art.small); ok(!art.same.length, 'cada montaria tem a sua pose ' + art.same); ok(art.golem >= 85 && art.golem <= 135, 'golem evoluído do tamanho de uma árvore (' + art.golem + ' px)');
+        const flap = await p.evaluate(() => Object.entries(Pets.cfg.FLAP).filter(([, f]) => !(f[0] < f[1] && f[1] < f[2] && f[2] <= 3)).map(([k]) => k)); ok(!flap.length, 'quem voa bate as asas em ritmo calmo (até 3 por segundo) ' + flap);
         const rule = await p.evaluate(() => { player.pets = {}; player.mounts = {}; for (const i of Pets.PET_IDS) player.pets[i] = { lvl: 10, xp: 0 }; for (const i of Pets.MOUNT_IDS) player.mounts[i] = { lvl: 1, xp: 0 }; const y = [], n = []; for (const i of Pets.PET_IDS) { Pets.equip(i); (Pets.mountPet() ? y : n).push(i); if (Pets.bonus() && !Object.values(Pets.bonus()).some((v) => v > 0)) n.push('sem bônus: ' + i); Pets.dismountPet(); } Pets.unequip(); return { y, n }; });
         ok(rule.y.sort().join() === 'dragao_fogo,dragao_gelo,fada,fenix,golem,lobinho', 'só raro para cima é montável: ' + rule.y); ok(rule.n.sort().join() === 'cachorro,coelho,coruja,gato,raposa,slime', 'comuns e incomuns ficam com o dono e com o bônus: ' + rule.n);
         // velocidade pedida ao jogo (px por quadro), sem depender dos quadros por segundo da máquina
