@@ -143,6 +143,7 @@ function normalizeDB(d) {
     if (d.specialClaims && typeof d.specialClaims === 'object') for (const id of Object.keys(d.specialClaims)) { const c = d.specialClaims[id]; if (out.specialQuests[id] && c && typeof c === 'object' && !Array.isArray(c)) { const o = Object.create(null); for (const u of Object.keys(c)) if (Number.isFinite(c[u])) o[u] = c[u]; out.specialClaims[id] = o; } }
     if (d.specialProg && typeof d.specialProg === 'object') for (const id of Object.keys(d.specialProg)) { const c = d.specialProg[id]; if (out.specialQuests[id] && c && typeof c === 'object' && !Array.isArray(c)) { const o = Object.create(null); for (const u of Object.keys(c)) if (Number.isFinite(c[u]) && c[u] >= 0) o[u] = Math.min(1e6, Math.floor(c[u])); out.specialProg[id] = o; } }
     out.toggles = { fenda: !!(d.toggles && d.toggles.fenda === true), especiais: !(d.toggles && d.toggles.especiais === false), pixel: !(d.toggles && d.toggles.pixel === false) };   // eventos ligados/desligados pelo admin (painel Dev > Eventos)
+    if (d.toggles && Number.isSafeInteger(d.toggles.fundador) && d.toggles.fundador > 0) out.toggles.fundador = d.toggles.fundador;   // até quando o Pacote Fundador é vendido
     { const at = cleanSpot(d.toggles && d.toggles.fendaEm); if (at) out.toggles.fendaEm = at; }   // onde o admin deixou a Fenda Instável
     { const at = cleanSpot(d.toggles && d.toggles.colossoEm); out.toggles.colosso = !!at && d.toggles.colosso === true; if (at) { out.toggles.colossoEm = at; out.toggles.colossoT = Number.isFinite(d.toggles.colossoT) ? Math.min(d.toggles.colossoT, Date.now()) : 0; } }   // Colosso de Pedra: ligado, onde e desde quando
     out.guilds = Object.create(null);   // guildas (social.js): só nome, líder, membros e XP
@@ -465,7 +466,9 @@ const hostByMap = Object.create(null);       // map -> username do host
 const lastChat = Object.create(null);        // user -> timestamp
 const social = createSocial({ db, activePlayers, markDirty });
 const extras = createExtras({ db, activePlayers, markDirty, knownItem: (n) => sec.knownItem(n), stackable: (n) => sec.stackable(n), whyShut: (owner, user) => rent.whyShut(owner, user), onGuest: (owner, guest) => tellGuest(owner, guest) });
-const vip = createVip({ getDB: () => db, sec, persist: () => persistNow() });
+const vip = createVip({ getDB: () => db, sec, markDirty, persist: () => persistNow(), findUser: (n) => extras.findUser(n), house: (u, days, admin, ip) => rent.include(u, days * 24 * 3600000, admin, ip),
+    say: (msg, color) => { db.chat.push({ sender: 'Sistema', msg, color }); while (db.chat.length > 50) db.chat.shift(); db.chatVer++; markDirty(); } });
+if (!db.toggles.fundador) { db.toggles.fundador = Date.now() + 30 * 24 * 3600000; markDirty(); }   // Pacote Fundador: à venda por 30 dias a partir da primeira vez que esta versão sobe
 const rent = createRent({ getDB: () => db, dataDir: DATA_DIR, sec, findUser: (n) => extras.findUser(n), touch: (n) => touchUser(n), markDirty, persist: () => persistNow(), isAdmin: (u) => hasOwn(db.users, u) && db.users[u].role === 'admin',
     setWorld: (w) => { db.worldData = Object.assign({}, w); worldStr = JSON.stringify(db.worldData); db.mapVersion = Math.max(Date.now(), db.mapVersion + 1); markDirty(); } });   // objeto novo: SQLite e o cache do mundo comparam por referência
 const sq = createSQ({ getDB: () => db, extras, sec, markDirty, giftLog: (o) => giftLog(o) });   // missões especiais do admin (specialquests.js)
@@ -617,7 +620,7 @@ app.post('/api/login', rateLimit('login', 20, 60000), async (req, res) => {
         failedLogins.delete(fk); userFails.delete(lk);
         if (!user.password.startsWith('scrypt$')) { user.password = await hashPw(password); markDirty(); }   // migra conta antiga (texto puro) para scrypt
         vip.tick();
-        const ns = newSession(real, ip);
+        const ns = newSession(real, ip); vip.hello(real);
         const wp = worldPack();
         const base = { success: true, token: ns.token, sid: ns.sid, replaced: ns.replaced, username: real, role: user.role, vip: vip.info(real), playerData: user.playerData, chat: chatFor(real), chatVer: db.chatVer, mapVersion: db.mapVersion, wtag: wp.tag };
         if (typeof lb.wtag === 'string' && lb.wtag === wp.tag) { base.cached = true; return res.json(base); }   // o navegador já tem este mundo guardado: não manda 2,5 MB de novo
@@ -965,11 +968,11 @@ function doSync(user, b, ip) {
     if (sz && Number.isFinite(sz.width) && Number.isFinite(sz.height)) { px = Math.min(px, sz.width + 40); py = Math.min(py, sz.height + 40); }
     const mv = sec.checkMove(user, role, prev, map, px, py, now, ip, b.tp === 1);   // tp: o cliente avisa um teleporte do próprio jogo (portal/renascer) px = mv.x; py = mv.y;
     activePlayers[user] = { x: px, y: py, map, facing: fc, actionAnim: Math.max(0, Math.min(60, num(b.actionAnim) | 0)), equipment: eq, hp: Math.max(0, Math.min(99999, num(b.hp) | 0)), maxHp: Math.max(0, Math.min(99999, num(b.maxHp) | 0)), lastSeen: now,
-        title: typeof b.title === 'string' ? extras.cleanTitle(b.title) : (prev ? prev.title : ''), emote: prev ? prev.emote : null,
-        look: draco.look(user, (b.look !== undefined && cleanLook(b.look)) || (prev ? prev.look : null) || savedLook(user)),
+        title: typeof b.title === 'string' ? vip.title(user, extras.cleanTitle(b.title)) : (prev ? prev.title : ''), emote: prev ? prev.emote : null,
+        look: vip.look(user, draco.look(user, (b.look !== undefined && cleanLook(b.look)) || (prev ? prev.look : null) || savedLook(user))),
         pet: b.pet !== undefined ? extras.cleanPetSync(b.pet) : (prev ? prev.pet : null), mount: b.mount !== undefined ? extras.cleanMountId(b.mount) : (prev ? prev.mount : null), ms: b.ms !== undefined ? extras.cleanMountStage(b.ms) : (prev ? prev.ms : 0),
         rn: b.rn !== undefined ? (b.rn ? 1 : 0) : (prev ? prev.rn | 0 : 0) };   // rn: correndo (os outros veem o galope da montaria)
-    if (typeof b.emote === 'string' && /^[a-z]{2,10}$/.test(b.emote) && (!prev || !prev.emote || now - prev.emote.t > 1500)) activePlayers[user].emote = { k: b.emote, t: now };
+    if (typeof b.emote === 'string' && /^[a-z]{2,10}$/.test(b.emote) && (!prev || !prev.emote || now - prev.emote.t > 1500) && (!BAL.VIP_EMOTES.includes(b.emote) || BAL.perks(role).rank >= 2)) activePlayers[user].emote = { k: b.emote, t: now };
     try { if (b.au !== undefined) { const a = b.au, hx = (v) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v)) ? v : null; activePlayers[user].au = (a && typeof a === 'object' && (hx(a.b) || hx(a.f))) ? { b: hx(a.b), f: hx(a.f) } : null; } else if (prev && prev.au) activePlayers[user].au = prev.au; } catch (e) { }
     try { if (b.tr !== undefined) { const t = b.tr; activePlayers[user].tr = (t && typeof t === 'object' && /^(dummy|archery|punchbag|library|hottub)$/.test(t.k)) ? { k: t.k, fx: Math.max(-1, Math.min(1, num(t.fx) | 0)), fy: Math.max(-1, Math.min(1, num(t.fy) | 0)) } : null; } else if (prev && prev.tr) activePlayers[user].tr = prev.tr; } catch (e) { }
     if (b.st === 1) activePlayers[user].st = 1;   // sentado num banco ou cadeira (public/seat.js)
@@ -1273,7 +1276,7 @@ app.get('/api/admin/specialquest', auth, adminOnly, userLimit('sqadm', 60, 60000
 app.post('/api/admin/specialquest', auth, adminOnly, userLimit('sqadm', 60, 60000), (req, res) => res.json(sq.adminAct(req.user, req.body, SEC_IP(req))));
 
 app.get('/api/users', auth, adminOnly, userLimit('users', 30, 60000), (req, res) => {
-    const users = {}; for (const u of Object.keys(db.users)) users[u] = { role: db.users[u].role };
+    const users = {}; for (const u of Object.keys(db.users)) users[u] = vip.row(u);
     res.json({ users, activePlayers: Object.keys(activePlayers) });
 });
 
@@ -1287,6 +1290,10 @@ app.post('/api/users/role', auth, adminOnly, userLimit('role', 30, 60000), (req,
     db.users[targetUser].role = newRole; markDirty(); sec.slog('ADMIN-ROLE', req.user, SEC_IP(req), targetUser + ' -> ' + newRole, true); res.json({ success: true });
 });
 
+/* VIP por dias, Pacote Fundador e traje em uso (vippromo.js) */
+app.post('/api/admin/vip', auth, adminOnly, userLimit('vipadm', 60, 60000), (req, res) => res.json(vip.adminAct(req.user, req.body, SEC_IP(req))));
+app.post('/api/outfit', auth, userLimit('outfit', 30, 60000), (req, res) => { const k = (req.body || {}).k; res.json(vip.wear(req.user, typeof k === 'string' ? k : '')); });
+
 app.get('/api/backup', auth, adminOnly, userLimit('backup', 6, 60000), (req, res) => {
     sec.slog('ADMIN-BACKUP', req.user, SEC_IP(req), 'download do banco', true);
     const copy = { ...db }; delete copy.sessions; res.json(copy);
@@ -1297,7 +1304,7 @@ app.post('/api/restore', auth, adminOnly, userLimit('restore', 4, 60000), (req, 
     if (!dbData || typeof dbData !== 'object' || !dbData.users) return res.status(400).json({ error: 'Backup inválido.' });
     try { const dir = path.join(DATA_DIR, 'backups'); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'antes-do-restore-' + Date.now() + '.json'), JSON.stringify(db), 'utf8'); } catch (e) { console.error('[DB] snapshot pré-restore falhou:', e.message); }
     sec.slog('ADMIN-RESTORE', req.user, SEC_IP(req), 'restauração de backup', true);
-    const restored = normalizeDB(dbData); restored.sessions = db.sessions;
+    const restored = normalizeDB(dbData); restored.sessions = db.sessions; restored.toggles.fundador = db.toggles.fundador;
     if (!hasOwn(restored.users, req.user)) restored.users[req.user] = db.users[req.user];   // quem restaura não perde o acesso
     restored.users[req.user].role = 'admin';
     db = restored; try { balanceMigrate(); } catch (e) { console.error('[balanceamento] restauração:', e.message); } social.rebind(db); extras.rebind(db); rent.rebind(); for (const m of Object.keys(serverMobs)) delete serverMobs[m]; hydrateDeaths(); worldStr = db.worldData ? JSON.stringify(db.worldData) : ''; dbStr = JSON.stringify([db.itemDB, db.npcDB]);

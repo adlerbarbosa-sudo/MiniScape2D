@@ -144,6 +144,7 @@
     function achHtml() {
         const got = player.ach || {}; const list = Life.A; const n = list.filter((a) => got[a.id]).length;
         let h = `<div style="font-size:.78rem;margin-bottom:6px">${n} de ${list.length} conquistas. Título atual: <b style="color:#e8c469">${esc(player.title || 'nenhum')}</b> ${player.title ? '<button class="hb" data-title="">Tirar título</button>' : ''}</div>`;
+        if (window.VipPromo && VipPromo.founder()) h += `<div class="hub-row done"><div class="g"><b>Fundador do reino</b> <small>Título de quem apoiou o jogo no começo. É seu para sempre.</small></div>${player.title === Balance.FOUNDER_TITLE ? '<span style="color:#e8c469">título em uso</span>' : `<button class="hb" data-title="${Balance.FOUNDER_TITLE}">Usar título</button>`}</div>`;
         h += list.slice().sort((a, b) => (got[b.id] ? 1 : 0) - (got[a.id] ? 1 : 0)).map((a) => { let c = 0; try { c = a.cur(); } catch (e) { } const ok = !!got[a.id];
             return `<div class="hub-row ${ok ? 'done' : 'lock'}"><div class="g"><b>${esc(a.name)}</b> ${ok ? '' : ''}<small>${esc(a.desc)}</small>${ok ? '' : bar(c, a.need) + `<small>${Math.min(c, a.need)}/${a.need} · recompensa ${a.reward} moedas</small>`}</div>${ok ? (player.title === a.title ? '<span style="color:#e8c469">título em uso</span>' : `<button class="hb" data-title="${esc(a.title)}">Usar título</button>`) : ''}</div>`; }).join('');
         return h;
