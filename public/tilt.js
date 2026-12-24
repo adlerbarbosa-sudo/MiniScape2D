@@ -11,13 +11,28 @@
     const DEG = Math.PI / 180;
     let mode = 'flat'; try { const v = localStorage.getItem('ms_cam'); if (v === 'tilt' || v === 'flat') mode = v; } catch (e) { }
     const S = { th: 30 * DEG, d: 1, cx: 0, cy: 0, LW: 0, LH: 0, off: { x: 0, y: 0 }, sx: 1, sy: 1, Ytop: 0, Ybot: 0, Xh: 0, G: null, g: null };
+    /* nomes e avisos: andando para cima ou para baixo, a escala de cada um muda a cada quadro, e o navegador refazia todas as letras em tamanho novo
+       (andando de lado a escala não muda, e as letras guardadas servem). Aqui o tamanho anda em degraus de 2,5%, presos no ponto do texto: as letras são reaproveitadas */
+    const STEP = Math.log(1.025);
+    function steady(ctx) {
+        if (ctx._steady) return; ctx._steady = true;
+        for (const k of ['fillText', 'strokeText']) {
+            const draw = ctx[k];
+            ctx[k] = function (s, x, y, max) {
+                const m = T.on() ? this.getTransform() : null, one = max === undefined;
+                if (!m || m.b || !(m.a > 0) || !(m.d > 0)) return one ? draw.call(this, s, x, y) : draw.call(this, s, x, y, max);
+                const q = Math.exp(Math.round(Math.log(m.d / S.sy) / STEP) * STEP) * S.sy / m.d;
+                this.transform(q, 0, 0, q, x * (1 - q), y * (1 - q)); try { if (one) draw.call(this, s, x, y); else draw.call(this, s, x, y, max); } finally { this.setTransform(m); }
+            };
+        }
+    }
     const T = {
         on: () => mode === 'tilt' && !(root.Fendas && root.Fendas.active && root.Fendas.active() && false),
         mode: () => mode,
         set(m) { mode = m === 'tilt' ? 'tilt' : 'flat'; try { localStorage.setItem('ms_cam', mode); } catch (e) { } },
         /* prepara o quadro: guarda câmera e devolve a área do mundo visível (para o corte por visão) */
         frame(ctx, canvas, off, LW, LH, VW) {
-            S.LW = LW; S.LH = LH; S.off = off; S.cx = LW / 2; S.cy = LH * 0.56; S.d = LH * 1.35; S.sx = canvas.width / LW; S.sy = canvas.height / LH;
+            steady(ctx); S.LW = LW; S.LH = LH; S.off = off; S.cx = LW / 2; S.cy = LH * 0.56; S.d = LH * 1.35; S.sx = canvas.width / LW; S.sy = canvas.height / LH;
             const c = Math.cos(S.th), s = Math.sin(S.th);
             S.Ytop = this.rowY(0); S.Ybot = this.rowY(LH);
             const ftop = S.d / (S.d - S.Ytop * s); S.Xh = (LW / 2) / ftop + 8;
