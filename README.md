@@ -25,6 +25,8 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 
 `npm run test:seats` (`tests/seats.js`, aceita `mapas`, `clique` ou `casa` para rodar só uma parte) confere sentar nos bancos e cadeiras (`public/seat.js`): com mouse e dedo, nas duas câmeras, o clique leva até o assento e senta, os outros jogadores veem, lugar ocupado não aceita outro e quem levanta sai em chão livre. Vale para todo banco, mesa com banquetas, cadeira, sofá e trono, inclusive os que o Dev puser depois; para uma peça nova virar assento, acrescente o tipo dela em `KINDS`.
 
+`npm run test:fence` (`tests/fence.js`, aceita `flat` ou `tilt` e `fence` ou `wall` para rodar só uma parte) confere cercas e muros em linha no Modo Construção (`public/mapline.js`): um clique começa, outro fecha, as pontas grudam no que já existe (reto, quina ou T), o cercado fecha sem mirar e sem vão, e Ctrl+Z tira a linha inteira.
+
 `npm run test:walk` (`tests/walk.js`) confere o andar: de frente e de costas a passada tem 8 quadros e mexe tanto quanto a de lado, o boneco e a montaria do jogador não tremem na tela em nenhum eixo, o chão da câmera inclinada entra em pixel inteiro e as pernas de moradores, monstros, outros jogadores e montarias não tremem em telas de 30 a 240 Hz. A animação anda no passo do jogo (`Art.steps`, contado em `Art.tickAll`), nunca por quadro desenhado: estado de animação novo deve usar `Art.steps`.
 
 `npm run test:biomes` (`tests/biomes.js`) confere a transição de biomas: os dois lados de cada passagem se encontram no meio, nada fica bloqueado, nada além de vegetação e pedra muda, o que o Dev editou depois não é tocado e a cópia do mundo antigo volta.
@@ -38,6 +40,8 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 `npm run test:doors` (`tests/doors.js`) confere a entrada nas casas e o uso das coisas do mapa: com Espaço e com clique de verdade, nas câmeras plana e inclinada, a porta de casa abre em cada estilo de casa, o personagem dá a volta e para na frente dela, e o Espaço aciona cada passagem, morador e bancada.
 
 `npm run test:window` (`tests/window.js`) confere a vista das janelas (`public/windowview.js`): de dentro da casa ou do castelo aparece uma cena animada do lugar onde a porta fica, com clima, hora do dia e as casas de perto, sem pesar; o castelo dá para o jardim dele. Para uma região nova, acrescente uma linha em `T`.
+
+`npm run test:idle` (`tests/idle.js`) confere os jogadores parados (`idlekick.js`, `public/idle.js`): aviso com contagem, qualquer tecla ou clique cancela, quem segue parado salva e cai mesmo com o personagem agindo sozinho, e dono, convidado e Admin não caem.
 
 `npm run test:rent` (`tests/rent.js`) confere o aluguel das casas: casa sem prazo ou em dia nunca é apagada, vencida fecha com tudo guardado, só some 15 dias depois, e aba antiga não a traz de volta. `STORAGE=sqlite` testa o outro banco.
 
@@ -59,6 +63,8 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 | `SECURITY_STRICT` | `1` (padrão) aplica as correções da validação de save/sync; `0` só registra no `security.log` (modo observação) |
 | `SEC_LOCK_STRIKES` | nº de infrações em 30 min que suspende os saves por 10 min (padrão 40) |
 | `MOB_RESPAWN_MS` | tempo para monstros comuns voltarem depois de mortos (padrão 15000). O servidor decide, mesmo sem admin online e com o mapa vazio |
+| `IDLE_KICK_MIN` | minutos parado no mundo até ser desconectado (padrão 20; `0` desliga). Dentro de casa não conta |
+| `IDLE_WARN_MIN` | quantos minutos antes de cair o aviso aparece (padrão 2) |
 | `BOSS_RESPAWN_MS` | idem para chefes de área, `group:'chefe'` (padrão = `MOB_RESPAWN_MS`; o chefe de mundo volta a cada hora cheia) |
 
 ## Segurança
