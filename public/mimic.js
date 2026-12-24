@@ -115,7 +115,7 @@
         player.mimicPct = clampI(player.mimicPct, 0, 100, 0);
         // toda peça encontrada (mochila, banco, equipada) tem estado
         const have = (it) => { if (it && PIECES[it.name] && !player.mimic[it.name]) player.mimic[it.name] = { lvl: 1, xp: 0 }; };
-        player.inventory.forEach(have); (player.bank || []).forEach(have); SLOTS.forEach((s) => have(player.equipment[s]));
+        player.inventory.forEach(have); (player.bank || []).forEach(have); (player.chest || []).forEach(have); SLOTS.forEach((s) => have(player.equipment[s]));
         return true;
     }
     const stOf = (n) => (player.mimic && player.mimic[n]) || { lvl: 1, xp: 0 };
@@ -126,11 +126,12 @@
         for (const s of SLOTS) { const it = player.equipment[s]; if (it && PIECES[it.name] && PIECES[it.name].slot === s) out.push({ name: it.name, p: PIECES[it.name], lvl: lvlOf(it.name) }); }
         return out;
     }
-    function where(name) {   // 'eq' | 'inv' | 'bank' | ''
+    function where(name) {   // 'eq' | 'inv' | 'bank' | 'chest' | ''
         if (!gameOn()) return '';
         if (SLOTS.some((s) => player.equipment[s] && player.equipment[s].name === name)) return 'eq';
         if (player.inventory.some((i) => i && i.name === name)) return 'inv';
         if ((player.bank || []).some((i) => i && i.name === name)) return 'bank';
+        if ((player.chest || []).some((i) => i && i.name === name)) return 'chest';
         return '';
     }
     const owned = (name) => !!where(name);
@@ -190,7 +191,7 @@
     function syncAll(force) {
         if (!gameOn()) return;
         let ch = !!force; const f = (it) => { if (it && PIECES[it.name] && syncItem(it)) ch = true; };
-        player.inventory.forEach(f); (player.bank || []).forEach(f); SLOTS.forEach((s) => f(player.equipment[s]));
+        player.inventory.forEach(f); (player.bank || []).forEach(f); (player.chest || []).forEach(f); SLOTS.forEach((s) => f(player.equipment[s]));
         if (ch) { try { Stats.invalidate && Stats.invalidate(); updateUI(); } catch (e) { } }
     }
 
@@ -291,7 +292,7 @@
     }
     function convertBoxes() {   // a Caixa Mímica foi descontinuada: quem tinha uma recebe 5.000 moedas por caixa
         const cut = (list) => { let n = 0; for (let i = list.length - 1; i >= 0; i--) if (list[i] && list[i].name === BOX_OLD) { list.splice(i, 1); n++; } return n; };
-        const n = cut(player.inventory) + cut(player.bank || []); if (!n) return;
+        const n = cut(player.inventory) + cut(player.bank || []) + cut(player.chest || []); if (!n) return;
         try { addInvItem('Coins', 5000 * n); } catch (e) { }
         say('Sua Caixa Mímica foi trocada por ' + (5000 * n).toLocaleString('pt-BR') + ' moedas.', '#c58bff'); saveSoon();
     }
@@ -690,7 +691,7 @@ body.mimic-open #qb,html.touch body.mimic-open .eng-btn{display:none!important}`
         if (!w) return `<div class="mm-row lock"><span style="width:40px;height:40px;display:flex;align-items:center;justify-content:center;font-size:1.4rem;flex:none">❔</span><div class="mm-rt"><b>???</b><small>${esc(slotName(p.slot))} · ainda não encontrado</small></div></div>`;
         const s = stOf(n), nx = s.lvl < MAXLVL ? need(s.lvl) : 0, pc = nx ? Math.min(100, s.xp / nx * 100) : 100;
         const now = statLine(statsAt(p, s.lvl), p.cls), nxt = s.lvl < MAXLVL ? statLine(statsAt(p, s.lvl + 1), p.cls) : '';
-        const where_ = w === 'eq' ? 'equipada' : w === 'inv' ? 'na mochila' : 'no banco', sk = skinOf(n), st = stageOf(s.lvl);
+        const where_ = w === 'eq' ? 'equipada' : w === 'inv' ? 'na mochila' : w === 'chest' ? 'no baú da casa' : 'no banco', sk = skinOf(n), st = stageOf(s.lvl);
         const btn = w === 'eq' ? '<button class="mm-b" data-a="un" data-n="' + esc(n) + '">Tirar</button>' : w === 'inv' ? '<button class="mm-b" data-a="eq" data-n="' + esc(n) + '">Equipar</button>' : '';
         return `<div class="mm-row${w === 'eq' ? ' eq' : ''}">${img(n, 40)}<div class="mm-rt"><b>${esc(n)}</b><small>${esc(slotName(p.slot))} · ${where_} · Nível ${s.lvl}/${MAXLVL}${nx ? ' · ' + s.xp + '/' + nx + ' XP' : ' (máx.)'}</small><div class="mm-bar"><i style="width:${pc.toFixed(1)}%"></i></div><small>${esc(now)}</small>${nxt ? `<small class="nx">Nv ${s.lvl + 1}: ${esc(nxt)}</small>` : ''}<small>Estágio ${st + 1}/4: <b style="color:#e8c469">${STAGE_NAME[st]}</b> · Aparência: <b style="color:#c58bff">${esc(SK[sk].n)}</b></small>${skinRow(n, s.lvl, sk, p.cls)}${formRow(p)}</div>${btn}</div>`;
     }

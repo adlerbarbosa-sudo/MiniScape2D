@@ -55,7 +55,7 @@ ${window.Icons ? Icons.html(it.name, 20) : ''}<div style="flex:1;min-width:0"><b
 ${bad ? '<div style="color:#e74c3c;font-size:.68rem">⚠ Item NÃO empilhável com quantidade ' + fn(q) + '</div>' : ''}</div>
 ${amt}<button type="button" class="dev-save-btn" data-act="rm" style="margin:0;padding:2px 8px;width:auto;background:#c0392b">Remover</button>
 ${bad ? '<button type="button" class="dev-save-btn" data-act="one" style="margin:0;padding:2px 8px;width:auto;background:#d35400">Deixar 1</button>' : ''}
-<button type="button" class="dev-save-btn" data-act="all" title="Tira este item da conta inteira: mochila, banco, equipamento e correio" style="margin:0;padding:2px 6px;width:auto;background:#5b2c2c">Tudo</button></div>`;
+<button type="button" class="dev-save-btn" data-act="all" title="Tira este item da conta inteira: mochila, banco, baú da casa, equipamento e correio" style="margin:0;padding:2px 6px;width:auto;background:#5b2c2c">Tudo</button></div>`;
     }
     function section(title, w, list, cap, extra) {
         const f = ($('dvi-filter').value || '').trim().toLowerCase();
@@ -77,6 +77,7 @@ ${bad ? '<button type="button" class="dev-save-btn" data-act="one" style="margin
         body.innerHTML = section('Equipamento', 'eq', v.eq, 0, (it) => ' <small style="opacity:.6">(' + esc(SLOT[it.k] || it.k) + ')</small>')
             + section('Mochila', 'inv', v.inv, slots)
             + section('Banco', 'bank', v.bank, bankSlots)
+            + section('Baú da casa', 'chest', v.chest || [], (window.Bank && Bank.CHEST_SLOTS) || 60)
             + section('Correio pendente (ainda não entregue)', 'mail', v.mail, 0, (it) => it.why ? ' <small style="opacity:.6">· ' + esc(it.why) + '</small>' : '');
     }
     function arm(btn, label) {   // 1º clique arma, 2º clique (em até 4 s) confirma: sem caixas de diálogo do navegador
@@ -94,7 +95,7 @@ ${bad ? '<button type="button" class="dev-save-btn" data-act="one" style="margin
         else if (act === 'one') { qty = have - 1; if (qty < 1) return; label = 'Confirmar: deixar 1?'; }
         else { where = 'all'; label = 'Confirmar: tirar TODOS?'; }
         if (!arm(btn, label)) return;
-        let key = r.dataset.k; if (w === 'inv' || w === 'bank') key = Number(key);
+        let key = r.dataset.k; if (w === 'inv' || w === 'bank' || w === 'chest') key = Number(key);
         busy = true; status('Removendo...');
         try {
             const res = await api('/admin/inv', { user: view.user, where, key, name, qty });

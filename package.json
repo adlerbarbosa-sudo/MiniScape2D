@@ -14,7 +14,9 @@
     "test:castle": "node tests/castle.js",
     "test:window": "node tests/window.js",
     "test:housesign": "node tests/housesign.js",
+    "test:chest": "node tests/chest.js",
     "test:rent": "node tests/rent.js",
+    "test:vip": "node tests/vip.js",
     "test:draconic": "node tests/draconic.js",
     "test:tilt": "node tests/tilt.js",
     "test:farm": "node tests/farm.js",
@@ -34,6 +36,7 @@
     "test:decor": "node tests/decor.js",
     "test:seats": "node tests/seats.js",
     "test:hudfull": "node tests/hudfull.js",
+    "test:idle": "node tests/idle.js",
     "test:prestige": "node tests/prestige.js"
   },
   "keywords": [],

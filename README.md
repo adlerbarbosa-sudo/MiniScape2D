@@ -39,7 +39,11 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 
 `npm run test:window` (`tests/window.js`) confere a vista das janelas (`public/windowview.js`): de dentro da casa ou do castelo aparece uma cena animada do lugar onde a porta fica, com clima, hora do dia e as casas de perto, sem pesar; o castelo dá para o jardim dele. Para uma região nova, acrescente uma linha em `T`.
 
+`npm run test:idle` (`tests/idle.js`) confere os jogadores parados (`idlekick.js`, `public/idle.js`): aviso com contagem, qualquer tecla ou clique cancela, quem segue parado salva e cai mesmo com o personagem agindo sozinho, e dono, convidado e Admin não caem.
+
 `npm run test:rent` (`tests/rent.js`) confere o aluguel das casas: casa sem prazo ou em dia nunca é apagada, vencida fecha com tudo guardado, só some 15 dias depois, e aba antiga não a traz de volta. `STORAGE=sqlite` testa o outro banco.
+
+`npm run test:vip` (`tests/vip.js`) confere o VIP com prazo e a promoção de lançamento (`vippromo.js`): conta nova que termina as 8 primeiras missões até 31/01/2027 ganha 30 dias de VIP Lord uma vez só, conta antiga e outros cargos não mudam, o VIP acaba sozinho e o cargo que o Admin escolhe na mão não tem prazo. `STORAGE=sqlite` testa o outro banco.
 
 `npm run test:housesign` (`tests/housesign.js`) confere a plaquinha com o nick do dono (`public/housesign.js`): aparece em cima da porta quando o Admin define o dono, balança de leve, não recebe clique e não pesa.
 
@@ -59,6 +63,8 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 | `SECURITY_STRICT` | `1` (padrão) aplica as correções da validação de save/sync; `0` só registra no `security.log` (modo observação) |
 | `SEC_LOCK_STRIKES` | nº de infrações em 30 min que suspende os saves por 10 min (padrão 40) |
 | `MOB_RESPAWN_MS` | tempo para monstros comuns voltarem depois de mortos (padrão 15000). O servidor decide, mesmo sem admin online e com o mapa vazio |
+| `IDLE_KICK_MIN` | minutos parado no mundo até ser desconectado (padrão 20; `0` desliga). Dentro de casa não conta |
+| `IDLE_WARN_MIN` | quantos minutos antes de cair o aviso aparece (padrão 2) |
 | `BOSS_RESPAWN_MS` | idem para chefes de área, `group:'chefe'` (padrão = `MOB_RESPAWN_MS`; o chefe de mundo volta a cada hora cheia) |
 
 ## Segurança
@@ -137,6 +143,7 @@ O cliente (`public/index.html`, `hub.js`, `net.js`) fala exatamente este protoco
   - **Aluguel (Dev > Casas):** o Admin recebe por fora e libera a casa por um tempo; renovar soma ao que falta. Os prazos ficam em `db.rent` (`houserent.js`; a tela é `public/houserent.js`), nunca no save do jogador.
     - Vencida: a casa fecha para o dono e os convidados, com tudo guardado, e quem está dentro sai. O Admin sempre entra.
     - 15 dias depois (`GRACE_MS`, contados de quando o servidor viu vencer): móveis, estoque e convidados são apagados e as portas ficam sem dono. O que havia vai para `casas-removidas.log` na pasta de dados, fora do banco; sem conseguir gravar esse registro, nada é apagado.
+    - **Baú da casa** (`playerData.chest`, 60 espaços, janela de `bank.js`): vem com a casa (`World2.ensureChest`), só o dono abre e o conteúdo nunca vai para os convidados (`/api/house` só manda os móveis). Fica fora de `playerData.house`, então nem o fim do aluguel nem a troca de dono da porta o apagam: com a casa fechada, encerrada ou sem porta, o banco mostra a aba *Baú da casa*, só para retirar. `npm run test:chest`.
     - **Casa sem registro em `db.rent` não tem prazo** e nunca é apagada. É o caso de todas as que já existiam.
     - `playerData.house.rv` conta quantas vezes a casa foi apagada: um save com `rv` diferente do servidor (aba antiga) não traz os móveis de volta. Mundo salvo com dono de casa encerrada também perde o dono até ela ser liberada de novo.
   - **Porta de casa (Dev):** no painel Dev > Estações, "Porta de Casa (dono)" — coloque sobre a porta de qualquer construção e informe o nome do dono. A peça é invisível (só aparece tracejada no modo Dev e como plaquinha quando o jogador chega perto). O dono decora e convida jogadores por nome (Decorar > Visitantes autorizados); a lista fica em `playerData.house.guests` e o acesso é checado no servidor (`POST /api/house`). Cada casa é uma instância separada no multiplayer (`casa_<dono>`).
@@ -578,7 +585,7 @@ Armas e ativas nos níveis altos (melhor arma do nível):
 
 ### Segurança e migração
 
-- `security.js` usa `Balance`: o nível é derivado do XP (nível sem XP = revertido), orçamento de XP por perícia de ~4.600 XP/s sustentados ou 1.000.000 de uma vez (jogo limpo nunca chega perto; VIP x4 e humano x1,05 inclusos), `maxHp <= 100 + 10 x (Vit-1) + 70 (classe/raça) + árvore + 40` (mana análoga), golpe máximo `Balance.hitCap(nível)` (melhor arma do nível x habilidade até x4,2 x dano% da árvore x crítico x conjunto/marca, com folga; habilidades ativas só existem a partir do nível 5) e dano por segundo `hitCap x 3,3` (L1: 54 / 179 por s; L30: 2.229 / 7.356; L99: 42.137 / 139.053). A vida dos monstros vem do catálogo/mundo do servidor (`expectedMaxHp`, até 2.000.000). Admin continua isento.
+- `security.js` usa `Balance`: o nível é derivado do XP (nível sem XP = revertido), orçamento de XP por perícia de ~4.600 XP/s sustentados ou 1.000.000 de uma vez (jogo limpo nunca chega perto; VIP Rei x1,5 e humano x1,05 inclusos), `maxHp <= 100 + 10 x (Vit-1) + 70 (classe/raça) + árvore + 40` (mana análoga), golpe máximo `Balance.hitCap(nível)` (melhor arma do nível x habilidade até x4,2 x dano% da árvore x crítico x conjunto/marca, com folga; habilidades ativas só existem a partir do nível 5) e dano por segundo `hitCap x 3,3` (L1: 54 / 179 por s; L30: 2.229 / 7.356; L99: 42.137 / 139.053). A vida dos monstros vem do catálogo/mundo do servidor (`expectedMaxHp`, até 2.000.000). Admin continua isento.
 - **Migração das contas** (`playerData.balV = 2`, idempotente): o nível de cada perícia é preservado; o XP antigo vira o XP mínimo daquele nível na tabela nova **mais a mesma fração de progresso** dentro do nível (save com só o nível = XP mínimo do nível). A Defesa nasce igual ao nível de Combate antigo. Vida e mana máximas são recalculadas pela fórmula nova (com classe, raça e árvore) e curadas por inteiro; inventário e o resto não mudam. Roda **no servidor ao iniciar** (`balanceMigrate` em `server.js`: contas, `npcDB` salvo e criaturas do mundo salvo; também depois de `/api/restore`) e **no cliente no login** (caso o servidor entregue um save antigo). Um cliente desatualizado que tente salvar sem `balV` recebe `409 {code:'OUTDATED'}` ("recarregue a página").
 - Monstros do `npcDB`/mundo salvos antes do balanceamento (sem `balV`) são convertidos uma vez; os que o admin editar depois no DEV já saem com `balV` e valem como digitados.
 
