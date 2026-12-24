@@ -28,6 +28,7 @@ const createSQ = require('./specialquests');
 const createDraco = require('./dracosrv');   // raça draconiana: quem ascendeu e o reset do personagem (dracosrv.js + public/draconic.js)
 const createEngageSrv = require('./engagesrv');   // engajamento: recompensa diária, missões, Códice, maestria, eventos (engagesrv.js + public/engage.js)
 const { cleanSQ } = createSQ;
+const createVip = require('./vippromo');           // VIP com prazo e promoção de lançamento (vippromo.js + public/vippromo.js)
 const createRent = require('./houserent');         // aluguel das casas de jogadores (houserent.js + public/houserent.js)
 const createRoyal = require('./royalfavor');      // favores do Rei: provas, relíquias e acesso ao porão (royalfavor.js + public/royalfavor.js)
 
@@ -106,7 +107,7 @@ function emptyDB() {
         users: Object.create(null), worldData: null, itemDB: null, npcDB: null,
         chat: [{ sender: 'Sistema', msg: 'O reino está aberto. Boa aventura!', color: '#2ecc71' }], chatVer: 1,
         mapVersion: Date.now(), sessions: Object.create(null),
-        mobDeaths: Object.create(null), specialQuests: Object.create(null), specialClaims: Object.create(null), specialProg: Object.create(null), draco: Object.create(null), engage: createEngageSrv.cleanDB(null), royal: createRoyal.cleanDB(null), rent: Object.create(null), toggles: { fenda: false, especiais: true, pixel: true }
+        mobDeaths: Object.create(null), specialQuests: Object.create(null), specialClaims: Object.create(null), specialProg: Object.create(null), draco: Object.create(null), engage: createEngageSrv.cleanDB(null), royal: createRoyal.cleanDB(null), rent: Object.create(null), vip: Object.create(null), toggles: { fenda: false, especiais: true, pixel: true }
     };
 }
 function normalizeDB(d) {
@@ -147,6 +148,7 @@ function normalizeDB(d) {
     out.draco = createDraco.cleanDB(d.draco, out.users);   // contas draconianas
     out.engage = createEngageSrv.cleanDB(d.engage);   // estado de engajamento por conta (diária, missões, Códice, placar)
     out.royal = createRoyal.cleanDB(d.royal);   // favores do Rei: desafios, andamento e o que cada jogador já ganhou
+    out.vip = createVip.cleanDB(d.vip, out.users);   // VIP com prazo: quando a conta nasceu e até quando vale
     out.rent = createRent.cleanDB(d.rent, out.users);   // aluguel das casas: até quando cada uma está paga
     if (out.worldData) healWorld(out.worldData);
     if (Number.isFinite(d.mapVersion)) out.mapVersion = d.mapVersion;
@@ -451,6 +453,7 @@ const hostByMap = Object.create(null);       // map -> username do host
 const lastChat = Object.create(null);        // user -> timestamp
 const social = createSocial({ db, activePlayers, markDirty });
 const extras = createExtras({ db, activePlayers, markDirty, knownItem: (n) => sec.knownItem(n), stackable: (n) => sec.stackable(n), whyShut: (owner, user) => rent.whyShut(owner, user), onGuest: (owner, guest) => tellGuest(owner, guest) });
+const vip = createVip({ getDB: () => db, sec, persist: () => persistNow() });
 const rent = createRent({ getDB: () => db, dataDir: DATA_DIR, sec, findUser: (n) => extras.findUser(n), touch: (n) => touchUser(n), markDirty, persist: () => persistNow(), isAdmin: (u) => hasOwn(db.users, u) && db.users[u].role === 'admin',
     setWorld: (w) => { db.worldData = Object.assign({}, w); worldStr = JSON.stringify(db.worldData); db.mapVersion = Math.max(Date.now(), db.mapVersion + 1); markDirty(); } });   // objeto novo: SQLite e o cache do mundo comparam por referência
 const sq = createSQ({ getDB: () => db, extras, sec, markDirty, giftLog: (o) => giftLog(o) });   // missões especiais do admin (specialquests.js)
@@ -553,7 +556,7 @@ app.post('/api/register', rateLimit('reg', 10, 60000), async (req, res) => {
     if (hashing >= 12) return res.status(429).json({ error: 'O reino está movimentado. Tente de novo em instantes.' });
     hashing++; let pwHash; try { pwHash = await hashPw(password); } finally { hashing--; }
     if (Object.keys(db.users).some(n => n.toLowerCase() === username.toLowerCase() || houseKeyOf(n) === houseKeyOf(username))) return res.status(400).json({ error: 'Esse nome já está em uso (ou é parecido demais com outro). Escolha outro.' });   // rechecagem: outro pedido pode ter criado o nome durante o hash
-    db.users[username] = { password: pwHash, role: 'player', playerData: null };   // nunca cria admin por aqui
+    db.users[username] = { password: pwHash, role: 'player', playerData: null }; vip.born(username);   // nunca cria admin por aqui
     if (REG_PER_IP_HOUR > 0) { const arr = regByIp.get(ip) || []; arr.push(Date.now()); regByIp.set(ip, arr); }
     markDirty(); flushDB(); res.json({ success: true });   // conta nova é gravada na hora
 });
@@ -592,9 +595,10 @@ app.post('/api/login', rateLimit('login', 20, 60000), async (req, res) => {
         }
         failedLogins.delete(fk); userFails.delete(lk);
         if (!user.password.startsWith('scrypt$')) { user.password = await hashPw(password); markDirty(); }   // migra conta antiga (texto puro) para scrypt
+        vip.tick();
         const ns = newSession(real, ip);
         const wp = worldPack();
-        const base = { success: true, token: ns.token, sid: ns.sid, replaced: ns.replaced, username: real, role: user.role, playerData: user.playerData, chat: chatFor(real), chatVer: db.chatVer, mapVersion: db.mapVersion, wtag: wp.tag };
+        const base = { success: true, token: ns.token, sid: ns.sid, replaced: ns.replaced, username: real, role: user.role, vip: vip.info(real), playerData: user.playerData, chat: chatFor(real), chatVer: db.chatVer, mapVersion: db.mapVersion, wtag: wp.tag };
         if (typeof lb.wtag === 'string' && lb.wtag === wp.tag) { base.cached = true; return res.json(base); }   // o navegador já tem este mundo guardado: não manda 2,5 MB de novo
         res.type('application/json').send(JSON.stringify(base).slice(0, -1) + ',' + wp.str.slice(1));
     });
@@ -809,7 +813,7 @@ app.post('/api/save', (req, res) => {
         { const cut = sq.checkTake(req.user, pd); if (cut) { sec.slog('SQ-TAKE', req.user, ip, cut + ' item(ns) da entrega da missão especial retirados pelo servidor', true); } }
         { const irev = invRev(u); if (irev) pd.irev = irev; else delete pd.irev; }
         rent.guard(req.user, pd, u.playerData);   // casa apagada por falta de aluguel não volta de uma aba antiga
-        u.playerData = pd; lastSaveAt[req.user] = now;
+        u.playerData = pd; lastSaveAt[req.user] = now; vip.check(req.user, pd);
         if (r.notes.length) adjusted = r.notes.slice(0, 12);   // o cliente deve avisar: o servidor corrigiu parte do progresso enviado
         if (isAdmin && Array.isArray(body.itemNames)) sec.learnItems(body.itemNames);
     }
@@ -841,7 +845,7 @@ app.post('/api/save', (req, res) => {
         if (iv || nv) { const s = JSON.stringify([db.itemDB, db.npcDB]); if (s !== dbStr) { dbStr = s; changed = true; sec.slog('ADMIN-CATALOG', req.user, ip, 'catálogo de itens/NPCs salvo', true); } }
         if (changed) db.mapVersion = Math.max(Date.now(), db.mapVersion + 1);
     }
-    if (pendChanged) persistNow(); else markDirty(); const out = { success: true, mapVersion: refetch ? db.mapVersion - 1 : db.mapVersion }; if (adjusted) { out.adjusted = adjusted; out.warn = 'ADJUSTED'; } if (warnings) out.warnings = warnings; res.json(out);
+    if (pendChanged) persistNow(); else markDirty(); const out = { success: true, mapVersion: refetch ? db.mapVersion - 1 : db.mapVersion, role: u.role, vip: vip.info(req.user) }; if (adjusted) { out.adjusted = adjusted; out.warn = 'ADJUSTED'; } if (warnings) out.warnings = warnings; res.json(out);
 });
 /* estado salvo da conta (o cliente pode re-sincronizar depois de um aviso "adjusted") */
 app.get('/api/me', auth, userLimit('me', 20, 60000), (req, res) => { const u = db.users[req.user]; const lu = sec.lockedUntil(req.user); res.json({ ok: true, username: req.user, role: req.role, playerData: u ? u.playerData : null, locked: lu || 0 }); });
@@ -1246,6 +1250,7 @@ app.post('/api/users/role', auth, adminOnly, userLimit('role', 30, 60000), (req,
     if (!ROLES.includes(newRole)) return res.status(400).json({ error: 'Cargo inválido.' });
     const admins = Object.keys(db.users).filter(n => db.users[n].role === 'admin');
     if (db.users[targetUser].role === 'admin' && newRole !== 'admin' && admins.length <= 1) return res.status(400).json({ error: 'Precisa existir ao menos 1 admin.' });
+    if (db.users[targetUser].role !== newRole) vip.manual(targetUser);
     db.users[targetUser].role = newRole; markDirty(); sec.slog('ADMIN-ROLE', req.user, SEC_IP(req), targetUser + ' -> ' + newRole, true); res.json({ success: true });
 });
 
@@ -1282,6 +1287,7 @@ try { const fx = extras.fixGiftStacks((u, e) => { giftLog({ t: new Date().toISOS
 const PORT = process.env.PORT || 3000, HOST = process.env.HOST || undefined;   // HOST=127.0.0.1 quando há um proxy (Caddy/nginx) na frente: ninguém acessa a porta do jogo direto nem forja X-Forwarded-For
 hydrateDeaths();
 const rentTick = () => { try { rent.tick(); } catch (e) { console.error('[aluguel]', e); } }; rentTick(); setInterval(rentTick, +process.env.RENT_TICK_MS || 60000).unref();
+const vipTick = () => { try { vip.tick(); } catch (e) { console.error('[vip]', e); } }; vipTick(); setInterval(vipTick, +process.env.VIP_TICK_MS || 60000).unref();
 ensureAdmin().then(() => {
     const onUp = () => console.log(`MiniScape rodando na porta ${PORT}${HOST ? ' (' + HOST + ')' : ''} (dados em ${sql ? path.join(DATA_DIR, "database.sqlite") : DB_FILE})`);
     srv = HOST ? app.listen(PORT, HOST, onUp) : app.listen(PORT, onUp);

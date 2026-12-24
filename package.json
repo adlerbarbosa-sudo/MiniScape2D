@@ -15,6 +15,7 @@
     "test:window": "node tests/window.js",
     "test:housesign": "node tests/housesign.js",
     "test:rent": "node tests/rent.js",
+    "test:vip": "node tests/vip.js",
     "test:draconic": "node tests/draconic.js",
     "test:tilt": "node tests/tilt.js",
     "test:farm": "node tests/farm.js",

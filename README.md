@@ -39,6 +39,8 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 
 `npm run test:rent` (`tests/rent.js`) confere o aluguel das casas: casa sem prazo ou em dia nunca é apagada, vencida fecha com tudo guardado, só some 15 dias depois, e aba antiga não a traz de volta. `STORAGE=sqlite` testa o outro banco.
 
+`npm run test:vip` (`tests/vip.js`) confere o VIP com prazo e a promoção de lançamento (`vippromo.js`): conta nova que termina as 8 primeiras missões até 31/01/2027 ganha 30 dias de VIP Full uma vez só, conta antiga e outros cargos não mudam, o VIP acaba sozinho e o cargo que o Admin escolhe na mão não tem prazo. `STORAGE=sqlite` testa o outro banco.
+
 `npm run test:housesign` (`tests/housesign.js`) confere a plaquinha com o nick do dono (`public/housesign.js`): aparece em cima da porta quando o Admin define o dono, balança de leve, não recebe clique e não pesa.
 
 `npm run test:house` (`tests/house.js`, aceita `editor`, `treino` ou `visita` para rodar só uma parte) confere o interior das casas e o editor com mouse e dedo de verdade nas duas câmeras: o fantasma fica debaixo do cursor e gira no lugar, clicar pega a peça que se vê, cancelar e guardar não perdem nada, a cama barra o jogador nos 4 lados, os treinos não são interrompidos, a saída leva para a rua e recarregar dentro da casa de outro continua nela.
