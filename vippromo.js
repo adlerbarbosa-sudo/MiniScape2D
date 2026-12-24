@@ -1,6 +1,6 @@
 'use strict';
 /* MiniScape 2D — VIP com prazo e promoção de lançamento (só servidor; os avisos ficam em public/vippromo.js).
-   Promoção: conta criada depois que isto entrou no ar e que termina as 8 primeiras missões (STEPS em public/ui.js) até END ganha VIP Full por DAYS dias, uma vez.
+   Promoção: conta criada depois que isto entrou no ar e que termina as 8 primeiras missões (STEPS em public/ui.js) até END ganha VIP Lord por DAYS dias, uma vez.
    O servidor confere pelo save já validado: XP nas perícias que as missões ensinam. Quem já tem outro cargo não muda.
    Registro (db.vip[conta]): born = quando a conta nasceu; got = quando ganhou; until = até quando vale (só enquanto o VIP com prazo está ativo). */
 const DAY = 24 * 3600000, DAYS = 30, END = Date.parse('2027-02-01T03:00:00Z');   // fim de 31/01/2027 em São Paulo
@@ -32,13 +32,13 @@ module.exports = function createVip(ctx) {
     /* chamado depois de cada save aceito. true = acabou de ganhar */
     function check(u, pd) {
         if (!open(u) || !finished(pd)) return false; const r = rec(u), now = Date.now();
-        r.got = now; r.until = now + DAYS * DAY; getDB().users[u].role = 'vip_full'; sec.slog('VIP-PROMO', u, '-', 'VIP Full até ' + new Date(r.until).toISOString(), true); persist(); return true;
+        r.got = now; r.until = now + DAYS * DAY; getDB().users[u].role = 'vip_full'; sec.slog('VIP-PROMO', u, '-', 'VIP Lord até ' + new Date(r.until).toISOString(), true); persist(); return true;
     }
     /* o Admin escolheu o cargo na mão: vale o que ele escolheu, sem prazo */
     function manual(u) { const r = rec(u); if (r) delete r.until; }
     function tick() {
         const db = getDB(), now = Date.now(); let n = 0;
-        for (const u of Object.keys(db.vip)) { const r = db.vip[u]; if (!r.until || r.until > now) continue; delete r.until; n++; if (hasOwn(db.users, u) && db.users[u].role === 'vip_full') { db.users[u].role = 'player'; sec.slog('VIP-FIM', u, '-', 'prazo do VIP Full terminou', true); } }
+        for (const u of Object.keys(db.vip)) { const r = db.vip[u]; if (!r.until || r.until > now) continue; delete r.until; n++; if (hasOwn(db.users, u) && db.users[u].role === 'vip_full') { db.users[u].role = 'player'; sec.slog('VIP-FIM', u, '-', 'prazo do VIP Lord terminou', true); } }
         if (n) persist();
     }
     return { born, info, check, manual, tick };

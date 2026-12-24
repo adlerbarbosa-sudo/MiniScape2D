@@ -1,7 +1,8 @@
 'use strict';
 /* Teste do andar (public/pixelhum.js, pixelhook.js, tilt.js). Uso: node tests/walk.js   (precisa do playwright, como o smoke.js)
    Confere: de frente e de costas a passada tem 8 quadros e mexe tanto quanto a de lado, parado não muda, o boneco do jogador não treme na tela
-   andando em nenhum eixo e o chão da câmera inclinada entra em pixel inteiro, cobrindo a tela toda. */
+   andando em nenhum eixo e o chão da câmera inclinada entra em pixel inteiro, cobrindo a tela toda;
+   as pernas de moradores, monstros, outros jogadores e montarias não alternam entre andar e parar em tela de qualquer frequência. */
 const { spawn } = require('child_process'); const fs = require('fs'), os = require('os'), path = require('path');
 const ROOT = path.join(__dirname, '..'), PW = 'Smoke-Teste-Forte-123'; let failed = 0;
 const ok = (c, m) => { console.log((c ? '  ok   ' : '  FALHOU ') + m); if (!c) failed++; };
@@ -42,6 +43,29 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FALHOU ') + m); if (!c) f
                 for (const p of [[0, 0], [canvas.width - 1, 0], [0, canvas.height - 1], [canvas.width - 1, canvas.height - 1]]) if (ctx.getImageData(p[0], p[1], 1, 1).data[0] < 250) fill = false; }
             out.int = T.every(Number.isInteger); out.fill = fill; window.requestAnimationFrame = raf; return out;
         });
+        /* pernas: relógio de mentira, em telas de 30 a 240 Hz, em terra e na água. Morador, monstro, outro jogador e montaria andando sem parar nunca podem aparecer "parados" no meio da passada */
+        const legs = await page.evaluate(async () => {
+            clearInterval(window._syncTimer); const raf = window.requestAnimationFrame, pn = performance.now, wat = Art.isWater, grd = Art.drawGround, mof = Pets.mountOf; window.requestAnimationFrame = () => 0; await new Promise((f) => setTimeout(f, 60));
+            let clock = performance.now(), who = null, bad = {}, seen = {}, sd = 5; performance.now = () => clock; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647; Art.drawGround = () => { };
+            const m = gameMaps.vila_real, keep = [m.entities, m.width, m.height], hf = PX.Hum.frameCanvas, mf = PX.Mob.frame, dc = Art.drawCreature, dp = Art.drawPlayer, pm = PetArt.mount, off = isOfflineMode; m.width = m.height = 4000; isOfflineMode = false; isMapHost = false;
+            const note = (k, on) => { if (!k || clock < note.t) return; seen[k] = (seen[k] || 0) + 1; if (!on) bad[k] = (bad[k] || 0) + 1; };
+            Art.drawCreature = function (c, o) { who = o.id; try { return dc.apply(this, arguments); } finally { who = null; } }; Art.drawPlayer = function (c, x, y, f, a, e, n) { who = n === 'Zed' ? n : null; try { return dp.apply(this, arguments); } finally { who = null; } };
+            PX.Hum.frameCanvas = function (L) { note(who, L.step >= 0); return hf.apply(this, arguments); }; PX.Mob.frame = function (sp, o) { note(who, o.w >= 0); return mf.apply(this, arguments); }; PetArt.mount = function (c, k, x, y, o) { note('montaria', o.mv > 0.3); return pm.apply(this, arguments); }; Pets.mountOf = (it) => (it.name === 'Rid' ? 'cav_marrom' : null);
+            const wolf = Object.keys(npcDB).find((k) => Art.speciesOf(k, npcDB[k]) === 'wolf'), man = Object.keys(npcDB).find((k) => Art.NPCLOOK[Art.speciesOf(k, npcDB[k])]), out = []; let jerk = 0;
+            for (const water of [false, true]) for (const hz of [30, 60, 75, 144, 165, 240]) {
+                Art.isWater = () => water; bad = {}; seen = {}; _acc = 0; _lastTs = 0; player.x = player.destX = 2000; player.y = player.destY = 2000; const t0 = clock; note.t = t0 + 900;
+                const E = (id, type, db, y) => ({ id, type, dbKey: db, x: 1750, y, w: 30, h: 40, hp: 9, maxHp: 9, active: true }), A = E('monstro', 'enemy', wolf, 1800), N = E('morador', 'npc', man, 2100); m.entities = [A, N]; otherPlayers = {};
+                [['Zed', 1880], ['Rid', 1950]].forEach(([n, y]) => { otherPlayers[n] = { x: 1750, y, map: currentMap, facing: { x: 1, y: 0 }, equipment: {} }; netPush(otherPlayers[n], 1750, y, 0); }); let sent = 0, ts = clock, ns = clock + 30, nr = clock + 70, step = 0, lx = null;
+                for (let f = 0; f < hz * 3; f++) {
+                    clock += 1000 / hz; const d = (clock - t0) * 0.06; if (clock >= ns) { sent = d; ts = ns; ns += 92 + rnd() * 24; }   // cada tela pergunta ao servidor no seu ritmo
+                    if (clock >= nr) { nr += 92 + rnd() * 24; for (const n in otherPlayers) { const o = otherPlayers[n]; o.x = 1750 + sent * 1.7; netPush(o, o.x, o.y, clock - ts); } A.netX = 1750 + sent * 1.2; A.netY = 1800; netPush(A, A.netX, 1800, clock - ts); }
+                    for (; step < Math.floor(d); step++) N.x += 0.63; gameLoop(clock); const x = otherPlayers.Zed.displayX; if (lx !== null && clock > note.t) jerk = Math.max(jerk, Math.abs((x - lx) * hz / 60 - 1.7)); lx = x;
+                }
+                for (const k of ['monstro', 'morador', 'Zed', 'montaria']) if (!(seen[k] > hz) || bad[k]) out.push((water ? 'água ' : '') + hz + ' Hz ' + k + ' ' + (bad[k] | 0) + '/' + (seen[k] | 0));
+            }
+            Object.assign(PX.Hum, { frameCanvas: hf }); PX.Mob.frame = mf; Art.drawCreature = dc; Art.drawPlayer = dp; PetArt.mount = pm; Pets.mountOf = mof; Art.isWater = wat; Art.drawGround = grd; [m.entities, m.width, m.height] = keep; otherPlayers = {}; isOfflineMode = off; performance.now = pn; window.requestAnimationFrame = raf; return { out, jerk };
+        });
+        ok(!legs.out.length, 'pernas sem tremer de 30 a 240 Hz, em terra e na água ' + legs.out.slice(0, 6).join(' | ')); ok(legs.jerk < 0.8, 'outro jogador desliza sem tranco: velocidade varia ' + legs.jerk.toFixed(2) + ' px por passo');
         for (const k of ['flatx', 'flaty', 'tiltx', 'tilty']) ok(r[k] < 0.05, 'boneco firme na tela, ' + k + ': ' + r[k].toFixed(2) + ' px');
         ok(r.mount < 0.05, 'montaria firme na tela: ' + r.mount.toFixed(2) + ' px');
         ok(r.int && r.fill, 'chão inclinado em pixel inteiro e até as bordas da tela'); ok(!errs.length, 'sem erro de desenho ' + errs.slice(0, 3).join(' | '));
