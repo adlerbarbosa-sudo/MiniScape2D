@@ -94,6 +94,16 @@
         'werewolf': 'lobisomem:wolf',
         'yeti': 'yeti:troll',
         'icegiant': 'frost_giant:troll gigante_gelo_menor:troll',
+        // golens, trolls e ogros (pixelgolem.js)
+        'golem': 'golem_base:golem', 'golem:sand': 'sand_golem:golem golem_rubro:golem', 'golem:arcane': 'arcane_golem:golem', 'golem:lava': 'lava_golem:golem', 'golem:basalt': 'golem_basalto:golem',
+        'golem:obsidian': 'golem_obsidiana:golem', 'golem:jade': 'guardiao_jade:golem', 'golem:solar': 'guardiao_solar:golem',
+        'troll': 'troll_base:troll', 'troll:elder': 'troll_elder:troll', 'troll:king': 'rei_troll:troll', 'ogre': 'ogro_colinas:troll', 'ogre:storm': 'ogro_relampago:troll',
+        'orc': 'orc_base:orc', 'orc:alturas': 'orc_alturas:orc', 'orc:trovao': 'orc_trovao:orc',
+        // moradores de masmorra (pixelcrypt.js)
+        'skeleton': 'skeleton_base:skeleton', 'skeleton:sand': 'sand_skeleton:skeleton',
+        'spider': 'spider_base:spider', 'spider:venom': 'venom_spider:spider', 'spider:tiger': 'aranha_tigre:spider', 'spider:mist': 'aranha_nevoa:spider', 'spider:weaver': 'tecela_esporos:spider', 'spider:queen': 'rainha_esporos:spider', 'spider:abyss': 'aranha_abissal:spider',
+        'ghost': 'ghost_base:ghost', 'ghost:sand': 'sand_wraith:ghost', 'ghost:frost': 'frost_ghost:ghost', 'ghost:grave': 'grave_ghost:ghost', 'ghost:lake': 'espirito_lago:ghost', 'ghost:spore': 'esporo_fantasma:ghost', 'ghost:royal': 'espectro_real:ghost',
+        'bat': 'bat_base:bat morcego_gruta:bat', 'bat:ice': 'ice_bat:bat', 'bat:ash': 'ash_bat:bat morcego_cinzas:bat', 'bat:vampire': 'morcego_vampiro:bat', 'bat:crystal': 'morcego_cristal:bat',
         // bichos novos (newmobs.js)
         'bear': 'urso_pardo:boar', 'hound:fox': 'raposa_vermelha:wolf', 'lizard:croc': 'crocodilo:snake', 'crab': 'caranguejo_gigante:spider',
         'insect:wasp': 'vespa_gigante:bat', 'flytrap': 'planta_carnivora:spider', 'minotaur': 'minotauro:orc'
