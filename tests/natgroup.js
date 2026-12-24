@@ -1,7 +1,7 @@
 'use strict';
-/* Teste dos minérios e flores que se juntam (public/natgroup.js). Uso: node tests/natgroup.js   (precisa do playwright, como o smoke.js)
+/* Teste dos minérios, flores e caixas que se juntam (public/natgroup.js). Uso: node tests/natgroup.js   (precisa do playwright, como o smoke.js)
    Confere: colocando com cliques de verdade, a peça entra no grupo; cada grupo sai com um formato; o terreno muda a rocha; minerar um não
-   esgota os outros; o vão do paredão é sólido e nada fica inalcançável nos mapas do jogo; mundo salvo intacto; abelhas e beija-flor só de dia. */
+   esgota os outros; minerar no meio do grupo sem entrar nele; o vão do paredão é sólido e nada fica inalcançável nos mapas do jogo; mundo salvo intacto; abelhas e beija-flor só de dia. */
 const { spawn } = require('child_process'); const fs = require('fs'), os = require('os'), path = require('path');
 const ROOT = path.join(__dirname, '..'), PW = 'Smoke-Teste-Forte-123', SHOTS = process.env.SHOTS; let failed = 0;
 const ok = (c, m) => { console.log((c ? '  ok   ' : '  FALHOU ') + m); if (!c) failed++; };
@@ -47,6 +47,29 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FALHOU ') + m); if (!c) f
             ok(r.n.join() === '4,4,4' && r.g.join() === '4,4,4', cam + ': colocados com cliques, 4 minérios e 4 flores viram um grupo cada (' + r.g + ')'); ok(r.diff, cam + ': dois grupos iguais no mapa têm formatos diferentes');
             ok(r.dep, cam + ': esgotar um minério troca só o desenho dele'); ok(r.solid, cam + ': o vão do paredão é sólido'); ok(!r.keys.length, cam + ': nada a mais gravado na peça' + (r.keys.length ? ': ' + r.keys : ''));
         }
+        /* minerar no meio do grupo: clique de verdade no minério cercado; o personagem para do lado de fora, pega e nunca fica dentro da pedra, nem com ela esgotada, nem quando ela volta */
+        for (const cam of ['flat', 'tilt']) {
+            await page.evaluate((c) => {
+                Tilt.set(c); const m = gameMaps.teste_nat; m.entities = m.entities.filter((o) => o.type === 'paint'); let id = 5e5; for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) m.entities.push(MapEdit.make('rock_copper', 400 + i * 40, 300 + j * 36, 38, 38, id += 41));
+                switchMap('teste_nat', 250, 560); const R = m.entities.filter((o) => o.type === 'rock_copper'); window.alvo = R[14]; window.ruim = 0; window.pior = ''; clearInterval(window._vig);   // R[14]: 3ª fileira, 3ª coluna
+                const inv = () => (player.inventory || []).reduce((n, i) => n + (i && /cobre|copper/i.test(i.name || i.id || '') ? i.qty || 1 : 0), 0); window.cobre = inv;
+                window._vig = setInterval(() => { for (const o of gameMaps.teste_nat.entities) { if (!/^rock/.test(o.type)) continue; const h = getHitbox(o); if (player.x + 9 > h.x && player.x - 9 < h.x + h.w && player.y + 9 > h.y && player.y - 9 < h.y + h.h) { ruim++; pior = [player.x | 0, player.y | 0, o.x, o.y].join(); } } }, 15);
+            }, cam); await page.waitForTimeout(700);
+            const vis = await page.evaluate(() => { draw(); const c = getCameraOffset(); for (let y = 404; y > 320; y -= 2) { let q = { x: 499 + c.x, y: y + c.y }; if (Tilt.on()) q = Tilt.proj(499, y); if ((NatGroup.pick(499, y, { sx: q.x, sy: q.y }) || {}).id === alvo.id) return y - 4; } return 0; }), p = await sc(499, vis); await page.mouse.move(p[0], p[1]); const alvo = await page.evaluate(() => { window.antes = cobre(); return alvo.id; }); await page.mouse.click(p[0], p[1]);
+            const mined = await page.waitForFunction(() => { const o = player.actionTarget; return o && /^rock/.test(o.type) && !o.active; }, null, { timeout: 45000 }).then(() => true, () => false);
+            const r = await page.evaluate(() => { const o = player.actionTarget; return { id: o && o.id, x: player.x | 0, y: player.y | 0, n: cobre() - antes, ruim, pior }; });
+            ok(mined && r.id === alvo, cam + ': minerou o minério clicado, cercado pelos outros (parou em ' + r.x + ',' + r.y + ')' + (mined ? r.id === alvo ? '' : ': minerou outro, ' + r.id + ' em vez de ' + alvo : ': não minerou nada'));
+            await page.waitForTimeout(12000); const e = await page.evaluate(() => { clearInterval(_vig); return { ruim, pior, back: player.actionTarget.active, mv: Math.hypot(player.x - 499, player.y - 392) }; });
+            ok(!e.ruim && e.back && e.mv < 170, cam + ': nunca entrou no meio das pedras, nem esgotadas, nem quando voltaram' + (e.ruim ? ' (' + e.ruim + ' vezes: ' + e.pior + ')' : ''));
+        }
+        /* caixas */
+        const cx = await page.evaluate(() => {
+            const m = gameMaps.teste_nat; m.entities = m.entities.filter((o) => o.type === 'paint'); const mk = (x, y, id) => { const o = { id, type: 'decor', kind: 'crates', name: 'Caixas', x, y, w: 44, h: 38, active: true }; m.entities.push(o); return o; };
+            const A = [0, 1, 2, 3].map((i) => mk(150 + i * 46, 300, 6e5 + i * 41)), B = [0, 1, 2, 3].map((i) => mk(150 + i * 46, 334, 61e4 + i * 37)), one = mk(700, 300, 63e4), D = [0, 1, 2, 3].map((i) => mk(150 + i * 46, 600, 64e4 + i * 53)), before = JSON.stringify(m.entities); switchMap('teste_nat', 500, 500); draw();
+            const h = [A[0], A[1]].map(getHitbox), top = (o) => { const r = NatGroup._row(o); return r.sp.c.height; }, g = document.createElement('canvas').getContext('2d'), r = { n: NatGroup.of(A[0]).length, one: NatGroup.of(one).length, diff: shape(B[0]) !== shape(D[0]), solid: h[1].x - (h[0].x + h[0].w) < 1, same: before === JSON.stringify(m.entities) };
+            PX.set(false); r.cls = NatGroup.crate(g, one, 0); PX.set(null); return r;
+        });
+        ok(cx.n === 8 && cx.one === 1, 'oito caixas perto viram uma pilha só; a caixa longe fica sozinha'); ok(cx.diff, 'pilhas diferentes têm arrumações diferentes'); ok(cx.solid, 'ninguém passa no meio das caixas juntas'); ok(cx.same, 'nada a mais gravado nas caixas'); ok(!cx.cls, 'caixas no Modo Clássico continuam com o desenho antigo');
         const s = await page.evaluate(() => {
             const m = gameMaps.teste_nat, E = m.entities, seen = new Set(); let id = 7e5; const add = (o) => (E.push(o), o); E.splice(0, E.length, ...E.filter((o) => o.type === 'paint'));
             const T = ['rock_copper', 'rock_tin', 'rock_iron', 'rock_coal', 'rock_gold', 'rock_mithril'], one = []; for (let i = 0; i < 6; i++) { const x = 90 + (i % 3) * 400, y = 130 + (i > 2 ? 360 : 0); [[0, 0], [44, 8], [88, -4], [130, 6], [24, 44], [70, 50]].forEach((p, k) => { const o = add(MapEdit.make(T[k > 4 ? (i + 1) % 6 : i], x + p[0], y + p[1], 38, 38, id += 41)); if (!k) one.push(o); }); [[210, 170], [244, 176], [276, 166], [230, 200], [266, 204]].forEach((p) => add({ id: id += 53, type: 'decor', kind: 'flowers', name: 'Flores', x: x + p[0] - 20, y: y + p[1], w: 30, h: 22, active: true })); }
