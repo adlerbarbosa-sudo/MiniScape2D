@@ -27,7 +27,7 @@
             lore: 'Brisa carregou o último canto dos dragões por cima das montanhas. Às vezes, à noite, ela ainda assobia um pedaço.' },
         { n: 'Petra', t: 'Oréade das pedras', ask: ['Copper Ore', 10], st: { dr: 7 }, bless: 'Bênção da Montanha', fx: ['7% menos dano sofrido'],
             say: ['Pise devagar. Esta pedra dorme há mil anos, e eu também dormia.', 'O musgo só cresce onde há paciência. Você tem paciência, viajante?', 'Devolva à terra um pouco do que tiraram dela, e ela segura os golpes por você.'],
-            lore: 'Os altares são mais velhos que o reino. Petra os ergueu para as irmãs terem onde descansar, e o musgo esconde o caminho de quem tem pressa.' },
+            lore: 'Os altares são mais velhos que o reino. Petra os deixou crescer para as irmãs terem onde descansar, e o musgo esconde o caminho de quem tem pressa.' },
         { n: 'Selene', t: 'Lâmpade do luar', ask: ['Spider Silk', 6], st: { luck: 12, crit: 3 }, bless: 'Bênção do Luar', fx: ['+12% de sorte nos drops', '+3% de chance de crítico'],
             say: ['Os vaga-lumes te trouxeram. Eles só obedecem a mim.', 'Me traga fios de seda, e eu costuro um pouco de sorte na sua sombra.', 'Nem toda escuridão é o Abismo. A minha tem estrelas.'],
             lore: 'Na noite do Primeiro Eclipse, Selene acendeu os vaga-lumes um a um, para os viajantes não se perderem. Eles nunca mais se apagaram.' }
@@ -88,7 +88,7 @@
         if (!m || !m.entities) { cur = null; return; }
         if (memo.k !== key) {
             const v = isWood(currentMap, m) ? where(slot)[currentMap] : 0, s = v ? spot(currentMap, m, slot) : null;
-            memo = { k: key, o: s ? { id: ID0 + v, type: 'decor', kind: KIND, name: 'Altar de ' + NYMPHS[v].n, v, x: s.x, y: s.y, w: AW, h: AH, active: true, nf: slot, mm: 'rgba(0,0,0,0)' } : null };
+            memo = { k: key, o: s ? { id: ID0 + v, type: 'decor', kind: KIND, name: 'Altar de ' + NYMPHS[v].n, v, x: s.x, y: s.y, w: AW, h: AH, active: true, nf: slot, ground: m.color, mm: 'rgba(0,0,0,0)' } : null };
         }
         if (cur !== memo.o || (memo.o && m.entities.indexOf(memo.o) < 0)) {   // sorteio novo, ou o mapa veio de novo do servidor
             for (let i = m.entities.length - 1; i >= 0; i--) if (m.entities[i] && m.entities[i].nf) m.entities.splice(i, 1);
