@@ -1,5 +1,5 @@
 /* MiniScape 2D — vida no mundo: conquistas e títulos, missões diárias, chefe de mundo, pesca por clima/hora e emotes.
-   Tudo fica no personagem (player.ach, player.daily, player.cnt, player.title). O chefe tem horário fixo definido pelo servidor. */
+   Tudo fica no personagem (player.ach, player.daily, player.cnt, player.title). O chefe só aparece com o evento ligado pelo admin; o relógio é do servidor. */
 (function () {
     'use strict';
     const $ = (id) => document.getElementById(id);
@@ -19,7 +19,7 @@
         'Cooked Golden Koi': { name: 'Cooked Golden Koi', icon: '🍣', type: 'consumable', heal: 32, stackable: true, weight: 0.5, desc: 'Um banquete dourado.', value: 220 },
         'Colossus Core': { name: 'Colossus Core', icon: '💎', type: 'resource', stackable: true, weight: 1.5, desc: 'Coração do Colosso de Pedra. Vale uma fortuna.', value: 700 }
     };
-    const BOSS = { name: 'Colosso de Pedra', group: 'chefe', species: 'golem', behavior: 'neutral', range: 220, speed: 0.6, w: 100, h: 110, hp: 1800, maxHit: 18, xp: 0, c1: '#a8643c', c2: '#ff9d3a', lootStr: '', dialog: '', shopStr: '', desc: 'Um colosso ancestral que desperta a cada hora. Chame os amigos!' };
+    const BOSS = { name: 'Colosso de Pedra', group: 'chefe', species: 'colosso', behavior: 'neutral', range: 220, speed: 0.6, w: 120, h: 130, hp: 1800, maxHit: 18, xp: 0, c1: '#8d877c', c2: '#ff9d3a', lootStr: '', dialog: '', shopStr: '', desc: 'Um gigante de pedra com um coração em brasa. Chame os amigos!' };
     try { if (window.Balance) Balance.applyMob('wboss_golem', BOSS); } catch (e) { }   // balanceamento v2: Colosso (vida e dano por nível)
     try { if (window.CATALOG) { Object.assign(CATALOG.ITEMS, NEW_ITEMS); CATALOG.CREATURES.wboss_golem = BOSS; } } catch (e) { }
 
@@ -166,54 +166,71 @@
     }
     window.Emotes = { draw: drawEmote, list: EM, names: EM_NAME };
 
-    /* ---------- chefe de mundo ---------- */
+    /* ---------- chefe de mundo: só existe com o evento ligado (Dev > Eventos), no lugar que o admin escolheu. B.info = { on, h, open, left, next, m, x, y } vem do servidor ---------- */
     const WB_ID = 424242;
     const B = { info: null, skew: 0, ent: null, lastH: -1, warned: -1, announced: -1 };
-    const bossMapId = () => (gameMaps.lumbridge ? 'lumbridge' : Object.keys(gameMaps)[0]);
-    function findSpot(m, w, h) {
-        const W = m.width || 1600, H = m.height || 1200, ents = (m.entities || []).filter((o) => o && o.active !== false && (o.type === 'house' || o.type === 'decor' || o.type === 'tree' || (typeof o.type === 'string' && o.type.startsWith('rock')) || o.type === 'furnace' || o.type === 'bank'));
-        const hit = (x, y) => ents.some((o) => x < o.x + (o.w || 30) + 30 && x + w > o.x - 30 && y < o.y + (o.h || 30) + 30 && y + h > o.y - 30);
-        const cx = W * 0.5, cy = H * 0.42;
-        for (let r = 0; r < 700; r += 40) for (let a = 0; a < 6.28; a += 0.5) { const x = Math.max(40, Math.min(W - w - 40, cx + Math.cos(a) * r - w / 2)), y = Math.max(40, Math.min(H - h - 40, cy + Math.sin(a) * r * 0.7 - h / 2)); if (!hit(x, y)) return { x, y }; }
-        return { x: cx, y: cy };
-    }
-    function bossEntity() { const m = gameMaps[bossMapId()]; return m && m.entities ? m.entities.find((o) => o && o.id === WB_ID) : null; }
+    const bossMap = () => (B.info && B.info.on && gameMaps[B.info.m]) || null, bossPlace = () => { const m = bossMap(); return m ? m.name || B.info.m : ''; };
+    function bossEntity() { const m = bossMap(); return m && m.entities ? m.entities.find((o) => o && o.id === WB_ID) : null; }
     function spawnBoss() {
-        const m = gameMaps[bossMapId()]; if (!m || !npcDB.wboss_golem) return; if (!m.entities) m.entities = [];
-        let e = m.entities.find((o) => o && o.id === WB_ID); if (e) return e; const d = npcDB.wboss_golem, s = findSpot(m, d.w, d.h);
-        e = { id: WB_ID, type: 'enemy', dbKey: 'wboss_golem', name: d.name, x: s.x, y: s.y, w: d.w, h: d.h, hp: d.hp, maxHp: d.hp, attackCooldown: 0, active: true, wb: true, homeX: s.x, homeY: s.y };
-        m.entities.push(e); return e;
+        const m = bossMap(), d = npcDB.wboss_golem, i = B.info; if (!m || !d) return; if (!m.entities) m.entities = [];
+        let e = m.entities.find((o) => o && o.id === WB_ID); const x = i.x, y = i.y;
+        if (e && e.homeX === x && e.homeY === y && e._h === i.h) return e;
+        removeBoss();   // outro lugar (ou outro mapa): sai do antigo e leva a vida junto
+        const old = B.ent; e = { id: WB_ID, type: 'enemy', dbKey: 'wboss_golem', name: d.name, x, y, w: d.w, h: d.h, hp: d.hp, maxHp: d.hp, attackCooldown: 0, active: true, wb: true, homeX: x, homeY: y };
+        if (old && old._h === i.h) Object.assign(e, { hp: old.hp, maxHp: old.maxHp, active: old.active, _dealt: old._dealt, _wbSeen: old._wbSeen });
+        e._h = i.h; B.ent = e; m.entities.push(e); if (currentMap === i.m && e.active !== false) try { Art.poof(x + d.w / 2, y + d.h - 20); if (window.SpellFx) SpellFx.shakeAt(x + d.w / 2, y + d.h, 6, 700); } catch (er) { } return e;
     }
-    function removeBoss() { const m = gameMaps[bossMapId()]; if (m && m.entities) { const i = m.entities.findIndex((o) => o && o.id === WB_ID); if (i >= 0) m.entities.splice(i, 1); } }
+    function removeBoss() { for (const k in gameMaps) { const m = gameMaps[k]; if (!m || !m.entities) continue; const i = m.entities.findIndex((o) => o && o.id === WB_ID); if (i >= 0) m.entities.splice(i, 1); } }
     function bossHud() {
         let el = $('wb-hud'); if (!el) { el = document.createElement('div'); el.id = 'wb-hud'; const gc = $('game-container'); if (!gc) return; gc.appendChild(el); }
-        const i = B.info; if (!i || !ok()) { el.style.display = 'none'; return; }
+        const i = B.info; if (!i || !i.on || !bossMap() || !ok()) { el.style.display = 'none'; return; }
         const left = i.open ? Math.max(0, i.left - (NOW() - B.recv)) : Math.max(0, i.next - (NOW() - B.recv)); const mm = Math.floor(left / 60000), ss = Math.floor(left / 1000) % 60, tt = mm + ':' + String(ss).padStart(2, '0');
-        const e = bossEntity(), here = e && currentMap === bossMapId();
+        const e = bossEntity(), here = e && currentMap === i.m;
         if (!i.open && i.next > 300000) { el.style.display = 'none'; return; }
         el.style.display = 'block';
-        if (!i.open) { el.innerHTML = `<b>Colosso de Pedra</b> desperta em ${tt}`; el.className = 'soon'; return; }
+        if (!i.open) { el.innerHTML = `<b>Colosso</b> em ${tt} · ${esc(bossPlace())}`; el.className = 'soon'; return; }
         const hp = e ? Math.max(0, e.hp) : 0, mx = e ? e.maxHp : 1800;
-        el.className = 'open'; el.innerHTML = `<b>Colosso de Pedra</b> na Vila · ${tt}` + (here && e.active !== false ? `<span class="wb-bar"><i style="width:${Math.round(hp / mx * 100)}%"></i><span>${hp} / ${mx}</span></span>` : e && e.active === false ? '<span class="wb-dead">Derrotado!</span>' : '');
+        el.className = 'open'; el.innerHTML = `<b>Colosso</b> ${tt}` + (here ? '' : ` · ${esc(bossPlace())}`) + (here && e.active !== false ? `<span class="wb-bar"><i style="width:${Math.round(hp / mx * 100)}%"></i><span>${hp} / ${mx}</span></span>` : e && e.active === false ? '<span class="wb-dead">Derrotado!</span>' : '');
     }
     function ann(txt) {   // aviso discreto: uma linha fina no topo, some em ~5 s; clique dispensa
         const gc = $('game-container'); if (!gc) return; let el = $('wb-ann'); if (!el) { el = document.createElement('div'); el.id = 'wb-ann'; el.title = 'Clique para dispensar'; el.addEventListener('click', () => { el.classList.remove('show'); }); gc.appendChild(el); }
         el.textContent = txt; el.classList.add('show'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 5000);
     }
     let wbAlive = false;
+
+    /* ---------- admin: escolher o lugar (mesmo jeito da Fenda): o Colosso fica preso ao mouse, no Modo Construção, até o clique ---------- */
+    let placing = null, sending = false, holdB = 0;
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    function startPlace() {
+        if (userRole !== 'admin') return false; if (!placing) placing = { build: isDevBuildMode, ent: selectedDevEntity }; if (!isDevBuildMode) toggleDevBuild();
+        document.querySelectorAll('.dev-ent-item.selected').forEach((e) => e.classList.remove('selected')); selectedDevEntity = 'wboss'; MapEdit.selected(); setActionText('Clique onde o Colosso deve ficar. Dá para andar e trocar de mapa antes. Esc cancela.', '#ffb066'); return true;
+    }
+    function endPlace() { if (!placing) return; const p = placing; placing = null; if (selectedDevEntity === 'wboss') { selectedDevEntity = p.ent === 'wboss' ? 'tree' : p.ent; MapEdit.selected(); } if (!p.build && isDevBuildMode) toggleDevBuild(); }
+    function bossGuard() { if (placing && (!isDevBuildMode || selectedDevEntity !== 'wboss')) endPlace(); }
+    const canPlace = (m, o) => Fendas.canPlace(m, o);   // pés livres e secos, longe da borda
+    async function setBoss(body) {
+        if (sending) return false; sending = true;
+        try { const r = await api('/admin/events', Object.assign({ k: 'colosso' }, body)); if (!r || !r.ok) { setActionText((r && r.error) || 'Não foi possível mudar o Colosso agora.', '#e74c3c'); return false; } window.EventToggles = r.toggles; if (r.boss) { B.info = r.boss; B.recv = NOW(); holdB = NOW() + 2500; } bossTick(); if (window.SQAdmin && SQAdmin.toggles) SQAdmin.toggles(r.toggles); return true; }
+        catch (e) { setActionText('Sem conexão com o servidor.', '#e74c3c'); return false; } finally { sending = false; }
+    }
+    function putAt(mk, x, y) {
+        const m = gameMaps[mk], d = npcDB.wboss_golem; if (!canPlace(m, { x, y, w: d.w, h: d.h })) { setActionText('O Colosso não cabe aqui: escolha um lugar livre e seco.', '#e74c3c'); return Promise.resolve(false); }
+        const was = !!(B.info && B.info.on); return setBoss({ on: true, at: { m: mk, x: Math.round(x), y: Math.round(y) } }).then((ok) => { if (ok) { endPlace(); setActionText(was ? 'Colosso mudado de lugar.' : 'Colosso de Pedra ativado em ' + (m.name || mk) + '.', '#2ecc71'); } return ok; });
+    }
+    function goBoss() { const i = B.info; if (bossMap()) switchMap(i.m, i.x + 60, i.y + 190); }
     function bossTick() {
-        if (!ok() || !B.info) return; const i = B.info, h = i.h;
+        if (!ok() || !B.info) return; bossGuard(); const i = B.info, h = i.h; if (!i.on || !bossMap()) { if (B.ent) { removeBoss(); B.ent = null; wbAlive = false; } bossHud(); return; }
         if (i.open) {
-            if (B.announced !== h) { B.announced = h; sfx('thunder'); try { ann('O Colosso de Pedra despertou na Vila! Chame seus amigos.'); } catch (e) { } }
+            if (B.announced !== h) { B.announced = h; sfx('thunder'); try { ann('Colosso acordou: ' + bossPlace()); } catch (e) { } }
             if (npcDB.wboss_golem) spawnBoss();
             const e = bossEntity(); if (e) {
                 if (e.active !== false && e.hp > 0) { wbAlive = true; e._wbSeen = true; }
                 else if (e._wbSeen && wbAlive) { wbAlive = false; e.active = false; bossReward(h); }
-                if (e.active === false) e.active = false;   // o servidor só o "renasce" na próxima hora
+                if (e.active === false) e.active = false;   // o servidor só o "renasce" na próxima vez (1 h)
             }
         } else {
-            if (bossEntity()) { removeBoss(); wbAlive = false; }
-            if (i.next < 125000 && B.warned !== h + 1) { B.warned = h + 1; try { ann('O Colosso de Pedra desperta em 2 minutos, na Vila.'); } catch (e) { } sfx('click'); }
+            if (bossEntity()) { removeBoss(); B.ent = null; wbAlive = false; }
+            if (i.next < 125000 && B.warned !== h) { B.warned = h; try { ann('Colosso em 2 minutos: ' + bossPlace()); } catch (e) { } sfx('click'); }
         }
         bossHud();
     }
@@ -228,7 +245,7 @@
     /* ---------- ligação com o servidor ---------- */
     let lastPlayers = null;
     function onSync(data) {
-        if (!data) return; if (data.boss) { B.info = data.boss; B.recv = NOW(); }
+        if (!data) return; if (data.boss && NOW() > holdB) { B.info = data.boss; B.recv = NOW(); }
         if (data.players) lastPlayers = { p: data.players, t: data.t || NOW(), rec: NOW() };
     }
     function applyPlayers() {
@@ -259,7 +276,7 @@
     }
     window.addEventListener('load', wire);
     window.Life = { ann, _reward: bossReward, _tick: bossTick, _B: B,
-        A, cnt, checkAch, daily, dText, claim, rollFish, emote, EM, EM_NAME, onSync, dProg, bossInfo: () => { if (!B.info) return null; const el = NOW() - (B.recv || NOW()); return Object.assign({}, B.info, { left: Math.max(0, B.info.left - el), next: Math.max(0, B.info.next - el) }); }, bossEntity, pendingEmote: () => { const k = emSend; emSend = null; return k; },
+        A, cnt, checkAch, daily, dText, claim, rollFish, emote, EM, EM_NAME, onSync, dProg, boss: { startPlace, putAt, setBoss, canPlace, goTo: goBoss, where: () => bossPlace(), placing: () => !!placing }, bossInfo: () => { if (!B.info) return null; if (!B.info.on) return { on: false }; const el = NOW() - (B.recv || NOW()); return Object.assign({}, B.info, { place: bossPlace(), left: Math.max(0, B.info.left - el), next: Math.max(0, B.info.next - el) }); }, bossEntity, pendingEmote: () => { const k = emSend; emSend = null; return k; },
         titles: () => A.filter((a) => player.ach && player.ach[a.id]).map((a) => a.title), tier
     };
 })();
