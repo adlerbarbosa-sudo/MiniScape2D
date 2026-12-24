@@ -120,24 +120,26 @@
     }
 
     /* ---------- conquistas ---------- */
-    /* História "A Coroa Partida": capítulos com progresso, a missão em andamento e onde ela acontece */
+    /* História em livros (lore.js): capítulos com progresso, a missão em andamento e onde ela acontece */
     function storyHtml() {
-        if (!window.Story || !Story.CHAPTERS) return '<i>A história ainda não está disponível.</i>';
-        const st = (player.quests && typeof player.quests === 'object') ? player.quests : {}, Q = window.Quests;
-        const all = Story.list(); const doneN = all.filter((q) => st[q.id] && st[q.id].s === 'done').length;
-        let h = `<div style="font-size:.78rem;margin-bottom:6px"><b style="color:#e8c469">A Coroa Partida</b>: ${doneN} de ${all.length} missões concluídas. Comece com o Cronista Aurélio, na praça da Vila Real.</div>`;
-        Story.CHAPTERS.forEach((c) => {
-            const qs = Story.list(c.ch), d = qs.filter((q) => st[q.id] && st[q.id].s === 'done').length, act = qs.find((q) => st[q.id] && st[q.id].s === 'active');
-            const next = act || qs.find((q) => !st[q.id] && (!q.req || (st[q.req] && st[q.req].s === 'done')));
-            const full = qs.length && d === qs.length, lock = !full && !act && !next;
-            let line = '';
-            if (full) line = 'Capítulo concluído.';
-            else if (act) line = 'Em andamento: <b>' + esc(act.title) + '</b>' + (Q && Q.ready && Q.ready(act) ? ' (pronta para entregar)' : '') + (act.where ? ' · ' + esc(act.where) : '');
-            else if (next) line = 'Próxima: <b>' + esc(next.title) + '</b>' + (next.where ? ' · ' + esc(next.where) : '');
-            else line = 'Bloqueado: conclua as missões anteriores da história para liberar.';
-            h += `<div class="hub-row ${full ? 'done' : lock ? 'lock' : ''}"><div class="g"><b>${esc(c.name)}: ${esc(c.title)}</b><small>${esc(c.where)} · nível ${esc(c.lvl)}</small><small>${line}</small>${bar(d, qs.length || 1)}<small>${d}/${qs.length}</small></div></div>`;
-        });
-        return h;
+        if (!window.Story || !Story.BOOKS || !window.Quests) return '<i>A história ainda não está disponível.</i>';
+        const Q = window.Quests, count = (l) => l.filter((q) => Q.done(q.id)).length;
+        return Story.BOOKS.map((b) => {
+            const all = [].concat(...b.chapters.map((c) => Story.quests(c)));
+            let h = `<div class="hub-book" style="font-size:.78rem;margin:10px 0 6px"><b style="color:#e8c469">Livro ${b.n}: ${esc(b.title)}</b>: ${count(all)} de ${all.length} missões concluídas. ${esc(b.start)}</div>`;
+            b.chapters.forEach((c) => {
+                const qs = Story.quests(c), d = count(qs), act = qs.find((q) => Q.active(q.id)), next = act || qs.find((q) => !Q.done(q.id) && Q.reqOk(q));
+                const full = qs.length && d === qs.length, low = !full && !act && next && next.lvl > Q.level(), lock = low || (!full && !next);
+                let line = '';
+                if (full) line = 'Capítulo concluído.';
+                else if (act) line = 'Em andamento: <b>' + esc(act.title) + '</b>' + (Q.ready(act) ? ' (pronta para entregar)' : '') + (act.where ? ' · ' + esc(act.where) : '');
+                else if (low) line = 'Próxima: <b>' + esc(next.title) + '</b> · a partir do nível de combate ' + next.lvl;
+                else if (next) line = 'Próxima: <b>' + esc(next.title) + '</b> · fale com ' + esc((npcDB[next.giver] || {}).name || next.giver);
+                else line = 'Bloqueado: conclua as missões anteriores da história para liberar.';
+                h += `<div class="hub-row ${full ? 'done' : lock ? 'lock' : ''}"><div class="g"><b>${esc(c.name)}: ${esc(c.title)}</b><small>${esc(c.where)} · nível ${esc(c.lvl)}</small><small>${line}</small>${bar(d, qs.length || 1)}<small>${d}/${qs.length}</small></div></div>`;
+            });
+            return h;
+        }).join('');
     }
     function achHtml() {
         const got = player.ach || {}; const list = Life.A; const n = list.filter((a) => got[a.id]).length;
