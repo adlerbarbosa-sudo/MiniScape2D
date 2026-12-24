@@ -123,13 +123,15 @@
             return;
         }
         const D = PX.Mob.SP[sp];
+        const w = root.Wildlife && !DIE ? Wildlife.pose(o, a, sp) : null;   // pastando, ciscando, bebendo (wildlife.js)
         const view = a.view || 'side';
         const s = ow / D.w, g = mobGait(a, D, s * U * (D.big || 1)), act = mobAct(o, a, now, tx, ty);
-        const r = PX.Mob.frame(sp, { view, w: g, run: a.run, act, c1: (def && def.c1) || '#8e44ad', c2: (def && def.c2) || '#f1c27d', v: kind ? kind.v : '', t: now + a.seed });
+        const r = PX.Mob.frame(sp, { view, w: g, run: a.run, act, c1: (def && def.c1) || '#8e44ad', c2: (def && def.c2) || '#f1c27d', v: kind ? kind.v : '', t: now + a.seed, gz: w ? w.gz : 0 });
         const fly = (D.fly || 0) * s * (1 + sin(now * 2 + a.seed) * 0.12);
         if (shadowsOn()) { const sw = Math.max(8, (D.shw || r.cv.width) * U * s * (r.scale || 1) * 0.3); ctx.fillStyle = 'rgba(0,0,0,0.26)'; ctx.beginPath(); ctx.ellipse(fx, fy - 1, D.hum ? 10 * s * (r.scale || 1) : sw, (D.hum ? 3 : 3.4) * s, 0, 0, TAU); ctx.fill(); }
         const side = r.view === 'side';   // o avanço do golpe já está desenhado no sprite (corpo inteiro), por isso não se desloca a figura aqui
         blit(ctx, r, fx, fy - fly, s * (r.scale || 1), side ? a.face < 0 : false, a.hurt);
+        if (w) Wildlife.fx(ctx, o, w, sp, fx, fy);
     };
 
     /* ---------------- jogador ---------------- */
@@ -155,7 +157,7 @@
         const wp = equip ? equip.weapon : null, sh = equip ? equip.shield : null, body = equip ? equip.body : null, hd = equip ? equip.head : null;
         const atk = anim > 0 ? sin((anim / 15) * PI) : 0;
         const robe = !!(body && body.robe);
-        return {
+        const o = {
             view, frame, atk, sex: L.sex, race: L.race, hairStyle: L.hairStyle | 0, hair: L.hair, skin: L.skin, shirt: robe ? gcol(body, L.shirt) : L.shirt, pants: L.pants,
             beard: (L.sex !== 'f' && (L.beard === 1 || (L.beard === undefined && L.race === 'dwarf'))) ? Art.shade(L.hair || '#5a3a1e', -0.08) : null,
             iris: L.dr ? '#ffc83a' : (Art.dimsOf(L.sex, L.race) || {}).iris, draco: L.dr || null,
@@ -164,7 +166,10 @@
             wpn: wp ? PX.wkind(wp) : null, wpnCol: wp ? (wp.tool === 'magic' ? (wp.col && HEX6.test(wp.col) ? wp.col : '#6ec8ff') : (wp.tool === 'ranged' && wp.mfm && !wp.msk ? null : gcol(wp, wp.tool === 'ranged' ? '#7a4e2a' : '#b9c2cc'))) : null, wpnForm: wp && typeof wp.mfm === 'string' ? wp.mfm : '',
             shield: sh ? (sh.book || (root.ROYAL && ROYAL.ITEMS[sh.name] || {}).book ? 'book' : root.ROYAL && ROYAL.ITEMS[sh.name] || tier(sh) >= 2 ? 'heater' : 'round') : null, shieldCol: sh ? gcol(sh, '#9aa3ad') : null
         };
+        return L.of && PX.Outfit ? PX.Outfit.apply(o, L.of) : o;
     }
+    /* traje por cima da armadura: as formas dos Mímicos das peças cobertas não aparecem */
+    function wornEquip(equip, L) { const h = equip && L && L.of && PX.Outfit ? PX.Outfit.hidesGear(L.of) : 0; return h ? Object.assign({}, equip, { head: null }, h > 1 ? { body: null } : null) : equip; }
     Art.drawPlayer = function (ctx, px, py, facing, anim, equip, name, isMain, extra) {
         if (!PX.on()) return orig.drawPlayer.apply(this, arguments);
         extra = extra || {}; const key = name || '_'; const now = performance.now() / 1000;
@@ -180,7 +185,7 @@
         if (extra.sit) { ctx.save(); ctx.beginPath(); ctx.rect(px - 70, py + 8 - 320, 140, 320 - 12); ctx.clip(); }
         else if (!(seat && seat.sit) && !ride) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(px, py + 8, 10 * D.sx, 3.4, 0, 0, TAU); ctx.fill(); }
         root.__rodOut = !!(isMain && root.Fishing && root.Fishing.rodOut && root.Fishing.rodOut());
-        const o = personOpts(view, walkFrame(p.mv, p.ph), anim, equip, L); o.step = walkStep(p.mv, p.ph); if (seat) { o.frame = 0; o.step = -1; o.sit = seat.sit ? 2 : 0; o.lift = seat.lift; o.sink = seat.sink; }
+        equip = wornEquip(equip, L); const o = personOpts(view, walkFrame(p.mv, p.ph), anim, equip, L); o.step = walkStep(p.mv, p.ph); if (seat) { o.frame = 0; o.step = -1; o.sit = seat.sit ? 2 : 0; o.lift = seat.lift; o.sink = seat.sink; }
         // batida das asas: contador contínuo por jogador (mudar de parado para correndo não dá pulo na asa)
         const wt = Math.min(0.1, p.wt ? now - p.wt : 0), run = p.mv > 0.35 && !extra.sit && (isMain ? !!(root.Stats && root.Stats.running) : !!(root.Pets && root.Pets.runningOf && root.Pets.runningOf(key))); p.wt = now;
         const wm = p.mv > 0.35 && !extra.sit ? (run ? 'fly' : 'walk') : 'idle'; p.wp = (p.wp || 0) + wt * WBEAT[wm]; o.wg = { u: p.wp, mode: wm };
@@ -192,7 +197,7 @@
         mimicFx('overlay', ctx, px + lx, py + 8 - top, 1, view, flip, equip, o, now);
         } finally { mine = false; }
         root.__rodOut = false;
-        ctx.font = 'bold 11px Arial'; ctx.textAlign = 'center'; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 3; const ny = py + 8 - top - (ride ? ride.tag || 0 : 0) - ((equip && equip.head) ? (equip.head.hat === 'wizard' ? 66 : 56) : 54); ctx.strokeText(name, px, ny); ctx.fillStyle = isMain ? '#f1c40f' : '#ffffff'; ctx.fillText(name, px, ny); ctx.textAlign = 'start';
+        ctx.font = 'bold 11px Arial'; ctx.textAlign = 'center'; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 3; const ny = py + 8 - top - (ride ? ride.tag || 0 : 0) - (L.of === 'rei' || L.of === 'lord' ? 60 : (equip && equip.head) ? (equip.head.hat === 'wizard' ? 66 : 56) : 54); if (L.bd === 'r') { ctx.save(); ctx.shadowColor = '#c77dff'; ctx.shadowBlur = 8 + 5 * sin(now * 2.6); ctx.strokeStyle = 'rgba(90,30,150,0.9)'; ctx.strokeText(name, px, ny); ctx.restore(); } ctx.strokeText(name, px, ny); ctx.fillStyle = isMain ? '#f1c40f' : L.bd === 'r' ? '#ecd2ff' : '#ffffff'; ctx.fillText(name, px, ny); if (L.bd && PX.Outfit) PX.Outfit.badge(ctx, px - ctx.measureText(name).width / 2 - 16, ny - 10.5, L.bd); ctx.textAlign = 'start';
         let ty = ny - 4;
         if (extra.title) { ctx.font = 'italic 10px Georgia, serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ty = ny - 13 * (ctx.canvas._fk || 1); const tt = '‹' + extra.title + '›'; ctx.strokeText(tt, px, ty); ctx.fillStyle = '#e8c469'; ctx.fillText(tt, px, ty); ctx.textAlign = 'start'; ty -= 6; }
         if (extra.emote && root.Emotes) root.Emotes.draw(ctx, px, ty - 4, extra.emote);
@@ -323,8 +328,9 @@
         const R = (PX.Pet && PX.Pet.RIDE[id]) || {}, mv = st.mv > 0.3, run = mv && st.run, free = R.hang || R.stand, view = st.view || 'front', look = extra.look || Art.defaultLook();
         const turn = R.turn && view === 'side' && !(anim > 0), up = R.up && mv ? R.up[run ? 1 : 0] * U : 0;
         const ride = { view: turn ? 'front' : view, face: st.face, arms: R.arms, lean: !mv || !R.lean ? 0 : R.lean[run ? 1 : 0], trail: R.hang && mv ? (run ? 6 : 3) : 0, tag: R.hang ? 28 : 0 };
+        const of = look && look.of, OF = of && PX.Outfit; if (OF && !free && !turn) OF.cloth(ctx, seat.x, seat.y, view, st.face, of);   // manta do traje (outfits.js)
         const x = seat.x, y = seat.y - up, info = Art.drawPlayer(ctx, x, free ? y - 8 : y + 4, facing, anim, equip, name, isMain, Object.assign({}, extra, { sit: !free, ride }));
-        if (!free) riderLegs(ctx, x, y, info.view, info.flip, (look && look.pants) || '#4a3a2a', turn || (R.turn && view !== 'side') ? 'aside' : R.legs);
+        if (!free) riderLegs(ctx, x, y, info.view, info.flip, (OF && OF.apply({}, of).pants) || (look && look.pants) || '#4a3a2a', turn || (R.turn && view !== 'side') ? 'aside' : R.legs);
         return info;
     };
     /* prévia sem nome (painel do Mímico, criação de personagem): mesmo boneco em pixel do jogo */
@@ -333,7 +339,7 @@
     Art.drawLook = function (ctx, x, y, look, view, opts) {
         if (!PX.on()) return orig.drawLook.apply(this, arguments);
         opts = opts || {}; const L = look || Art.defaultLook(), sc = opts.scale || 1, now = opts.t !== undefined ? opts.t : performance.now() / 1000; view = view || 'front';
-        const eq = opts.equip || { weapon: _WPN[opts.weapon] || null, shield: opts.shield ? _EQ.shield : null, body: opts.body ? _EQ.body : null, head: opts.head ? _EQ.head : null };
+        const eq = wornEquip(opts.equip, L) || { weapon: _WPN[opts.weapon] || null, shield: opts.shield ? _EQ.shield : null, body: opts.body ? _EQ.body : null, head: opts.head ? _EQ.head : null };
         const D = Art.dimsOf(L.sex, L.race) || { sx: 1 };
         ctx.save(); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x, y, 10 * D.sx * sc, 3.6 * sc, 0, 0, TAU); ctx.fill(); ctx.restore();
         const o = personOpts(view, walkFrame(opts.mv || 0, opts.ph || 0), opts.anim || 0, eq, L), flip = view === 'side' && opts.flip ? -1 : 1; o.step = walkStep(opts.mv || 0, opts.ph || 0);

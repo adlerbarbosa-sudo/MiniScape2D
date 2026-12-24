@@ -254,7 +254,7 @@
     const SKIPC = { ground_item: 1, fishing_spot: 1, farm_plot: 1, portal: 1, fire: 1, paint: 1, enemy: 1, npc: 1 };
     function blockedAt(x, y, cur) {
         const pw = 10, ph = 10;
-        for (let i = 0; i < cur.length; i++) { const o = cur[i]; if (!o || !o.type || !o.active || SKIPC[o.type]) continue; let hb = null; try { hb = getHitbox(o); } catch (e) { } if (!hb) continue; if (x - pw < hb.x + hb.w && x + pw > hb.x && y - ph < hb.y + hb.h && y + ph > hb.y) return true; }
+        for (let i = 0; i < cur.length; i++) { const o = cur[i]; if (!o || !o.type || !blocks(o) || SKIPC[o.type]) continue; let hb = null; try { hb = getHitbox(o); } catch (e) { } if (!hb) continue; if (x - pw < hb.x + hb.w && x + pw > hb.x && y - ph < hb.y + hb.h && y + ph > hb.y) return true; }
         return false;
     }
     function startDash(dx, dy, len, sp, col, onStep) {

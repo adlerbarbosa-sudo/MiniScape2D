@@ -46,5 +46,5 @@
         hud();
     }
     setInterval(tick, 1000);
-    window.Invasao = { info: () => info };
+    window.Invasao = { info: () => info, now: SN };   // now = relógio do servidor (também usado por ninfas.js)
 })();

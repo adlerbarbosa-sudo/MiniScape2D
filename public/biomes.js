@@ -103,6 +103,10 @@
         weights(m, x, y).forEach((q) => { if (only && only.indexOf(q[0]) < 0) return; if (q[0].mid) { if (1 - n < reach(q[1] * 0.92) && !r) r = q[0].mid; if (n < reach(q[1] * 0.7)) r = q[0].bio; } else if (n < reach(q[1])) r = q[0].bio; });
         return r;
     }
+    /* cor do chão sem pintura em (x, y), com as mesmas manchas do vizinho que o desenho mostra */
+    function colorAt(m, x, y) {
+        const n = blot(x, y); let c = null; for (const q of weights(m, x, y)) { if (q[0].mid) { if (1 - n < reach(q[1] * 0.92) && !c) c = MIDCOL; if (n < reach(q[1] * 0.7)) c = q[0].color; } else if (n < reach(q[1])) c = q[0].color; } return c || colorOf(m);
+    }
     let _t = null, _k = null;
     const cv = (c, w, h) => { c = c || document.createElement('canvas'); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } return c; };
     /* pinta por cima da cor do mapa, só no pedaço [ox, oy, w, h] (g já deslocado). A máscara usa coordenadas do mundo: blocos vizinhos emendam */
@@ -280,5 +284,5 @@
 
     /* a planta natural do lugar (mapedge.js) */
     const nativeAt = (m, x, y) => B[soilAt(m, x, y) || biomeOf(m)] || B.temperado;
-    root.Biomes = { VER, B, biomeOf, zones, weights, ground, sig: groundSig, snow, become, nativeAt, pending, apply, run };
+    root.Biomes = { VER, B, biomeOf, zones, weights, ground, sig: groundSig, snow, become, nativeAt, colorAt, pending, apply, run };
 })(window);
