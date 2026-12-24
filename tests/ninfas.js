@@ -50,7 +50,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
         ok(await q.evaluate(() => { const a = Ninfas.altar(), s = gameMaps.floresta.spawn || { x: 1000, y: 1300 }; const g = pfFind(gameMaps.floresta.entities, 2000, 1400, a.x + 56, a.y + 160, s.x, s.y); return !!g && g.length > 0; }), 'dá para chegar a pé');
 
         /* clique, conversa e oferenda */
-        const near = (dx, dy) => q.evaluate(([x, y]) => { const a = Ninfas.altar(); gameMaps.floresta.entities.forEach((o) => { if (o.type === 'enemy') o.active = false; }); player.x = player.destX = a.x + 56 + x; player.y = player.destY = a.y + 132 + y; }, [dx, dy]);
+        // sem monstros na tela deste jogador (só na memória dele): um lobo ao lado faria o Espaço atacar em vez de conversar, ou mataria o personagem
+        const near = (dx, dy) => q.evaluate(([x, y]) => { const a = Ninfas.altar(); gameMaps.floresta.entities = gameMaps.floresta.entities.filter((o) => o.type !== 'enemy'); player.x = player.destX = a.x + 56 + x; player.y = player.destY = a.y + 132 + y; }, [dx, dy]);
         await near(150, 60); await wait(900); await shot(q, 'altar');
         const pt = await q.evaluate(() => { const a = Ninfas.altar(), c = document.querySelector('canvas#gameCanvas') || canvas, r = c.getBoundingClientRect(), o = getCameraOffset(), lw = c._lw || c.width, lh = c._lh || c.height; return [r.left + (a.x + 56 + o.x) * r.width / lw, r.top + (a.y + 105 + o.y) * r.height / lh]; });
         await q.mouse.click(pt[0], pt[1]); ok(await q.waitForFunction(() => Ninfas.isOpen(), null, { timeout: 8000 }).then(() => true, () => false), 'clicar no altar leva até ele e abre a conversa'); await wait(500); await shot(q, 'conversa_sem_oferenda');
