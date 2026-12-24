@@ -28,6 +28,7 @@
         while (list.length && performance.now() < lim) {
             const o = list[list.length - 1][1], m0 = b ? b.miss : 0; g.save(); try { Art[fnOf(o)](g, o, T); } catch (e) { } g.restore();
             if (b && b.miss !== m0) break;   // acabou o tempo no meio desta peça: continua no próximo quadro
+            if (root.TiltFurn && !TiltFurn.prep(o, lim - performance.now())) break;   // o mesmo móvel com volume, para a câmera inclinada
             done.add(o); list.pop();
         }
         return list.length > 0 && list[list.length - 1][0] < 1e4;
