@@ -26,6 +26,7 @@
     "test:wings": "node tests/wings.js",
     "test:royal": "node tests/royal.js",
     "test:mapedit": "node tests/mapedit.js",
+    "test:fence": "node tests/fence.js",
     "test:natgroup": "node tests/natgroup.js",
     "test:walk": "node tests/walk.js",
     "test:house": "node tests/house.js",
