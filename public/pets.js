@@ -307,7 +307,7 @@
         const now = performance.now();
         if (P.solidsMap !== currentMap || now - P.solidsT > 400) {
             P.solidsMap = currentMap; P.solidsT = now; const out = [];
-            for (const o of (m.entities || [])) { if (!o || !o.type || !o.active || NOSOLID.indexOf(o.type) >= 0) continue; let hb = null; try { hb = getHitbox(o); } catch (e) { } if (hb && hb.w > 0 && hb.h > 0) { hb.low = typeof canFlyOver === 'function' && canFlyOver(o); hb.o = o; out.push(hb); } }
+            for (const o of (m.entities || [])) { if (!o || !o.type || !blocks(o) || NOSOLID.indexOf(o.type) >= 0) continue; let hb = null; try { hb = getHitbox(o); } catch (e) { } if (hb && hb.w > 0 && hb.h > 0) { hb.low = typeof canFlyOver === 'function' && canFlyOver(o); hb.o = o; out.push(hb); } }
             P.solids = out;
         }
         return P.solids;

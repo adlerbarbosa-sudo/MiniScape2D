@@ -66,10 +66,10 @@
     const V1 = (val) => (val === 'b_market' || val.startsWith('d_') ? 1 : 0);   // nestas, sem v é o mesmo que v = 1
     const nextV = (val, v) => { const lo = V1(val); return lo + (((v || lo) - lo + 1) % NV[val]); };
     const setV = (o, v) => { if (v) o.v = v; else delete o.v; };
-    const varies = (val) => !!NV[val] || val === 'tree' || val.startsWith('tree_') || val.startsWith('rock_') || val === 'd_flowers' || DVAR.has(val);
+    const varies = (val) => !!NV[val] || val === 'tree' || val.startsWith('tree_') || val.startsWith('rock_') || val === 'd_flowers' || val === 'd_crates' || DVAR.has(val);
     function lookKey(val, id) {   // duas peças com a mesma chave têm o mesmo desenho
         if (val === 'tree' || val.startsWith('tree_')) { const o = { id, type: 'tree' }; if (val !== 'tree') o.tk = val.slice(5); return root.PX && PX.World ? PX.World.kindOf(o) : ''; }
-        if (val.startsWith('rock_')) return '' + id % 5;
+        if (val.startsWith('rock_') || val === 'd_crates') return '' + id % 5;
         return val === 'd_flowers' ? '' + id % 12 : DVAR.has(val) ? '' + id % 3 : '';
     }
     const freshId = (val) => newEntId() - (val.startsWith('i_') ? 2e5 : 0);   // item: id de 2 s atrás, senão o desenho faz o pulinho de "acabou de cair"
