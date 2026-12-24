@@ -836,11 +836,12 @@
     }
     function bone(B, x0, y0, x1, y1, w, cols) { for (let i = 0; i < w; i++) B.line(x0 + i - (w - 1) / 2, y0, x1 + i - (w - 1) / 2, y1, cols[Math.min(i, cols.length - 1)]); }
     function buildMob(o) {
-        const B = new PX.Buf(W + 22, H + 12), R = Math.round, q = mpose(o), G = q.G, view = o.view || 'front', wk = o.wpn;
+        const B = new PX.Buf(W + 30, H + 20), R = Math.round, q = mpose(o), G = q.G, view = o.view || 'front', wk = o.wpn;
         B.set = (x, y, c) => PX.Buf.prototype.set.call(B, Math.floor(x) + 8, Math.floor(y) + 6, c);   // margem para o golpe não ser cortado
         B.get = (x, y) => PX.Buf.prototype.get.call(B, x + 8, y + 6);
-        const PF = PX.pal({ x: o.fur || '#6a5642', leather: '#5a3a24' }), PH = PX.pal({ metal: o.helmCol || '#b9c2cc', c1: o.helmCol || '#b9c2cc' }), PS = PX.pal({ metal: o.shieldCol || '#9aa3ad' });
-        const P = PX.pal({ skin: o.skin, hair: o.hair || '#1c1410', c1: o.brute ? o.skin : o.shirt, c2: o.pants, metal: '#aab3bd', leather: '#5a3a24', extra: { '1': PX.mix(o.skin, '#e05050', 0.35) } }), P2 = PX.pal({ leather: '#3a2618' });
+        const PF = PX.pal({ x: o.fur || '#6a5642', leather: '#5a3a24' }), PH = PX.pal({ metal: o.helmCol || '#b9c2cc', c1: o.helmCol || '#b9c2cc' }), PS = PX.pal({ metal: o.shieldCol || '#9aa3ad' }), PA = PX.pal({ metal: o.armor || '#aab3bd' });
+        const P = PX.pal({ skin: o.skin, hair: o.hair || '#1c1410', c1: o.brute ? o.skin : o.shirt, c2: o.pants, metal: '#aab3bd', leather: o.boots || '#5a3a24', extra: { '1': PX.mix(o.skin, '#e05050', 0.35) } }), P2 = PX.pal({ leather: o.boots ? PX.ramp(o.boots)[1] : '#3a2618' });
+        const over = (when, x, y, xh, yh) => { if (o.over) o.over({ B, P, when, view, x, y, xh, yh, q, act: q.act, W: o.mob.w }); };   // peças próprias de cada mob (pixelfolk.js): 'under' atrás de tudo, 'body' sobre o tronco, 'head' sobre a cabeça, 'top' por cima de tudo
         const feetY = FY - 1, legN = G.legN, thick = o.brute ? 3 : 2, ll = (legN - 0.4) / 2 + 0.5;
         const hipY = feetY - 1 - legN + q.low - q.y, side = view === 'side', back = view === 'back';
         const ears = (x, y) => {
@@ -867,22 +868,27 @@
                 if (!far) { bone(B, sx, sy, ex, ey, w + 1, [P.A, P.C, P.c, P.a]); } else bone(B, sx - 0.5, sy, ex, ey, w, C);
                 bone(B, ex, ey, h[0], h[1], w, C); B.set(R(h[0]), R(h[1]), far ? P.k : P.S); B.set(R(h[0]) + 1, R(h[1]), P.k); B.set(R(h[0]), R(h[1]) + 1, P.k);
             };
-            arm(fh, true); if (o.shield) B.map(SHIELD_SIDE, R(fh[0]) + 1, R(fh[1]) - 3, PS);
+            over('under', x + R(lean * 0.5), y, xh, yh); arm(fh, true); if (o.shield) B.map(SHIELD_SIDE, R(fh[0]) + 1, R(fh[1]) - 3, PS);
             leg(q.farF, true); leg(q.near, false);
             if (o.robe) robe(hx, hipY - 1, o.mob.w >= 0 ? 2 : q.act ? q.r * 0.8 : 0);
             shear(B, TORSO_S, x + 1, y + 8, P, lean);
             if (o.ribs) for (let j = 0; j < 3; j++) B.line(x + 3 + R(lean * (1 - (j * 2 + 1.5) / 7)), y + 9 + j * 2, x + 5 + R(lean * (1 - (j * 2 + 1.5) / 7)), y + 9 + j * 2, P.K);
             if (o.brute) { for (let i = 0; i < 5; i++) B.set(x + 2 + (i >> 1) + R(lean * (1 - (i + 1.5) / 7)), y + 9 + i, P.v); B.map(M(`|vvyv|\n|jJjx|\n|jjxX|\n|.xX.|`), x + 2, y + 13, PF); }
+            if (o.armor) B.map(PLATE_S, x + 2 + R(lean * 0.7), y + 8, PA);
+            over('body', x + R(lean * 0.5), y, xh, yh);
             for (let i = 0; i < 3; i++) B.set(R(sx) - 1 + i, Math.min(y + 8, yh + 8), P.k);   // pescoço
             B.map(HEAD_S, xh, yh, P); B.set(xh + 2, yh + 4, P.k); B.set(xh + 2, yh + 5, P.K); B.set(xh + 3, yh + 5, P.k);
             if (o.race === 'orc') B.set(xh + 7, yh + 6, P.w);
             ears(xh, yh); faceSide(B, o, xh, yh, P);
             if (o.brute) bruteHead(B, o, xh, yh, P, 'side');
-            if (!o.bald && !o.ribs && !o.robe) { B.map(HAIR_S, xh - 1, yh - 2, P); if ((o.hairStyle | 0) === 2) B.map(SPIKES_B, xh - 2, yh - 3, P); }
-            hat(B, o, 'side', xh, yh, P, PH);
+            if (!o.bald && !o.ribs && (!o.robe || o.mane)) { B.map(HAIR_S, xh - 1, yh - 2, P); if (o.hairStyle === 4 || o.hairStyle === 5) B.map(HAIR_S_LONG, xh - 1, yh + 6, P); if ((o.hairStyle | 0) === 2) B.map(SPIKES_B, xh - 2, yh - 3, P); }
+            if (o.beard) B.map(BEARD_S, xh + 2, yh + 5, PX.pal({ hair: o.beard }));
+            hat(B, o, 'side', xh, yh, P, PH); over('head', x, y, xh, yh);
             if (wk) weapon(B, wk, hand[0], hand[1], q.a, o.wpnCol, 0, '');
             arm(hand, false);
             if (o.brute) B.map(FUR_PAD, R(sx) - 2, R(sy) - 2, PF);
+            if (o.armor) B.map(PAULD_L, R(sx) - 1, R(sy) - 1, PA);
+            over('top', x, y, xh, yh); if (o.over) o.over({ B, P, when: 'hand', view, x: R(hand[0]), y: R(hand[1]), xh, yh, q, act: q.act, W: o.mob.w });
         } else {
             const sg = back ? -1 : 1, dep = 0.42, sw = R(q.sway), dy = R(q.r * dep * sg), dl = R(Math.max(0, q.lean - G.lean) * 0.4 * sg);
             const x = X0 + sw, y = R(hipY) - 15 + dy, xh = X0 + R(q.sway * 1.3), yh = y + (back ? 0 : R(G.hd[1] * 0.8 + q.hdy)) + dl;
@@ -892,35 +898,40 @@
             };
             const wa = back ? 1 : -1, hN = [0, 0], first = back ? 1 : -1;   // lado da tela da mão da arma: a perna "de perto" fica do lado dela
             const cN = o.mob.w >= 0 ? cos(2 * PI * o.mob.w / NW) : 0, wy = R(-q.wind * 5 + (q.act > 4 ? q.hit * 2 * sg : 0) - cN * G.arm * 0.4 * sg), oy = R(cN * G.arm * 0.4 * sg + q.wind * 1);
+            over('under', x, y, xh, yh);
             leg(q.farF, -first); leg(q.near, first);
             const ang = back ? 0.3 + q.wind * 0.8 - q.hit * 1.3 : G.atk === 'cast' ? -0.1 + q.hit * 0.1 : -0.3 + q.wind * 0.9 - q.hit * 2.4;
             const whx = back ? x + 9 : x - 2, why = y + 14 + wy;
             if (wk && back) weapon(B, wk, whx, why, ang, o.wpnCol, 0, '');
             if (o.robe) robe(x + 4, hipY + dy - 1, -q.sway);
-            B.map(back ? TORSO_B : TORSO_F, x, y + 8, P);
+            B.map(back ? TORSO_B : o.sex === 'f' ? TORSO_FF : TORSO_F, x, y + 8, P); if (o.armor) B.map(back ? PLATE_B : PLATE_F, x, y + 8, PA);
             if (o.race === 'orc') { B.set(x - 1, y + 9, P.C); B.set(x + 8, y + 9, P.a); }
             if (o.brute) bruteFront(B, o, x, y, P, PF, back, 0);
             if (o.ribs) B.map(back ? RIBS_B : RIBS_F, x, y + 9, P);
             const aL = back ? oy : wy, aR = back ? wy : oy, armF = (map, ax, d) => { if (d > -3) B.map(map, ax, y + 9 + Math.max(-1, d), P); else { const n = -d; B.map(map.slice(0, 2), ax, y + 9, P); B.map([map[4], map[5]], ax, y + 14 + d, P); for (let j = 0; j < 3; j++) B.map([map[2]], ax, y + 9 - Math.min(n - 3, 1) + j, P); } };
             armF(ARM_L, x - 2, aL); armF(ARM_R, x + 8, aR);
             if (o.brute) B.map(FUR_PAD, back ? x + 6 : x - 3, y + 7, PF);
-            B.map(back ? HEAD_B : HEAD_F, xh, yh, P);
+            if (o.armor) { B.map(PAULD_L, x - 2, y + 8 + Math.max(-1, aL), PA); B.map(PAULD_R, x + 8, y + 8 + Math.max(-1, aR), PA); }
+            over('body', x, y, xh, yh);
+            B.map(back ? HEAD_B : o.sex === 'f' ? HEAD_FF : HEAD_F, xh, yh, P);
             if (o.ears !== 'goblin') { B.set(xh - 1, yh + 4, P.s); B.set(xh - 1, yh + 5, P.k); B.set(xh + 8, yh + 4, P.k); B.set(xh + 8, yh + 5, P.K); } else ears(xh, yh);
             if (o.race === 'orc' && !back) { B.set(xh + 2, yh + 6, P.W); B.set(xh + 5, yh + 6, P.W); }
             if (!back) faceFront(B, o, xh, yh, P);
             if (o.brute) bruteHead(B, o, xh, yh, P, view);
-            if (!o.bald && !o.ribs && !o.robe) { if (back) { B.map(HAIR_B, xh - 1, yh - 2, P); B.map(SPIKES_B, xh - 1, yh - 3, P); } else B.map(HAIR_F[o.hairStyle | 0], xh - 1, yh - HAIR_F_DY[o.hairStyle | 0], P); }
-            hat(B, o, view, xh, yh, P, PH);
-            if (o.shield) { if (back) B.map(SHIELD_SIDE, x - 3, y + 11 + oy, PS); else B.map(SHIELD_ROUND, x + 7, y + 12 + oy, PS); }
+            if (!o.bald && !o.ribs && (!o.robe || o.mane)) { if (back) { B.map(HAIR_B, xh - 1, yh - 2, P); if (o.hairStyle === 4 || o.hairStyle === 5) B.map(HAIR_B_LONG, xh - 1, yh + 6, P); if ((o.hairStyle | 0) === 2) B.map(SPIKES_B, xh - 1, yh - 3, P); } else B.map(HAIR_F[o.hairStyle | 0], xh - 1, yh - HAIR_F_DY[o.hairStyle | 0], P); }
+            if (o.beard && !back) B.map(BEARD_F, xh, yh + 4, PX.pal({ hair: o.beard }));
+            hat(B, o, view, xh, yh, P, PH); over('head', x, y, xh, yh);
+            if (o.shield) { if (back) B.map(SHIELD_SIDE, x - 3, y + 11 + oy, PS); else B.map(o.shield === 'heater' ? SHIELD_HEATER : SHIELD_ROUND, x + 7, y + 12 + oy, PS); }
             if (wk && !back) { weapon(B, wk, whx + 1, why, ang, o.wpnCol, 0, ''); B.set(whx, why, P.S); B.set(whx + 1, why, P.s); }
+            over('top', x, y, xh, yh);
         }
         B.outline();
         return B;
     }
     const cycOf = g => ({ walk: GAIT[g].S / MDUTY.walk, run: GAIT[g].Sr / MDUTY.run });
 
-    function key(o) { return ['h', o.view, o.view === 'side' || o.step == null ? o.frame : 's' + o.step, Math.round((o.atk || 0) * 8), o.sex, o.race, o.hairStyle, o.skin, o.hair, o.shirt, o.pants, o.beard, o.armor, o.robe ? 1 : 0, o.helm, o.helmCol, o.wpn, o.wpnCol, o.wpnForm, o.shield, o.shieldCol, o.apron, o.cape, o.pack ? 1 : 0, o.prop, o.mini ? 1 : 0, o.ears, o.face, o.glow, o.ribs ? 1 : 0, o.brute ? 1 : 0, o.fur, o.bald ? 1 : 0, o.sit | 0, o.lift | 0, o.sink | 0, o.mask ? 1 : 0, o.draco || ''].join('|') + (o.mob ? '|' + o.gait + '|' + o.mob.w + '|' + (o.mob.run ? 1 : 0) + '|' + o.mob.act : ''); }
+    function key(o) { return ['h', o.view, o.view === 'side' || o.step == null ? o.frame : 's' + o.step, Math.round((o.atk || 0) * 8), o.sex, o.race, o.hairStyle, o.skin, o.hair, o.shirt, o.pants, o.beard, o.armor, o.robe ? 1 : 0, o.helm, o.helmCol, o.wpn, o.wpnCol, o.wpnForm, o.shield, o.shieldCol, o.apron, o.cape, o.pack ? 1 : 0, o.prop, o.mini ? 1 : 0, o.ears, o.face, o.glow, o.ribs ? 1 : 0, o.brute ? 1 : 0, o.fur, o.bald ? 1 : 0, o.sit | 0, o.lift | 0, o.sink | 0, o.mask ? 1 : 0, o.draco || '', o.oid || '', o.mane ? 1 : 0].join('|') + (o.mob ? '|' + o.gait + '|' + o.mob.w + '|' + (o.mob.run ? 1 : 0) + '|' + o.mob.act : ''); }
     function frameCanvas(o) { return PX.cached(key(o), () => (o.mob ? buildMob(o) : build(o)).canvas()); }
     PX.dracoPal = dracoPal;
-    PX.Hum = { W, H, FX, FY, MFX: FX + 8, MFY: FY + 6, frameCanvas, build, cycOf };
+    PX.Hum = { W, H, FX, FY, MFX: FX + 8, MFY: FY + 6, frameCanvas, build, cycOf, GAIT };
 })(typeof window !== 'undefined' ? window : globalThis);
