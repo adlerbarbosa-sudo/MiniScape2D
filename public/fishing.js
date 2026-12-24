@@ -59,7 +59,7 @@
 
     /* ============================ ITENS ============================ */
     const ITEMS = {
-        [NET]: { name: NET, icon: '🕸️', type: 'tool', tool: 'net', stackable: false, weight: 0.5, desc: 'Pesca rápida de peixes comuns, sem isca (dá menos XP que a vara). Use no ponto de pesca.', value: 20 },
+        [NET]: { name: NET, icon: '🕸️', type: 'tool', tool: 'net', stackable: false, weight: 0.5, desc: 'Pesca rápida de peixes comuns, sem isca (dá menos XP que a vara). Use em qualquer lago ou rio.', value: 20 },
         [ROD]: { name: ROD, icon: '🎣', type: 'tool', tool: 'rod', stackable: false, weight: 0.8, desc: 'Lança a linha e vira um minigame: mantenha o cursor no verde. Peixes maiores e raros. Gasta 1 isca por peixe que morde.', recipe: 'Logs,2|Wool,1', craftQty: 1, value: 80 },
         'Minhoca': { name: 'Minhoca', icon: '🪱', type: 'resource', bait: 1, stackable: true, weight: 0.01, desc: 'Isca comum: o peixe morde bem mais. Na mochila: selecione e use "Escolher isca".', value: 2 },
         'Isca Brilhante': { name: 'Isca Brilhante', icon: '✨', type: 'resource', bait: 2, stackable: true, weight: 0.01, desc: 'Atrai peixes raros e dá mais XP. Na mochila: selecione e use "Escolher isca".', value: 25 },
@@ -99,7 +99,7 @@
                 if (!itemDB[k]) itemDB[k] = clone(ITEMS[k]);
                 else {
                     const d = itemDB[k];
-                    if (k === NET || k === ROD) { d.tool = ITEMS[k].tool; if (k === ROD) d.desc = ITEMS[k].desc; }
+                    if (k === NET || k === ROD) { d.tool = ITEMS[k].tool; d.desc = ITEMS[k].desc; }
                     if (k === ROD && !d.recipe) d.recipe = ITEMS[k].recipe;
                     if (BAIT[k]) { d.bait = ITEMS[k].bait; d.desc = ITEMS[k].desc; }
                     if (k === 'Minhoca' && !d.shopQty) d.shopQty = 10;
@@ -128,7 +128,7 @@
     /* ============================ ÁGUA POR MAPA ============================ */
     const ZMAP = { pantano: 'pantano', estrada_sombria: 'pantano', cemiterio: 'pantano', porto_mares: 'mar', praia_naufragios: 'mar', estrada_costa: 'mar', vale_gelado: 'gelo', passo_gelado: 'gelo',
         oasis: 'oasis', deserto: 'oasis', estrada_areias: 'oasis', ruinas: 'oasis', vulcao: 'lava', ninho_dragao: 'lava', mina_abandonada: 'caverna', covil_goblins: 'caverna', torre_mago: 'caverna', cripta_real: 'caverna', catacumbas: 'caverna',
-        falesias: 'mar', vila_farol: 'mar', baia_piratas: 'mar', gruta_contrabandistas: 'mar', mangue: 'pantano', selva_jade: 'rio', aldeia_yara: 'rio', templo_serpente: 'caverna', encosta_fumegante: 'lava', savana_dourada: 'rio', estepe_ventosa: 'rio',
+        falesias: 'mar', navio_sombrio: 'mar', vila_farol: 'mar', baia_piratas: 'mar', gruta_contrabandistas: 'mar', mangue: 'pantano', selva_jade: 'rio', aldeia_yara: 'rio', templo_serpente: 'caverna', encosta_fumegante: 'lava', savana_dourada: 'rio', estepe_ventosa: 'rio',
         tundra_uivos: 'gelo', invernia: 'gelo', lago_congelado: 'gelo', geleira_azul: 'gelo', picos_cristal: 'gelo', caverna_gelida: 'gelo', bosque_morto: 'pantano', charneca_corvos: 'pantano', clareira_fadas: 'rio', colinas_enevoadas: 'rio' };
     function zoneOf(id) {
         try {
@@ -217,11 +217,36 @@
     function arrived(px, py, spot, dist, ux, uy) {   // true = já pode começar a pescar (o jogador para de andar)
         try {
             const mode = plannedMode(), m = gameMaps[currentMap]; if (!mode || !window.Art || !Art.isWater || !m) return false;
+            if (spot.wild) return wildArrived(m, mode, px, py, spot, dist, ux, uy);
             if (mode === 'rod') { if (dist <= 150) return true; return dist <= REACH.rod && !Art.isWater(m, px, py) && Art.isWater(m, px + ux * 16, py + uy * 16); }   // para na beira da água
             if (dist <= 45 || (dist <= REACH.net && Art.isDeck(m, px, py) && !(window.Pets && Pets.flying && Pets.flying()))) return true;   // na ponte/píer: joga a rede dali mesmo, sem descer para a água
             return dist <= REACH.net && Art.isWater(m, px, py) && Art.isWater(m, px - ux * 30, py - uy * 30);                         // rede: ~30px dentro da água
         } catch (e) { return false; }
     }
+    /* ---------- pescar em qualquer água: o lugar clicado vira um ponto de pesca que só existe durante a pescaria (não entra no mapa) ----------
+       Quem mede a água é o waterlife.js: lago e rio servem, poça não. */
+    const here = () => { try { return gameMaps[currentMap] || null; } catch (e) { return null; } };
+    const fishy = (x, y) => { const m = here(); return !!(m && window.WaterLife && WaterLife.fishable(m, x, y)); };
+    const mkSpot = (x, y) => ({ type: 'fishing_spot', wild: 1, name: 'Água', x: x - 23, y: y - 23, w: 46, h: 46, active: true, b: WaterLife.body(here(), x, y).id });
+    const waterSpot = (x, y) => (fishy(x, y) ? mkSpot(x, y) : null);
+    function clickWater(x, y) {   // clique esquerdo: só com vara ou rede, e de fora da água (quem já está nela, clica para andar)
+        const t = tools(); if ((!t.net && !t.rod) || !fishy(x, y) || Art.isWater(here(), player.x, player.y)) return null;
+        if (S) endSession(true); return mkSpot(x, y);
+    }
+    function wildArrived(m, mode, px, py, spot, dist, ux, uy) {
+        const wet = Art.isWater(m, px, py), mine = (x, y) => { const b = WaterLife.body(m, x, y); return !!b && b.id === spot.b; }; let ok;
+        if (wet) ok = mine(px, py) && (mode === 'rod' ? dist <= 150 : dist <= 45 || mine(px - ux * 30, py - uy * 30)); else ok = mine(px + ux * 20, py + uy * 20) && (mode === 'rod' || (Art.isDeck(m, px, py) && !(window.Pets && Pets.flying && Pets.flying())));
+        if (!ok) return false; const r = Math.min(dist, mode === 'rod' ? 180 : 70); if (r < dist) { spot.x = px + ux * r - 23; spot.y = py + uy * r - 23; } return true;   // clicou no meio do lago: pesca da beira mesmo, para aquele lado
+    }
+    function nearWater() {   // Espaço / Agir na beira: joga para o lado com mais água, de preferência para onde se olha
+        const m = here(); if (!m || !window.WaterLife || !window.Art) return null; const px = player.x, py = player.y, f = player.facing || { x: 0, y: 1 }; let best = null, bs = -1e9, puddle = false;
+        for (let i = 0; i < 16; i++) {
+            const a = i / 16 * Math.PI * 2, dx = Math.cos(a), dy = Math.sin(a); let s = -1; for (let r = 0; r <= 46; r += 6) if (Art.isWater(m, px + dx * r, py + dy * r)) { s = r; break; } if (s < 0) continue;
+            if (!fishy(px + dx * s, py + dy * s)) { puddle = true; continue; } const e = waterRun(m, px, py, dx, dy); if (e - s < 12) continue; const sc = Math.min(e, 200) - s * 2 + (dx * f.x + dy * f.y) * 70; if (sc > bs) { bs = sc; best = [px + dx * clamp(e - 8, s + 6, 140), py + dy * clamp(e - 8, s + 6, 140)]; }
+        }
+        if (best) return mkSpot(best[0], best[1]); const t = tools(); if (puddle && (t.net || t.rod)) say('Esta poça é rasa demais para pescar.', '#bdc3c7'); return null;
+    }
+    function waterHint(x, y) { const t = tools(); return (t.net || t.rod) && fishy(x, y) ? ['Água', Art.isWater(here(), player.x, player.y) ? 'Espaço: pescar' : 'Clique para pescar. Botão direito: andar'] : null; }
     function start(spot, mode) {
         try {
             if (!window.Art || !player) return false;
@@ -320,6 +345,10 @@
         const m = gameMaps[currentMap], px = player.x, py = player.y; let best = null, bs = -1;
         const list = S.forceDir && NAMED[S.forceDir] ? [NAMED[S.forceDir]] : DIRS;
         for (const d of list) { const e = waterRun(m, px, py, d[0], d[1]); const sc = e + (S.dir && S.dir[0] === d[0] && S.dir[1] === d[1] ? 24 : 0) + rnd() * 6; if (sc > bs) { bs = sc; best = d; } }
+        if (S.spot.wild && !S.forceDir) {   // água clicada: a linha vai para lá
+            const ax = S.spot.x + 23 - px, ay = S.spot.y + 23 - py, al = Math.hypot(ax, ay) || 1, d = [ax / al, ay / al], e = waterRun(m, px, py, d[0], d[1]);
+            if (e >= 22) { const r = clamp(al * (0.88 + rnd() * 0.2), 22, Math.min(short ? 100 : 200, Math.max(22, e - 6))); if (Art.isWater(m, px + d[0] * r, py + d[1] * r)) return { x: px + d[0] * r, y: py + d[1] * r, d }; }
+        }
         let e = waterRun(m, px, py, best[0], best[1]), dist;
         if (short) dist = e >= 100 ? lerp(56, Math.min(100, e - 8), rnd()) : Math.max(22, e - 6);
         else dist = e >= 130 ? lerp(120, Math.min(200, e - 10), rnd()) : e >= 50 ? e - 8 : Math.max(22, e - 4);
@@ -676,9 +705,9 @@
     let buffSig = '';
     function renderBuffs(force) {
         if (typeof player === 'undefined' || !player || !player.buffs) { const h0 = $('fb-hud'); if (h0 && h0.innerHTML) h0.innerHTML = ''; return; }
-        const now = Date.now(), act = []; for (const k of Object.keys(player.buffs)) { const b = player.buffs[k]; if (!BUFN[k]) continue; if (!b || b.until <= now) { delete player.buffs[k]; continue; } act.push([k, b]); }
+        const now = Date.now(), act = []; for (const k of Object.keys(player.buffs)) { const b = player.buffs[k]; if (!BUFN[k] && k !== 'ninfa') continue; if (!b || b.until <= now) { delete player.buffs[k]; continue; } act.push([k, b]); }
         css(); let h = $('fb-hud'); const gc = $('game-container'); if (!gc) return; if (!h) { h = document.createElement('div'); h.id = 'fb-hud'; gc.appendChild(h); }
-        const sig = act.map((a) => a[0] + a[1].v).join(','); if (sig !== buffSig || force) { buffSig = sig; h.innerHTML = act.map((a) => '<span class="fb-c" data-k="' + a[0] + '" title="' + BUFN[a[0]] + ' +' + (a[0] === 'regen' ? Balance.healOf(a[1].v) : a[0] === 'mregen' ? Balance.mpOf(a[1].v) : a[1].v) + (BUFPCT[a[0]] ? '%' : '') + '"><svg viewBox="0 0 16 16">' + BSVG[a[0]] + '</svg><i></i></span>').join(''); }
+        const sig = act.map((a) => a[0] + a[1].v).join(','); if (sig !== buffSig || force) { buffSig = sig; h.innerHTML = act.map((a) => a[0] === 'ninfa' ? (window.Ninfas ? '<span class="fb-c" data-k="ninfa" title="' + Ninfas.label(a[1]) + '">' + Ninfas.icon(a[1].v) + '<i></i></span>' : '') : '<span class="fb-c" data-k="' + a[0] + '" title="' + BUFN[a[0]] + ' +' + (a[0] === 'regen' ? Balance.healOf(a[1].v) : a[0] === 'mregen' ? Balance.mpOf(a[1].v) : a[1].v) + (BUFPCT[a[0]] ? '%' : '') + '"><svg viewBox="0 0 16 16">' + BSVG[a[0]] + '</svg><i></i></span>').join(''); }
         act.forEach((a) => { const e = h.querySelector('[data-k="' + a[0] + '"] i'); if (e) { const s = Math.max(0, Math.round((a[1].until - now) / 1000)), t = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); if (e.textContent !== t) e.textContent = t; } });
     }
     let regT = 0;
@@ -725,9 +754,9 @@
     window.addEventListener('load', () => { injectMenuBtn(); wrapInput(); installBuffs(); });
 
     window.Fishing = {
-        arrived,
+        arrived, waterSpot, clickWater, nearWater, waterHint,
         NET, ROD, BAITS, ITEMS, SPECIES, BYID, RARN, ZONEN, cfg, start, begin, cancel, finish, menu, draw, merge, migrate, selectBait, activeBait, baitLine, isBait: (n) => !!BAIT[n],
         busy, rodOut, sim, roll, rollNow, zoneOf, difficulty, cookOut, openDiary, setHold, buffV, setBuff, renderBuffs, tipPos, weather,
-        state: () => S ? { phase: S.phase, mode: S.mode, t: S.t, bob: S.bob && { x: S.bob.x, y: S.bob.y, sink: S.bob.sink }, fish: S.fish && S.fish.sp ? { id: S.fish.sp.id, cm: S.fish.cm, kg: S.fish.kg, rar: S.fish.sp.rar, d: S.fish.d } : null, mg: S.mg && { pos: S.mg.pos, zc: S.mg.zc, zw: S.mg.zw, P: S.mg.P, st: S.mg.st, d: S.mg.d }, tgt: S.tgt, catches: S.catches } : null
+        _S: () => S, state: () => S ? { phase: S.phase, mode: S.mode, t: S.t, bob: S.bob && { x: S.bob.x, y: S.bob.y, sink: S.bob.sink }, fish: S.fish && S.fish.sp ? { id: S.fish.sp.id, cm: S.fish.cm, kg: S.fish.kg, rar: S.fish.sp.rar, d: S.fish.d } : null, mg: S.mg && { pos: S.mg.pos, zc: S.mg.zc, zw: S.mg.zw, P: S.mg.P, st: S.mg.st, d: S.mg.d }, tgt: S.tgt, catches: S.catches } : null
     };
 })();

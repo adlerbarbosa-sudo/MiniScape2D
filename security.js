@@ -426,14 +426,14 @@ module.exports = function createSecurity(opts) {
     }
 
     /* ---------------- movimento ---------------- */
-    const MAX_SPEED = 270;   // px/s: 2,5 px por quadro x 60 + 80% (teto global de velocidade)
+    const MAX_SPEED = 540;   // px/s: 2,5 px por quadro x 60 + 260% (teto: +180% andando montado e +80% correndo)
     const farMap = new Map();   // user -> {x,y,n}: posição "distante" que se repete (respawn/teleporte legítimo)
     setInterval(() => { farMap.clear(); }, 600000).unref();
     const tpAt = new Map();   // último teleporte avisado pelo cliente (no máx. 1 por segundo por jogador: quem exagera volta a ser contado)
     function checkMove(user, role, prev, map, x, y, now, ip, tp) {
         if (!prev || role === 'admin' || !STRICT() || prev.map !== map || now - prev.lastSeen > 6000) { farMap.delete(user); return { x, y, ok: true, reset: true }; }
         if (tp && now - (tpAt.get(user) || 0) > 1000) { tpAt.set(user, now); farMap.delete(user); return { x, y, ok: true, tele: true }; }
-        const dt = Math.min(30, Math.max(0, (now - prev.lastSeen) / 1000)); const allowed = 3 * MAX_SPEED * (dt + 0.4) + 80;
+        const dt = Math.min(30, Math.max(0, (now - prev.lastSeen) / 1000)); const allowed = 2 * MAX_SPEED * (dt + 0.4) + 80;
         const dist = Math.hypot(x - prev.x, y - prev.y);
         if (dist <= allowed) { farMap.delete(user); return { x, y, ok: true }; }
         const f = farMap.get(user);

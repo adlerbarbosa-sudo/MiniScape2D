@@ -176,22 +176,25 @@
         const wv = facing.y < 0 ? 'back' : facing.y > 0 ? 'front' : 'side', wf = facing.x < 0 ? -1 : facing.x > 0 ? 1 : p.face;
         if (!p.view) p.view = wv; else if (!n) { /* mesmo passo do jogo: nada muda */ } else if (wv !== p.view) { if (++p.vc >= 4) { p.view = wv; p.vc = 0; } } else p.vc = 0;
         if (!n) { /* idem */ } else if (wf !== p.face && p.view === 'side') { if (++p.fc >= 3) { p.face = wf; p.fc = 0; } } else if (p.view !== 'side') p.face = wf, p.fc = 0; else p.fc = 0;
+        const ride = extra.ride || null; if (ride) { p.view = ride.view; p.face = ride.face; p.mv = 0; }   // montado: olha para onde a montaria olha
         const seat = extra.seat || null; if (seat) { p.view = seat.view; p.face = seat.face; p.mv = 0; py -= seat.up; } const view = p.view, flip = p.face, top = seat ? (seat.lift - seat.sink) * 2 : 0;   // seat: sentado num banco ou cadeira (seat.js)
         const L = extra.look || Art.defaultLook(), D = Art.dimsOf(L.sex, L.race);
         if (extra.sit) { ctx.save(); ctx.beginPath(); ctx.rect(px - 70, py + 8 - 320, 140, 320 - 12); ctx.clip(); }
-        else if (!(seat && seat.sit)) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(px, py + 8, 10 * D.sx, 3.4, 0, 0, TAU); ctx.fill(); }
+        else if (!(seat && seat.sit) && !ride) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(px, py + 8, 10 * D.sx, 3.4, 0, 0, TAU); ctx.fill(); }
         root.__rodOut = !!(isMain && root.Fishing && root.Fishing.rodOut && root.Fishing.rodOut());
         const o = personOpts(view, walkFrame(p.mv, p.ph), anim, equip, L); o.step = walkStep(p.mv, p.ph); if (seat) { o.frame = 0; o.step = -1; o.sit = seat.sit ? 2 : 0; o.lift = seat.lift; o.sink = seat.sink; }
         // batida das asas: contador contínuo por jogador (mudar de parado para correndo não dá pulo na asa)
         const wt = Math.min(0.1, p.wt ? now - p.wt : 0), run = p.mv > 0.35 && !extra.sit && (isMain ? !!(root.Stats && root.Stats.running) : !!(root.Pets && root.Pets.runningOf && root.Pets.runningOf(key))); p.wt = now;
         const wm = p.mv > 0.35 && !extra.sit ? (run ? 'fly' : 'walk') : 'idle'; p.wp = (p.wp || 0) + wt * WBEAT[wm]; o.wg = { u: p.wp, mode: wm };
-        mine = !!isMain && !extra.sit; try {   // montado, quem encaixa na tela é a montaria inteira (pets.js)
-        mimicFx('under', ctx, px, py + 8 - top, 1, view, flip, equip, o, now);
-        blit(ctx, { cv: PX.Hum.frameCanvas(o), fx: PX.Hum.FX, fy: PX.Hum.FY, alpha: 1 }, px, py + 8, 1, view === 'side' && flip < 0, 0);
-        mimicFx('overlay', ctx, px, py + 8 - top, 1, view, flip, equip, o, now);
+        if (ride) { o.frame = 0; o.step = -1; o.ride = !!ride.arms; o.sit = 0; }
+        const lx = ride && view === 'side' ? Math.round((ride.lean || 0) * 0.6) * U * flip : 0;   // o tronco inclina: asas e itens Mímicos vão junto
+        mine = !!isMain && !extra.sit && !ride; try {   // montado, quem encaixa na tela é a montaria inteira (pets.js)
+        mimicFx('under', ctx, px + lx, py + 8 - top, 1, view, flip, equip, o, now);
+        blit(ctx, { cv: ride ? rideCanvas(o, ride) : PX.Hum.frameCanvas(o), fx: PX.Hum.FX, fy: PX.Hum.FY, alpha: 1 }, px, py + 8, 1, view === 'side' && flip < 0, 0);
+        mimicFx('overlay', ctx, px + lx, py + 8 - top, 1, view, flip, equip, o, now);
         } finally { mine = false; }
         root.__rodOut = false;
-        ctx.font = 'bold 11px Arial'; ctx.textAlign = 'center'; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 3; const ny = py + 8 - top - ((equip && equip.head) ? (equip.head.hat === 'wizard' ? 66 : 56) : 54); ctx.strokeText(name, px, ny); ctx.fillStyle = isMain ? '#f1c40f' : '#ffffff'; ctx.fillText(name, px, ny); ctx.textAlign = 'start';
+        ctx.font = 'bold 11px Arial'; ctx.textAlign = 'center'; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 3; const ny = py + 8 - top - (ride ? ride.tag || 0 : 0) - ((equip && equip.head) ? (equip.head.hat === 'wizard' ? 66 : 56) : 54); ctx.strokeText(name, px, ny); ctx.fillStyle = isMain ? '#f1c40f' : '#ffffff'; ctx.fillText(name, px, ny); ctx.textAlign = 'start';
         let ty = ny - 4;
         if (extra.title) { ctx.font = 'italic 10px Georgia, serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ty = ny - 13 * (ctx.canvas._fk || 1); const tt = '‹' + extra.title + '›'; ctx.strokeText(tt, px, ty); ctx.fillStyle = '#e8c469'; ctx.fillText(tt, px, ty); ctx.textAlign = 'start'; ty -= 6; }
         if (extra.emote && root.Emotes) root.Emotes.draw(ctx, px, ty - 4, extra.emote);
@@ -267,26 +270,65 @@
     }
     const _MFX = { w: 176, h: 136, ox: 88, oy: 112 };   // unidades do mundo; pés em (ox, oy)
     const _mfx = (() => { const cv = document.createElement('canvas'); cv.width = _MFX.w / 2; cv.height = _MFX.h / 2; return { cv, g: cv.getContext('2d') }; })();
-    /* pernas do cavaleiro montado, em pixel: coxa na sela e bota pendurada no flanco (lado: só a perna de perto; frente/costas: as duas, abertas) */
+    /* ---------------- cavaleiro: cada montaria tem o seu jeito de montar (PX.Pet.RIDE, em pixelpet.js) ---------------- */
+    /* o boneco do jogo com o corpo inclinado, uma linha de pixels de cada vez: do quadril para cima vai para a frente (lean);
+       pendurado ou de pé, as pernas ficam para trás (trail). De frente e de costas, inclinar encurta o tronco. */
+    function rideCanvas(o, ride) {
+        const src = PX.Hum.frameCanvas(o), side = o.view === 'side', lean = Math.round(ride.lean || 0), trail = Math.round(ride.trail || 0); if (!lean && !trail) return src;
+        const duck = side ? 0 : Math.max(0, Math.round(lean / 3)); if (!side && !duck && !trail) return src; let v = src._ride || (src._ride = new Map()); const key = lean + '|' + trail; if (v.has(key)) return v.get(key);
+        const w = src.width, h = src.height, FY = PX.Hum.FY, hip = FY - 9, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+        for (let y = 0; y < h; y++) {
+            if (!side) { if (y > hip - 1 - duck && y <= hip - 1) continue; g.drawImage(src, 0, y, w, 1, 0, y + (y < hip ? duck : 0), w, 1); continue; }   // tira linhas do tronco, logo acima do cinto
+            const dx = y < hip ? Math.round(lean * Math.min(1.25, (hip - y) / 14)) : -Math.round(trail * (y - hip) / 9); g.drawImage(src, 0, y, w, 1, dx, y, w, 1);
+        }
+        v.set(key, c); return c;
+    }
+    /* pernas em pixel, por jeito de montar. p/P = calça, b/B = bota, s = estribo. at = [coluna do quadril, linha do quadril] de lado */
     const LEG = {
-        side: ['.oooooo.', 'oppppppo', 'oPPPPppo', '.ooooPpo', '....oPpo', '....oPpo', '....oPpo', '....obbo', '....obbbo', '.....oooo'],
-        front: ['.ooo......ooo.', 'oppo......oppo', 'oPpo......opPo', 'oPpo......opPo', 'oPpo......opPo', 'obbo......obbo', 'obbbo....obbbo', '.ooo......ooo.'],
-        back: ['.ooo......ooo.', 'oPpo......opPo', 'oPpo......opPo', 'oPpo......opPo', 'oPpo......opPo', 'oBbo......obBo', 'obbo......obbo', '.oo........oo.']
+        astride: { at: [2, 1], side: ['.oooooo.', 'oppppppo', 'oPPPPppo', '.ooooPpo', '....oPpo', '....oPpo', '....oPpo', '....obbo', '....obbbo', '.....oooo'],
+            front: ['.ooo......ooo.', 'oppo......oppo', 'oPpo......opPo', 'oPpo......opPo', 'oPpo......opPo', 'obbo......obbo', 'obbbo....obbbo', '.ooo......ooo.'],
+            back: ['.ooo......ooo.', 'oPpo......opPo', 'oPpo......opPo', 'oPpo......opPo', 'oPpo......opPo', 'oBbo......obBo', 'obbo......obbo', '.oo........oo.'] },
+        long: { at: [2, 1], side: ['.ooooo..', 'opppppo.', 'oPPPppo.', '.ooPPppo', '...oPppo', '...oPppo', '...oPppo', '...oBbbo', '...oBbbo', '...obbbbo', '...ssssss'],
+            front: ['.ooo........ooo.', 'opppo......opppo', 'oPppo......oppPo', '.oPpo......opPo.', '.oPpo......opPo.', '.oBbo......obBo.', '.oBbo......obBo.', 'obbbo......obbbo', 'sssso......ossss'],
+            back: ['.ooo........ooo.', 'oPppo......oppPo', 'oPppo......oppPo', '.oPpo......opPo.', '.oPpo......opPo.', '.oBbo......obBo.', '.oBbo......obBo.', '.obbo......obbo.', 'sssso......ossss'] },
+        jockey: { at: [2, 2], side: ['...ooooo..', '.oopppppo.', 'oppppppppo', 'oPPPPPpppo', '.oooooPppo', '...ooPppo.', '..oPPpoo..', '..oBbo....', '..obbbo...', '..ssssso..'],
+            front: ['.oooo......oooo.', 'oppppo....oppppo', 'oPpppo....opppPo', '.oPPpo....opPPo.', '..oPpo....opPo..', '..oBbo....obBo..', '..obbbo..obbbo..', '..sssso..ossss..'],
+            back: ['.oooo......oooo.', 'oPPppo....oppPPo', 'oPPppo....oppPPo', '.oPPpo....opPPo.', '..oPpo....opPo..', '..oBbo....obBo..', '..obbo....obbo..'] },
+        tuck: { at: [4, 1], side: ['...ooooooo.', '..opppppppo', '..oPPPPpppo', '...ooooPppo', '..oooPPPpo.', 'oobbPPPpo..', 'obbbooooo..', '.ooo.......'],
+            front: ['.oooo....oooo.', 'oppppo..oppppo', 'oPpppo..opppPo', 'oPPppo..oppPPo', '.oPpo....opPo.', '..oo......oo..'],
+            back: ['.oooo....oooo.', 'oPPppo..oppPPo', 'oPPppo..oppPPo', 'oPPpo....opPPo', '.obbo....obbo.', '.obBo....oBbo.', '..oo......oo..'] },
+        neck: { at: [2, 1], side: ['.oooooooo..', 'oppppppppo.', 'oPPPPPPpppo', '.oooooPPppo', '......oPppo', '......oPppo', '......oPppo', '......oBbbo', '......obbbbo', '.......oooo.'],
+            front: ['.oooo......oooo.', 'oppppo....oppppo', 'oPpppo....opppPo', 'oPpppo....opppPo', '.oPpo......opPo.', '.oPpo......opPo.', '.oPpo......opPo.', '.obbo......obbo.', 'obbbo......obbbo', '.ooo........ooo.'],
+            back: ['.oooo......oooo.', 'oPPppo....oppPPo', 'oPPpo......opPPo', '.ooo........ooo.'] },
+        kneel: { at: [4, 1], side: ['...ooooooo..', '..opppppppo.', '..oPPPPppppo', '.ooPPPPPPppo', 'obbPPPPPPPo.', 'obBoooooooo.', '.oo.........'],
+            front: ['..ooo....ooo..', '.oppPo..oPppo.', 'opppPo..oPpppo', 'oppPPo..oPPppo', '.oooo....oooo.'],
+            back: ['..ooo....ooo..', '.oPPpo..opPPo.', 'oPPPpo..opPPPo', 'obbbo....obbbo', '.ooo......ooo.'] },
+        aside: { at: [3, 1], side: null,   // sentado de lado: as duas pernas juntas, para o lado de quem olha
+            front: ['..oooooooo..', '.oppppppppo.', 'opPppppPpppo', 'oPPoppoPPppo', '.oPpooPpo...', '.oPpooPpo...', '.oPpooPpo...', '.obbooBbo...', '.obbboobbbo.', '..oooooooo..'],
+            back: ['.oooooooo...', 'oPPPPPPPpo..', 'oPPPPPPPPpo.', '.oooooooPPpo', '.......oPPpo', '.......oPPpo', '.......obbbo', '.......obbbbo', '........ooooo'] }
     };
-    function riderLegs(ctx, sx, hipY, view, flip, pants) {
-        const v = LEG[view] ? view : 'front', pc = pants && HEX6.test(pants) ? pants : '#4a3a2a';
-        const cv = PX.cached('rleg|' + v + '|' + pc, () => {
-            const rows = LEG[v], w = Math.max.apply(null, rows.map((r) => r.length)), B = new PX.Buf(w, rows.length), r = PX.ramp(pc), bt = PX.ramp('#5a3a22');
-            const P = { o: '#1b1109', p: r[2], P: r[1], b: bt[1], B: bt[0] };
-            rows.forEach((row, y) => { for (let x = 0; x < row.length; x++) B.set(x, y, P[row[x]]); });
+    function riderLegs(ctx, sx, hipY, view, flip, pants, style) {
+        let L = LEG[style] || LEG.astride; if (!L[view]) L = view === 'side' ? LEG.astride : L; const v = L[view] ? view : 'front', pc = pants && HEX6.test(pants) ? pants : '#4a3a2a', rows = L[v];
+        const cv = PX.cached('rleg|' + (LEG[style] === L ? style : 'astride') + '|' + v + '|' + pc, () => {
+            const w = Math.max.apply(null, rows.map((r) => r.length)), B = new PX.Buf(w, rows.length), r = PX.ramp(pc), bt = PX.ramp('#5a3a22');
+            const P = { o: '#1b1109', p: r[2], P: r[1], b: bt[1], B: bt[0], s: '#9aa3b0' };
+            rows.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (P[row[x]]) B.set(x, y, P[row[x]]); });
             return B.canvas();
         });
         const pre = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.save();
-        if (v === 'side') { ctx.translate(Math.round(sx), Math.round(hipY - 2)); if (flip < 0) ctx.scale(-1, 1); ctx.drawImage(cv, -2 * U, 0, cv.width * U, cv.height * U); }
-        else ctx.drawImage(cv, Math.round(sx - cv.width * U / 2), Math.round(hipY - 2), cv.width * U, cv.height * U);
+        if (v === 'side') { ctx.translate(Math.round(sx), Math.round(hipY - L.at[1] * U)); if (flip < 0) ctx.scale(-1, 1); ctx.drawImage(cv, -L.at[0] * U, 0, cv.width * U, cv.height * U); }
+        else { ctx.translate(Math.round(sx), Math.round(hipY - U)); if (flip < 0 && style === 'aside') ctx.scale(-1, 1); ctx.drawImage(cv, -Math.round(cv.width / 2) * U, 0, cv.width * U, cv.height * U); }
         ctx.restore(); ctx.imageSmoothingEnabled = pre;
     }
-    PX.riderLegs = riderLegs;
+    /* chamado por pets.js entre a camada de trás e a da frente da montaria. seat = quadril (sentado) ou pés (de pé, pendurado), em unidades do mundo */
+    PX.drawRider = function (ctx, seat, id, st, facing, anim, equip, name, isMain, extra) {
+        const R = (PX.Pet && PX.Pet.RIDE[id]) || {}, mv = st.mv > 0.3, run = mv && st.run, free = R.hang || R.stand, view = st.view || 'front', look = extra.look || Art.defaultLook();
+        const turn = R.turn && view === 'side' && !(anim > 0), up = R.up && mv ? R.up[run ? 1 : 0] * U : 0;
+        const ride = { view: turn ? 'front' : view, face: st.face, arms: R.arms, lean: !mv || !R.lean ? 0 : R.lean[run ? 1 : 0], trail: R.hang && mv ? (run ? 6 : 3) : 0, tag: R.hang ? 28 : 0 };
+        const x = seat.x, y = seat.y - up, info = Art.drawPlayer(ctx, x, free ? y - 8 : y + 4, facing, anim, equip, name, isMain, Object.assign({}, extra, { sit: !free, ride }));
+        if (!free) riderLegs(ctx, x, y, info.view, info.flip, (look && look.pants) || '#4a3a2a', turn || (R.turn && view !== 'side') ? 'aside' : R.legs);
+        return info;
+    };
     /* prévia sem nome (painel do Mímico, criação de personagem): mesmo boneco em pixel do jogo */
     const _WPN = { sword: { name: 'Bronze Sword' }, axe: { tool: 'axe', name: 'Bronze Axe' }, pickaxe: { tool: 'pickaxe', name: 'Bronze Pickaxe' }, bow: { tool: 'ranged', name: 'Shortbow' }, staff: { tool: 'magic', name: 'Staff' }, net: { tool: 'net', name: 'Net' } };
     const _EQ = { shield: { name: 'Bronze Shield' }, body: { name: 'Bronze Platebody' }, head: { name: 'Bronze Helm' } };

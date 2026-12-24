@@ -453,8 +453,11 @@
         const W = m.width || 800, H = m.height || 600, key = (m.id || '') + ':' + n + ':' + sum + ':' + W + 'x' + H; _wg.t = now;
         if (_wg.map === m && _wg.key === key) return _wg;
         const cols = Math.ceil(W / WCELL), rows = Math.ceil(H / WCELL), g = new Uint8Array(cols * rows); let any = false;
-        for (const o of cur) {   // na ordem de desenho: a pintura de cima manda (ponte/caminho sobre a água deixa de ser água)
-            if (!o || o.type !== 'paint') continue; const wt = PAINT_KIND[o.color] === 'water' ? 1 : 0; if (wt) any = true;
+        /* vale o que aparece na tela (terrain.js): grama por baixo da água, terra e pedra sempre por cima, cor livre na ordem do mapa. Sem isso, num cais de terra
+           guardado antes da água, o jogador aparecia afundado em chão seco */
+        const kindOf = (o) => (A.FLOORS && A.FLOORS[o.color] ? 'piso' : PAINT_KIND[o.color]), late = A.terrainTile ? cur.filter((o) => o && o.type === 'paint' && /^(dirt|stone|piso)$/.test(kindOf(o) || '')) : [];
+        for (const o of late.length ? cur.concat(late) : cur) {
+            if (!o || o.type !== 'paint') continue; const kd = kindOf(o), wt = kd === 'water' ? 1 : 0; if (wt) any = true; else if (kd === 'grass' && A.terrainTile) continue;
             const x0 = max(0, Math.floor(o.x / WCELL)), x1 = min(cols - 1, Math.floor((o.x + (o.w || 40) - 1) / WCELL)), y0 = max(0, Math.floor(o.y / WCELL)), y1 = min(rows - 1, Math.floor((o.y + (o.h || 40) - 1) / WCELL));
             for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) g[y * cols + x] = wt;
         }
@@ -501,7 +504,7 @@
         if (!isDeck(m, x0, y0)) return false;
         return FEET.some((f) => isWater(m, x1 + f[0], y1 + f[1]) && !isWater(m, x0 + f[0], y0 + f[1]));
     }
-    Object.assign(A, { hasDeck, isDeck, deckEdge, leavesDeck });
+    Object.assign(A, { waterGrid, deckGrid, hasDeck, isDeck, deckEdge, leavesDeck });
     function nearestLand(m, x, y) {   // ponto seco mais perto (anéis crescentes)
         for (let r = 16; r <= 480; r += 16) for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, px = x + cos(a) * r, py = y + sin(a) * r; if (px > 24 && py > 24 && px < (m.width || 800) - 24 && py < (m.height || 600) - 24 && !isWater(m, px, py) && !isWater(m, px, py + 6)) return { x: px, y: py }; }
         return null;
@@ -686,6 +689,7 @@
     function paintsBaked() { return _groundBaked; }
     /* ondinhas da água: só linhas claras, só na tela (a base azul e a costa já estão no cache) */
     function drawWaterAnim(ctx, t, vw) {
+        if (root.WaterLife) { root.WaterLife.ground(ctx, _waterMap, t, vw); return; }   // correnteza, peixes, plantas e sapos (waterlife.js)
         if (!_waterList || !_waterList.length || !hiQ()) return; const lowQ = root.Quality && root.Quality.level < 2;
         ctx.lineWidth = 1.3; const pg = pxG();
         for (const o of _waterList) {
@@ -816,6 +820,7 @@
             for (let i = 0; i < 9; i++) { const p = (t * 1.5 + i / 9) % 1, fx = x + ow / 2 + sin(t * 6 + i * 1.9) * 5 * (1 - p), fy = y + oh - 6 - p * (oh - 4); ell(ctx, fx, fy, (5 - p * 3.6) * (ow / 30), (7 - p * 5) * (oh / 30), p < 0.3 ? 'rgba(255,240,150,0.95)' : p < 0.65 ? 'rgba(255,150,40,0.85)' : 'rgba(220,60,20,0.55)', null); }
             for (let i = 0; i < 4; i++) { const p = (t * 0.8 + i / 4) % 1; ctx.fillStyle = 'rgba(255,200,80,' + (1 - p) + ')'; ctx.fillRect(x + ow / 2 + sin(t * 3 + i * 4) * 10, y + oh - p * 40, 1.5, 1.5); }
         } else if (o.type === 'fishing_spot') {
+            if (root.WaterLife && root.WaterLife.shoal(ctx, o, t)) return;
             const cx = x + ow / 2, cy = y + oh / 2;
             for (let i = 0; i < 3; i++) { const p = (t * 0.55 + i / 3) % 1; ctx.strokeStyle = 'rgba(255,255,255,' + (0.7 * (1 - p)) + ')'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(cx, cy, ow * 0.15 + p * ow * 0.42, oh * 0.08 + p * oh * 0.2, 0, 0, TAU); ctx.stroke(); }
             ctx.fillStyle = 'rgba(30,90,160,0.28)'; ctx.beginPath(); ctx.ellipse(cx, cy, ow * 0.5, oh * 0.32, 0, 0, TAU); ctx.fill();
