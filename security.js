@@ -233,12 +233,28 @@ module.exports = function createSecurity(opts) {
             const old = getDB().users && hasOwn(getDB().users, user) ? getDB().users[user].playerData : null, ot = old && old.skillTree && typeof old.skillTree === 'object' ? old.skillTree : {}, opr = ot.pr && typeof ot.pr === 'object' ? ot.pr : {}, opts = ot.pts && typeof ot.pts === 'object' ? ot.pts : {};
             for (const id of Object.keys(r.tree.pr || {})) { const n = SN.NODES[id]; if (opr[id] === 1) continue; if (SN.rankOf(r.tree.pts[n.tree], id) >= n.max || SN.rankOf(opts[n.tree], id) >= n.max) continue; delete r.tree.pr[id]; slog('SKILLTREE', user, ip, 'prestígio de habilidade removido (rank máximo não atingido): ' + id); }
         } catch (e) { }
-        try {   // cada estrela de Prestígio de perícia vale 1 ponto: nunca mais habilidades prestigiadas que pontos (as já salvas têm prioridade)
-            const total = Object.values(pd.prestige && typeof pd.prestige === 'object' ? pd.prestige : {}).reduce((a, v) => a + int(v, 0, 5, 0), 0), ids = Object.keys(r.tree.pr || {});
-            if (ids.length > total) { const old = getDB().users && hasOwn(getDB().users, user) && getDB().users[user].playerData && getDB().users[user].playerData.skillTree && getDB().users[user].playerData.skillTree.pr || {}; ids.sort((a, b) => (old[b] === 1 ? 1 : 0) - (old[a] === 1 ? 1 : 0)); for (const id of ids.slice(total)) delete r.tree.pr[id]; slog('SKILLTREE', user, ip, 'prestígios de habilidade acima dos pontos: ' + (ids.length - total) + ' removido(s)'); }
+        try {   // cada estrela da perícia da árvore vale 1 ponto nela: nunca mais habilidades prestigiadas que pontos (as já salvas têm prioridade)
+            const u = getDB().users && hasOwn(getDB().users, user) ? getDB().users[user] : null, ot = u && u.playerData && u.playerData.skillTree, cut = SN.prTrim(r.tree.pr, pd.prestige, ot && ot.pr);
+            if (cut) slog('SKILLTREE', user, ip, 'prestígios de habilidade acima dos pontos da árvore: ' + cut + ' removido(s)');
         } catch (e) { }
         { const bb = SN.bonusAll(r.tree); r.tree.ap = { hp: Math.round(bb.maxHp || 0), mp: Math.round(bb.maxMp || 0) }; }
         pd.skillTree = r.tree; return r.tree.ap;
+    }
+
+    /* Prestígio de perícia: 0..5 estrelas; só sobe 1 por vez e só se a perícia estava no nível 99 no save anterior. Quem ganha a estrela volta ao nível 1:
+       o XP que vier junto precisa caber no orçamento contado a partir do zero. sk = perícias já limpas deste save (null = save sem stats: ficam as estrelas de antes). Devolve quantas perícias zerou. */
+    function cleanPrestige(user, ip, pd, prev, sk, now) {
+        const obj = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? o : {}), pp = obj(prev && prev.prestige), np = sk ? obj(pd.prestige) : {}, psk = obj(prev && prev.stats && prev.stats.skills), out = {}; let fixed = 0;
+        for (const key of Object.keys(SK)) {
+            if (key === 'hp') continue;
+            const had = hasOwn(pp, key) ? int(pp[key], 0, 5, 0) : 0, want = hasOwn(np, key) ? int(np[key], 0, 5, 0) : 0; let v = had;
+            if (want === had + 1 && hasOwn(psk, key) && psk[key] && BAL.levelForXp(int(psk[key].xp, 0, BAL.MAX_XP, 0)) >= 99) {
+                v = want; const xp = hasOwn(sk, key) ? sk[key].xp : 0, mx = mobXpCeil(now);
+                if (BAL.levelForXp(xp) >= 99 || spend(user, 'pr:' + key, xp, BAL.XP_BUDGET.cap * 2 + mx * 12, BAL.XP_BUDGET.perMin * 4 + mx * 6, now) < xp) { sk[key] = { level: 1, xp: 0, next: BAL.xpNext(1), name: SK[key][0] }; fixed++; slog('PRESTIGE', user, ip, 'estrela de ' + key + ' sem a perícia voltar ao nível 1: XP ' + xp + ' zerado pelo servidor', true); }
+            }
+            if (v > 0) out[key] = v;
+        }
+        pd.prestige = out; return fixed;
     }
 
     /* ---------------- validação do save ---------------- */
@@ -288,7 +304,7 @@ module.exports = function createSecurity(opts) {
             }
             /* stats e perícias */
             const st = pd.stats && typeof pd.stats === 'object' && !Array.isArray(pd.stats) ? pd.stats : null;
-            if (!st) { pd.stats = prev && prev.stats ? JSON.parse(JSON.stringify(prev.stats)) : undefined; if (!pd.stats) delete pd.stats; n++; }
+            if (!st) { pd.stats = prev && prev.stats ? JSON.parse(JSON.stringify(prev.stats)) : undefined; if (!pd.stats) delete pd.stats; n++; cleanPrestige(user, ip, pd, prev, null, now); }
             else {
                 const sk0 = st.skills && typeof st.skills === 'object' && !Array.isArray(st.skills) ? st.skills : {}; const sk = {};
                 const psk = prev && prev.stats && prev.stats.skills ? prev.stats.skills : {};
@@ -307,12 +323,7 @@ module.exports = function createSecurity(opts) {
                     }
                 }
                 st.skills = sk;
-                try {   // Prestígio de perícia: 0..5 estrelas; só sobe 1 por vez e só se a perícia estava no nível 99 no save anterior
-                    const pp = prev && prev.prestige && typeof prev.prestige === 'object' ? prev.prestige : {}, np = pd.prestige && typeof pd.prestige === 'object' && !Array.isArray(pd.prestige) ? pd.prestige : {}, outp = {};
-                    for (const key of Object.keys(np)) { if (!hasOwn(SK, key) || key === 'hp') continue; const want = int(np[key], 0, 5, 0), had = int(pp[key], 0, 5, 0); let v = want; if (want > had) { const pl = psk[key] && psk[key].xp !== undefined ? BAL.levelForXp(int(psk[key].xp, 0, BAL.MAX_XP, 0)) : 1; v = (pl >= 99 && want === had + 1) ? want : had; } else if (want < had) v = had; if (v > 0) outp[key] = v; }
-                    for (const key of Object.keys(pp)) if (!outp[key] && hasOwn(SK, key)) outp[key] = int(pp[key], 0, 5, 0);
-                    pd.prestige = outp;
-                } catch (e) { }
+                n += cleanPrestige(user, ip, pd, prev, sk, now);
                 const tb = cleanTree(user, ip, pd, role, sk);   // a árvore de habilidades pode somar vida/mana máx. (já embutidas no maxHp/maxMp salvos)
                 const hpL = sk.hp ? sk.hp.level : 1, mgL = sk.magic ? sk.magic.level : 1, hpLim = BAL.maxHpAllowed(hpL, tb.hp), mpLim = BAL.maxMpAllowed(mgL, tb.mp);   // 100 + 10 por nível de Vitalidade + classe/raça/árvore (com folga)
                 const maxHp = num(st.maxHp, 1, hpLim, prev && prev.stats ? num(prev.stats.maxHp, 1, hpLim, BAL.maxHpForLevel(hpL)) : BAL.maxHpForLevel(hpL));
