@@ -63,6 +63,8 @@ Prédios, castelo, móveis, Fenda e relíquias continuam com o desenho deles, ma
 
 `npm run test:nymphs` (`tests/ninfas.js`) confere as ninfas (`public/ninfas.js`, desenho em `public/ninfaart.js`): os altares aparecem só em florestas, em chão livre e alcançável, mudam a cada 2 horas e são iguais para todos; a oferenda sai da mochila; a bênção dura 1h30, vale uma por vez e continua ao recarregar; o altar não entra no mundo salvo. Para mudar a oferenda ou o efeito de uma ninfa, mexa na tabela `NYMPHS`; para incluir uma floresta nova, ponha "Floresta", "Bosque", "Selva" ou "Mata" no nome do mapa.
 
+`npm run test:crowd` (`tests/crowd.js`) confere os outros jogadores no mapa (`crowdsrv.js` no servidor, `public/crowd.js` no navegador): cada jogador recebe só o que mudou nos outros. Quem está na tela chega a cada sync, quem está longe 1 vez por segundo (minimapa e lista *Por perto*), e roupa, aparência e pet só na primeira vez e quando mudam. O anfitrião do mapa recebe todas as posições a cada sync, porque move os monstros. O teste confere roupa, emote, magia, pet, quem entra e sai, resposta perdida, reinício do servidor e aba antiga. Campo novo visível em outro jogador: ponha em `s` (`note`, em `crowdsrv.js`) e em `syncMultiplayer`.
+
 ## Variáveis de ambiente
 | Nome | Para quê |
 |---|---|
