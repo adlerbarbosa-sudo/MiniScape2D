@@ -21,6 +21,7 @@ const util = require('util');
 const createSocial = require('./social');
 const createExtras = require('./extras');
 const wsServer = require('./wsserver');
+const { createCrowd } = require('./crowdsrv');
 const createSecurity = require('./security');
 const BAL = require('./public/balance.js');        // balanceamento v2 (XP, vida, dano, monstros): mesma fonte do cliente
 const SKILLNODES = require('./public/skillnodes.js');
@@ -465,6 +466,7 @@ function wildView(map, now) { const w = wild[map], b = {}; if (w) for (const k o
 const hostByMap = Object.create(null);       // map -> username do host
 const lastChat = Object.create(null);        // user -> timestamp
 const social = createSocial({ db, activePlayers, markDirty });
+const crowd = createCrowd({ activePlayers });   // jogadores do mapa enviados aos poucos (crowdsrv.js)
 const extras = createExtras({ db, activePlayers, markDirty, knownItem: (n) => sec.knownItem(n), stackable: (n) => sec.stackable(n), whyShut: (owner, user) => rent.whyShut(owner, user), onGuest: (owner, guest) => tellGuest(owner, guest) });
 const vip = createVip({ getDB: () => db, sec, markDirty, persist: () => persistNow(), findUser: (n) => extras.findUser(n), house: (u, days, admin, ip) => rent.include(u, days * 24 * 3600000, admin, ip),
     say: (msg, color) => { db.chat.push({ sender: 'Sistema', msg, color }); while (db.chat.length > 50) db.chat.shift(); db.chatVer++; markDirty(); } });
@@ -543,6 +545,7 @@ const dmgBudget = Object.create(null);   // user -> {t,d}
 function cleanupPlayers() {
     const now = Date.now();
     for (const u of Object.keys(activePlayers)) if (now - activePlayers[u].lastSeen > 5000) delete activePlayers[u];
+    crowd.sweep();
     const mapsInUse = new Set(Object.values(activePlayers).map(p => p.map));
     for (const m of Object.keys(hostByMap)) { const h = hostByMap[m]; if (!activePlayers[h] || activePlayers[h].map !== m) delete hostByMap[m]; }
     for (const m of Object.keys(serverMobs)) if (!mapsInUse.has(m)) {   // mapa vazio: só os mortos ficam guardados (o relógio de respawn continua); os feridos curam
@@ -994,6 +997,7 @@ function doSync(user, b, ip) {
     try { if (!/^casa_/.test(map)) { sq.onVisit(user, map); eng.onVisit(user, map); royal.onVisit(user, map); } } catch (e) { }
     try { if (eng.isLegend(user) && !activePlayers[user].title) activePlayers[user].title = 'Lenda da Semana'; } catch (e) { }
     try { if (Array.isArray(b.drel)) for (const s of b.drel.slice(0, 20)) if (typeof s === 'string' && groundDrops[map] && groundDrops[map][s] && groundDrops[map][s].by === user) delete groundDrops[map][s]; pubDrops(user, map, b.drops); pubDep(user, map, b.dep); } catch (e) { }
+    crowd.note(user);
     const host = electHost(map); const isHost = host === user;
 
     if (!serverMobs[map]) serverMobs[map] = Object.create(null);
@@ -1050,9 +1054,10 @@ function doSync(user, b, ip) {
         }
     }
 
-    const players = {};
-    for (const u of Object.keys(activePlayers)) if (u !== user && activePlayers[u].map === map) players[u] = activePlayers[u];
+    const slim = b.pa !== undefined, players = slim ? undefined : {};   // slim: cliente novo, recebe só o que mudou em cada jogador
+    if (!slim) for (const u of Object.keys(activePlayers)) if (u !== user && activePlayers[u].map === map) players[u] = activePlayers[u];
     const out = { t: now, ver: CLIENT_VER, drops: dropsView(user, map), dmine: dropsMine(user, map), dep: depView(user, map), toggles: db.toggles, boss: extras.bossInfo(), players, mapVersion: db.mapVersion, serverMobs: serverMobs[map], isHost, chatVer: db.chatVer, social: social.view(user) };
+    if (slim) crowd.view(user, map, b, isHost, now, out);
     if (b.chatVer !== db.chatVer) out.chat = chatFor(user);
     out.rv = royal.sig(user); if (deny) out.deny = 1; { const hr = rent.sig(user); if (hr) out.hr = hr; if (evict) out.hx = evict; }   // favores do Rei: o cliente pede o estado quando a assinatura muda
     if (killed.length) out.kills = killed; if (still) out.idle = still;

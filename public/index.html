@@ -183,6 +183,7 @@
     <script src="maps2.js"></script>
     <script src="maps3.js"></script>
     <script src="net.js"></script>
+    <script src="crowd.js"></script>
     <script src="idle.js"></script>
     <script src="art.js"></script>
     <script src="chargen.js"></script>
@@ -914,7 +915,7 @@
                     else { const d = {}; let k = 0; for (const id in mp) { const l = _mpLast[id]; if (!l || l.x !== mp[id].x || l.y !== mp[id].y || l.a !== mp[id].a) { d[id] = mp[id]; k++; } } payload.mpd = 1; if (k) payload.mobD = d; }
                     _mpSnap = mp; _mpLast = mp; _mpSentMap = payload.map; _mpv = null; _mpHaveMap = '';
                 } else if (_mpv && _mpHaveMap === payload.map) { payload.mpv = _mpv; payload.mpm = _mpHaveMap; }
-                _mpWasHost = isMapHost; Wildlife.send(payload);
+                _mpWasHost = isMapHost; Wildlife.send(payload); Crowd.ask(payload);
                 let data;
                 try { data = await (window.Net ? Net.sync(payload) : api('/sync', payload)); } catch(e) { Wildlife.undo(); if (window.Idle) Idle.undo(_ac); if (_mpSnap) _mpFull = true; pendingCombatLogs = sentLogs.concat(pendingCombatLogs); lastEqStr = ''; lastLookStr = ''; if (payload.tp) window._tpPending = true; throw e; }
                 if (data && data.code === 'session_replaced') { onSessionReplaced(); isSyncing = false; return; }
@@ -924,6 +925,7 @@
                 if (data.error && _mpSnap) _mpFull = true;   // o servidor não recebeu: a próxima leva a lista completa
                 if (data.error) { if (data._status !== 401) pendingCombatLogs = sentLogs.concat(pendingCombatLogs); lastEqStr = ''; lastLookStr = ''; if (payload.tp) window._tpPending = true; isSyncing = false; return; }
 
+                Crowd.read(data);   // remonta data.players (crowd.js)
                 if (data.mpFull) _mpFull = true;
                 if (data.tgs) { if (data.toggles !== undefined) { _tgC = data.toggles; _tgS = data.tgs; } else data.toggles = _tgC; }
                 if (data.sos) { if (data.social !== undefined) { _soC = data.social; _soS = data.sos; } else data.social = _soC; }
@@ -944,7 +946,7 @@
                     Object.keys(data.players).forEach(u => {
                         const age = data.t - data.players[u].lastSeen;
                         if (!otherPlayers[u]) {
-                            otherPlayers[u] = data.players[u]; otherPlayers[u].displayX = data.players[u].x; otherPlayers[u].displayY = data.players[u].y; netPush(otherPlayers[u], data.players[u].x, data.players[u].y, age);
+                            otherPlayers[u] = Object.assign({}, data.players[u]); otherPlayers[u].displayX = data.players[u].x; otherPlayers[u].displayY = data.players[u].y; netPush(otherPlayers[u], data.players[u].x, data.players[u].y, age);
                         } else {
                             netPush(otherPlayers[u], data.players[u].x, data.players[u].y, age); otherPlayers[u].x = data.players[u].x; otherPlayers[u].y = data.players[u].y; otherPlayers[u].map = data.players[u].map;
                             otherPlayers[u].facing = data.players[u].facing; otherPlayers[u].tr = data.players[u].tr || null; otherPlayers[u].st = data.players[u].st || 0; otherPlayers[u].actionAnim = data.players[u].actionAnim; otherPlayers[u].equipment = data.players[u].equipment; if (data.players[u].look) otherPlayers[u].look = data.players[u].look;
@@ -2219,6 +2221,7 @@
                 if (!mapObj.id) mapObj.id = currentMap;
                 const VW = { x: -offset.x, y: -offset.y, w: LW, h: LH };
                 const TL = !!(window.Tilt && Tilt.on()); if (TL) Tilt.frame(ctx, canvas, offset, LW, LH, VW);   // câmera inclinada (tilt.js): chão em perspectiva, o resto em pé
+                Crowd.see(VW);
                 const inView = (o, m) => { const w = o.w || 30, h = o.h || 30; m = m || 90; return o.x + w * 1.6 + m >= VW.x && o.x - w * 0.6 - m <= VW.x + VW.w && o.y + h + m >= VW.y && o.y - h * 0.6 - m <= VW.y + VW.h; };
                 Art.cam(offset.x, offset.y); Art.veilFor(currentMap); Warm.begin(); const _veil = Art.veiled();
                 let cur = mapObj.entities || [];
