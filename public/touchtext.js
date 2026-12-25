@@ -26,6 +26,9 @@
         [/ · <b>R<\/b> gira · <b>Esc<\/b> cancela/g, ''], [/Clique e mova o mouse/g, 'Toque e escolha o lugar'],
         [/Espaço\/AÇÃO/g, 'AÇÃO'], [/<b>Espaço<\/b> \(ou AÇÃO\)/g, '<b>AÇÃO</b>'], [/mantenha o cursor/g, 'mantenha a barra'],
         [/Botão direito n([ao]) (árvore|rocha)/g, 'Toque n$1 $2'], [/Botão direito numa/g, 'Toque numa'], [/\(Espaço ou botão direito → Falar\)/g, '(toque neles ou use AÇÃO)'], [/\((?:<b>)?botão direito(?:<\/b>)? → Falar\)/g, '(toque nele)'], [/\(botão direito\)/g, '(toque neles)'],
+        // arrastar itens no toque: deslizar rola a lista, segurar pega o item (inv2.js)
+        [/Arraste itens da mochila até aqui/g, 'Segure o dedo num item da mochila e arraste até aqui'], [/arraste um item da mochila para cá/g, 'segure o dedo num item da mochila e arraste para cá'],
+        [/<b>Mochila:<\/b> arraste um item para/g, '<b>Mochila:</b> deslize o dedo para rolar; segure o dedo num item e arraste para'],
         [/um clique só/g, 'um toque só'], [/um clique usa/g, 'um toque usa'], [/clique duas vezes/g, 'toque duas vezes'], [/(com )?clique duplo/g, '$1toque duplo'], [/ · clique direito remove/g, ''],
         [/ na barra rápida \(tecla (\d)\)/g, ' na barra rápida (espaço $1)'],
         // teclas soltas
@@ -33,7 +36,7 @@
         [/perto dela, ou <b>Espaço<\/b>/g, 'ou <b>AÇÃO</b> perto dela'], [/<b>Espaço<\/b>/g, '<b>AÇÃO</b>'], [/([Aa]perte) Espaço/g, '$1 AÇÃO'], [/<b>Ctrl<\/b>/g, '<b>Atacar</b>'],
         [/\bclique\b/g, 'toque'], [/\bClique\b/g, 'Toque']
     ];
-    const HAS = /WASD|Espaço|Ctrl|Shift|Esc\b|Enter\b|[Tt]ecla|[Cc]lique|mouse|cursor|[Bb]otão direito|Pressione|com K\)|<b>[A-Z]<\/b>|\([A-Z]\)/;
+    const HAS = /[Aa]rraste (?:um item|itens)|WASD|Espaço|Ctrl|Shift|Esc\b|Enter\b|[Tt]ecla|[Cc]lique|mouse|cursor|[Bb]otão direito|Pressione|com K\)|<b>[A-Z]<\/b>|\([A-Z]\)/;
     window.TT = function (s) {
         if (typeof s !== 'string' || !(window.Mobile && Mobile.on()) || !HAS.test(s)) return s;
         for (const r of RULES) s = s.replace(r[0], r[1]); return s;
