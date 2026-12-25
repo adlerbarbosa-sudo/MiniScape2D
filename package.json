@@ -46,6 +46,7 @@
     "test:idle": "node tests/idle.js",
     "test:lore": "node tests/lore.js",
     "test:crowd": "node tests/crowd.js",
+    "test:pace": "node tests/pace.js",
     "test:touchitems": "node tests/touchitems.js",
     "test:rooted": "node tests/rooted.js"
   },

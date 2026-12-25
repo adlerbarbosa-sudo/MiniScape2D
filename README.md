@@ -65,6 +65,8 @@ Prédios, castelo, móveis, Fenda e relíquias continuam com o desenho deles, ma
 
 `npm run test:crowd` (`tests/crowd.js`) confere os outros jogadores no mapa (`crowdsrv.js` no servidor, `public/crowd.js` no navegador): cada jogador recebe só o que mudou nos outros. Quem está na tela chega a cada sync, quem está longe 1 vez por segundo (minimapa e lista *Por perto*), e roupa, aparência e pet só na primeira vez e quando mudam. O anfitrião do mapa recebe todas as posições a cada sync, porque move os monstros. O teste confere roupa, emote, magia, pet, quem entra e sai, resposta perdida, reinício do servidor e aba antiga. Campo novo visível em outro jogador: ponha em `s` (`note`, em `crowdsrv.js`) e em `syncMultiplayer`.
 
+`npm run test:pace` (`tests/pace.js`) confere o ritmo da conversa com o servidor (`public/pace.js`): 10 envios por segundo para quem joga com outros no mapa ou move os monstros deles, 3 para quem está parado ou sozinho no mapa (parado, os outros são desenhados com 0,6 s de atraso em vez de 0,25 s, para continuarem andando liso), e golpes, troca de mapa e teleporte na hora. O save automático sai 2,5 s depois da primeira mudança e, jogando sem parar, 1 vez a cada 10 s; fechar ou minimizar a aba, sair, trocar e vender salvam na hora.
+
 ## Variáveis de ambiente
 | Nome | Para quê |
 |---|---|

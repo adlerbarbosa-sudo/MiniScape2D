@@ -184,6 +184,7 @@
     <script src="maps3.js"></script>
     <script src="net.js"></script>
     <script src="crowd.js"></script>
+    <script src="pace.js"></script>
     <script src="idle.js"></script>
     <script src="art.js"></script>
     <script src="chargen.js"></script>
@@ -313,14 +314,13 @@
         /* --- interpolação de rede: mostramos os outros jogadores/monstros um pouco no passado, deslizando entre dois pacotes reais (sem "teleporte") ---
            age = há quantos ms a posição chegou ao servidor. Cada tela pergunta no seu ritmo, então a mesma posição pode vir duas vezes e a seguinte valer por duas:
            guardada pela hora em que chegou aqui, o boneco andava aos trancos (parava e corria). Pela hora em que foi enviada, o andar sai contínuo. */
-        const NET_DELAY = 250;
         function netPush(o, x, y, age) {
             const b = o._nb || (o._nb = []), l = b[b.length - 1]; let t = performance.now() - Math.max(0, Math.min(1000, Number(age) || 0));
             if (l) { if (Math.hypot(x - l.x, y - l.y) > 220 || t - l.t > 1500) b.length = 0; else if (l.x === x && l.y === y && t - l.t < 45) return; else if (t <= l.t) t = l.t + 1; }   // longe demais ou sem notícia há tempo: recomeça; mesma posição repetida: ignora
             b.push({ t, x, y }); if (b.length > 14) b.shift();
         }
         function netSample(o, fx, fy) {
-            const b = o._nb; if (!b || !b.length) return { x: fx, y: fy }; const rt = performance.now() - NET_DELAY;
+            const b = o._nb; if (!b || !b.length) return { x: fx, y: fy }; const rt = performance.now() - Pace.delay();
             if (b.length === 1 || rt <= b[0].t) return b[0];
             for (let i = b.length - 1; i >= 0; i--) { if (b[i].t <= rt) { const a = b[i], c = b[i + 1]; if (!c) return a; const f = (rt - a.t) / Math.max(1, c.t - a.t); return { x: a.x + (c.x - a.x) * f, y: a.y + (c.y - a.y) * f }; } }
             return b[0];
@@ -891,6 +891,7 @@
         async function syncMultiplayer() {
             if(!currentUser || isOfflineMode || isSyncing || !authToken || _sessionDead) return;
             if (window.Fendas && Fendas.active()) return;   // dentro de uma Fenda: corrida só local (ninguém vê, nada vai ao servidor de mapa)
+            if (!Pace.due({ map: netMap(), acted: !!(window.Idle && Idle.acted), hits: pendingCombatLogs.length > 0, tp: !!window._tpPending, me: Math.round(player.x) + ',' + Math.round(player.y) + ',' + player.facing.x + ',' + player.facing.y + ',' + (player.actionAnim > 0) })) return;   // nada novo em volta: espera um pouco mais (pace.js)
             isSyncing = true;
             try {
                 let payload = { x: player.x, y: player.y, map: netMap(), facing: player.facing, actionAnim: player.actionAnim, combatLogs: pendingCombatLogs, chatVer: lastChatVer, title: player.title || '' }; if (window.Life) { const _em = Life.pendingEmote(); if (_em) payload.emote = _em; }
@@ -930,6 +931,7 @@
                 if (data.tgs) { if (data.toggles !== undefined) { _tgC = data.toggles; _tgS = data.tgs; } else data.toggles = _tgC; }
                 if (data.sos) { if (data.social !== undefined) { _soC = data.social; _soS = data.sos; } else data.social = _soC; }
                 if (data.isHost !== undefined) { isMapHost = data.isHost; }
+                Pace.note(payload, data);
                 try { settleLoot(lootSnap, data.kills, lootMap); } catch (e) { console.error(e); }
                 if (data.lock) noteSaveLock(data.lock); else if (_saveLockUntil && _saveWhy === 'LOCKED') { _saveLockUntil = 0; _saveWhy = ''; }
                 if (data.irev && data.irev !== (player.irev | 0)) adminInvResync();   // o admin mexeu no inventário desta conta (Dev > Inventários)
@@ -989,7 +991,8 @@
             if (_sessionDead) return;
             if (worldChanged && userRole === 'admin') worldDirty = true;
             if (manual) { if (_saveTimer) { clearTimeout(_saveTimer); _saveTimer = null; } return saveDataNow(true); }
-            if (!_saveTimer) _saveTimer = setTimeout(() => { _saveTimer = null; saveDataNow(false); }, 2500);
+            if (worldChanged && _saveTimer) { clearTimeout(_saveTimer); _saveTimer = null; }
+            if (!_saveTimer) _saveTimer = setTimeout(() => { _saveTimer = null; saveDataNow(false); }, Pace.saveIn(worldChanged));   // jogando sem parar: 1 save a cada 10 s (pace.js)
             return Promise.resolve();
         }
         function buildWorldCopy() {
@@ -1067,7 +1070,7 @@
             try {
                 const body = { playerData: pd, seq: nextSaveSeq() }; if (sendWorld) { body.worldData = tempMaps; body.itemDB = itemDB; body.npcDB = window.Fendas ? Fendas.cleanDB(Object.assign({}, npcDB)) : npcDB; }
                 if (userRole === 'admin' && !window._itemNamesSent) { body.itemNames = Object.keys(itemDB); window._itemNamesSent = true; }   // o servidor aprende os nomes do catálogo completo (lista de itens válidos)
-                const data = await api('/save', body);
+                Pace.saved(); const data = await api('/save', body);
                 if (data.code === 'session_replaced') return false;
                 if (data.code === 'IREV') { if (sendWorld) worldDirty = true; adminInvResync(); return false; }   // save com o inventário de antes da mudança do admin: recarrega e salva de novo
                 if (data._status === 423 || data.code === 'LOCKED') { if (sendWorld) worldDirty = true; noteSaveLock(data.until || (Date.now() + (data.retryAfter || 60) * 1000)); return false; }
