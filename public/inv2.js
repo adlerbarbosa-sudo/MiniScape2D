@@ -1,9 +1,10 @@
 /* MiniScape 2D — arrastar e soltar itens (mouse e toque): reorganizar a mochila, pôr na barra rápida (1–5) ou jogar no chão.
+   No toque, deslizar o dedo rola a lista; para pegar um item é preciso segurar o dedo nele (HOLD_MS). Com o mouse, arrastar pega na hora.
    O inventário continua sendo um array compacto: aqui só se troca de lugar, remove (jogar fora) ou referencia por nome (barra). */
 (function () {
     'use strict';
     const $ = (id) => document.getElementById(id);
-    const MOVE_PX = 6;
+    const MOVE_PX = 6, HOLD_MS = 300, HOLD_PX = 10;
     const say = (t, c) => { try { setActionText(t, c || '#e74c3c'); } catch (e) { } };
     const gameOn = () => typeof player !== 'undefined' && player && Array.isArray(player.inventory) && typeof currentUser !== 'undefined' && currentUser && $('game-wrapper') && $('game-wrapper').style.display !== 'none';
     const modalOpen = () => { const o = $('custom-modal-overlay'); return !!o && o.style.display !== 'none' && o.style.display !== ''; };
@@ -87,7 +88,7 @@
     }
 
     /* ---------- motor de arrasto (Pointer Events) ---------- */
-    let D = null, ghost = null, hover = null, suppressUntil = 0, lastTouch = false;
+    let D = null, ghost = null, hover = null, suppressUntil = 0, lastTouch = false, tapUntil = 0;
     const cellOf = (el) => el && el.closest ? el.closest('#inv-grid .item-slot') : null;
     const bankCellOf = (el) => el && el.closest ? el.closest('#bank-grid .item-slot[data-i]') : null;
     const markSrc = () => { if (!D) return; const c = D.type === 'inv' ? $('inv-grid').children[player.inventory.indexOf(D.item)] : D.type === 'bank' ? $('bank-grid').querySelector('[data-i="' + Bank.list().indexOf(D.item) + '"]') : null; if (c) c.classList.add('inv2-src'); };
@@ -110,8 +111,21 @@
         else if (qs) { const slot = +qs.dataset.i, name = Array.isArray(player.qb) ? player.qb[slot] : null; if (!name) return; d = { type: 'qb', slot, name }; }
         else return;
         d.id = e.pointerId; d.sx = e.clientX; d.sy = e.clientY; d.on = false; D = d;
+        if (e.pointerType === 'touch') {
+            d.touch = true; d.lx = d.sx; d.ly = d.sy; d.timer = setTimeout(() => { if (D === d && !d.on) grab(); }, HOLD_MS);
+            // no próprio alvo: se a grade for redesenhada durante o arrasto, os eventos de toque continuam indo para o elemento antigo, fora do documento
+            d.el = e.target; d.el.addEventListener('touchmove', holdScroll, { passive: false });
+        }
     }
-    function start(e) {
+    const holdScroll = (e) => { if (D && D.on && e.cancelable) e.preventDefault(); };   // item na mão: o navegador não rola a lista
+    function grab() {   // segurou o dedo: o item sai do lugar e passa a seguir o dedo
+        const gone = D.type === 'inv' ? player.inventory.indexOf(D.item) < 0 : D.type === 'bank' ? !bankOn() || Bank.list().indexOf(D.item) < 0 : false;
+        if (gone || !gameOn()) { drop0(); return; }
+        start(); ghostAt(D.lx, D.ly); try { if (navigator.vibrate) navigator.vibrate(20); } catch (x) { }
+    }
+    function drop0() { if (!D) return; clearTimeout(D.timer); if (D.el) D.el.removeEventListener('touchmove', holdScroll); D = null; }   // esquece o toque
+    const ghostAt = (x, y) => { ghost.style.transform = D.touch ? `translate(${x - 24}px,${y - 58}px) scale(1.15)` : `translate(${x - 24}px,${y - 24}px)`; };   // no toque fica acima do dedo, para dar para ver
+    function start() {
         D.on = true; try { hideTooltip(); } catch (x) { }
         ghost = document.createElement('div'); ghost.className = 'inv2-ghost'; let ic = ''; try { ic = Icons.html(D.name, 38); } catch (x) { }
         ghost.innerHTML = ic + '<span></span>'; document.body.appendChild(ghost); document.body.classList.add('inv2-dragging');
@@ -122,24 +136,31 @@
         if (!D || e.pointerId !== D.id) return;
         if (!D.on) {
             if (e.pointerType === 'mouse' && e.buttons === 0) { D = null; return; }
-            if (Math.hypot(e.clientX - D.sx, e.clientY - D.sy) < MOVE_PX) return; start(e);
+            if (D.touch) { D.lx = e.clientX; D.ly = e.clientY; if (Math.hypot(D.lx - D.sx, D.ly - D.sy) >= HOLD_PX) { drop0(); try { hideTooltip(); } catch (x) { } } return; }   // moveu antes de segurar: é rolagem
+            if (Math.hypot(e.clientX - D.sx, e.clientY - D.sy) < MOVE_PX) return; start();
         }
         e.preventDefault(); D.lx = e.clientX; D.ly = e.clientY; if (!raf) raf = requestAnimationFrame(tick);
-        ghost.style.transform = `translate(${e.clientX - 24}px,${e.clientY - 24}px)`;
+        ghostAt(e.clientX, e.clientY);
         const z = zone(e.clientX, e.clientY); setHover(z.k === 'cell' || z.k === 'qb' || (z.k === 'bank' && D.type === 'inv') ? z.el : null);
         const bk = bankOn(); ghost.lastChild.textContent = D.type === 'bank' ? (z.k === 'cell' || z.k === 'panel' ? 'Retirar' : '') : z.k === 'world' ? (bk ? '' : D.type === 'inv' ? 'Jogar fora' : 'Remover') : (z.k === 'bank' && D.type === 'inv' ? 'Depositar' : '');
         markSrc();
     }
     let raf = 0;
+    function scrollerAt(x, y) {   // no celular quem rola é a lista sob o dedo (mochila ou banco), não a página
+        let n = document.elementFromPoint(x, y); n = n && n.closest('#tab-inv, #bank-grid');
+        return n && n.scrollHeight > n.clientHeight + 1 ? n : null;
+    }
     function tick() {   // perto da borda da tela a página rola (no celular a mochila fica abaixo do mapa)
         raf = 0; if (!D || !D.on) return;
         const y = D.ly, h = window.innerHeight; let dy = 0; if (y < 70) dy = -Math.ceil((70 - y) / 5); else if (y > h - 70) dy = Math.ceil((y - (h - 70)) / 5);
-        if (dy) { window.scrollBy(0, dy); const z = zone(D.lx, D.ly); setHover(z.k === 'cell' || z.k === 'qb' || (z.k === 'bank' && D.type === 'inv') ? z.el : null); }
+        if (D.touch) { dy = 0; const sc = scrollerAt(D.lx, y); if (sc) { const b = sc.getBoundingClientRect(), m = Math.min(40, b.height / 4); if (y < b.top + m) dy = -Math.ceil((b.top + m - y) / 6); else if (y > b.bottom - m) dy = Math.ceil((y - b.bottom + m) / 6); if (dy) sc.scrollTop += dy; } }
+        else if (dy) window.scrollBy(0, dy);
+        if (dy) { const z = zone(D.lx, D.ly); setHover(z.k === 'cell' || z.k === 'qb' || (z.k === 'bank' && D.type === 'inv') ? z.el : null); }
         raf = requestAnimationFrame(tick);
     }
     function cleanup() {
         if (raf) { cancelAnimationFrame(raf); raf = 0; }
-        const id = D && D.id; D = null; setHover(null);
+        const id = D && D.id; drop0(); setHover(null);
         if (ghost) { ghost.remove(); ghost = null; }
         document.body.classList.remove('inv2-dragging');
         document.querySelectorAll('.inv2-src').forEach((n) => n.classList.remove('inv2-src'));
@@ -147,7 +168,7 @@
     }
     function up(e) {
         if (!D || e.pointerId !== D.id) return;
-        if (!D.on) { D = null; return; }
+        if (!D.on) { if (D.touch) tapUntil = performance.now() + 500; drop0(); return; }
         const d = D, z = zone(e.clientX, e.clientY); suppressUntil = performance.now() + 400; cleanup();
         if (!gameOn()) return;
         if (d.type === 'inv') {
@@ -167,13 +188,15 @@
 
     function init() {
         const st = document.createElement('style');
-        st.textContent = '#inv-grid .item-slot{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#inv-grid .item-slot:has(*){touch-action:none}#inv-grid .item-slot.inv2-src{opacity:.35}#inv-grid .item-slot.inv2-over{box-shadow:inset 0 0 0 2px #fff,0 0 10px rgba(232,196,105,.6)}' +
+        st.textContent = '#inv-grid .item-slot{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#inv-grid .item-slot:has(*){touch-action:pan-y}#inv-grid .item-slot.inv2-src{opacity:.35}#inv-grid .item-slot.inv2-over{box-shadow:inset 0 0 0 2px #fff,0 0 10px rgba(232,196,105,.6)}' +
             '#bank-grid .item-slot{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#bank-grid .item-slot:has(*){touch-action:pan-y}#bank-grid .item-slot.inv2-src{opacity:.35}#bank-win.inv2-over{box-shadow:0 0 0 3px #fff,0 0 22px rgba(232,196,105,.7),0 14px 40px rgba(0,0,0,.7)!important}' +
             'body.inv2-dragging,body.inv2-dragging *{cursor:grabbing!important;-webkit-user-select:none;user-select:none}' +
             '.inv2-ghost{position:fixed;left:0;top:0;width:48px;height:48px;z-index:100000;pointer-events:none;display:flex;align-items:center;justify-content:center;border-radius:10px;background:rgba(30,20,10,.85);border:1px solid #e8c469;box-shadow:0 4px 14px rgba(0,0,0,.6);opacity:.92}.inv2-ghost .ic-item{width:38px;height:38px}.inv2-ghost span{position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font:700 .65rem sans-serif;color:#f1c40f;text-shadow:0 1px 2px #000;margin-top:2px}';
         document.head.appendChild(st);
         document.addEventListener('pointerdown', (e) => { suppressUntil = 0; lastTouch = e.pointerType === 'touch'; begin(e); }, true);
         window.addEventListener('pointermove', move, { passive: false });
+        // no toque, o cartão do item só abre com um toque de verdade: rolar a lista não pode abri-lo por cima dos itens
+        ['mouseover', 'mouseenter'].forEach((n) => document.addEventListener(n, (e) => { if (lastTouch && performance.now() > tapUntil && (cellOf(e.target) || bankCellOf(e.target))) e.stopPropagation(); }, true));
         window.addEventListener('pointerup', up);
         window.addEventListener('pointercancel', (e) => { if (D && e.pointerId === D.id) cancel(); });
         document.body.addEventListener('lostpointercapture', (e) => { if (D && D.on && e.target === document.body && e.pointerId === D.id) cancel(); });
@@ -181,7 +204,7 @@
         document.addEventListener('keydown', (e) => { if (D && D.on && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel(); } }, true);
         document.addEventListener('click', (e) => { if (performance.now() < suppressUntil) { e.stopPropagation(); e.preventDefault(); suppressUntil = 0; } }, true);
         document.addEventListener('selectstart', (e) => { if (D && D.on) e.preventDefault(); });
-        document.addEventListener('contextmenu', (e) => { if ((D && D.on) || (lastTouch && cellOf(e.target) && e.target.closest('#inv-grid .item-slot:has(*)'))) e.preventDefault(); }, true);
+        document.addEventListener('contextmenu', (e) => { if ((D && D.on) || (lastTouch && (cellOf(e.target) || bankCellOf(e.target)))) e.preventDefault(); }, true);
     }
     window.Inv2 = { get dragging() { return !!(D && D.on); }, drop: doDrop, ask: askDrop, move: moveInInv, cancel };
     if (document.body) init(); else window.addEventListener('DOMContentLoaded', init);

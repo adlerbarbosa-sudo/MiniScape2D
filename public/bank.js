@@ -139,7 +139,7 @@
         $('bk-c').textContent = L().length + '/' + cap();
         const f = $('bk-f');
         if (!sel && mode === 'held') f.innerHTML = '<span class="bk-hint">Sua casa está fechada, mas os itens do baú continuam seus. ' + TT('Clique') + ' num item para retirar.</span>';
-        else if (!sel) f.innerHTML = '<span class="bk-hint">Arraste itens da mochila até aqui, ou selecione na mochila e use <b>Depositar</b>. ' + TT('Clique') + ' num item do ' + place() + ' para retirar.</span>';
+        else if (!sel) f.innerHTML = '<span class="bk-hint">' + TT('Arraste itens da mochila até aqui') + ', ou selecione na mochila e use <b>Depositar</b>. ' + TT('Clique') + ' num item do ' + place() + ' para retirar.</span>';
         else {
             let ic = ''; try { ic = Icons.html(sel.name, 32); } catch (e) { } const m = qtyOf(sel);
             f.innerHTML = `<div class="bk-fi"><span class="bk-fic">${ic}</span><div class="bk-ft"><b>${esc(sel.name)}</b><small>${m > 1 ? '×' + fmt(m) : ''}${sel.ench ? ' Encantado +' + sel.ench : ''}</small></div></div><div class="bk-fb">` +
