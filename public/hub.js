@@ -166,7 +166,7 @@
 
     /* ---------- mercado ---------- */
     let mailN = 0;
-    async function mkCall(b) { try { const r = await api('/market', b); if (r && r._status === 404) { noMarket = true; return { error: 'O Mercado está indisponível no momento.', _net: true }; } return r; } catch (e) { return { error: 'Sem conexão.', _net: true }; } }
+    async function mkCall(b, path) { try { const r = await api(path || '/market', b); if (r && r._status === 404 && !path) { noMarket = true; return { error: 'O Mercado está indisponível no momento.', _net: true }; } return r; } catch (e) { return { error: 'Sem conexão.', _net: true }; } }
     async function loadMarket() { if (!online()) return; const r = await mkCall({ a: 'browse', q: mkQ }); if (r && r.ok) { mkData = r; mailN = r.mail | 0; if (open && tab === 'market') render(true); } }
     const coins = () => getInvCount('Coins'), fn = (n) => (window.fmtNum ? fmtNum(n) : String(n));
     function marketHtml() {
@@ -192,21 +192,25 @@
     async function saveConfirmed() { try { return (await saveDataNow(false, { wait: true })) === true; } catch (e) { return false; } }
     function saveFailText(tail) { const st = window.saveStatus ? saveStatus() : {}; return (st.why === 'LOCKED' ? st.msg + ' ' : st.why === 'RATE' ? 'Salvando rápido demais, tente de novo em instantes. ' : 'Sem conexão. Tente novamente em instantes. ') + tail; }
     /* chamada de 2ª fase (criar/comprar): se o servidor ainda não viu o pendente salvo ("Salvamento pendente"), salva de novo e repete UMA vez */
-    async function mkPending(body) {
-        let r = await mkCall(body);
+    async function guildOp(k, item, qty) {   // k: 'in' guarda no baú da guilda, 'don' doa moedas. true = a guilda recebeu
+        if (mkBusy || opOf(player.mkt)) { note('Aguarde a operação anterior terminar.', '#e74c3c'); return false; } if (getInvCount(item) < qty || (item !== 'Coins' && !Net.tradable(item))) { note('Você não tem esse item.', '#e74c3c'); return false; }
+        mkBusy = true; try { const op = { k, item, qty, nonce: nonce() }; takeOut(item, qty, op); if (!(await saveConfirmed())) { undo(op); note(saveFailText('Nada saiu da sua mochila.'), '#e74c3c'); return false; } return (await finishPending()) === true; } finally { mkBusy = false; }
+    }
+    async function mkPending(body, path) {
+        let r = await mkCall(body, path);
         if (r && !r._net && typeof r.error === 'string' && (r.code === 'PENDING' || /^(Salvamento pendente|Guardando o seu progresso)/.test(r.error))) {
             if (!(await saveConfirmed())) return { error: 'Guardando o seu progresso. Tente de novo em instantes.', _wait: true };
-            r = await mkCall(body);
+            r = await mkCall(body, path);
         }
         return r;
     }
     /* o que sai da mochila para o mercado: guarda as próprias peças (raridade e tudo) e, se não der certo, devolve só elas. O resto da mochila segue como está: a pessoa continua jogando enquanto o servidor responde */
     let mkBusy = false, taken = null;
-    const opOf = (m) => (m ? m.create || m.buy || null : null);
+    const opOf = (m) => (m ? m.create || m.buy || m.gild || null : null);
     function takeOut(name, q, op) {
         const had = player.inventory.map((i) => [i, i.qty]); removeInvItem(name, q); const l = [];
         for (const [i, n] of had) { if (player.inventory.indexOf(i) < 0) l.push(i); else if (i.qty !== n) l.push(Object.assign({}, i, { qty: n - i.qty })); }
-        taken = { nonce: op.nonce, l }; player.mkt = name === 'Coins' ? { buy: op } : { create: op }; updateUI();
+        taken = { nonce: op.nonce, l }; player.mkt = op.k ? { gild: op } : name === 'Coins' ? { buy: op } : { create: op }; updateUI();
     }
     /* devolve UMA vez, e só se esta operação ainda é a pendente (false = já foi resolvida de outro jeito) */
     function undo(op) {
@@ -219,7 +223,7 @@
     async function doList() {
         if (mkBusy) return; const q = Math.floor(Number(($('mk-qty') || {}).value)), pr = Math.floor(Number(($('mk-price') || {}).value)), name = sellSel && sellSel.name;
         if (!name || !(q >= 1) || !(pr >= 1) || pr > 2147483647) return note('Confira quantidade e preço.', '#e74c3c'); if (!Net.tradable(name) || getInvCount(name) < q) return note('Você não tem esse item.', '#e74c3c');
-        if (player.mkt && (player.mkt.create || player.mkt.buy)) return note('Aguarde a operação anterior terminar.', '#e74c3c');
+        if (opOf(player.mkt)) return note('Aguarde a operação anterior terminar.', '#e74c3c');
         mkBusy = true; try {
             const op = { item: name, qty: q, price: pr, nonce: nonce() }; takeOut(name, q, op);
             if (!(await saveConfirmed())) { undo(op); return note(saveFailText('Nada foi anunciado.'), '#e74c3c'); }
@@ -241,7 +245,7 @@
             sub: (q) => (l.qty > 1 ? fn(Math.round(Qty.mktCost(l.price, l.qty, q) / q * 100) / 100) + ' cada · ' : '') + 'estoque ' + fn(l.qty) + ' · vendedor: ' + l.seller, onOk: async (q) => { await doBuy(l.id, Qty.mktCost(l.price, l.qty, q), q); openHub('market'); }, onCancel: () => openHub('market') });
     }
     async function doBuy(id, price, qty) {
-        if (mkBusy) return; if (coins() < price) return note('Moedas insuficientes.', '#e74c3c'); if (player.mkt && (player.mkt.create || player.mkt.buy)) return note('Aguarde a operação anterior terminar.', '#e74c3c');
+        if (mkBusy) return; if (coins() < price) return note('Moedas insuficientes.', '#e74c3c'); if (opOf(player.mkt)) return note('Aguarde a operação anterior terminar.', '#e74c3c');
         mkBusy = true; try {
             const op = qty ? { id, price, qty, nonce: nonce() } : { id, price, nonce: nonce() }; takeOut('Coins', price, op);
             if (!(await saveConfirmed())) { undo(op); return note(saveFailText('Nada foi comprado.'), '#e74c3c'); }
@@ -263,6 +267,11 @@
             if (r && r._wait) return;
             if (r && r.ok) { done(); note('Compra feita! ' + (r.qty > 1 ? 'Os ' + r.qty + ' itens chegam' : 'O item chega') + ' pelo correio.', '#2ecc71'); sfxp('pickup'); await saveConfirmed(); }
             else if (r && !r._net && r._status < 500 && r._status !== 429 && r._status !== 401) { if (!undo(op)) return; note(r.error || 'Compra recusada. Moedas devolvidas.', '#e74c3c'); await saveConfirmed(); }
+        } else if (p.gild) {   // baú e doação da guilda (guildbase.js): a mesma conta do mercado
+            const G = p.gild, r = await mkPending({ a: G.k === 'don' ? 'don' : 'put', item: G.item, qty: G.qty, nonce: G.nonce }, '/guild');
+            if (r && r._wait) return;
+            if (r && r.ok) { done(); sfxp('pickup'); await saveConfirmed(); return true; }
+            else if (r && !r._net && r._status < 500 && r._status !== 429 && r._status !== 401) { if (!undo(op)) return; note(r.error || 'Não deu certo. Tudo voltou para você.', '#e74c3c'); await saveConfirmed(); }
         }
     }
     const sfxp = (n) => { try { Sfx.play(n); } catch (e) { } };
@@ -325,7 +334,7 @@
     };
     const WM_W = 120, WM_H = 80, WM_G = 8;
     let wmZoom = null, wmThumbs = {};
-    function worldIds() { return Object.keys(gameMaps).filter((k) => gameMaps[k] && gameMaps[k].entities && k !== 'casa' && !/^casa_/.test(k)).sort(); }
+    function worldIds() { return Object.keys(gameMaps).filter((k) => gameMaps[k] && gameMaps[k].entities && k !== 'casa' && !/^casa_/.test(k) && !gameMaps[k].inner).sort(); }
     function portalsOf(id) { const r = []; ((gameMaps[id] && gameMaps[id].entities) || []).forEach((o) => { if (o && o.type === 'portal' && o.destMap && o.destMap !== id && gameMaps[o.destMap]) r.push(o.destMap); }); (((gameMaps[id] && gameMaps[id].edges) || [])).forEach((e) => { if (e && e.to !== id && gameMaps[e.to]) r.push(e.to); }); return r; }   // portais (entradas de lugares fechados) + saídas pela borda
     function worldLayout() {   // determinístico: cada mapa ganha uma célula própria (sem colisão)
         const ids = worldIds(), cells = {}, used = {}, key = (x, y) => x + ',' + y, isInt = (v) => typeof v === 'number' && isFinite(v) && Math.floor(v) === v && Math.abs(v) < 1000;
@@ -425,5 +434,5 @@
     }
     function wire() { const om = window.openModal; if (typeof om === 'function') window.openModal = function () { const b = $('custom-modal-box'); if (b) { b.style.width = ''; b.style.maxWidth = ''; b.style.boxSizing = ''; b.style.padding = ''; } return om.apply(this, arguments); }; mkBtn(); document.addEventListener('modalclose', () => { open = false; }); setInterval(() => { try { tick(); background(); } catch (e) { } }, 1000); }
     window.addEventListener('load', wire);
-    window.Hub = { WM_POS, open: openHub, refresh, tick, claimMail, loadMarket };
+    window.Hub = { guildOp, WM_POS, open: openHub, refresh, tick, claimMail, loadMarket };
 })();

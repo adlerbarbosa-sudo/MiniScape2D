@@ -240,6 +240,6 @@ module.exports = function createExtras(ctx) {
         if (n) markDirty(); return n;
     }
     function rebind(nd) { db = nd; ensure(); rankCache = { t: 0, data: null }; }
-    return { giveMail, mailOf, mailRemove, fixGiftStacks, findUser, house, market, ranking, rebind, lotCost, cleanPetSync, cleanMountId, cleanMountStage, mountNeed, MOUNT_MAXLVL, cleanPetData, bossInfo, bossHour, bossHere, cleanTitle: (s) => (typeof s === 'string' ? s.replace(/[^\p{L}\p{N} '\-]/gu, '').trim().slice(0, 28) : '') };
+    return { giveMail, pushMail: (user, item, qty, why) => { ensure(); pushMail(user, item, qty, why); markDirty(); }, mailOf, mailRemove, fixGiftStacks, findUser, house, market, ranking, rebind, lotCost, cleanPetSync, cleanMountId, cleanMountStage, mountNeed, MOUNT_MAXLVL, cleanPetData, bossInfo, bossHour, bossHere, cleanTitle: (s) => (typeof s === 'string' ? s.replace(/[^\p{L}\p{N} '\-]/gu, '').trim().slice(0, 28) : '') };
 };
 module.exports.cleanMarket = cleanMarket;

@@ -77,12 +77,13 @@
     const NAME = { train: 'o treino', seat: 'o descanso', fish: 'a pesca', gather: 'a coleta', smelt: 'a fundição', cook: 'o cozimento', fight: 'a luta', go: 'o caminho', walk: 'o caminho' };
     const find = (a) => { const l = (gameMaps[currentMap] || {}).entities || []; return l.find((o) => o && o.id != null && String(o.id) === String(a.id) && (!a.ty || o.type === a.ty)) || (a.ty && a.sx !== undefined ? l.find((o) => o && o.type === a.ty && Math.hypot(o.x + (o.w || 30) / 2 - a.sx, o.y + (o.h || 30) / 2 - a.sy) < 12) : null) || null; };
     async function until(fn, ms) { const t = now(); for (; ;) { let r = null; try { r = fn(); } catch (e) { } if (r) return r; if (now() - t > ms) return null; await new Promise((q) => setTimeout(q, 200)); } }
+    const gym = () => currentMap === 'casa' || currentMap === 'castelo_guilda';
     async function act1(a, t0) {   // null = voltou; texto = por que não deu
         const mine = () => touched > t0, map = currentMap; let said = ''; const os = window.setActionText;
         const listen = (fn) => { window.setActionText = function (t) { said = String(t); return os.apply(this, arguments); }; try { return fn(); } finally { window.setActionText = os; } };
         if (a.k === 'train') {
-            if (!(await until(() => mine() || currentMap !== 'casa' || (World2.roomReady() && World2.trainAgain(a)), 15000))) return 'O móvel não está mais na sala.';
-            return mine() ? '' : currentMap !== 'casa' ? 'Você não pode mais ficar nesta casa.' : null;
+            if (!(await until(() => mine() || !gym() || (World2.roomReady() && World2.trainAgain(a)), 15000))) return 'O móvel não está mais na sala.';
+            return mine() ? '' : !gym() ? 'Você não pode mais ficar aqui.' : null;
         }
         if (a.k === 'seat') { if (map === 'casa') await until(() => mine() || currentMap !== map || World2.roomReady(), 10000); if (mine()) return ''; return currentMap === map && Seat.again(a) ? null : 'O assento está ocupado ou mudou de lugar.'; }
         if (a.k === 'fish') { const sp = a.w ? null : await until(() => find({ id: a.id, ty: 'fishing_spot', sx: a.sx, sy: a.sy }), 4000); if (mine()) return ''; return listen(() => Fishing.again(a, sp)) && Fishing.busy() ? null : said || 'O ponto de pesca mudou de lugar.'; }

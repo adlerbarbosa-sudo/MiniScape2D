@@ -118,10 +118,20 @@
     add('guild_chest', 'Arca da Guilda', 84, 62, [0.03, 0.46, 0.97, 1], (g) => {
         shadow(g, 42, 60, 41, 4); g.beginPath(); g.moveTo(3, 32); g.quadraticCurveTo(3, 6, 42, 6); g.quadraticCurveTo(81, 6, 81, 32); g.closePath(); paint(g, lg(g, 0, 6, 0, 32, [[0, '#4a6ab8'], [1, '#22397a']]), OUT, 1.6); [14, 42, 70].forEach((x, i) => { g.beginPath(); g.moveTo(x - 4, 32); g.lineTo(x - 4, i === 1 ? 6 : 11); g.lineTo(x + 4, i === 1 ? 6 : 11); g.lineTo(x + 4, 32); g.closePath(); paint(g, GOLD, OUT, 0.9); });
         wood(g, 2, 31, 80, 28, '#2b4c9b'); [10, 66].forEach((x) => rrect(g, x, 31, 8, 28, 0.8, GOLD, OUT, 0.9)); rrect(g, 1, 29, 82, 6, 1.4, GOLD, OUT, 1.1); rrect(g, 1, 54, 82, 5, 1, GOLDD, OUT, 1); rrect(g, 32, 28, 20, 22, 3, '#ffe08a', OUT, 1.3); swords(g, 42, 38, 0.72, '#7a8090'); [[4, 34], [80, 34], [4, 56], [80, 56]].forEach((q) => ell(g, q[0], q[1], 1.3, 1.3, '#fff3c0', null)); });
+    add('honor_board', 'Quadro de Honra', 118, 78, null, (g, t) => {
+        rrect(g, 1, 6, 116, 71, 3, '#22397a', OUT, 1.6); rrect(g, 5, 10, 108, 63, 2, '#2b4c9b', GOLD, 1.4);
+        [[59, 24, '#ffe08a', GOLD, 13], [27, 32, '#eef1f5', '#c9c8d2', 11], [91, 34, '#e8a868', '#c0763a', 11]].forEach((q, i) => {
+            poly(g, [q[0] - 7, q[1] + 6, q[0] - 1, q[1] + 6, q[0] - 3, q[1] + 24, q[0] - 10, q[1] + 22], '#d83a3a', OUT, 0.9); poly(g, [q[0] + 7, q[1] + 6, q[0] + 1, q[1] + 6, q[0] + 3, q[1] + 24, q[0] + 10, q[1] + 22], '#9b2233', OUT, 0.9);
+            ell(g, q[0], q[1] + 4, q[4], q[4], q[3], OUT, 1.2); ell(g, q[0], q[1] + 4, q[4] - 3, q[4] - 3, q[2], q[3], 0.8); g.fillStyle = '#3a2410'; g.font = 'bold 11px Arial'; g.textAlign = 'center'; g.fillText(String(i + 1), q[0], q[1] + 8); });
+        [[14, 60, 26], [46, 60, 26], [78, 60, 26]].forEach((q) => { rrect(g, q[0], q[1], q[2], 8, 1, '#f8ecc8', OUT, 0.8); g.fillStyle = '#7a6a5a'; g.fillRect(q[0] + 4, q[1] + 3.4, q[2] - 8, 1.4); });
+        rrect(g, 34, 0, 50, 13, 2, GOLD, OUT, 1.4); g.fillStyle = '#3a2410'; g.font = 'bold 9px Arial'; g.fillText('HONRA', 59, 9.8); g.textAlign = 'start'; }, { wall: true });
+    add('don_box', 'Cofre de Doações', 46, 60, [0.05, 0.6, 0.95, 1], (g) => {
+        shadow(g, 23, 58, 21, 4); rrect(g, 8, 34, 30, 24, 2, '#6a4326', OUT, 1.4); rrect(g, 11, 38, 24, 16, 1.4, '#8a5a30', OUT, 0.9); rrect(g, 3, 14, 40, 22, 3, '#2b4c9b', OUT, 1.5); [5, 35].forEach((x) => rrect(g, x, 14, 6, 22, 0.8, GOLD, OUT, 0.9)); rrect(g, 1, 9, 44, 8, 2, GOLD, OUT, 1.3); rrect(g, 15, 11.4, 16, 3, 1, '#1c120a', null);
+        ell(g, 23, 26, 6.4, 6.4, GOLDD, OUT, 1); ell(g, 23, 26, 4, 4, '#ffe08a', null); ell(g, 23, 6, 5, 4.6, GOLD, OUT, 1); ell(g, 23, 6, 2.6, 2.4, '#ffe9a0', null); });
     /* estandarte pendurado na parede, dentro da base: sempre o da guilda da sala */
     add('guild_banner', 'Estandarte da Guilda', 60, 88, null, (g) => { g.fillStyle = '#4a4654'; g.fillRect(6, 4, 48, 66); g.fillStyle = GOLD; g.fillRect(2, 0, 56, 4); }, { wall: true });
     C.DECOR.guild_banner.own = (ctx, o, t) => { const b = (root.GuildBase && GuildBase.here()) || GF.NEUTRAL; cloth(ctx, b, o.x + (o.w || 60) / 2, o.y, 1, t + (o.x * 0.013) % 3); };
-    if (root.LOS && root.LOS.LOW) ['guild_desk', 'guild_chest'].forEach((k) => root.LOS.LOW.add(k));
+    if (root.LOS && root.LOS.LOW) ['guild_desk', 'guild_chest', 'don_box'].forEach((k) => root.LOS.LOW.add(k));
 
     root.GuildArt = { hang, cloth, frame, base, spot, swords };
 })(typeof window !== 'undefined' ? window : globalThis);

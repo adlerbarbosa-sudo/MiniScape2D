@@ -45,7 +45,7 @@
     /* logo à frente da própria casa: quem passa na rua cobre a plaquinha, a casa não */
     function sortY(o, list) { const h = home(o, list); return h ? Math.max(h.y + h.h, o.y + (o.h || 44)) + 0.4 : 1e7; }
     function draw(ctx, o, t) {
-        const nick = String(o.owner || '').trim(); if (!nick) return;
+        const nick = o.adv ? 'Aventureiros' : o.gb ? (o.gk ? (root.GuildBase && GuildBase.gname(o.gk)) || o.guild || '' : '') : String(o.owner || '').trim(); if (!nick) return;
         const s = sprite(nick), n = nail(o), ph = (o.x * 0.013 + o.y * 0.007) % 6.283, a = (Math.sin(t * 1.6 + ph) * 0.75 + Math.sin(t * 0.63 + ph * 2) * 0.25) * s.amp;
         ctx.save(); ctx.translate(n.x, n.y); ctx.rotate(a); ctx.imageSmoothingEnabled = true; ctx.drawImage(s.c, -s.W / 2, -PAD, s.W, s.H); ctx.restore();
     }

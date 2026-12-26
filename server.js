@@ -19,6 +19,7 @@ const path = require('path');
 const crypto = require('crypto');
 const util = require('util');
 const createSocial = require('./social');
+const createGuildBase = require('./guildbase');
 const createChat = require('./chatsrv');        // conversa: hora de cada linha, quem lê o quê e entrada com o chat limpo (chatsrv.js + public/fala.js)
 const createExtras = require('./extras');
 const wsServer = require('./wsserver');
@@ -75,7 +76,7 @@ app.use('/api', (req, res, next) => { if (!resume.closing || (!resume.shut && !/
 /* limites de corpo por rota: leves aceitam pouco; save exige login antes de ler corpo grande; restauração só admin */
 app.use(['/api/login', '/api/register', '/api/resume', '/api/password', '/api/recovery', '/api/recover', '/api/admin/recovery'], express.json({ limit: '4kb' }));
 app.use(['/api/chat', '/api/rank', '/api/logout'], express.json({ limit: '4kb' }));
-app.use(['/api/house', '/api/market', '/api/social'], express.json({ limit: '16kb' }));
+app.use(['/api/house', '/api/market', '/api/social', '/api/guild'], express.json({ limit: '16kb' }));
 app.use('/api/sync', express.json({ limit: '64kb' }));
 app.use('/api/save', (req, res, next) => auth(req, res, next), (req, res, next) => userLimit('save', 150, 60000)(req, res, next), express.json({ limit: '8mb' }));   // login e limite por usuário ANTES de ler o corpo grande
 app.use('/api/restore', (req, res, next) => auth(req, res, () => adminOnly(req, res, () => typedPassword(req, res, next))), express.json({ limit: '30mb' }));
@@ -108,9 +109,9 @@ const DATA_DIR = process.env.DATA_DIR || __dirname;
 const DB_FILE = path.join(DATA_DIR, 'database.json');
 const ROLES = ['player', 'vip_light', 'vip_full', 'vip_rei', 'admin'];   // vip_light = VIP Nobre, vip_full = VIP Lord, vip_rei = VIP Rei (Balance.VIP); os códigos antigos ficam para ninguém perder o VIP
 const NAME_RE = /^[\p{L}\p{N}_.\- ]{2,20}$/u;
-const MAP_RE = /^[\w\-]{1,40}$/;
+const MAP_RE = /^[\w\-]{1,40}$/, INST_RE = /^(?:casa|guilda)_/;   // INST_RE: salas que só existem para um dono (casa_<jogador>, guilda_<chave>)
 /* lugar da Fenda Instável escolhido pelo admin: fica com o evento, não no mapa (mudar de lugar não regrava o mundo) */
-function cleanSpot(a) { return a && typeof a === 'object' && typeof a.m === 'string' && MAP_RE.test(a.m) && !['casa', 'fenda', '__proto__', 'constructor', 'prototype'].includes(a.m) && Number.isFinite(a.x) && Number.isFinite(a.y) && a.x >= 0 && a.y >= 0 && a.x <= 20000 && a.y <= 20000 ? { m: a.m, x: Math.round(a.x), y: Math.round(a.y) } : null; }
+function cleanSpot(a) { return a && typeof a === 'object' && typeof a.m === 'string' && MAP_RE.test(a.m) && !['casa', 'fenda', 'castelo_guilda', 'aventureiros', '__proto__', 'constructor', 'prototype'].includes(a.m) && Number.isFinite(a.x) && Number.isFinite(a.y) && a.x >= 0 && a.y >= 0 && a.x <= 20000 && a.y <= 20000 ? { m: a.m, x: Math.round(a.x), y: Math.round(a.y) } : null; }
 
 function emptyDB() {
     return {
@@ -143,7 +144,7 @@ function normalizeDB(d) {
     out.market = createExtras.cleanMarket(d.market);   // mercado/correio validados e sem protótipo (extras.js)
     out.mobDeaths = Object.create(null);   // map -> id -> instante da morte (respawn autoritativo do servidor, sobrevive a reinício)
     if (d.mobDeaths && typeof d.mobDeaths === 'object') for (const mk of Object.keys(d.mobDeaths)) {
-        const m = d.mobDeaths[mk]; if (!MAP_RE.test(mk) || /^casa_/.test(mk) || !m || typeof m !== 'object') continue; const o = Object.create(null);
+        const m = d.mobDeaths[mk]; if (!MAP_RE.test(mk) || INST_RE.test(mk) || !m || typeof m !== 'object') continue; const o = Object.create(null);
         for (const id of Object.keys(m)) if (/^[A-Za-z0-9_\-]{1,30}$/.test(id) && Number.isFinite(m[id]) && m[id] > 0) o[id] = Math.min(m[id], Date.now());
         if (Object.keys(o).length) out.mobDeaths[mk] = o;
     }
@@ -156,8 +157,9 @@ function normalizeDB(d) {
     if (d.toggles && Number.isSafeInteger(d.toggles.fundador) && d.toggles.fundador > 0) out.toggles.fundador = d.toggles.fundador;   // até quando o Pacote Fundador é vendido
     { const at = cleanSpot(d.toggles && d.toggles.fendaEm); if (at) out.toggles.fendaEm = at; }   // onde o admin deixou a Fenda Instável
     { const at = cleanSpot(d.toggles && d.toggles.colossoEm); out.toggles.colosso = !!at && d.toggles.colosso === true; if (at) { out.toggles.colossoEm = at; out.toggles.colossoT = Number.isFinite(d.toggles.colossoT) ? Math.min(d.toggles.colossoT, Date.now()) : 0; } }   // Colosso de Pedra: ligado, onde e desde quando
-    out.guilds = Object.create(null);   // guildas (social.js): só nome, líder, membros e XP
-    if (d.guilds && typeof d.guilds === 'object') for (const id of Object.keys(d.guilds).slice(0, 2000)) { const g = d.guilds[id]; if (!g || typeof g !== 'object' || typeof g.name !== 'string' || !Array.isArray(g.members)) continue; const ms = g.members.filter((m) => typeof m === 'string' && hasOwn(out.users, m)).slice(0, 20); if (!ms.length) continue; out.guilds[String(id).slice(0, 40)] = { name: g.name.slice(0, 16), leader: ms.includes(g.leader) ? g.leader : ms[0], members: ms, xp: Math.max(0, Math.min(2e9, Math.floor(Number(g.xp) || 0))), t: Number(g.t) || 0 }; }
+    out.guilds = Object.create(null);   // guildas (social.js): nome, líder, membros e XP; o que é da base (estandarte, baú, missões) é conferido em guildbase.js
+    out.gbase = createGuildBase.cleanDB(d.gbase);
+    if (d.guilds && typeof d.guilds === 'object') for (const id of Object.keys(d.guilds).slice(0, 2000)) { const g = d.guilds[id]; if (!g || typeof g !== 'object' || typeof g.name !== 'string' || !Array.isArray(g.members)) continue; const ms = g.members.filter((m) => typeof m === 'string' && hasOwn(out.users, m)).slice(0, 20); if (!ms.length) continue; out.guilds[String(id).slice(0, 40)] = createGuildBase.cleanGuild(g, { name: g.name.slice(0, 16), leader: ms.includes(g.leader) ? g.leader : ms[0], members: ms, xp: Math.max(0, Math.min(2e9, Math.floor(Number(g.xp) || 0))), t: Number(g.t) || 0 }); }
     out.draco = createDraco.cleanDB(d.draco, out.users);   // contas draconianas
     out.engage = createEngageSrv.cleanDB(d.engage);   // estado de engajamento por conta (diária, missões, Códice, placar)
     out.royal = createRoyal.cleanDB(d.royal);   // favores do Rei: desafios, andamento e o que cada jogador já ganhou
@@ -351,8 +353,8 @@ function finishShutdown(code) {
 function savePositions() {
     for (const user of Object.keys(activePlayers)) {
         const a = activePlayers[user], u = hasOwn(db.users, user) ? db.users[user] : null, pd = u && u.playerData; if (!pd || typeof pd !== 'object' || finalSaved.has(user) || Date.now() - a.lastSeen > 30000) continue;
-        const own = /^casa_/.test(a.map) ? houseOwner(a.map) : null, map = own ? 'casa' : a.map; if (!own && !(db.worldData && hasOwn(db.worldData, map))) continue;
-        const n = Object.assign({}, pd, { x: a.x, y: a.y, currentMap: map }); if (own) n.house = Object.assign({ items: [], guests: [] }, pd.house, { at: own }); if (pd.act && pd.currentMap !== map) delete n.act; u.playerData = n;
+        const own = /^casa_/.test(a.map) ? houseOwner(a.map) : null, gk = gbase.roomOf(a.map), map = own ? 'casa' : gk ? 'castelo_guilda' : a.map; if (!own && !(db.worldData && hasOwn(db.worldData, map))) continue;
+        const n = Object.assign({}, pd, { x: a.x, y: a.y, currentMap: map }); if (own) n.house = Object.assign({ items: [], guests: [] }, pd.house, { at: own }); if (gk) n.gat = Object.assign({}, pd.gat, { k: gk }); if (pd.act && pd.currentMap !== map) delete n.act; u.playerData = n;
     }
 }
 const finalSaved = new Set();
@@ -494,7 +496,7 @@ function wildBite(map, L, now) {
 function wildView(map, now) { const w = wild[map], b = {}; if (w) for (const k of Object.keys(w.b)) if (wildLeft(w.b[k], now)) b[k] = [w.b[k].n, now - w.b[k].t]; return { v: w ? w.v : 0, b }; }
 const hostByMap = Object.create(null);       // map -> username do host
 const lastChat = Object.create(null);        // user -> timestamp
-const social = createSocial({ db, activePlayers, markDirty });
+const social = createSocial({ db, activePlayers, markDirty, guild: () => gbase });
 const chat = createChat({ getDB: () => db, markDirty, visible: (u, c) => social.chatVisible(u, c) });   // conversa, hora de cada linha e de onde cada um começa a ler (chatsrv.js)
 const crowd = createCrowd({ activePlayers });   // jogadores do mapa enviados aos poucos (crowdsrv.js)
 const extras = createExtras({ db, activePlayers, markDirty, knownItem: (n) => sec.knownItem(n), stackable: (n) => sec.stackable(n), whyShut: (owner, user) => rent.whyShut(owner, user), onGuest: (owner, guest) => tellGuest(owner, guest) });
@@ -508,6 +510,7 @@ const royal = createRoyal({ getDB: () => db, extras, sec, sq, markDirty, activeP
     herald: (msg) => { chat.push({ sender: 'Arauto Real', msg: String(msg).slice(0, 200), color: '#ffd24a' }); } });
 try { const RY = require('./public/royalitems').ITEMS; if (db.itemDB && typeof db.itemDB === 'object') { let ch = false; for (const k of Object.keys(RY)) if (!hasOwn(db.itemDB, k)) { db.itemDB[k] = RY[k]; ch = true; } if (ch) { dbStr = JSON.stringify([db.itemDB, db.npcDB]); markDirty(); } } } catch (e) { console.error('[relíquias]', e.message); }
 eng = createEngageSrv({ getDB: () => db, extras, sec, markDirty, activePlayers });
+const gbase = createGuildBase({ getDB: () => db, extras, sec, markDirty, touch: (n) => touchUser(n), activePlayers, now: () => eng.now(), species: () => eng.species(), isBoss: (sp) => eng.isBoss(sp), guildOf: (u) => social.guildOf(u), create: (u, name) => social.act(u, { a: 'guild_create', name }), isAdmin: (u) => hasOwn(db.users, u) && db.users[u].role === 'admin' });   // base da guilda (guildbase.js)
 try { const RI = require('./public/riftitems.js'); if (db.itemDB && typeof db.itemDB === 'object') { let ch = false; for (const k of Object.keys(RI)) if (!hasOwn(db.itemDB, k)) { db.itemDB[k] = RI[k]; ch = true; } if (ch) { dbStr = JSON.stringify([db.itemDB, db.npcDB]); markDirty(); } } } catch (e) { console.error('[rift-items]', e); }   // itens das Fendas entram no catálogo do servidor (o correio só entrega itens conhecidos)
 /* aviso no chat, só para quem foi convidado para uma casa. Tirar e pôr o mesmo nome não repete o aviso por 10 minutos */
 const guestTold = new Map();
@@ -537,7 +540,7 @@ function moveBoss(to) {   // o Colosso mudou de mapa: leva a vida (ou a morte) d
     for (const m of Object.keys(mobPos)) if (m !== to && mobPos[m]) delete mobPos[m][WB];
     if (!to) return; if (sm) { sm.aggro = null; (serverMobs[to] || (serverMobs[to] = Object.create(null)))[WB] = sm; } if (dead) (db.mobDeaths[to] || (db.mobDeaths[to] = Object.create(null)))[WB] = dead;
 }
-function noteDeath(map, id, t) { if (/^casa_/.test(map)) return; if (!db.mobDeaths[map]) db.mobDeaths[map] = Object.create(null); db.mobDeaths[map][id] = t; markDirty(); }
+function noteDeath(map, id, t) { if (INST_RE.test(map)) return; if (!db.mobDeaths[map]) db.mobDeaths[map] = Object.create(null); db.mobDeaths[map][id] = t; markDirty(); }
 function tickRespawns(now) {
     now = now || Date.now();
     for (const map of Object.keys(db.mobDeaths)) {
@@ -770,7 +773,7 @@ function vetWorld(raw, npcCat, itemCat) {
     if (!w0 || typeof w0 !== 'object' || Array.isArray(w0)) return { error: 'Mundo inválido.' };
     const world = {}; let nMaps = 0;
     for (const mk of Object.keys(w0)) {
-        if (!MAP_RE.test(mk) || /^casa_/.test(mk) || RESERVED.has(mk.toLowerCase())) { warns.push('mapa "' + String(mk).slice(0, 30) + '" ignorado (nome inválido ou casa de jogador)'); continue; }
+        if (!MAP_RE.test(mk) || INST_RE.test(mk) || RESERVED.has(mk.toLowerCase())) { warns.push('mapa "' + String(mk).slice(0, 30) + '" ignorado (nome inválido ou casa de jogador)'); continue; }
         const m = w0[mk]; if (!m || typeof m !== 'object' || Array.isArray(m)) { warns.push('mapa "' + mk + '" inválido: ignorado'); continue; }
         if (++nMaps > MAX_MAPS) return { error: 'Mapas demais (máximo ' + MAX_MAPS + ').' };
         if (!Array.isArray(m.entities)) m.entities = [];
@@ -904,6 +907,7 @@ app.post('/api/save', (req, res) => {
         let pdLen = 0; try { pdLen = (playerData && typeof playerData === 'object' && !Array.isArray(playerData)) ? JSON.stringify(playerData).length : -1; } catch (e) { pdLen = -1; }   // JSON profundo demais estoura a pilha: tratado como inválido
         if (pdLen < 0 || pdLen > 1500000) { sec.slog('SAVE-REJECT', req.user, ip, 'playerData inválido/grande (' + pdLen + ')', true); return res.status(400).json({ error: 'Não foi possível salvar o seu progresso agora. Tente de novo em instantes.', code: 'INVALID' }); }
         if (playerData && typeof playerData === 'object' && !Array.isArray(playerData) && !(playerData.balV >= BAL.VERSION)) { sec.slog('SAVE-OUTDATED', req.user, ip, 'save sem balV (cliente desatualizado)'); return res.status(409).json({ error: 'O jogo foi atualizado (novo balanceamento). Recarregue a página (Ctrl+F5) para continuar.', code: 'OUTDATED' }); }
+        gbase.guard(req.user, playerData);   // pedido ao baú da guilda já atendido não volta num save atrasado
         const r = sec.checkSave(req.user, req.role, draco.stamp(req.user, playerData), ip);
         if (r.error) { sec.slog('SAVE-REJECT', req.user, ip, r.error, true); return res.status(400).json({ error: r.error, code: 'INVALID' }); }
         const pd = r.pd; const pendSig = (x) => x ? JSON.stringify([x.mkt || null, x.escrow || null, (x.mailDone || []).length, (x.tradeDone || []).length, (x.mailDone || []).slice(-1)[0] || '', (x.tradeDone || []).slice(-1)[0] || '']) : '';
@@ -1003,11 +1007,11 @@ function takeDrop(user, s, own) {
 }
 /* itens no chão guardados no save da pessoa (act.gi) que ela traz de volta ao recarregar: só os que ninguém pegou e que não estão publicados. Fora de casa, só enquanto o servidor ainda lembra o que foi pego */
 function backItems(pd) {
-    const act = pd && pd.act, gi = act && act.gi; if (!Array.isArray(gi) || act.m === 'casa') return pd; const old = Date.now() - act.t > 10 * 60000;
+    const act = pd && pd.act, gi = act && act.gi; if (!Array.isArray(gi) || act.m === 'casa' || act.m === 'castelo_guilda') return pd; const old = Date.now() - act.t > 10 * 60000;
     const keep = gi.filter((g) => !g.s || !(old || resume.wasTaken(g.s) || dropMap(g.s, act.m))); return keep.length === gi.length ? pd : Object.assign({}, pd, { act: Object.assign({}, act, { gi: keep }) });
 }
 function pubDrops(user, map, list) {
-    if (!Array.isArray(list) || /^casa_/.test(map)) return; const m = dropsOf(map), now = Date.now();
+    if (!Array.isArray(list) || INST_RE.test(map)) return; const m = dropsOf(map), now = Date.now();
     let mine = 0; for (const k in m) if (m[k].by === user) mine++;
     for (const d of list.slice(0, 6)) {
         if (!d || typeof d.s !== 'string' || !/^[a-z0-9]{6,14}$/.test(d.s) || m[d.s] || mine >= 40 || resume.wasTaken(d.s)) continue;
@@ -1025,7 +1029,7 @@ function dropsView(user, map) {
 }
 const depleted = Object.create(null);   // mapa -> id -> { exp, by }  (árvores/rochas esgotadas: todos veem o toco)
 function pubDep(user, map, list) {
-    if (!Array.isArray(list) || /^casa_/.test(map)) return; const m = depleted[map] || (depleted[map] = Object.create(null)), now = Date.now();
+    if (!Array.isArray(list) || INST_RE.test(map)) return; const m = depleted[map] || (depleted[map] = Object.create(null)), now = Date.now();
     for (const d of list.slice(0, 8)) { if (!d || typeof d.i !== 'string' || !/^[A-Za-z0-9_\-]{1,30}$/.test(d.i)) continue; if (Object.keys(m).length >= 300) break; m[d.i] = { exp: now + Math.max(4, Math.min(120, num(d.s, 10))) * 1000, by: user }; }
 }
 function depView(user, map) { const m = depleted[map]; if (!m) return []; const now = Date.now(), out = []; for (const k of Object.keys(m)) { const d = m[k]; if (d.exp < now) { delete m[k]; continue; } if (d.by !== user) out.push({ i: k, s: Math.round((d.exp - now) / 1000) }); } return out.slice(0, 150); }
@@ -1035,9 +1039,10 @@ let lastTick = 0;
 function doSync(user, b, ip) {
     b = b || {}; const now = Date.now(); ip = ip || '-';
     let map = (typeof b.map === 'string' && MAP_RE.test(b.map) && !RESERVED.has(b.map.toLowerCase())) ? b.map : 'lumbridge';
-    if (!/^casa_/.test(map) && db.worldData && !hasOwn(db.worldData, map)) map = hasOwn(db.worldData, 'lumbridge') ? 'lumbridge' : (Object.keys(db.worldData)[0] || map);   // mapa inexistente nunca cria estado novo
+    if (!INST_RE.test(map) && db.worldData && !hasOwn(db.worldData, map)) map = hasOwn(db.worldData, 'lumbridge') ? 'lumbridge' : (Object.keys(db.worldData)[0] || map);   // mapa inexistente nunca cria estado novo
     let evict = /^casa_/.test(map) && rent.blocks(user, houseOwner(map)) ? 1 : 0; if (evict) map = 'lumbridge';   // o cliente sai da casa (hx): 1 = aluguel vencido, 2 = sem convite
     if (/^casa_/.test(map) && sec.STRICT() && !houseMapAllowed(user, map)) { sec.slog('HOUSE-DENY', user, ip, 'sync em ' + map + ' sem convite'); map = 'lumbridge'; evict = 2; }
+    if ((/^guilda_/.test(map) && !gbase.allowed(user, map)) || (map === createGuildBase.INNER && !(hasOwn(db.users, user) && db.users[user].role === 'admin'))) { sec.slog('GUILD-DENY', user, ip, 'sync em ' + map + ' sem ser da guilda'); map = 'lumbridge'; evict = 3; }   // 3 = saiu da guilda ou a base foi tirada do mapa
     let deny = false; if (!royal.canEnter(user, map)) { deny = true; sec.slog('ROYAL-DENY', user, ip, 'porão sem favor do Rei'); map = db.worldData && hasOwn(db.worldData, 'castelo_real') ? 'castelo_real' : 'lumbridge'; }
     const still = idle.check(user, map, hasOwn(db.users, user) && db.users[user].role === 'admin', b.ac, now);
     if (still && still.k) {   // some do mapa na hora; o cliente salva, sai e mostra o motivo
@@ -1051,7 +1056,7 @@ function doSync(user, b, ip) {
     const fc = (b.facing && typeof b.facing === 'object') ? { x: Math.max(-1, Math.min(1, num(b.facing.x) | 0)), y: Math.max(-1, Math.min(1, num(b.facing.y) | 0)) } : { x: 0, y: 1 };
     const role = hasOwn(db.users, user) ? db.users[user].role : 'player';
     let px = coord(b.x, 400), py = coord(b.y, 300);
-    const sz = (!/^casa_/.test(map) && db.worldData && hasOwn(db.worldData, map) && db.worldData[map]) || (db.worldData && db.worldData.casa);   // limites do mapa (as casas usam o tamanho do mapa "casa")
+    const sz = (!INST_RE.test(map) && db.worldData && hasOwn(db.worldData, map) && db.worldData[map]) || (db.worldData && (/^guilda_/.test(map) ? db.worldData[createGuildBase.INNER] : db.worldData.casa));   // limites do mapa (as casas usam o tamanho do mapa "casa")
     if (sz && Number.isFinite(sz.width) && Number.isFinite(sz.height)) { px = Math.min(px, sz.width + 40); py = Math.min(py, sz.height + 40); }
     const mv = sec.checkMove(user, role, prev, map, px, py, now, ip, b.tp === 1);   // tp: o cliente avisa um teleporte do próprio jogo (portal/renascer) px = mv.x; py = mv.y;
     activePlayers[user] = { x: px, y: py, map, facing: fc, actionAnim: Math.max(0, Math.min(60, num(b.actionAnim) | 0)), equipment: eq, hp: Math.max(0, Math.min(99999, num(b.hp) | 0)), maxHp: Math.max(0, Math.min(99999, num(b.maxHp) | 0)), lastSeen: now,
@@ -1063,6 +1068,7 @@ function doSync(user, b, ip) {
     if (typeof b.emote === 'string' && /^[a-z]{2,10}$/.test(b.emote) && (!prev || !prev.emote || now - prev.emote.t > 1500) && (!BAL.VIP_EMOTES.includes(b.emote) || BAL.perks(role).rank >= 2)) activePlayers[user].emote = { k: b.emote, t: now };
     try { if (b.au !== undefined) { const a = b.au, hx = (v) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v)) ? v : null; activePlayers[user].au = (a && typeof a === 'object' && (hx(a.b) || hx(a.f))) ? { b: hx(a.b), f: hx(a.f) } : null; } else if (prev && prev.au) activePlayers[user].au = prev.au; } catch (e) { }
     try { if (b.tr !== undefined) { const t = b.tr; activePlayers[user].tr = (t && typeof t === 'object' && /^(dummy|archery|punchbag|library|hottub)$/.test(t.k)) ? { k: t.k, fx: Math.max(-1, Math.min(1, num(t.fx) | 0)), fy: Math.max(-1, Math.min(1, num(t.fy) | 0)) } : null; } else if (prev && prev.tr) activePlayers[user].tr = prev.tr; } catch (e) { }
+    { const gc = gbase.cape(user, b.gc === 1); if (gc) activePlayers[user].gc = gc; }   // capa da guilda (só de quem é membro de uma guilda com base)
     if (b.st === 1) activePlayers[user].st = 1;   // sentado num banco ou cadeira (public/seat.js)
     try {   // magias/flechas: eventos curtos só para os outros jogadores desenharem (sem efeito no jogo)
         let fx = (prev && Array.isArray(prev.fx)) ? prev.fx.filter(f => now - f.t < 2500) : [];
@@ -1079,7 +1085,7 @@ function doSync(user, b, ip) {
         } else if (prev) activePlayers[user].fxAt = prev.fxAt;
         activePlayers[user].fx = fx.slice(-24);
     } catch (e) { }
-    try { if (!/^casa_/.test(map)) { sq.onVisit(user, map); eng.onVisit(user, map); royal.onVisit(user, map); } } catch (e) { }
+    try { if (!INST_RE.test(map)) { sq.onVisit(user, map); eng.onVisit(user, map); royal.onVisit(user, map); } } catch (e) { }
     try { if (eng.isLegend(user) && !activePlayers[user].title) activePlayers[user].title = 'Lenda da Semana'; } catch (e) { }
     try { if (Array.isArray(b.drel)) for (const s of b.drel.slice(0, 20)) if (typeof s === 'string' && groundDrops[map] && groundDrops[map][s] && groundDrops[map][s].by === user) delete groundDrops[map][s]; pubDrops(user, map, b.drops); pubDep(user, map, b.dep); } catch (e) { }
     crowd.note(user);
@@ -1111,7 +1117,7 @@ function doSync(user, b, ip) {
                 if (dmg === 0 && sm.aggro && sm.aggro !== user && activePlayers[sm.aggro] && activePlayers[sm.aggro].map === map) continue;   // "vi você" (dano 0) não rouba o alvo de outro jogador
                 const hp0 = sm.hp; sm.hp -= dmg; sm.aggro = user;   // o monstro foca em quem bateu por último
                 if (dmg > 0 && id === '424242') { try { eng.onBossDamage(user, Math.min(dmg, Math.max(0, hp0))); } catch (e) { } }   // placar semanal do Colosso (dano que o servidor aceitou)
-                if (sm.hp <= 0) { sm.hp = 0; sm.isDead = true; sm.deadTime = now; sm.aggro = null; noteDeath(map, id, now); killed.push(id); try { const spc = mobSpecies(map, id); sq.onKill(user, spc, map, id); eng.onKill(user, spc, map, id); royal.onKill(user, spc); } catch (e) { } }
+                if (sm.hp <= 0) { sm.hp = 0; sm.isDead = true; sm.deadTime = now; sm.aggro = null; noteDeath(map, id, now); killed.push(id); try { const spc = mobSpecies(map, id); sq.onKill(user, spc, map, id); eng.onKill(user, spc, map, id); royal.onKill(user, spc); gbase.onKill(user, spc); } catch (e) { } }
             }
         }
     }
@@ -1144,6 +1150,7 @@ function doSync(user, b, ip) {
     const out = { t: now, ver: CLIENT_VER, boot: resume.BOOT, cl: resume.closing ? 1 : undefined, drops: dropsView(user, map), dmine: dropsMine(user, map), dep: depView(user, map), toggles: db.toggles, boss: extras.bossInfo(), players, mapVersion: db.mapVersion, serverMobs: serverMobs[map], isHost, chatVer: db.chatVer, social: social.view(user) };
     if (slim) crowd.view(user, map, b, isHost, now, out);
     if (b.chatVer !== db.chatVer) out.chat = chatFor(user);
+    out.gv = gbase.ver();   // versão dos estandartes das guildas com base
     out.rv = royal.sig(user); if (deny) out.deny = 1; { const hr = rent.sig(user); if (hr) out.hr = hr; if (evict) out.hx = evict; }   // favores do Rei: o cliente pede o estado quando a assinatura muda
     if (killed.length) out.kills = killed; if (still) out.idle = still;
     const lk = sec.lockedUntil(user); if (lk) out.lock = lk;
@@ -1175,6 +1182,7 @@ setInterval(() => { const n = Date.now(); idle.sweep(n); for (const k of Object.
 app.post('/api/sync', auth, (req, res) => { if (!syncAllowed(req.user, SEC_IP(req))) return res.status(429).json({ error: 'Muitas ações seguidas. Aguarde um instante.', code: 'RATE' }); res.json(doSync(req.user, req.body, SEC_IP(req))); });
 app.post('/api/social', auth, userLimit('social', 120, 60000), (req, res) => { const r = social.act(req.user, req.body); if (r && !r.error && req.body && typeof req.body.a === 'string' && req.body.a.startsWith('trade_')) persistNow(); res.json(Object.assign({}, r, { social: social.view(req.user) })); });
 
+app.post('/api/guild', auth, userLimit('guild', 120, 60000), (req, res) => { const r = gbase.act(req.user, req.role, req.body); if (r && r.save) { persistNow(); delete r.save; } res.json(r); });
 app.post('/api/drop', auth, userLimit('drop', 300, 60000), (req, res) => { const b = req.body || {}; res.json(b.a === 'take' ? takeDrop(req.user, b.s, b.own === 1) : { ok: false }); });
 app.post('/api/house', auth, userLimit('house', 60, 60000), (req, res) => { res.json(extras.house(req.user, req.body)); });
 app.post('/api/market', auth, userLimit('market', 90, 60000), (req, res) => { const r = extras.market(req.user, req.body); if (r && r.ok && req.body && req.body.a !== 'browse' && req.body.a !== 'mail') persistNow(); res.json(r); });
@@ -1405,7 +1413,7 @@ app.post('/api/restore', auth, adminOnly, userLimit('restore', 4, 60000), (req, 
     const restored = normalizeDB(dbData); restored.sessions = db.sessions; restored.chat = db.chat; restored.adminEnv = db.adminEnv; restored.secV = 1; restored.toggles.fundador = db.toggles.fundador;
     if (!hasOwn(restored.users, req.user)) restored.users[req.user] = db.users[req.user]; else restored.users[req.user].password = db.users[req.user].password;   // quem restaura não perde o acesso
     restored.users[req.user].role = 'admin';
-    tidyFires(restored.worldData, true); db = restored; try { balanceMigrate(); } catch (e) { console.error('[balanceamento] restauração:', e.message); } social.rebind(db); extras.rebind(db); rent.rebind(); for (const m of Object.keys(serverMobs)) delete serverMobs[m]; hydrateDeaths(); worldStr = db.worldData ? JSON.stringify(db.worldData) : ''; dbStr = JSON.stringify([db.itemDB, db.npcDB]);
+    tidyFires(restored.worldData, true); db = restored; try { balanceMigrate(); } catch (e) { console.error('[balanceamento] restauração:', e.message); } social.rebind(db); extras.rebind(db); gbase.rebind(); rent.rebind(); for (const m of Object.keys(serverMobs)) delete serverMobs[m]; hydrateDeaths(); worldStr = db.worldData ? JSON.stringify(db.worldData) : ''; dbStr = JSON.stringify([db.itemDB, db.npcDB]);
     db.mapVersion = Math.max(Date.now(), db.mapVersion + 1); db.chatVer++; markDirty(); flushDB();
     res.json({ success: true, mapVersion: db.mapVersion });
 });

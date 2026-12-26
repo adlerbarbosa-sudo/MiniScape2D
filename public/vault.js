@@ -102,7 +102,7 @@
 
     /* ============================ PORTA DO PORÃO ============================
        Fechada para todos, menos o admin. royalfavor.js troca Vault.canEnter por quem tem o favor. */
-    const V = window.Vault = { T, P, RELICS, FOLK, maps, patch, late, canEnter: () => false };
+    const V = window.Vault = { T, P, RELICS, FOLK, maps, patch, late, kit, canEnter: () => false };
     window.addEventListener('load', () => {
         const oi = window.tryInteract; if (typeof oi === 'function') window.tryInteract = function (o) {
             if (o && o.type === 'portal' && o.royal && o.active !== false && !(typeof userRole !== 'undefined' && userRole === 'admin') && !V.canEnter(o.royal, o)) { setActionText('Os guardas cruzam as lanças: só passa quem tem um favor do Rei.', '#e67e22'); return; }

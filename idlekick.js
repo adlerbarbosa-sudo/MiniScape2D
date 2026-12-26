@@ -13,7 +13,7 @@ module.exports = function createIdle(env) {
     function check(user, map, free, ac, now) {
         if (!KICK) return null;
         let e = st.get(user); if (!e) st.set(user, e = { t: now, w: 0, seen: now, out: 0 }); e.seen = now;
-        if (ac === undefined || ac === 1 || free || /^casa_/.test(map)) { e.t = now; e.w = 0; e.out = 0; return null; }   // sem o campo: página aberta antes desta versão, ela recarrega sozinha
+        if (ac === undefined || ac === 1 || free || /^(?:casa|guilda)_/.test(map)) { e.t = now; e.w = 0; e.out = 0; return null; }   // sem o campo: página aberta antes desta versão, ela recarrega sozinha
         if (e.out) return { k: 1 };
         const left = KICK - (now - e.t); if (left > WARN) return null;
         if (!e.w) e.w = now;
