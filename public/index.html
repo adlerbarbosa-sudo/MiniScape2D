@@ -64,6 +64,7 @@
                     <div class="login-field"><label for="auth-pass">Senha</label><svg class="ic "><use href="#i-lock"/></svg><input type="password" id="auth-pass" class="login-input" placeholder="Sua senha secreta" autocomplete="current-password"></div>
                     <div id="login-msg" role="status"></div>
                     <button type="submit" class="login-btn"><svg class="ic "><use href="#i-crown"/></svg> <span>Entrar no Reino</span></button>
+                    <button type="button" class="login-forgot" onclick="Account.forgot()">Esqueci a senha</button>
                 </div>
             </form>
             <div class="login-foot">Colha, lute, construa e explore. Dentro do jogo o <b>Livro de Ofícios</b> e o <b>Guia do Aventureiro</b> explicam tudo.</div>
@@ -167,13 +168,14 @@
                 <div id="dn-preview" class="dev-hint" style="font-size:11px;opacity:.85;margin:2px 0 8px;line-height:1.35"></div><div class="dev-row"><div class="dev-form-group" style="flex:1"><label>Cor Corpo:</label><input type="color" id="dn-c1" class="dev-input" value="#e74c3c" style="padding:0; height:30px;"></div><div class="dev-form-group" style="flex:1"><label>Cor Cabeça:</label><input type="color" id="dn-c2" class="dev-input" value="#c0392b" style="padding:0; height:30px;"></div></div><div class="dev-row"><div class="dev-form-group" style="flex:1"><label>Espécie (visual):</label><input type="text" id="dn-species" class="dev-input" list="dn-species-list" placeholder="goblin, cow, dragon..."><datalist id="dn-species-list"></datalist></div><div class="dev-form-group" style="flex:1"><label>Comportamento:</label><select id="dn-behavior" class="dev-select"><option value="neutral">Neutro (revida)</option><option value="aggressive">Agressivo</option><option value="passive">Manso (foge)</option><option value="skittish">Arisco (foge ao ver)</option><option value="npc">NPC</option></select></div></div><div class="dev-row"><div class="dev-form-group" style="flex:1"><label>Largura:</label><input type="number" id="dn-w" class="dev-input" value="30"></div><div class="dev-form-group" style="flex:1"><label>Altura:</label><input type="number" id="dn-h" class="dev-input" value="30"></div><div class="dev-form-group" style="flex:1"><label>Velocidade:</label><input type="number" step="0.1" id="dn-speed" class="dev-input" value="1"></div><div class="dev-form-group" style="flex:1"><label>Alcance:</label><input type="number" id="dn-range" class="dev-input" value="90"></div></div><div class="dev-row"><div class="dev-form-group" style="flex:1"><label>Nível (0 = só o HP base):</label><input type="number" id="dn-level" class="dev-input" value="0" min="0" oninput="devNpcPreview()"></div><div class="dev-form-group" style="flex:1"><label>Mostrar nome:</label><select id="dn-showname" class="dev-select"><option value="true">Sim</option><option value="false">Não</option></select></div></div><div class="dev-row"><div class="dev-form-group" style="flex:2"><label>Cor do nome:</label><select id="dn-namemode" class="dev-select"><option value="auto">Automática (vermelho = agressivo, amarelo = neutro, verde = pacífico)</option><option value="custom">Personalizada</option></select></div><div class="dev-form-group" style="flex:1"><label>&nbsp;</label><input type="color" id="dn-namecolor" class="dev-input" value="#ffd24a" style="padding:0; height:30px;"></div></div><div class="dev-form-group"><label>Diálogo (Se for NPC):</label><input type="text" id="dn-dialog" class="dev-input"></div><div class="dev-form-group"><label>Loja (Item,Preço|...):</label><input type="text" id="dn-shop" class="dev-input"></div><div class="dev-form-group"><label>Loot Drop (Item,Chance,MaxQty|...):</label><input type="text" id="dn-loot" class="dev-input" placeholder="Bones,1,1"></div><button class="dev-save-btn" onclick="saveDevNPC()">Salvar NPC/Monstro</button></div>
             </div>
             <div id="tab-guide" class="tab-content"><div id="guide-body"></div></div>
-            <div id="tab-cfg" class="tab-content"><h3 style="margin-top:0">Menu</h3><button class="dev-save-btn" style="background:linear-gradient(#5a3f22,#33220f)" onclick="openTab('guide')">Abrir Guia do Aventureiro</button><p class="tab-note">Seu progresso é salvo automaticamente a cada poucos segundos e ao sair. Se ficar sem conexão, o jogo guarda uma cópia neste aparelho.</p><button class="dev-save-btn" style="background: #27ae60;" onclick="saveDataLogic(true)">Salvar agora</button><button class="dev-save-btn" style="background: #c0392b; margin-top: 20px;" onclick="logOut()">Sair da conta</button></div>
+            <div id="tab-cfg" class="tab-content"><h3 style="margin-top:0">Menu</h3><button class="dev-save-btn" style="background:linear-gradient(#5a3f22,#33220f)" onclick="openTab('guide')">Abrir Guia do Aventureiro</button><p class="tab-note">Seu progresso é salvo automaticamente a cada poucos segundos e ao sair. Se ficar sem conexão, o jogo guarda uma cópia neste aparelho.</p><button class="dev-save-btn" style="background: #27ae60;" onclick="saveDataLogic(true)">Salvar agora</button><button class="dev-save-btn" id="btn-pass" style="background:linear-gradient(#5a3f22,#33220f);margin-top:8px" onclick="Account.open()">Senha e recuperação</button><button class="dev-save-btn" style="background: #c0392b; margin-top: 20px;" onclick="logOut()">Sair da conta</button></div>
         </div>
     </div>
 
     <!-- SCRIPT GIGANTE E UNIFICADO DO JOGO -->
     <script src="dialog.js"></script>
     <script src="devwin.js"></script>
+    <script src="account.js"></script>
     <script src="uiwin.js"></script>
     <script src="balance.js"></script>
     <script src="econ.js"></script>
@@ -778,16 +780,16 @@
             if(window.Chargen && !Chargen.NAME_RE.test(user)) { msg.innerText = Chargen.NAME_ERR; return; }
             msg.innerText = "";
             if(!window.Chargen) { msg.innerText = "Tela de criação indisponível. Recarregue a página."; return; }
-            let lost = '';   // nome cujo pedido saiu e ficou sem resposta: a conta pode ter sido criada mesmo assim
+            let newRec = '', lost = '';   // nome cujo pedido saiu e ficou sem resposta: a conta pode ter sido criada mesmo assim
             // painel de criação: nick, sexo, raça, classe e aparência; só depois a conta é criada
             Chargen.open({ mode: 'create', name: user, onConfirm: async (c) => {
                 try {
                     const data = await api('/register', { username: c.name, password: pass });
-                    if(data.error) return lost === c.name && data._status === 400 && /já está em uso/.test(data.error) ? 'Esse nome já existe. Se foi você, na tentativa anterior, toque em Voltar e entre com a sua senha.' : data.error;
+                    newRec = data.rec; if(data.error) return lost === c.name && data._status === 400 && /já está em uso/.test(data.error) ? 'Esse nome já existe. Se foi você, na tentativa anterior, toque em Voltar e entre com a sua senha.' : data.error;
                 } catch(e) {
                     lost = c.name; return 'Sem conexão com o jogo: não deu para criar a conta. Confira a internet e toque em Criar aventureiro de novo.';
                 }
-                window._newChar = { name: c.name, look: c.look, cls: c.cls };
+                window._newChar = { name: c.name, look: c.look, cls: c.cls }; if (window.Account) Account.fresh(newRec);
                 document.getElementById('auth-user').value = c.name; document.getElementById('auth-pass').value = pass;
                 msg.innerText = "Conta criada! Entrando...";
                 setTimeout(login, 0);
@@ -840,7 +842,7 @@
 
         function enterGame(data, user) {   // resposta de /login ou /resume
             authToken = data.token; currentUser = data.username || user; userRole = data.role || 'player'; isOfflineMode = false;
-            localStorage.setItem('miniscape_session', currentUser); if (window.Resume) Resume.entered(data); finishLoginSetup(data); if (window.VipPromo) VipPromo.apply(data);
+            localStorage.setItem('miniscape_session', currentUser); if (window.Resume) Resume.entered(data); finishLoginSetup(data); if (window.VipPromo) VipPromo.apply(data); if (window.Account) Account.entered(data);
         }
         async function logOut() { if (window.Resume) Resume.forget(); try { await saveDataNow(); if(authToken) await api('/logout', {}); } catch(e) {} localStorage.removeItem('miniscape_session'); location.reload(); }
 
@@ -1356,7 +1358,8 @@
                             </select>
                             <button class="dev-save-btn" style="width:auto; margin:0; padding:4px 8px;" data-u="${esc(u)}" onclick="changeUserRole(this.dataset.u, this.parentNode.querySelector('.role-sel'))">Salvar</button>
                             <button class="dev-save-btn" style="width:auto; margin:0; padding:4px 8px; background:#8e5a2b;" title="Ver e remover itens" data-u="${esc(u)}" onclick="if(window.DevInv) DevInv.open(this.dataset.u)">Inventário</button>
-                        </div>${window.VipPromo ? VipPromo.devRow(data.users[u]) : ''}
+                        </div>
+                        <button class="dev-save-btn" style="width:auto; margin:5px 0 0; padding:4px 8px; background:#3d5a8e;" title="Código para o jogador escolher uma senha nova" data-u="${esc(u)}" onclick="Account.give(this.dataset.u)">Código de senha</button>${window.VipPromo ? VipPromo.devRow(data.users[u]) : ''}
                     </div>`;
                 }
                 document.getElementById('dev-players-list').innerHTML = html;

@@ -331,6 +331,8 @@ html.voltando .login-wrap { visibility: hidden; }   /* voltando sozinho (resume.
 .login-tabs button[aria-selected=true] { color: #ffe27a; background: #5a3a1e; box-shadow: inset 0 4px 0 #e8c469, -4px 0 0 #1b1109, 4px 0 0 #1b1109, 0 -4px 0 #1b1109, 0 6px 0 #5a3a1e; }
 .login-tabs button:focus-visible, .login-btn:focus-visible { outline: 3px solid #fff3d0; outline-offset: 2px; }
 .login-lead { margin: 0 0 10px; min-height: 2.5em; display: flex; align-items: center; font: 400 .95rem/1.25 'PixelifySans', var(--sans); color: #f0dcb0; text-shadow: 0 2px 0 #1b1109; }
+.login-forgot { display: block; margin: 12px auto -12px; min-height: 36px; padding: 4px 12px; border: 0; background: none; cursor: pointer; font: 400 .95rem 'PixelifySans', var(--sans); color: #ffd75a; text-decoration: underline; text-underline-offset: 4px; text-shadow: 0 2px 0 #1b1109; }
+.login-forgot:hover { color: #fff3d0; } .login-forgot:focus-visible { outline: 3px solid #fff3d0; } .login-box[data-tab=criar] .login-forgot, html.teclado #login-overlay .login-forgot { display: none; }
 #login-msg { min-height: 20px; line-height: 20px; margin: 0 0 6px; color: #ffb4a4; text-shadow: 0 1px 0 #1b1109; }
 .login-foot { max-width: 348px; padding: 7px 12px 9px; font-size: .8rem; line-height: 1.35; color: #f0e2bd; background: rgba(20, 12, 6, .78); }
 #login-overlay[data-cena="1"] .login-wrap { left: auto; right: clamp(8px, 6.5vw, 130px); }

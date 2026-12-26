@@ -53,6 +53,7 @@
     "test:pace": "node tests/pace.js",
     "test:touchitems": "node tests/touchitems.js",
     "test:rooted": "node tests/rooted.js",
+    "test:password": "node tests/password.js",
     "test:resume": "node tests/resume.js",
     "test:chat": "node tests/fala.js",
     "test:ground": "node tests/ground.js"
