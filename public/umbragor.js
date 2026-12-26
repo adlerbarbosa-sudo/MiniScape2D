@@ -168,13 +168,13 @@
         const near = Math.hypot(player.x - b.x, player.y - b.y) < 760, tgt = targetOf(o); bar(near && (tgt || s.met) ? o : null);
         if (tgt && near && !s.met) { s.met = 1; s.slot = Math.floor(t / SLOT) + 1; say(LORE.wake); F.shakeAt(b.x, b.y, 6, 700); snd('thunder'); }
         if (raging(o) && !s.rage && s.met) { s.rage = 1; say(LORE.rage); F.F.boom(b.x, b.y - 30, 150, { shake: 9, mark: 'crack' }); }
+        hazTick(o, s, t);   // antes dos golpes: quem o dano pega é decidido onde o jogador está, não aonde a batida de asa deste mesmo quadro ainda vai jogá-lo
         if (s.cast) {
             const c = s.cast, u = (t - c.t0) / c.ms; if (u >= 1) { s.cast = null; s.x = o.x; s.y = o.y; } else { if (isOfflineMode || isMapHost) { o.x = c.x; o.y = c.y; } o.attackCooldown = Math.max(o.attackCooldown || 0, 24); castFx(o, s, c, u); }   // parado enquanto golpeia
         } else if (tgt && near && player.stats.hp > 0) {
             const n = Math.floor(t / SLOT); if (n > s.slot) { s.slot = n; if (s.rage || n % 2 === 0) { const L = s.rage ? ['slam', 'breath', 'flap', 'rain'] : ['slam', 'breath', 'flap'], seed = idn(o) ^ n; let k = Math.floor(hash(seed) * L.length); if (L[k] === s.last) k = (k + 1) % L.length; s.last = L[k]; begin(o, s, L[k], seed); } }
         }
         if (s.rage && near && R() < 0.3) F.F.ember(b.x + s.face * (R() * 90 - 50), b.y, { n: 1, sp: 26, z: 60 + R() * 130, up: 1, g: -20, life: 1.3 });   // com raiva, solta brasa pelas placas
-        hazTick(o, s, t);
     }
 
     /* ---------- desenho ---------- */

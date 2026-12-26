@@ -19,20 +19,25 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FALHOU ') + m); if (!c) f
         await page.evaluate(() => { window.sow = (id, f) => { const C = Content.CROPS, N = Object.keys(C); player.farm = player.farm || {}; gameMaps[id].entities.filter((o) => o && o.type === 'farm_plot').forEach((o, i) => { const q = f(i, N); if (!q) delete player.farm[o.id]; else player.farm[o.id] = { crop: q[0], at: Date.now() - q[1] * C[q[0]].secs * 1000 }; }); }; });
         const r = await page.evaluate(async () => {
             const o = {}, wait = (ms) => new Promise((f) => setTimeout(f, ms)), P = gameMaps.campos.entities.filter((e) => e && e.type === 'farm_plot'), before = JSON.stringify(gameMaps.campos.entities.filter((e) => FarmGround.is(e)));
+            for (let i = 0; i < 200 && !GroundWork.on; i++) await wait(100);   // o segundo plano que monta o chão ainda pode estar carregando
+            /* "refeito" = um bloco pedido outra vez, ou o mapa mandado montar de novo. Bloco que ainda não tinha chegado não conta: numa máquina lenta o chão demora a completar */
+            const gt = GroundWork.tile, gm = GroundWork.map, asked = new Set(), again = new Set(); let tiles = 0, ready = false, lastAsk = performance.now();
+            GroundWork.map = function () { const g = gm.apply(this, arguments); if (ready) again.add(g); return g; };
+            GroundWork.tile = function (g, x, y) { const k = [g, x, y].join(); if (again.has(g) || asked.has(k)) tiles++; asked.add(k); lastAsk = performance.now(); return gt.apply(this, arguments); };
             Tilt.set('tilt'); switchMap('campos', 1080, 1037); for (let i = 0; i < 100 && !(Art.paintsBaked && Art.paintsBaked()); i++) await wait(50); await wait(1500);
             const real = window.renderEntity; let up = 0; window.renderEntity = function (c, e) { if (FarmGround.is(e)) up++; return real.apply(this, arguments); };
             const at = Tilt.at; let stand = 0; Tilt.at = function (c, y) { if (P.some((q) => q.y + q.h === y)) stand++; return at.apply(this, arguments); };
             draw(); o.up = up; o.stand = stand; window.renderEntity = real; Tilt.at = at;
-            const gt = GroundWork.tile, bt = Art.buildTile; let tiles = 0; GroundWork.tile = function () { tiles++; return gt.apply(this, arguments); }; await wait(400); tiles = 0;
+            for (let i = 0; i < 300 && (!asked.size || performance.now() - lastAsk < 1200); i++) await wait(100); o.quiet = performance.now() - lastAsk >= 1200; tiles = 0; ready = true;   // chão completo: já pediu os blocos e passou 1,2 s sem pedir mais nada
             const shot = () => { const q = P[4], s = Tilt.proj(q.x + q.w / 2, q.y + q.h / 2), d = ctx.getImageData(Math.round((s.x - 24) * Tilt.S.sx), Math.round((s.y - 16) * Tilt.S.sy), 48, 32).data; let g = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 1] > d[i] + 8) g++; return g; };
-            sow('campos', () => null); draw(); o.empty = shot(); for (const k of [0, 0.2, 0.5, 0.9, 1.1]) { sow('campos', (i, N) => [N[i % N.length], k]); draw(); await wait(120); } o.green = shot(); o.tiles = tiles; GroundWork.tile = gt;
+            sow('campos', () => null); draw(); o.empty = shot(); for (const k of [0, 0.2, 0.5, 0.9, 1.1]) { sow('campos', (i, N) => [N[i % N.length], k]); draw(); await wait(120); } o.green = shot(); await wait(600); o.tiles = tiles; o.ground = GroundWork.on && asked.size > 0; GroundWork.tile = gt; GroundWork.map = gm;
             const q = P[4], s = Tilt.proj(q.x + q.w / 2, q.y + q.h / 2), w = Tilt.unproj(s.x, s.y); o.click = P.find((e) => w.x > e.x && w.x < e.x + e.w && w.y > e.y && w.y < e.y + e.h) === q;
             const med = (l) => l.sort((a, b) => a - b)[l.length >> 1], A = [], B = [], fd = FarmGround.draw; for (let i = 0; i < 60; i++) { FarmGround.draw = i % 2 ? fd : () => { }; const t = performance.now(); draw(); ctx.getImageData(0, 0, 1, 1); (i % 2 ? A : B).push(performance.now() - t); } FarmGround.draw = fd; o.com = med(A); o.sem = med(B);
             const t0 = performance.now(); PX.set(false); draw(); PX.set(true); draw(); PX.set(null); o.style = performance.now() - t0;
             o.same = before === JSON.stringify(gameMaps.campos.entities.filter((e) => FarmGround.is(e))); o.stats = FarmGround._stats(); return o;
         });
         ok(!r.up && !r.stand, 'canteiro nunca é desenhado em pé na câmera inclinada'); ok(r.green > r.empty + 60, 'plantas aparecem sobre a terra (' + r.empty + ' -> ' + r.green + ' pixels verdes)');
-        ok(r.tiles === 0, 'crescer e colher não refaz o chão (' + r.tiles + ' blocos pedidos)'); ok(r.click, 'clique na câmera inclinada cai no canteiro certo'); ok(r.same, 'desenhar não muda os canteiros do mapa');
+        ok(r.ground && r.quiet, 'o chão terminou de montar antes da conferência'); ok(r.tiles === 0, 'crescer e colher não refaz o chão (' + r.tiles + ' blocos refeitos)'); ok(r.click, 'clique na câmera inclinada cai no canteiro certo'); ok(r.same, 'desenhar não muda os canteiros do mapa');
         ok(r.com < r.sem * 1.15 + 1, 'não pesa: ' + r.sem.toFixed(1) + ' ms sem, ' + r.com.toFixed(1) + ' ms com');
         const maps = await page.evaluate(async () => { let n = 0; for (const id of Object.keys(gameMaps)) { const L = (gameMaps[id].entities || []).filter((o) => FarmGround.is(o)); if (!L.length) continue; n++; sow(id, (i, N) => [N[i % N.length], (i % 6) / 5]); for (const px of [true, false]) { PX.set(px); for (const m of ['tilt', 'flat']) { Tilt.set(m); switchMap(id, L[0].x + 80, L[0].y + 60); draw(); await new Promise((f) => setTimeout(f, 20)); } } } PX.set(null); return n; });
         ok(maps > 5 && !errs.length, maps + ' mapas com plantação desenham sem erro nas duas câmeras e nos dois estilos' + (errs.length ? ': ' + errs.slice(0, 4).join(' | ') : ''));
