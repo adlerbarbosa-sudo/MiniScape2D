@@ -124,7 +124,11 @@
     const WARM = 'rgba(255,190,100,0.9)', FIRE = 'rgba(255,140,60,0.95)', COOL = 'rgba(130,210,255,0.85)', TORCH = 'rgba(255,220,150,0.7)';
     const _tone = {}, tone = (h) => _tone[h] || (_tone[h] = 'rgba(' + parseInt(h.slice(1, 3), 16) + ',' + parseInt(h.slice(3, 5), 16) + ',' + parseInt(h.slice(5, 7), 16) + ',0.8)');   // luz da cor da peça (cristais da Fenda)
     const ITEMGLOW = ['rgba(232,228,216,0.8)', 'rgba(111,240,154,0.8)', 'rgba(90,174,255,0.85)', 'rgba(192,122,255,0.9)', 'rgba(255,176,46,0.9)', 'rgba(255,106,138,0.9)'];   // mesmas cores de rarity.js
-    function glowAt(ctx, x, y, r, color, a) { ctx.globalAlpha = a; ctx.drawImage(lightSprite(color), x - r, y - r, r * 2, r * 2); }
+    /* luzes juntas somam até um teto: por mais que se empilhem, o lugar fica claro mas nunca vira um borrão branco */
+    const GLOW_MAX = 1; let lit = [];
+    function glowAt(ctx, x, y, r, color, a) {
+        let sum = 0; for (let i = 0; i < lit.length && sum < GLOW_MAX; i++) { const q = lit[i], dx = x - q[0], dy = y - q[1], d = dx * dx + dy * dy; if (d < q[2] * q[2]) sum += q[3] * (1 - Math.sqrt(d) / q[2]); }
+        a = Math.min(a, GLOW_MAX - sum); if (!(a > 0.02)) return; lit.push([x, y, r, a]); ctx.globalAlpha = a; ctx.drawImage(lightSprite(color), x - r, y - r, r * 2, r * 2); }
 
     /* ---------- desenho principal (espaço da tela, depois do mundo) ---------- */
     let Dk = null, Kd = 0, Op = 1, initDone = false, nextFlash = 0, flash = 0, splash = [], lastMapId = '';
@@ -163,7 +167,7 @@
         /* 2) luzes: só aparecem quando está escuro o bastante */
         const lightK = clamp((d - 0.18) / 0.5, 0, 1);
         if (lightK > 0.02 && mapObj && mapObj.entities && (!window.Quality || Quality.level > 0)) {
-            ctx.save(); ctx.globalCompositeOperation = 'lighter'; const TW = window.Tilt && Tilt.on() && window.TiltWalls;   // câmera inclinada: a luz sai de onde a peça aparece
+            ctx.save(); ctx.globalCompositeOperation = 'lighter'; lit = []; const TW = window.Tilt && Tilt.on() && window.TiltWalls;   // câmera inclinada: a luz sai de onde a peça aparece
             const flick = (x) => 0.85 + 0.15 * Math.sin(T * 9 + x * 0.13) * Math.sin(T * 5.3 + x);
             for (const o of mapObj.entities) {
                 if (!o || o.active === false || !o.type) continue;
@@ -242,7 +246,7 @@
 
     /* ---------- lógica por passo de simulação ---------- */
     function tick(mapObj) {
-        if (S.rain > 0.4 && mapObj && mapObj.entities) for (const o of mapObj.entities) if (o && o.type === 'fire' && o.active) o.life -= 2;   // chuva apaga fogueiras mais rápido
+        if (S.rain > 0.4 && mapObj && mapObj.entities) for (const o of mapObj.entities) if (o && o.type === 'fire' && o.active && o.life < 1e5) o.life -= 2;   // chuva apaga fogueiras mais rápido
     }
     function rainLevel() { return Math.max(S.rain, S.storm); }
     function rangeMul() { return isNight() ? 1.35 : 1; }   // monstros enxergam mais longe à noite

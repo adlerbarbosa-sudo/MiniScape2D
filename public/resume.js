@@ -65,7 +65,7 @@
         try { if (Pets.isMounted()) a.mt = 'mount'; else if (Pets.isPetMounted()) a.mt = 'pet'; } catch (e) { }
         try { if (World2.decorOpen()) a.ui = 'decor'; else if (window.Bank && Bank.isOpen()) a.ui = Bank.where() === 'chest' ? 'chest' : 'bank'; } catch (e) { }
         if (m && m.entities) {
-            const fire = m.entities.filter((o) => o && o.type === 'fire' && o.active !== false && !o.wi && !o.sh && !o.sid && o.life > 30).slice(0, 5).map((o) => ({ x: Math.round(o.x), y: Math.round(o.y), l: Math.round(o.life) })); if (fire.length) a.fire = fire;
+            const fire = m.entities.filter((o) => o && DropSync.lit(o) && o.active !== false && !o.sh && !o.sid && o.life > 30).slice(0, 5).map((o) => ({ x: Math.round(o.x), y: Math.round(o.y), l: Math.round(o.life) })); if (fire.length) a.fire = fire;
             const gi = m.entities.filter((o) => o && o.type === 'ground_item' && o.active !== false && !o.wi && !o.sh && !o.sid && typeof o.item === 'string').slice(0, 30).map((o) => ({ i: o.item, q: Math.max(1, Math.floor(o.qty || 1)), x: Math.round(o.x), y: Math.round(o.y), l: Math.round(o.life || 3000), s: DropSync.mark(o) })); if (gi.length) a.gi = gi;   // só os que o servidor não conhece (dentro de casa, ou recém-caídos)
         }
         try { const S = SkillTree.api.S; if (S.pl === player) { const bf = S.buffs.filter((b) => b.until > S.frame).map((b) => ({ id: b.id, left: b.until - S.frame, max: b.max, dmg: b.dmg, st: b.st || undefined, name: b.name, col: b.col, ic: b.ic })); if (bf.length) a.bf = bf; if (S.barrier && S.barrier.hp > 0 && S.barrier.until > S.frame) a.br = { hp: S.barrier.hp, max: S.barrier.max, left: S.barrier.until - S.frame, col: S.barrier.col }; } } catch (e) { }
@@ -107,7 +107,7 @@
         let why = ''; const act = a && a.a, off = a ? Math.max(0, Math.min(10 * 60000, now() - a.t)) : 0;
         if (a && same) {
             (a.gi || []).forEach((g) => { if (itemDB[g.i] && !(g.s && m.entities.some((o) => o && (o.sid === g.s || o.bk === g.s)))) m.entities.push({ id: newEntId(), type: 'ground_item', item: g.i, qty: g.q, x: g.x, y: g.y, w: 20, h: 20, active: true, np: 1, bk: g.s, life: g.l }); });
-            (a.fire || []).forEach((f) => m.entities.push({ id: newEntId(), type: 'fire', name: 'Fire', x: f.x, y: f.y, w: 30, h: 30, active: true, life: Math.max(240, f.l) }));
+            (a.fire || []).forEach((f) => DropSync.fireAt(m, f) || m.entities.push({ id: newEntId(), type: 'fire', name: 'Fire', x: f.x, y: f.y, w: 30, h: 30, active: true, life: Math.max(240, f.l) }));
             for (const k of Object.keys(player.buffs || {})) if (player.buffs[k] && player.buffs[k].until > a.t) player.buffs[k].until += off;   // poções e bênçãos não gastam o tempo da atualização
             try { SkillTree.ensure(); const S = SkillTree.api.S; (a.bf || []).forEach((b) => { SkillTree.api.addBuff(b.id, b.left / FR, b); const q = S.buffs.find((x) => x.id === b.id); if (q && b.max) q.max = b.max; }); if (a.br) { SkillTree.api.setBarrier(a.br.max, a.br.left / FR, a.br.col); S.barrier.hp = a.br.hp; } } catch (e) { }
             try { if (a.mt === 'mount') Pets.mount(); else if (a.mt === 'pet') Pets.mountPet(); } catch (e) { }

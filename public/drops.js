@@ -17,8 +17,12 @@
             if (l.length && (await saveDataNow(false, { wait: true })) === true) l.forEach((o) => { o._sv = 1; }); else settleAt = Date.now() + 3000;
         } catch (e) { settleAt = Date.now() + 3000; } finally { settling = false; }
     }
+    /* fogueira acesa por alguém: dura segundos e é compartilhada. A fogueira fixa é do mapa: todos já têm a sua, então nunca é publicada, guardada no save nem levada de um mapa para outro */
+    const lit = (o) => o.type === 'fire' && o.life < 1e5, spot = (o) => Math.round(o.x) + '|' + Math.round(o.y);
+    const fireAt = (m, q) => m.entities.some((o) => o && o.type === 'fire' && o.active !== false && spot(o) === spot(q));
     const say = (t, c) => { try { setActionText(t, c); } catch (e) { } };
     const DropSync = {
+        lit, fireAt,
         /* chamado ao montar o sync: devolve { drops, drel } a enviar */
         collect() {
             const out = { drops: [], drel: [], dep: [] };
@@ -32,7 +36,7 @@
                         if (o._rd && now >= o._rd) { o.active = true; if (o.maxHp) o.hp = o.maxHp; delete o._rd; }
                         continue;
                     }
-                    if (o.type === 'fire' && o.active !== false && !o.sh && !o.sid && !o.wi) { if (out.drops.length < 6) { o.sid = sid(); mine[o.sid] = o; out.drops.push({ s: o.sid, k: 'fire', x: Math.round(o.x), y: Math.round(o.y), ttl: Math.max(5, Math.min(300, Math.round((o.life || 3000) / 60))) }); } continue; }
+                    if (o.type === 'fire') { if (!lit(o) || o.active === false || o.sh || o.sid) continue; if (out.drops.length < 6) { o.sid = sid(); mine[o.sid] = o; out.drops.push({ s: o.sid, k: 'fire', x: Math.round(o.x), y: Math.round(o.y), ttl: Math.max(5, Math.min(300, Math.round((o.life || 3000) / 60))) }); } continue; }
                     if (o.type !== 'ground_item' || o.wi || o.sh || o.sid || o.active === false || typeof o.item !== 'string') continue;
                     if (late(o)) { hold = true; continue; }
                     if (out.drops.length >= 6) break; o.sid = DropSync.mark(o); mine[o.sid] = o;
@@ -66,12 +70,12 @@
         /* o mundo foi trocado com o jogo aberto (o Admin salvou, cidade nova): o que eu larguei e ainda está no chão passa para o mapa novo, em vez de sumir */
         carry(old, now) {
             try { for (const k of Object.keys(old || {})) { const a = old[k] && old[k].entities, b = now && now[k]; if (!Array.isArray(a) || !b) continue; if (!b.entities) b.entities = [];
-                for (const o of a) if (o && !o.sh && !o.wi && o.active !== false && ((o.type === 'ground_item' && (o.np || o.owner || !(o.life >= 50000))) || (o.type === 'fire' && o.sid)) && b.entities.indexOf(o) < 0) b.entities.push(o); } } catch (e) { }
+                for (const o of a) if (o && !o.sh && !o.wi && o.active !== false && ((o.type === 'ground_item' && (o.np || o.owner || !(o.life >= 50000))) || lit(o)) && !b.entities.some((e) => e === o || (e && o.sid && e.sid === o.sid))) b.entities.push(o); } } catch (e) { }
         },
         /* a página recarregou: os itens que eu larguei e ainda estão no chão voltam a aparecer para mim */
         adopt(list) {
             for (const d of Array.isArray(list) ? list : []) {
-                const m = d && gameMaps[d.map]; if (!m || (d.k !== 'fire' && !itemDB[d.item])) continue; if (!m.entities) m.entities = []; if (m.entities.some((o) => o && o.sid === d.s)) continue;
+                const m = d && gameMaps[d.map]; if (!m || (d.k !== 'fire' && !itemDB[d.item])) continue; if (!m.entities) m.entities = []; if (m.entities.some((o) => o && o.sid === d.s) || (d.k === 'fire' && fireAt(m, d))) continue;
                 const o = d.k === 'fire' ? { id: newEntId(), type: 'fire', name: 'Fire', x: +d.x, y: +d.y, w: 30, h: 30, active: true, np: 1, sid: d.s, _ack: 1, life: Math.max(300, (d.ttl | 0) * 60) } : { id: newEntId(), type: 'ground_item', item: d.item, qty: Math.max(1, d.qty | 0), x: +d.x, y: +d.y, w: 20, h: 20, active: true, np: 1, sid: d.s, _ack: 1, life: Math.max(300, (d.ttl | 0) * 60) };
                 m.entities.push(o); if (d.map === currentMap) mine[d.s] = o;
             }
