@@ -30,11 +30,24 @@
     }
     function panel() {
         const host = $('tab-cfg'); if (!host || $('qual-panel')) return; const d = document.createElement('div'); d.id = 'qual-panel'; d.className = 'book-page'; d.style.marginBottom = '10px';
-        d.innerHTML = `<h3 style="margin:0 0 6px">Gráficos</h3><label class="aud-row"><span>Qualidade</span><select id="qual-sel" style="flex:1">${NAMES.map((n, i) => `<option value="${i}" ${i === level ? 'selected' : ''}>${n}</option>`).join('')}</select></label><div style="font-size:.7rem;opacity:.7">Baixo desliga partículas do ambiente, luzes suaves, sombras e ondinhas da água (no celular também desenha em 75% da resolução). O jogo já escolhe sozinho se ficar lento.</div><label class="aud-row"><span>FPS e ping no canto da tela</span><input type="checkbox" id="netfps-sel" ${!window.NetFps || NetFps.on() ? 'checked' : ''}></label><div id="gpu-info" style="font-size:.75rem;margin-top:6px"></div>`;
+        d.innerHTML = `<h3 style="margin:0 0 6px">Gráficos</h3><label class="aud-row"><span>Qualidade</span><select id="qual-sel" style="flex:1">${NAMES.map((n, i) => `<option value="${i}" ${i === level ? 'selected' : ''}>${n}</option>`).join('')}</select></label><div style="font-size:.7rem;opacity:.7">Baixo desliga partículas do ambiente, luzes suaves, sombras e ondinhas da água (no celular também desenha em 75% da resolução). O jogo já escolhe sozinho se ficar lento.</div><label class="aud-row"><span>Limite de quadros</span><select id="cap-sel" style="flex:1">${Fps.CAPS.map((n) => `<option value="${n}" ${n === Fps.cap() ? 'selected' : ''}>${n ? n + ' por segundo' : 'Sem limite (usa a taxa do monitor)'}</option>`).join('')}</select></label><div style="font-size:.7rem;opacity:.7">Um limite menor poupa a bateria e a placa de vídeo. A velocidade do jogo é a mesma em qualquer opção.</div><div id="fps-box"><div class="fps-r"><span>O navegador entrega</span><b id="fps-nav">medindo</b></div><div class="fps-r"><span>O jogo desenha agora</span><b id="fps-jogo">medindo</b></div><i id="fps-bar"></i><div id="fps-slow">Neste lugar o aparelho não está alcançando a taxa toda. Baixar a Qualidade costuma ajudar.</div><details id="fps-tip"><summary></summary><ol><li><b>Taxa de cada monitor:</b> no Windows, em Configurações &gt; Sistema &gt; Tela &gt; Tela avançada, escolha cada monitor na lista e confira a taxa dele.</li><li><b>Dois monitores com taxas diferentes:</b> o navegador pode seguir o mais lento. Deixe o jogo no mais rápido e, se der, iguale as taxas.</li><li><b>Navegador:</b> ligue a aceleração gráfica (Configurações &gt; Sistema) e desligue a Economia de energia (Configurações &gt; Desempenho).</li><li><b>No fim:</b> feche o navegador inteiro, abra de novo e volte aqui.</li></ol></details></div><label class="aud-row"><span>FPS e ping no canto da tela</span><input type="checkbox" id="netfps-sel" ${!window.NetFps || NetFps.on() ? 'checked' : ''}></label><div id="gpu-info" style="font-size:.75rem;margin-top:6px"></div>`;
         const a = $('audio-panel'); if (a && a.nextSibling) host.insertBefore(d, a.nextSibling); else host.insertBefore(d, host.firstChild);
-        $('qual-sel').addEventListener('change', (e) => Quality.set(+e.target.value, true)); $('netfps-sel').addEventListener('change', (e) => { if (window.NetFps) NetFps.set(e.target.checked); }); gpuInfo($('gpu-info'));
+        $('qual-sel').addEventListener('change', (e) => Quality.set(+e.target.value, true)); $('netfps-sel').addEventListener('change', (e) => { if (window.NetFps) NetFps.set(e.target.checked); }); gpuInfo($('gpu-info')); $('cap-sel').addEventListener('change', (e) => Fps.cap(e.target.value)); rates($('fps-box'));
     }
-    /* com o painel aberto: qual placa o navegador está usando e quantos quadros por segundo saem agora. Sem placa, tudo é pintado pelo processador e a câmera inclinada pesa */
+    /* com o painel aberto: a taxa que o navegador entrega (medida ao abrir, sem o peso do jogo) e a que o jogo alcança. O jogo não passa da do navegador: quando ela
+       fica em 60, a dica diz o que conferir no computador */
+    function rates(el) {
+        let seen = false; const bar = $('fps-bar'), show = () => {
+            const b = Fps.browser(), g = Fps.game(), top = Fps.cap() ? Math.min(b, Fps.cap()) : b; if (!b) return; $('fps-nav').textContent = b + ' por segundo'; $('fps-jogo').textContent = g ? Math.min(g, b) + ' por segundo' : 'medindo';
+            $('fps-slow').style.display = g && g < top * 0.85 ? 'block' : 'none'; const tip = $('fps-tip'), low = b <= 62 && !touchDev(); tip.style.display = low ? 'block' : 'none';
+            const t = 'O navegador está entregando só ' + b + '. Se o seu monitor passa disso, veja o que conferir'; if (low && tip.firstChild.textContent !== t) tip.firstChild.textContent = t;
+        };
+        setInterval(() => {
+            const on = !!el.offsetParent && !document.hidden; if (!on) { seen = false; return; } if (Fps.measuring()) return; if (seen) return show();
+            seen = true; $('fps-nav').textContent = 'medindo'; Fps.measure((n) => { bar.style.width = Math.min(100, n * 2) + '%'; }).then(() => { bar.style.width = '0'; show(); });
+        }, 500);
+    }
+    /* com o painel aberto: qual placa o navegador está usando. Sem placa, tudo é pintado pelo processador e a câmera inclinada pesa */
     function gpuName() {
         try {
             const c = document.createElement('canvas'), g = c.getContext('webgl'); if (!g) return ''; const x = g.getExtension('WEBGL_debug_renderer_info'), n = String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER) || '');
@@ -42,13 +55,12 @@
         } catch (e) { return ''; }
     }
     function gpuInfo(el) {
-        let name = null, n = 0, t0 = 0;
-        const count = (t) => { if (!el.offsetParent) { t0 = 0; return; } n++; if (!t0) { t0 = t; n = 0; } else if (t - t0 >= 1000) { show(Math.round(n * 1000 / (t - t0))); t0 = t; n = 0; } requestAnimationFrame(count); };
-        const show = (fps) => {
+        let name = null;
+        const show = () => {
             const off = !name || /swiftshader|llvmpipe|software|basic render/i.test(name), short = (/ANGLE \([^,]*, ([^,(]*)/.exec(name) || [])[1] || name;
-            el.textContent = (off ? 'O navegador não está usando a placa de vídeo, e o jogo pode ficar pesado. Ligue a "aceleração gráfica" nas configurações do navegador (parte Sistema) e reinicie ele.' : 'Placa de vídeo em uso: ' + short.trim() + '.') + ' Agora: ' + fps + ' quadros por segundo.'; el.style.color = off ? '#e74c3c' : '';
+            el.textContent = off ? 'O navegador não está usando a placa de vídeo: o jogo pode ficar pesado e não passa de 60 quadros. Ligue a "aceleração gráfica" nas configurações do navegador (parte Sistema) e reinicie ele.' : 'Placa de vídeo em uso: ' + short.trim() + '.'; el.style.color = off ? '#e74c3c' : '';
         };
-        setInterval(() => { if (t0 || !el.offsetParent) return; if (name === null) name = gpuName(); t0 = 0; n = 0; requestAnimationFrame(count); }, 1000);
+        setInterval(() => { if (name !== null || !el.offsetParent) return; name = gpuName(); show(); }, 1000);
     }
 
     /* ---------- barra rápida ---------- */

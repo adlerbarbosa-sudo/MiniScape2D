@@ -50,7 +50,7 @@
         shake(p, ms) { if (calm || lvl() === 0) return; if (p >= shk * (1 - shkT / shkM)) { shk = Math.min(9, p); shkT = 0; shkM = ms || 260; } },
         shakeAt(x, y, p, ms) { try { const d = Math.hypot(player.x - x, player.y - y); if (d < 520) F.shake(p * (1 - d / 620), ms); } catch (e) { } },
         after(ms, fn) { jobs.push({ t: 0, ms, end: fn }); },
-        over(ms, fn, end) { jobs.push({ t: 0, ms, f: fn, end }); },
+        over(ms, fn, end, per) { jobs.push({ t: 0, ms, f: fn, end, per }); },   // per: solta peças a cada chamada (não por dt); roda no máximo 60 vezes por segundo, para não encher a tela em monitor rápido
         /* peça em pé: fn(ctx, u 0..1, s) entra na fila por y; top: igual, por cima de tudo; floor: no chão */
         stand(y, ms, fn) { const s = { y, ms, t: 0, fn }; stands.push(s); return s; }, top(ms, fn) { const s = { ms, t: 0, fn }; tops.push(s); return s; }, floor(ms, fn) { jobs.push({ g: 1, t: 0, ms, d: fn }); },
         /* marca no chão: 'burn' | 'crater' | 'crack' | 'frost' | 'glow' */
@@ -99,14 +99,15 @@
     }
 
     /* ============ tempo ============ */
+    const STEP = 1 / 60;
     function clear() { parts.length = jobs.length = stands.length = tops.length = marks.length = lights.length = 0; shk = 0; }
     function tick() {
         const now = performance.now(); let dt = (now - last) / 1000; last = now; if (typeof currentMap !== 'undefined' && currentMap !== map) { map = currentMap; clear(); } if (!(dt > 0)) return; if (dt > 0.1) dt = 0.1; const ms = dt * 1000;
-        for (let i = jobs.length - 1; i >= 0; i--) { const j = jobs[i]; j.t += ms; if (j.f) try { j.f(Math.min(1, j.t / j.ms), dt, true); } catch (e) { j.t = j.ms; } if (j.t >= j.ms) { jobs.splice(i, 1); if (j.end) try { j.end(); } catch (e) { console.error('SpellFx', e); } } }
+        for (let i = jobs.length - 1; i >= 0; i--) { const j = jobs[i]; j.t += ms; if (j.f) try { if (!j.per) j.f(Math.min(1, j.t / j.ms), dt, true); else { j.s = (j.s || 0) + dt; j.a = (j.a === undefined ? STEP : j.a + dt); if (j.a >= STEP - 0.001) { j.a = Math.min(j.a - STEP, STEP); const s = j.s; j.s = 0; j.f(Math.min(1, j.t / j.ms), s, true); } } } catch (e) { j.t = j.ms; } if (j.t >= j.ms) { jobs.splice(i, 1); if (j.end) try { j.end(); } catch (e) { console.error('SpellFx', e); } } }
         for (const L of [stands, tops, marks, lights]) for (let i = L.length - 1; i >= 0; i--) { L[i].t += ms; if (L[i].t >= L[i].ms) L.splice(i, 1); }
-        let w = 0; for (let i = 0; i < parts.length; i++) {
+        const rub = Math.pow(0.7, dt * 60); let w = 0; for (let i = 0; i < parts.length; i++) {
             const p = parts[i]; p.t += dt; if (p.t >= p.life) continue; const k = p.dr ? Math.exp(-p.dr * dt) : 1; p.vx *= k; p.vy *= k; p.vz = p.vz * (p.g ? 1 : k) - p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-            if (p.z < 0) { p.z = 0; if (p.k === 'r' && p.vz < -40) { p.vz *= -0.38; p.vx *= 0.6; p.vy *= 0.6; } else { p.vz = 0; if (p.g) { p.vx *= 0.7; p.vy *= 0.7; } } } parts[w++] = p;
+            if (p.z < 0) { p.z = 0; if (p.k === 'r' && p.vz < -40) { p.vz *= -0.38; p.vx *= 0.6; p.vy *= 0.6; } else { p.vz = 0; if (p.g) { p.vx *= rub; p.vy *= rub; } } } parts[w++] = p;
         } parts.length = w; if (shk) { shkT += ms; if (shkT >= shkM) shk = 0; }
     }
     const safe = (ctx, f) => { ctx.save(); ctx.imageSmoothingEnabled = false; try { f(); } catch (e) { console.error('SpellFx', e); } ctx.restore(); };

@@ -199,17 +199,17 @@
         ctx.globalAlpha = 1;
 
         /* 3) chuva / tempestade / neblina / neve / areia / cinzas (cada canal tem a própria intensidade 0..1, sempre suave) */
-        const q = level();
+        const q = level(), K = Fps.k;   // K: a chuva cai na mesma velocidade em 60 ou 240 Hz (fps.js)
         if (S.rain > 0.02) {
             const key = cw + ':' + ch + ':' + q; if (!drops.length || drops.w !== key) { initDrops(cw, ch); drops.w = key; }
             ctx.save(); ctx.strokeStyle = 'rgba(190,210,235,' + (0.42 * S.rain).toFixed(3) + ')'; ctx.lineWidth = 1.2; ctx.beginPath();
-            if (q > 0 && Math.random() < 0.9 * S.rain) splash.push({ x: Math.random() * cw, y: ch * (0.35 + Math.random() * 0.65), a: 0 }); if (splash.length > 60) splash.shift();
+            if (q > 0) for (let e = 0.9 * S.rain * K; e > 0; e--) if (Math.random() < e) splash.push({ x: Math.random() * cw, y: ch * (0.35 + Math.random() * 0.65), a: 0 }); while (splash.length > 60) splash.shift();
             const nd = Math.ceil(drops.length * (0.25 + 0.75 * S.rain));
-            for (let i = 0; i < nd; i++) { const p = drops[i]; p.y += p.s; p.x -= p.s * 0.35; if (p.y > ch) { p.y = -20; p.x = Math.random() * (cw + 200); } if (p.x < -20) p.x += cw + 200; ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.l * 0.35, p.y + p.l); }
+            for (let i = 0; i < nd; i++) { const p = drops[i]; p.y += p.s * K; p.x -= p.s * 0.35 * K; if (p.y > ch) { p.y = -20; p.x = Math.random() * (cw + 200); } if (p.x < -20) p.x += cw + 200; ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.l * 0.35, p.y + p.l); }
             ctx.stroke();
-            ctx.lineWidth = 1; for (let i = splash.length - 1; i >= 0; i--) { const sp = splash[i]; sp.a++; if (sp.a > 14) { splash.splice(i, 1); continue; } ctx.strokeStyle = 'rgba(200,220,245,' + ((1 - sp.a / 14) * 0.5 * S.rain).toFixed(3) + ')'; ctx.beginPath(); ctx.ellipse(sp.x, sp.y, 1.5 + sp.a * 0.55, 0.6 + sp.a * 0.2, 0, 0, TAU); ctx.stroke(); }
+            ctx.lineWidth = 1; for (let i = splash.length - 1; i >= 0; i--) { const sp = splash[i]; sp.a += K; if (sp.a > 14) { splash.splice(i, 1); continue; } ctx.strokeStyle = 'rgba(200,220,245,' + ((1 - sp.a / 14) * 0.5 * S.rain).toFixed(3) + ')'; ctx.beginPath(); ctx.ellipse(sp.x, sp.y, 1.5 + sp.a * 0.55, 0.6 + sp.a * 0.2, 0, 0, TAU); ctx.stroke(); }
             ctx.fillStyle = 'rgba(40,55,80,' + (0.12 * S.rain).toFixed(3) + ')'; ctx.fillRect(0, 0, cw, ch);
-            if (flash > 0.01) { ctx.fillStyle = 'rgba(235,240,255,' + (flash * 0.38 * S.storm).toFixed(3) + ')'; ctx.fillRect(0, 0, cw, ch); flash *= 0.9; }
+            if (flash > 0.01) { ctx.fillStyle = 'rgba(235,240,255,' + (flash * 0.38 * S.storm).toFixed(3) + ')'; ctx.fillRect(0, 0, cw, ch); flash *= Math.pow(0.9, K); }
             ctx.restore();
             if (S.storm > 0.5 && T > nextFlash) { if (nextFlash > 0 && Math.random() < 0.7) { flash = 1; if (window.Sfx) setTimeout(() => window.Sfx.play('thunder'), 350 + Math.random() * 500); } nextFlash = T + 8 + Math.random() * 14; }
         } else flash = 0;
@@ -223,19 +223,19 @@
         if (S.snow > 0.02) {
             const want = Math.round((q === 0 ? 60 : q === 1 ? 120 : 200) * (0.3 + 0.7 * S.snow)); while (flakes.length < want) flakes.push({ x: Math.random() * cw, y: Math.random() * ch, r: 0.9 + Math.random() * 1.8, s: 0.6 + Math.random() * 1.2, p: Math.random() * 6 }); if (flakes.length > want) flakes.length = want;
             ctx.save(); ctx.fillStyle = 'rgba(248,251,255,' + (0.85 * Math.min(1, S.snow + 0.15)).toFixed(3) + ')';
-            for (const f of flakes) { f.y += f.s; f.x += Math.sin(T * 1.3 + f.p) * 0.5 - 0.3; if (f.y > ch + 4) { f.y = -4; f.x = Math.random() * cw; } if (f.x < -4) f.x = cw + 4; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, TAU); ctx.fill(); }
+            for (const f of flakes) { f.y += f.s * K; f.x += (Math.sin(T * 1.3 + f.p) * 0.5 - 0.3) * K; if (f.y > ch + 4) { f.y = -4; f.x = Math.random() * cw; } if (f.x < -4) f.x = cw + 4; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, TAU); ctx.fill(); }
             ctx.fillStyle = 'rgba(232,240,250,' + (0.1 * S.snow).toFixed(3) + ')'; ctx.fillRect(0, 0, cw, ch); ctx.restore();
         }
         if (S.sand > 0.02) {
             const want = Math.round((q === 0 ? 20 : q === 1 ? 40 : 70) * (0.2 + 0.8 * S.sand)); while (streaks.length < want) streaks.push({ x: Math.random() * cw, y: Math.random() * ch, l: 14 + Math.random() * 30, s: 9 + Math.random() * 8 }); if (streaks.length > want) streaks.length = want;
             ctx.save(); ctx.strokeStyle = 'rgba(224,190,120,' + (0.4 * S.sand).toFixed(3) + ')'; ctx.lineWidth = 1.3; ctx.beginPath();
-            for (const t2 of streaks) { t2.x += t2.s; t2.y += t2.s * 0.12; if (t2.x > cw + 40) { t2.x = -40; t2.y = Math.random() * ch; } ctx.moveTo(t2.x, t2.y); ctx.lineTo(t2.x - t2.l, t2.y - t2.l * 0.1); }
+            for (const t2 of streaks) { t2.x += t2.s * K; t2.y += t2.s * 0.12 * K; if (t2.x > cw + 40) { t2.x = -40; t2.y = Math.random() * ch; } ctx.moveTo(t2.x, t2.y); ctx.lineTo(t2.x - t2.l, t2.y - t2.l * 0.1); }
             ctx.stroke(); ctx.fillStyle = 'rgba(214,178,104,' + (0.2 * S.sand).toFixed(3) + ')'; ctx.fillRect(0, 0, cw, ch); ctx.restore();
         }
         if (S.ash > 0.02) {
             const want = Math.round((q === 0 ? 30 : q === 1 ? 60 : 110) * (0.3 + 0.7 * S.ash)); while (ashes.length < want) ashes.push({ x: Math.random() * cw, y: Math.random() * ch, r: 0.8 + Math.random() * 1.8, s: 0.4 + Math.random() * 0.9, p: Math.random() * 6, e: Math.random() < 0.18 }); if (ashes.length > want) ashes.length = want;
             ctx.save();
-            for (const f of ashes) { f.y += f.s; f.x += Math.sin(T * 0.8 + f.p) * 0.6 + 0.2; if (f.y > ch + 4) { f.y = -4; f.x = Math.random() * cw; } if (f.x > cw + 4) f.x = -4; ctx.fillStyle = f.e ? 'rgba(255,150,70,' + (0.8 * S.ash).toFixed(3) + ')' : 'rgba(60,50,48,' + (0.7 * S.ash).toFixed(3) + ')'; ctx.fillRect(f.x, f.y, f.r * 1.6, f.r * 1.6); }
+            for (const f of ashes) { f.y += f.s * K; f.x += (Math.sin(T * 0.8 + f.p) * 0.6 + 0.2) * K; if (f.y > ch + 4) { f.y = -4; f.x = Math.random() * cw; } if (f.x > cw + 4) f.x = -4; ctx.fillStyle = f.e ? 'rgba(255,150,70,' + (0.8 * S.ash).toFixed(3) + ')' : 'rgba(60,50,48,' + (0.7 * S.ash).toFixed(3) + ')'; ctx.fillRect(f.x, f.y, f.r * 1.6, f.r * 1.6); }
             ctx.fillStyle = 'rgba(70,40,34,' + (0.14 * S.ash).toFixed(3) + ')'; ctx.fillRect(0, 0, cw, ch); ctx.restore();
         }
     }

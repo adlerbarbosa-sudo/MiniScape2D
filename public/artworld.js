@@ -663,7 +663,7 @@
     function veilFor(id) { if (_vMap !== id) { _vMap = id; _vT = performance.now(); _vA = 1; } }   // começo do quadro: mapa novo fecha a cortina
     function drawVeil(ctx, cw, ch, busy) {
         const now = performance.now();
-        if (_vA <= 0) return; if (_vA < 1 || !(_missing || busy) || now - _vT > 1200) _vA = max(0, _vA - 0.09);
+        if (_vA <= 0) return; if (_vA < 1 || !(_missing || busy) || now - _vT > 1200) _vA = max(0, _vA - 0.09 * Fps.k);
         if (_vA > 0) { ctx.save(); ctx.fillStyle = 'rgba(8,6,4,' + _vA.toFixed(3) + ')'; ctx.fillRect(0, 0, cw, ch); ctx.restore(); }
     }
     /* ---- editor de mapa: monta só um pedaço do chão ----
@@ -859,7 +859,7 @@
         const name = ((m && (m.name || m.id)) || '').toLowerCase(); const dark = /covil|caverna|cave|dragon|dragão/.test(name), forest = /floresta|forest|bosque/.test(name);
         if (root.Quality && root.Quality.level === 0) { if (dark) { ctx.fillStyle = 'rgba(40,0,60,0.14)'; ctx.fillRect(0, 0, W, H); } return; }   // gráficos Baixo: sem partículas ambientes
         if (_motes.length < 26) for (let i = _motes.length; i < 26; i++) _motes.push({ x: Math.random(), y: Math.random(), s: 0.3 + Math.random(), p: Math.random() * 6 });
-        for (const q of _motes) { q.y -= (dark ? 0.0016 : forest ? 0.0004 : -0.0004) * q.s; q.x += sin(t * 0.6 + q.p) * 0.0006; if (q.y < -0.02) q.y = 1.02; if (q.y > 1.02) q.y = -0.02; const x = q.x * W, y = q.y * H;
+        for (const q of _motes) { q.y -= (dark ? 0.0016 : forest ? 0.0004 : -0.0004) * q.s * Fps.k; q.x += sin(t * 0.6 + q.p) * 0.0006 * Fps.k; if (q.y < -0.02) q.y = 1.02; if (q.y > 1.02) q.y = -0.02; const x = q.x * W, y = q.y * H;
             if (dark) { ctx.fillStyle = 'rgba(255,' + (90 + q.s * 60) + ',40,' + (0.5 * (0.5 + 0.5 * sin(t * 3 + q.p))) + ')'; ctx.fillRect(x, y, 2, 2); }
             else if (forest) { const a = 0.3 + 0.7 * max(0, sin(t * 1.6 + q.p * 3)); glow(ctx, x, y, 7, '#d8ff7a', 0.6 * a); ctx.fillStyle = 'rgba(255,255,200,' + a + ')'; ctx.fillRect(x - 1, y - 1, 2, 2); }
             else { ctx.fillStyle = 'rgba(255,255,230,0.35)'; ctx.fillRect(x, y, 1.6, 1.6); } }

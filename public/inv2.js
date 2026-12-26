@@ -145,13 +145,13 @@
         const bk = bankOn(); ghost.lastChild.textContent = D.type === 'bank' ? (z.k === 'cell' || z.k === 'panel' ? 'Retirar' : '') : z.k === 'world' ? (bk ? '' : D.type === 'inv' ? 'Jogar fora' : 'Remover') : (z.k === 'bank' && D.type === 'inv' ? 'Depositar' : '');
         markSrc();
     }
-    let raf = 0;
+    let raf = 0, rolled = 0;
     function scrollerAt(x, y) {   // no celular quem rola é a lista sob o dedo (mochila ou banco), não a página
         let n = document.elementFromPoint(x, y); n = n && n.closest('#tab-inv, #bank-grid');
         return n && n.scrollHeight > n.clientHeight + 1 ? n : null;
     }
-    function tick() {   // perto da borda da tela a página rola (no celular a mochila fica abaixo do mapa)
-        raf = 0; if (!D || !D.on) return;
+    function tick(t) {   // perto da borda da tela a página rola (no celular a mochila fica abaixo do mapa)
+        raf = 0; if (!D || !D.on) return; if (t - rolled < 15) { raf = requestAnimationFrame(tick); return; } rolled = t;   // 60 vezes por segundo em qualquer tela
         const y = D.ly, h = window.innerHeight; let dy = 0; if (y < 70) dy = -Math.ceil((70 - y) / 5); else if (y > h - 70) dy = Math.ceil((y - (h - 70)) / 5);
         if (D.touch) { dy = 0; const sc = scrollerAt(D.lx, y); if (sc) { const b = sc.getBoundingClientRect(), m = Math.min(40, b.height / 4); if (y < b.top + m) dy = -Math.ceil((b.top + m - y) / 6); else if (y > b.bottom - m) dy = Math.ceil((y - b.bottom + m) / 6); if (dy) sc.scrollTop += dy; } }
         else if (dy) window.scrollBy(0, dy);

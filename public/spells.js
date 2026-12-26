@@ -35,7 +35,7 @@
     D('fireball', (o, F) => {
         const r = o.r || 58, x = o.x, y = o.y, e = el(o, 'fire'); blast(F, e, x, y - 6, r * 1.05, 700); glow(F, e, x, y - 6, r * 1.7, 340, 0.9); wave(F, e, x, y + 8, r * 1.35, 420); F.ember(x, y, { n: 20, sp: r * 2.2, c: ramp(e) }); F.after(150, () => F.smoke(x, y - 12, { n: 6, r: r * 0.45, s: 4 })); scar('scorch', x, y + 8, r * 0.95, { el: e, life: 4200 }); F.shakeAt(x, y, 2.5, 200);
         for (let i = 0; i < inTiles(3); i++) { const a = R() * TAU, d = r * (0.5 + R() * 0.4); F.after(90 + i * 70, () => blast(F, e, x + Math.cos(a) * d, y + Math.sin(a) * d * 0.6, r * 0.4, 460)); }
-        F.over(1300, () => { if (R() < 0.25) F.fire(x + (R() - 0.5) * r, y + 6 + (R() - 0.5) * r * 0.5, { n: 1, s: 2, r: 4 }); });
+        F.over(1300, () => { if (R() < 0.25) F.fire(x + (R() - 0.5) * r, y + 6 + (R() - 0.5) * r * 0.5, { n: 1, s: 2, r: 4 }); }, null, 1);
     });
     D('icehit', (o, F) => {
         const r = o.r || 46, x = o.x, y = o.y + 12; blast(F, 'ice', x, y - 14, r * 0.95, 480); glow(F, 'ice', x, y - 10, r * 1.6, 300); scar('frost', x, y, r * 1.1, { life: 2600, fade: 1200 }); F.ice(x, y - 10, { n: 14, sp: 110 });
@@ -78,7 +78,7 @@
             ruin(o, x, y, r * 1.08, { power: 3, el: 'fire' }); if (T() && !T().canHere()) scar('scorch', x, y, r, { el: 'fire' });
             F.rock(x, y, { n: 26, sp: r * 2, s: 4 }); F.ember(x, y, { n: 40, sp: r * 2.2, life: 1.4 }); F.dust(x, y, { n: 24, sp: r * 2, s: 5 }); F.after(130, () => F.smoke(x, y - 12, { n: 16, r: r * 0.55, s: 7, sp: 20, life: 1.5 }));
             const n = inTiles(9); for (let i = 0; i < n; i++) { const a = i / n * TAU + R() * 0.5, d = r * (0.5 + R() * 0.42); F.after(70 + R() * 330, () => blast(F, 'fire', x + Math.cos(a) * d, y + Math.sin(a) * d * 0.6 - 6, r * (0.22 + R() * 0.16), 560)); }
-            F.light(x, y, r * 1.2, 'fire', 4200, 0.8); const S = []; for (let i = 0; i < inTiles(9); i++) { const a = R() * TAU, d = Math.sqrt(R()) * r * 0.75; S.push([x + Math.cos(a) * d, y + Math.sin(a) * d * 0.55]); } F.over(4200, (u) => { for (const q of S) if (R() < 0.34 * (1 - u)) F.fire(q[0], q[1], { n: 1, s: 3 * (1.1 - u), r: 5 }); });
+            F.light(x, y, r * 1.2, 'fire', 4200, 0.8); const S = []; for (let i = 0; i < inTiles(9); i++) { const a = R() * TAU, d = Math.sqrt(R()) * r * 0.75; S.push([x + Math.cos(a) * d, y + Math.sin(a) * d * 0.55]); } F.over(4200, (u) => { for (const q of S) if (R() < 0.34 * (1 - u)) F.fire(q[0], q[1], { n: 1, s: 3 * (1.1 - u), r: 5 }); }, null, 1);
         });
     });
     const FIS_STEP = 55, FIS_N = 9;
