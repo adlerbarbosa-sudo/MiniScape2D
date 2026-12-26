@@ -26,6 +26,7 @@
     "test:focus": "node tests/focus.js",
     "test:rift": "node tests/rift.js",
     "test:colosso": "node tests/colosso.js",
+    "test:umbragor": "node tests/umbragor.js",
     "test:wings": "node tests/wings.js",
     "test:pets": "node tests/pets.js",
     "test:petdata": "node tests/petdata.js",
