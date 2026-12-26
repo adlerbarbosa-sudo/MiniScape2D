@@ -423,17 +423,17 @@
         mat: (a, b) => mats({ main: a, belly: mix(b, '#ffe0a0', 0.25), horn: '#5a4038', claw: '#ece0c0', mem: mix(a, b, 0.46), bone: mix(a, '#40100e', 0.3), spine: '#54382f', lava: FIRE })
     };
     KIN.filhote = {   // bebê de testa alta: tropeça, pula e bate as asinhas depressa
-        sk: 'baby', k: 0.86, W: 110, H: 82, ox: 48, oy: 64, wr: 28, wa: 1.8, wc: 1.8, fa: 44, fm: 20, tip: 'leaf', tk: 0.8, sp: () => 2, sg: () => 4, z: 12, bps: 2.3, w: 64, bl: 17, bw2: 6,
+        sk: 'baby', k: 0.7, W: 110, H: 82, ox: 48, oy: 64, wr: 28, wa: 1.8, wc: 1.8, fa: 44, fm: 20, tip: 'leaf', tk: 0.8, sp: () => 2, sg: () => 4, z: 12, bps: 2.3, w: 64, bl: 17, bw2: 6,
         head: { t: 'baby', k: 1.12, sn: 0.72, eye: ['#ffd23a', '#fff6c0', '#e89a1a'], crest: [[-3, -7, 2.6, 2.4]], horns: [{ p: [[-1, -7, 1.6, 3.4], [-5, -10, 1.3, 5], [-8.4, -10.6, 0.6, 6.4]], ring: 0, z: 4, fx: 3 }] },
         mat: (a, b) => mats({ main: a, belly: b, horn: '#f0e4c4', claw: '#f4ead0', mem: mix(a, b, 0.5), bone: a, spine: mix(b, a, 0.25) })
     };
     KIN.vulcanico = {   // dragonete criado na cratera: magro, espinhudo, com a cauda acesa
-        sk: 'kid', k: 0.8, W: 134, H: 92, ox: 57, oy: 76, wr: 36, wa: 1.8, wc: 2.6, fa: 42, fm: 20, tip: 'flame', lava: 7.5, lm: -0.4, sp: (u, n) => (n & 1 ? 2.6 : 4.4), sg: () => 4, sl: 1, z: 13, bps: 1.9, w: 70, bl: 24, bw2: 8,
+        sk: 'kid', k: 0.68, W: 134, H: 92, ox: 57, oy: 76, wr: 36, wa: 1.8, wc: 2.6, fa: 42, fm: 20, tip: 'flame', lava: 7.5, lm: -0.4, sp: (u, n) => (n & 1 ? 2.6 : 4.4), sg: () => 4, sl: 1, z: 13, bps: 1.9, w: 70, bl: 24, bw2: 8,
         head: { t: 'baby', k: 1, sn: 1.25, eye: ['#fff09a', '#ffffff', '#ff9a1a'], crest: [[-3, -7, 3, 4], [1, -8.6, 3, 4.6]], horns: [{ p: [[-2, -6, 1.9, 4], [-8, -10, 1.6, 7], [-15, -11, 0.6, 9.4]], z: 4, fx: 3 }, { p: [[-3, 0, 1.5, 6], [-9, 1, 1.2, 9.4], [-13, 3.6, 0.5, 11]], z: 3.6, fx: 3 }] },
         mat: (a, b) => mats({ main: a, belly: b, horn: '#4a2a28', claw: '#f0dcb8', mem: mix(a, b, 0.4), bone: mix(a, '#2a0a08', 0.25), spine: '#4a2a28', lava: FIRE })
     };
     KIN.magma = {   // filhote gorducho de casca rachada
-        sk: 'baby', k: 0.88, W: 116, H: 82, ox: 51, oy: 65, wr: 27, wa: 2, wc: 1.8, fa: 44, fm: 20, tip: 'flame', lava: 8.5, lm: 0.2, sm: 'rock', sp: (u, n) => (n & 1 ? 2.4 : 3.8), sg: () => 4.4, sw: 0.7, sl: 0.2, z: 11, bps: 2.3, w: 58, bl: 18, bw2: 7,
+        sk: 'baby', k: 0.74, W: 116, H: 82, ox: 51, oy: 65, wr: 27, wa: 2, wc: 1.8, fa: 44, fm: 20, tip: 'flame', lava: 8.5, lm: 0.2, sm: 'rock', sp: (u, n) => (n & 1 ? 2.4 : 3.8), sg: () => 4.4, sw: 0.7, sl: 0.2, z: 11, bps: 2.3, w: 58, bl: 18, bw2: 7,
         head: { t: 'baby', k: 1.12, sn: 0.72, eye: ['#fff09a', '#ffffff', '#ffb52e'], horns: [{ m: 'rock', p: [[-1, -7, 2.2, 3.8], [-4.4, -11, 1.8, 5.6], [-5, -14.4, 0.8, 6.4]], ring: 0, z: 4, fx: 3.4 }] },
         mat: (a, b) => mats({ main: mix(a, '#3a1c1c', 0.55), belly: b, horn: '#5a3a34', claw: '#e8d0a8', mem: mix(a, b, 0.3), bone: mix(a, '#3a1c1c', 0.6), spine: '#4a302e', rock: '#4a3836', lava: FIRE })
     };
