@@ -56,6 +56,12 @@ module.exports = function createExtras(ctx) {
     const savedPD = (user) => { const u = hasOwn(db.users, user) ? db.users[user] : null; return u && u.playerData && typeof u.playerData === 'object' ? u.playerData : null; };
     const pendingMkt = (user) => { const pd = savedPD(user); return pd && pd.mkt && typeof pd.mkt === 'object' && !Array.isArray(pd.mkt) ? pd.mkt : null; };
     const mailLen = (u) => (hasOwn(db.market.mail, u) ? db.market.mail[u].length : 0);
+    /* pedido já atendido: não vale de novo. A lista guarda os últimos 3000 e, por mais antigos que sejam, os que ainda estão pendentes no save de alguém */
+    const mark = (k) => {
+        const d = db.market.done; d[k] = 1; const ks = Object.keys(d); if (ks.length <= 4000) return; const keep = new Set();
+        for (const u of Object.keys(db.users)) { const p = pendingMkt(u); if (p && p.create) keep.add('c:' + u + ':' + p.create.nonce); if (p && p.buy) keep.add('b:' + u + ':' + p.buy.nonce); }
+        for (const o of ks.slice(0, ks.length - 3000)) if (!keep.has(o)) delete d[o];
+    };
     const pub = (l) => ({ id: l.id, seller: l.seller, item: l.item, qty: l.qty, price: l.price, exp: l.t + LIST_MS });
 
     function market(user, b) {
@@ -95,17 +101,16 @@ module.exports = function createExtras(ctx) {
                 if (!pb || pb.nonce !== b.nonce || pb.id !== b.id || pb.price !== cost || (pb.qty !== undefined ? pb.qty !== n : n !== l.qty)) return err('Guardando o seu progresso. Tente de novo em instantes.', 'PENDING');
                 if (mailLen(user) >= MAIL_SOFT) return err('Seu correio está cheio. Esvazie-o antes de comprar.');
                 if (mailLen(l.seller) >= MAIL_SOFT) return err('O correio do vendedor está cheio. Tente outro anúncio.');
-                m.done[dk] = 1; const whole = n === l.qty;
-                if (whole) { delete m.listings[b.id]; m.done['c:' + b.id] = 1; }
+                mark(dk); const whole = n === l.qty;
+                if (whole) { delete m.listings[b.id]; mark('c:' + b.id); }
                 else { l.qty -= n; l.price -= cost; }   // o resto continua à venda; a soma dos preços se conserva
                 pushMail(user, l.item, n, 'Compra no mercado');
                 const net = cost - Math.floor(cost * FEE); if (net > 0) pushMail(l.seller, 'Coins', net, 'Venda de ' + n + '× ' + l.item + ' (já descontada a taxa do mercado)');
-                const keys = Object.keys(m.done); if (keys.length > 4000) for (const k of keys.slice(0, keys.length - 3000)) delete m.done[k];
                 markDirty(); return { ok: true, price: cost, qty: n, left: whole ? 0 : l.qty };
             }
             case 'cancel': {
                 const l = typeof b.id === 'string' && hasOwn(m.listings, b.id) ? m.listings[b.id] : null; if (!l || l.seller !== user) return err('Anúncio não encontrado.');
-                delete m.listings[b.id]; m.done['c:' + b.id] = 1; pushMail(user, l.item, l.qty, 'Anúncio cancelado'); markDirty(); return { ok: true };
+                delete m.listings[b.id]; mark('c:' + b.id); pushMail(user, l.item, l.qty, 'Anúncio cancelado'); markDirty(); return { ok: true };
             }
             case 'mail': return { ok: true, mail: (hasOwn(m.mail, user) ? m.mail[user] : []).slice(0, MAX_MAIL) };
             case 'ack': {
@@ -120,7 +125,7 @@ module.exports = function createExtras(ctx) {
     }
     setInterval(() => {   // anúncios vencidos voltam pelo correio
         const m = ensure(), now = Date.now(); let ch = false;
-        for (const id of Object.keys(m.listings)) { const l = m.listings[id]; if (now - l.t > LIST_MS) { delete m.listings[id]; pushMail(l.seller, l.item, l.qty, 'Anúncio expirado'); ch = true; } }
+        for (const id of Object.keys(m.listings)) { const l = m.listings[id]; if (now - l.t > LIST_MS) { delete m.listings[id]; mark('c:' + id); pushMail(l.seller, l.item, l.qty, 'Anúncio expirado'); ch = true; } }
         if (ch) markDirty();
     }, 60000).unref();
 
