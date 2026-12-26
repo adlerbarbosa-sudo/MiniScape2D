@@ -1030,7 +1030,7 @@
             const tempMaps = JSON.parse(JSON.stringify(gameMaps));
             for (const _k in tempMaps) { if (/^casa_/.test(_k) || _k === 'fenda') delete tempMaps[_k]; }
             if (tempMaps.casa && tempMaps.casa.entities) tempMaps.casa.entities = tempMaps.casa.entities.filter(o => o && !o.hf);
-            for (const _k in tempMaps) { const _m = tempMaps[_k]; if (_m && _m.entities) _m.entities = _m.entities.filter(o => o && !o.wb && !o.nf); }   // o chefe de mundo é temporário   // móveis são pessoais de cada jogador
+            for (const _k in tempMaps) { const _m = tempMaps[_k]; if (_m && _m.entities) _m.entities = _m.entities.filter(o => o && !o.wb && !o.nf && !DropSync.lit(o)); }   // o chefe de mundo é temporário   // móveis são pessoais de cada jogador
             // itens no chão: só entram no mundo salvo os colocados pelo Dev (wi). Drops de monstros e itens largados por jogadores (np) são temporários e NUNCA persistem; "pego" (tk) é estado do jogador, não do mundo.
             for (const _k in tempMaps) { const _m = tempMaps[_k]; if (_m && _m.entities) { _m.entities = _m.entities.filter(o => !(o.type === 'ground_item' && (o.np || o.owner || !o.wi))); _m.entities.forEach(o => { if (o.type === 'ground_item') { if (o.tk) o.active = true; delete o.tk; delete o.rt; o.life = 999999; } }); } }
             for (let map in tempMaps) { if (tempMaps[map] && tempMaps[map].entities) { tempMaps[map].entities.forEach(obj => { if(obj && obj.aggroTarget) obj.aggroTarget = null; if (obj && obj.type === 'enemy') { obj.active = true; if (obj.maxHp > 0) obj.hp = obj.maxHp; delete obj._kd; delete obj._lootDeferred; } }); } }   // monstro mortos nunca vão para o mundo salvo (quem está morto é o servidor)
@@ -2079,7 +2079,7 @@
                 _wtick++;
                 for (let i = cur.length - 1; i >= 0; i--) { const o = cur[i];
                     if(!o || !o.type) continue; 
-                    if(o.type === 'fire') { if(!o.active) { cur.splice(i, 1); continue; } o.life--; if(o.life <= 0) o.active = false; }
+                    if(o.type === 'fire') { if(!o.active) { cur.splice(i, 1); continue; } if (DropSync.lit(o) && --o.life <= 0) o.active = false; }   // a fogueira fixa do mapa não gasta
                     if(o.type === 'ground_item') { if(!o.active) { if (o.tk) { if (o.rt && Date.now() >= o.rt) { o.active = true; delete o.tk; delete o.rt; try { delete player.taken[worldItemKey(currentMap, o)]; } catch (e) { } } } else { cur.splice(i, 1); } continue; } if (o.wi) continue; o.life--; if(o.life <= 0) { cur.splice(i, 1); continue; } }
                     
                     if(o.type === 'enemy' && o.active) {

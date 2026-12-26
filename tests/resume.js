@@ -1,6 +1,6 @@
 'use strict';
 /* Voltar sozinho depois de uma atualização ou queda (resumesrv.js + public/resume.js), com reinícios de verdade do servidor.
-   Uso: node tests/resume.js [parte...]   partes: casa mundo itens mapa queda seguranca (sem nada: todas, uma depois da outra). Precisa do playwright, como o smoke.js.
+   Uso: node tests/resume.js [parte...]   partes: casa mundo itens mapa queda fogos luzes seguranca (sem nada: todas, uma depois da outra). Precisa do playwright, como o smoke.js.
    Na frente do servidor fica um repassador que, como o Caddy da VM, responde 502 enquanto ele está fora do ar. "Atualizar" = parar com SIGTERM, trocar a versão do jogo e subir de novo. */
 const { spawn } = require('child_process'), http = require('http'), net = require('net'), fs = require('fs'), os = require('os'), path = require('path');
 const ROOT = path.join(__dirname, '..'), PW = 'Smoke-Teste-Forte-123', PASS = 'Abacate!9x', sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -43,6 +43,46 @@ const note = (page) => until(page, () => !!document.getElementById('volta-nota')
 const tough = async (page) => { const f = () => setInterval(() => { try { if (player.stats.hp > 0) player.stats.hp = player.stats.maxHp; } catch (e) { } }, 60); await page.addInitScript(f); await page.evaluate(f); };   // arqueiro que não cai antes do fim do teste
 
 const PARTS = {
+    /* fogueiras: a fixa do mapa é uma só, aconteça o que acontecer; a acesa por alguém aparece para todos uma vez; nada mais se repete */
+    async fogos(errs) {
+        const W = await world(''), P = await players(W, ['Ana', 'Bia'], errs), { Ana, Bia, admin } = P, all = [Ana, Bia, admin];
+        const count = (p) => p.evaluate(() => { const E = gameMaps[currentMap].entities.filter((o) => o && o.active !== false), f = E.filter((o) => o.type === 'fire'); return { map: currentMap, fixa: f.filter((o) => o.x === 1050 && o.y === 880).length, acesa: f.filter((o) => o.x === 900 && o.y === 900).length, pilha: E.filter((o) => o.type === 'ground_item' && o.item === 'Coins' && o.qty === 777).length, resto: Object.keys(gameMaps).filter((k) => !/^casa|^fenda$/.test(k)).map((k) => k + ':' + gameMaps[k].entities.filter((o) => o && o.type !== 'fire' && o.type !== 'ground_item' && !o.wb && !o.nf).length).join(' ') }; });
+        const same = async (msg) => { const c = await Promise.all(all.map(count)), good = c.every((q) => q.map === 'pantano' && q.fixa === 1 && q.acesa === 1 && q.pilha === 1); ok(good, msg + ': uma fogueira fixa, uma acesa e uma pilha de moedas para cada um' + (good ? '' : ' ' + JSON.stringify(c.map((q) => [q.map, q.fixa, q.acesa, q.pilha])))); return c; };
+        try {
+            await tough(Ana); await tough(Bia); await Promise.all(all.map((p) => p.evaluate(() => { switchMap('pantano', 960, 930); })));
+            await Ana.evaluate(() => { gameMaps.pantano.entities.push({ id: newEntId(), type: 'fire', name: 'Fire', x: 900, y: 900, w: 30, h: 30, active: true, life: 17000 }, { id: newEntId(), type: 'ground_item', item: 'Coins', qty: 777, x: 950, y: 940, w: 20, h: 20, active: true, np: 1, life: 17000 }); });
+            await until(Bia, () => gameMaps.pantano.entities.some((o) => o.type === 'ground_item' && o.qty === 777)); await sleep(1200); const a = await same('no começo');
+            const save = async () => { await admin.evaluate(() => { saveDataLogic(false, true); return saveDataNow(true); }); await sleep(1500); };
+            for (let i = 1; i <= 3; i++) { await save(); await W.update(); await Promise.all(all.map((p) => back(p))); await sleep(1200); await save(); await save(); await same('depois de ' + i + ' atualização(ões) e ' + i * 3 + ' mapas salvos'); }
+            const b = await Promise.all(all.map(count)); ok(b.every((q, i) => q.resto === a[i].resto), 'nenhuma árvore, móvel, bicho, canteiro ou construção se repetiu em nenhum mapa');
+            await Bia.evaluate(() => { DropSync.onSync([], []); }); await sleep(400); ok((await count(Bia)).fixa === 1, 'a fogueira fixa não apaga quando o servidor esquece as acesas');
+            const n = (p) => p.evaluate(() => getInvCount('Coins')), n0 = await n(Ana) + await n(Bia); await Promise.all([Ana, Bia].map((p) => p.evaluate(() => { player.x = player.destX = 950; player.y = player.destY = 940; gameMaps.pantano.entities.filter((o) => o.type === 'ground_item' && o.qty === 777).forEach((o) => { DropSync.pick(o); DropSync.pick(o); }); }))); await sleep(2500);
+            ok(await n(Ana) + await n(Bia) - n0 === 777, 'os dois tentam pegar a pilha juntos: as moedas vão para um só, uma vez');
+            // um mundo que já estava guardado com a pilha
+            await Promise.all(all.map((p) => p.close())); await W.down(); const F = path.join(W.data, 'database.json'), d = JSON.parse(fs.readFileSync(F, 'utf8')), m = d.worldData.pantano, base = m.entities.length, one = m.entities.find((o) => o.type === 'fire');
+            for (let i = 0; i < 2500; i++) m.entities.push(Object.assign({}, one, { life: 2e9 - i, sid: 'abc' + (100000 + i) })); m.entities.push(Object.assign({}, one, { x: 1100 }), { id: 5, type: 'fire', name: 'Fire', x: 300, y: 300, w: 30, h: 30, active: true, life: 800 }, { id: 6, type: 'fire', name: 'Fire', x: 600, y: 600, w: 30, h: 30, active: true, sh: 1, sid: 'xyz123456', life: 9000 }, { id: 7, type: 'fire', name: 'Fire', x: 600, y: 600, w: 30, h: 30, active: true, life: 8000 }); fs.writeFileSync(F, JSON.stringify(d)); W.log = ''; await W.up();
+            const back2 = await P.open('Ana'), g = await back2.evaluate(() => { const E = gameMaps.pantano.entities, f = E.filter((o) => o.type === 'fire'); return { n: E.length, f: f.map((o) => [o.x, o.y, !!o.sid]) }; });
+            ok(g.n === base + 2 && JSON.stringify(g.f) === '[[1050,880,false],[1100,880,false],[600,600,false]]', 'mundo guardado com 2500 cópias: ao subir ficam só as fogueiras de lugares diferentes, e o resto do mapa igual' + (g.n === base + 2 ? '' : ' ' + JSON.stringify([base, g]).slice(0, 300)));
+            ok(fs.readdirSync(path.join(W.data, 'backups')).some((f) => /^world-/.test(f) && /antes de tirar fogueiras/.test(fs.readFileSync(path.join(W.data, 'backups', f), 'utf8').slice(-200))), 'o mundo de antes foi guardado em backups');
+        } finally { await P.browser.close(); await W.end(); }
+    },
+
+    /* luzes empilhadas nunca viram um borrão branco, e uma luz sozinha continua igual */
+    async luzes(errs) {
+        const W = await world(''), P = await players(W, [], errs), p = P.admin;
+        try {
+            const look = (what, n) => p.evaluate(([what, n]) => {
+                const cv = document.createElement('canvas'); cv.width = 400; cv.height = 400; const g = cv.getContext('2d'); g.fillStyle = '#46503c'; g.fillRect(0, 0, 400, 400); const E = [];
+                for (let i = 0; i < n; i++) E.push(Object.assign({ id: 9e5 + i, x: 185, y: 185, w: 30, h: 30, active: true }, what)); Env.setDebugFrac(0); Env.forceWeather('clear'); Quality.set(2, true);
+                const V = { x: 0, y: 0, w: 400, h: 400 }, go = (l) => Env.draw(g, cv, { x: 0, y: 0 }, { id: 'pantano', width: 2000, height: 1400, entities: l }, V, { x: 3000, y: 3000 }, window._lt = (window._lt || 1e6) + 0.1);
+                for (let i = 0; i < 120; i++) go([]); g.fillStyle = '#46503c'; g.globalAlpha = 1; g.fillRect(0, 0, 400, 400); const t = performance.now(); go(E); const ms = performance.now() - t; const px = (x, y) => [...g.getImageData(x, y, 1, 1).data].slice(0, 3); return { mid: px(200, 200), side: px(240, 200), ms };
+            }, [what, n]);
+            const F = { type: 'fire', life: 2e9 }; const one = await look(F, 1);
+            for (const [nm, w, n] of [['3000 fogueiras', F, 3000], ['60 postes', { type: 'decor', kind: 'lamp' }, 60], ['60 tochas', { type: 'decor', kind: 'torch' }, 60], ['60 fornalhas', { type: 'furnace' }, 60], ['80 portais', { type: 'portal' }, 80], ['200 itens raros', { type: 'ground_item', item: 'Dragon Sword' }, 200]]) { const q = await look(w, n), white = (c) => c[0] > 250 && c[1] > 250 && c[2] > 250; ok(!white(q.mid) && !white(q.side) && Math.min(...q.side) < 190, nm + ' no mesmo lugar: a luz não estoura (centro ' + q.mid + ', ao lado ' + q.side + ', ' + q.ms.toFixed(1) + ' ms)'); }
+            ok(one.mid[0] > one.side[0] && one.side[0] > 100, 'uma fogueira sozinha ilumina como antes (centro ' + one.mid + ', ao lado ' + one.side + ')');
+        } finally { await P.browser.close(); await W.end(); }
+    },
+
     /* em casa: cinco treinos, um deles na casa de outra pessoa, e alguém sentado */
     async casa(errs) {
         const W = await world('sqlite'), P = await players(W, ['Dona', 'Amiga', 'Primo', 'Tia', 'Vizinho', 'Solta'], errs), who = ['Dona', 'Amiga', 'Primo', 'Tia', 'Vizinho', 'Solta'];
