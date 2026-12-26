@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "test": "node tests/smoke.js",
+    "test:login": "node tests/login.js",
     "test:cities": "node tests/cities.js",
     "test:borders": "node tests/borders.js",
     "test:biomes": "node tests/biomes.js",
