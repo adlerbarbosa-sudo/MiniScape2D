@@ -200,14 +200,29 @@
         }
         return r;
     }
-    let mkBusy = false;
+    /* o que sai da mochila para o mercado: guarda as próprias peças (raridade e tudo) e, se não der certo, devolve só elas. O resto da mochila segue como está: a pessoa continua jogando enquanto o servidor responde */
+    let mkBusy = false, taken = null;
+    const opOf = (m) => (m ? m.create || m.buy || null : null);
+    function takeOut(name, q, op) {
+        const had = player.inventory.map((i) => [i, i.qty]); removeInvItem(name, q); const l = [];
+        for (const [i, n] of had) { if (player.inventory.indexOf(i) < 0) l.push(i); else if (i.qty !== n) l.push(Object.assign({}, i, { qty: n - i.qty })); }
+        taken = { nonce: op.nonce, l }; player.mkt = name === 'Coins' ? { buy: op } : { create: op }; updateUI();
+    }
+    /* devolve UMA vez, e só se esta operação ainda é a pendente (false = já foi resolvida de outro jeito) */
+    function undo(op) {
+        const c = opOf(player.mkt); if (!c || c.nonce !== op.nonce) return false; const buy = !!player.mkt.buy, name = buy ? 'Coins' : op.item, q = buy ? op.price : op.qty, b = itemDB[name]; player.mkt = null;
+        const l = taken && taken.nonce === op.nonce ? taken.l : !b ? [] : b.stackable ? [Object.assign({}, b, { qty: q })] : Array.from({ length: Math.min(q, 1000) }, () => Object.assign({}, b)); taken = null; let bank = false;
+        const put = (to, max, o) => { const s = o.stackable && to.find((i) => i.name === o.name && !i.ench && !i.enchanted && (i.qty || 1) + o.qty <= STACK_MAX); if (s) s.qty = (s.qty || 1) + o.qty; else if (to.length < max) to.push(o); else return false; return true; };
+        for (const o of l) { if (put(player.inventory, INV_SLOTS, o)) continue; if (put(player.bank, window.Bank ? Bank.cap() : 120, o)) bank = true; else dropAt(o.name, o.qty || 1); }   // a mochila encheu nesse meio tempo: vai para o banco
+        if (bank) setTimeout(() => note('Mochila cheia: ' + itemLabel(name) + ' foi para o seu banco.', '#f1c40f'), 3200); updateUI(); saveDataLogic(); return true;
+    }
     async function doList() {
         if (mkBusy) return; const q = Math.floor(Number(($('mk-qty') || {}).value)), pr = Math.floor(Number(($('mk-price') || {}).value)), name = sellSel && sellSel.name;
         if (!name || !(q >= 1) || !(pr >= 1) || pr > 2147483647) return note('Confira quantidade e preço.', '#e74c3c'); if (!Net.tradable(name) || getInvCount(name) < q) return note('Você não tem esse item.', '#e74c3c');
         if (player.mkt && (player.mkt.create || player.mkt.buy)) return note('Aguarde a operação anterior terminar.', '#e74c3c');
         mkBusy = true; try {
-            const inv = JSON.stringify(player.inventory); removeInvItem(name, q); player.mkt = { create: { item: name, qty: q, price: pr, nonce: nonce() } }; updateUI();
-            if (!(await saveConfirmed())) { player.inventory = JSON.parse(inv); player.mkt = null; updateUI(); return note(saveFailText('Nada foi anunciado.'), '#e74c3c'); }
+            const op = { item: name, qty: q, price: pr, nonce: nonce() }; takeOut(name, q, op);
+            if (!(await saveConfirmed())) { undo(op); return note(saveFailText('Nada foi anunciado.'), '#e74c3c'); }
             await finishPending(); sellSel = null; await loadMarket();
         } finally { mkBusy = false; }
     }
@@ -228,25 +243,26 @@
     async function doBuy(id, price, qty) {
         if (mkBusy) return; if (coins() < price) return note('Moedas insuficientes.', '#e74c3c'); if (player.mkt && (player.mkt.create || player.mkt.buy)) return note('Aguarde a operação anterior terminar.', '#e74c3c');
         mkBusy = true; try {
-            const inv = JSON.stringify(player.inventory); removeInvItem('Coins', price); player.mkt = { buy: qty ? { id, price, qty, nonce: nonce() } : { id, price, nonce: nonce() } }; updateUI();
-            if (!(await saveConfirmed())) { player.inventory = JSON.parse(inv); player.mkt = null; updateUI(); return note(saveFailText('Nada foi comprado.'), '#e74c3c'); }
+            const op = qty ? { id, price, qty, nonce: nonce() } : { id, price, nonce: nonce() }; takeOut('Coins', price, op);
+            if (!(await saveConfirmed())) { undo(op); return note(saveFailText('Nada foi comprado.'), '#e74c3c'); }
             await finishPending(); await loadMarket(); await claimMail();
         } finally { mkBusy = false; }
     }
-    function refund(what) { try { if (what.create) { const c = what.create; if (!addInvItem(c.item, c.qty)) dropAt(c.item, c.qty); } if (what.buy) { if (!addInvItem('Coins', what.buy.price)) dropAt('Coins', what.buy.price); } } catch (e) { } }
     function dropAt(item, qty) { try { gameMaps[currentMap].entities.push({ id: newEntId(), type: 'ground_item', item, qty, x: player.x, y: player.y, w: 20, h: 20, active: true, np: 1, life: 9000 }); } catch (e) { } }
-    async function finishPending() {   // conclui (ou devolve) uma operação pendente; é seguro repetir
-        const p = player.mkt; if (!p || !online()) return;
+    let fin = Promise.resolve();
+    function finishPending() { return (fin = fin.catch(() => { }).then(finishOne)); }   // uma por vez, em fila
+    async function finishOne() {   // conclui (ou devolve) uma operação pendente; é seguro repetir
+        const p = player.mkt, op = opOf(p); if (!op || !online()) return; const done = () => { const c = opOf(player.mkt); if (c && c.nonce === op.nonce) player.mkt = null; };
         if (p.create) {
             const r = await mkPending(Object.assign({ a: 'create' }, p.create));
             if (r && r._wait) return;   // o servidor ainda não tem o pendente salvo: continua pendente e tenta de novo depois (nada é devolvido nem duplicado)
-            if (r && r.ok) { player.mkt = null; note('Anúncio publicado!', '#2ecc71'); sfxp('coin'); await saveConfirmed(); }
-            else if (r && !r._net && r._status < 500 && r._status !== 429 && r._status !== 401) { refund(p); player.mkt = null; note(r.error || 'Não foi possível anunciar. Item devolvido.', '#e74c3c'); updateUI(); await saveConfirmed(); }
+            if (r && r.ok) { done(); note('Anúncio publicado!', '#2ecc71'); sfxp('coin'); await saveConfirmed(); }
+            else if (r && !r._net && r._status < 500 && r._status !== 429 && r._status !== 401) { if (!undo(op)) return; note(r.error || 'Não foi possível anunciar. Item devolvido.', '#e74c3c'); await saveConfirmed(); }
         } else if (p.buy) {
             const r = await mkPending(p.buy.qty ? { a: 'buy', id: p.buy.id, nonce: p.buy.nonce, qty: p.buy.qty, cost: p.buy.price } : { a: 'buy', id: p.buy.id, nonce: p.buy.nonce, cost: p.buy.price });
             if (r && r._wait) return;
-            if (r && r.ok) { player.mkt = null; note('Compra feita! ' + (r.qty > 1 ? 'Os ' + r.qty + ' itens chegam' : 'O item chega') + ' pelo correio.', '#2ecc71'); sfxp('pickup'); await saveConfirmed(); }
-            else if (r && !r._net && r._status < 500 && r._status !== 429 && r._status !== 401) { refund(p); player.mkt = null; note(r.error || 'Compra recusada. Moedas devolvidas.', '#e74c3c'); updateUI(); await saveConfirmed(); }
+            if (r && r.ok) { done(); note('Compra feita! ' + (r.qty > 1 ? 'Os ' + r.qty + ' itens chegam' : 'O item chega') + ' pelo correio.', '#2ecc71'); sfxp('pickup'); await saveConfirmed(); }
+            else if (r && !r._net && r._status < 500 && r._status !== 429 && r._status !== 401) { if (!undo(op)) return; note(r.error || 'Compra recusada. Moedas devolvidas.', '#e74c3c'); await saveConfirmed(); }
         }
     }
     const sfxp = (n) => { try { Sfx.play(n); } catch (e) { } };
@@ -405,7 +421,7 @@
     async function background() {
         if (!ready() || !online() || noMarket) return; const n = Date.now(); if (n - lastPoll < 20000) return; lastPoll = n;
         try { if (!background.sq || n - background.sq > 60000) { background.sq = n; loadSpecial(); } } catch (e) { }
-        try { if (player.mkt) await finishPending(); await claimMail(); if (!mkData || open) { /* nada */ } } catch (e) { }
+        try { if (player.mkt && !mkBusy) await finishPending(); await claimMail(); if (!mkData || open) { /* nada */ } } catch (e) { }
     }
     function wire() { const om = window.openModal; if (typeof om === 'function') window.openModal = function () { const b = $('custom-modal-box'); if (b) { b.style.width = ''; b.style.maxWidth = ''; b.style.boxSizing = ''; b.style.padding = ''; } return om.apply(this, arguments); }; mkBtn(); document.addEventListener('modalclose', () => { open = false; }); setInterval(() => { try { tick(); background(); } catch (e) { } }, 1000); }
     window.addEventListener('load', wire);

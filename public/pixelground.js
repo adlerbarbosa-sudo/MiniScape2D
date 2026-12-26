@@ -1,10 +1,10 @@
 /* ============================================================
    MiniScape 2D - CHÃO EM PIXEL ART
-   Com o Pixel art ligado (PX.on()), o chão usa texturas desenhadas pixel a pixel
+   O chão usa texturas desenhadas pixel a pixel
    (grama, terra, pedra, água e chão de cor livre), e cada bloco do chão já montado
    (com as manchas, a borda/relevo das estradas e os enfeites do terrain.js) é
    reduzido para a grade de pixel do jogo (1 pixel de arte = 2 px do mundo),
-   com cores em degraus. Nada muda nos dados do mapa; no modo Clássico tudo fica como antes.
+   com cores em degraus. Nada muda nos dados do mapa.
    ============================================================ */
 (function (root) {
     'use strict';
