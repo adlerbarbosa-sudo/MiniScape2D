@@ -1,7 +1,7 @@
 /* ============================================================
    MiniScape 2D - UMBRAGOR, O QUE DORME EMBAIXO (desenho do chefe)
-   Nasceu do Titã das formas de dragão: em pé nas duas pernas, garras enormes, chifres de touro. Aqui ele é maior, tem mãos de verdade
-   (palma, polegar e três dedos), batida de asa com peso, grilhões de Solaris nos punhos e as poses da luta.
+   Dragão em pé nas duas pernas: peito estufado, asa enorme, cauda comprida e chifres para trás. As mãos são de verdade
+   (palma, polegar e três dedos): soltas ficam de lado, com as garras recolhidas, e só abrem no golpe. Nos punhos, os grilhões de Solaris.
    O motor é uma cópia do de dragonforms.js: correntes de esferas e placas num espaço com profundidade. Fica separado para o chefe
    não depender das formas do jogador.
    Coordenadas em pixels da arte (1 px = 2 unidades do mundo): x para a frente (direita), y para baixo com 0 no chão, z para quem olha.
@@ -119,8 +119,8 @@
         const W = this.w, H = this.h, B = new PX.Buf(W, H), z = this.z, p = this.p;
         for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
             const i = y * W + x, mt = this.m[i]; if (!mt) continue; const R = MATS[mt]; let t = this.t[i], ol = false;
-            if (!R.flat) for (let k = 0; k < 4; k++) { const j = k === 0 ? i - 1 : k === 1 ? i + 1 : k === 2 ? i - W : i + W; if (j < 0 || j >= W * H || !this.m[j] || p[j] === p[i]) continue; const g = z[j] - z[i]; if (g > 2.2) ol = true; else if (g > 0.3 && k !== 3) t -= 0.8; }
-            if (!R.flat && !ol) { const a = i - W * 2 >= 0 && this.m[i - W * 2] && p[i - W * 2] !== p[i] && z[i - W * 2] - z[i] > 2.2; if (a) t -= 1.1; }   // sombra da peça de cima
+            if (R.flat !== true) for (let k = 0; k < 4; k++) { const j = k === 0 ? i - 1 : k === 1 ? i + 1 : k === 2 ? i - W : i + W; if (j < 0 || j >= W * H || !this.m[j] || p[j] === p[i]) continue; const g = z[j] - z[i]; if (g > 2.2) ol = true; else if (g > 0.3 && k !== 3) t -= 0.8; }
+            if (R.flat !== true && !ol) { const a = i - W * 2 >= 0 && this.m[i - W * 2] && p[i - W * 2] !== p[i] && z[i - W * 2] - z[i] > 2.2; if (a) t -= 1.1; }   // sombra da peça de cima
             B.p[i] = ol ? R[0] : R[clamp(flo(t), 0, R.length - 1)];
         }
         const src = B.p.slice();
@@ -161,7 +161,7 @@
 
     /* ============ UMBRAGOR ============
        Medidas na escala da arte antiga (Titã, forma de dragão); K aumenta o bicho inteiro sem esticar pixel. */
-    const K = 1.24, W = 300, H = 262, OX = 150, OY = 250, TEETH = ['#8a7a70', '#a89888', '#cfc2ac', '#e6dcc6', '#f6f0e0', '#fffaf0', '#ffffff', '#ffffff'];
+    const K = 1.24, W = 470, H = 372, OX = 270, OY = 352, TEETH = ['#8a7a70', '#a89888', '#cfc2ac', '#e6dcc6', '#f6f0e0', '#fffaf0', '#ffffff', '#ffffff'];
     const ease = (u) => u * u * (3 - 2 * u);
     /* curva por pontos: [[instante, valor], ...] com entrada e saída suaves */
     const key = (f, P) => { if (f <= P[0][0]) return P[0][1]; for (let i = 1; i < P.length; i++) if (f <= P[i][0]) { const a = P[i - 1], b = P[i]; return lerp(a[1], b[1], ease((f - a[0]) / (b[0] - a[0]))); } return P[P.length - 1][1]; };
@@ -173,98 +173,127 @@
     function wingPose(q, S) {   // q: { t, A, m, fold (0 aberta .. 1 recolhida) }
         const s0 = beat(q.t), s1 = beat(q.t - 0.07), s2 = beat(q.t - 0.15), up = rise(q.t - 0.04), fo = clamp((q.fold || 0) + up * 0.55 * q.A, 0, 1), dg = PI / 180;
         const a1 = (q.m + 36 * q.A * s0) * dg, a2 = (q.m + 26 + 38 * q.A * s1 + fo * 26) * dg, L1 = 24 * (q.sz || 1), L2 = lerp(31, 27, fo) * (q.sz || 1), at = (p, a, l) => [p[0] - cos(a) * l, p[1] - sin(a) * l];
-        const E = at(S, a1, L1), Wr = at(E, a2, L2), T = [], base = q.m - 38 + 44 * q.A * s1 + fo * 6, n = 4, sz = q.sz || 1, len = [44 * sz, 58 * sz, 62 * sz, 58 * sz];
+        const E = at(S, a1, L1), Wr = at(E, a2, L2), T = [], base = q.m - 38 + 44 * q.A * s1 + fo * 6 - (q.drop || 0), n = 4, sz = q.sz || 1, len = [44 * sz, 58 * sz, 62 * sz, 58 * sz];
         for (let i = 0; i < n; i++) { const lag = beat(q.t - 0.1 - i * 0.035), sp = lerp(27, 17, fo), a = (base - i * sp + (lag - s2) * 16 * q.A) * dg; T.push(at(Wr, a, len[i] * lerp(1, 0.9, fo))); }
         return { S, E, W: Wr, T };
     }
 
-    /* poses: cada modo diz onde fica o corpo, os braços e as asas em cada instante */
+    /* ---------- corpo: de pé, peito estufado, cauda fina e comprida, asa enorme ----------
+       hip/ch: quadril e peito parados; rc: raio do peito; pe: peitoral estufado; rw: cintura; neck: pontos do pescoço a partir do peito [dx, dy, raio];
+       tail/tr/curl: comprimento, grossura e curva da cauda; sn: focinho; wing: tamanho e descanso da asa; arm/far: onde as mãos descansam (a partir do ombro) */
+    const V = { hip: [-7, -43], ch: [2, -75], rc: 16.8, pe: 1.05, rw: 10.4, neck: [[9, -16, 11.4], [14, -27, 8.4]], head: [22, -37], tail: 106, tr: 9, curl: 26, sn: 1.34, wing: 1.66, wm: 60, fold: 0.42, drop: 8, arm: [1, 38], far: [9, 36], aw: 1.02 };
+    /* poses. wt/wA/wm/fold: asa · tw: quanto o tronco vira para trás (-) ou para a frente (+) · cr: agacha · step: passo à frente da perna de trás · hand: mão da frente [x, y, giro, abertura] a partir do ombro */
+    const path = (f, P) => { let i = 0; while (i < P.length - 2 && f > P[i + 1][0]) i++; const a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(P.length - 1, i + 2)], t = clamp((f - b[0]) / (c[0] - b[0]), 0, 1), tt = b[5] ? t : ease(t); return [1, 2, 3, 4].map((k) => (b[5] ? cat(a[k], b[k], c[k], d[k], tt) : lerp(b[k], c[k], tt))); };
     const POSE = {
-        idle(f) { const b = sin(TAU * f); return { br: b, bob: b * 0.7, wt: 0.02 + 0.03 * b, wA: 0.1, wm: 50 + b * 2.5, fold: 0.42 }; },
-        walk(f) { const p = TAU * f; return { mv: 1, bob: sin(p * 2) * 1.5, ln: 2, wt: f * 1, wA: 0.16, wm: 52, fold: 0.42, swing: sin(p) }; },
-        claw(f) { const A = key(f, [[0, 0], [0.34, -1], [0.5, 1], [0.72, 1], [1, 0]]); return { A, ln: Math.max(0, A) * 5, claw: A, jaw: key(f, [[0.3, 0], [0.5, 1], [0.75, 0.7], [1, 0]]), wt: 0.02, wA: 0.1, wm: 52 - A * 12, fold: 0.42 - Math.abs(A) * 0.2 }; },
-        slam(f) { const A = key(f, [[0, 0], [0.4, -1], [0.54, 1], [0.8, 1], [1, 0]]); return { slam: A, ln: A > 0 ? A * 15 : A * 4, cr: A > 0 ? A * 11 : A * -1.5, jaw: key(f, [[0.1, 0], [0.35, 0.6], [0.54, 1], [0.8, 0.5], [1, 0]]), wt: 0.02, wA: 0.1, wm: A < 0 ? 52 - A * 22 : 52 - A * 30, fold: 0.42 - Math.abs(A) * 0.35 }; },
-        breath(f) { const A = key(f, [[0, 0], [0.34, -1], [0.48, 1], [0.86, 1], [1, 0]]), sh = f > 0.48 && f < 0.86 ? sin(f * 90) * 0.5 : 0; return { ln: A > 0 ? A * 9 : A * 5, cr: A > 0 ? A * 4 : 0, hd: A, jaw: A > 0 ? A : 0, heat: key(f, [[0, 0], [0.34, 1], [0.86, 1], [1, 0]]), brace: Math.max(0, A), bob: sh, wt: 0.02, wA: 0.1, wm: 52 + A * 8, fold: 0.42 - Math.abs(A) * 0.3 }; },
-        flap(f) { const s = beat(f - 0.08); return { flap: 1, ln: 5, cr: 2 + s * 3, bob: 0, brace: 0.8, jaw: 0.35, wt: f, wA: 1, wm: 42, fold: 0 }; }
+        idle(f) { const b = sin(TAU * f); return { br: b, bob: b * 0.8, wt: 0.02 + 0.03 * b, wA: 0.08, wm: V.wm + b * 2, hx: b * 0.6 }; },
+        walk(f) { const p = TAU * f; return { mv: 1, bob: sin(p * 2 + 0.6) * 1.6, tw: 1.5, wt: f, wA: 0.09, wm: V.wm - 3 + sin(p * 2) * 1.5, sw: p, hx: sin(p * 2) * 0.8 }; },
+        /* rasgo: recolhe o corpo e a mão para trás, joga o peso para a frente com um passo, a mão atravessa de cima para baixo, passa do alvo e volta */
+        claw(f) {
+            const [x, y] = V.arm, w = key(f, [[0, 0], [0.36, -1], [0.41, -1], [0.55, 1], [0.68, 1], [1, 0]]);
+            return { tw: w < 0 ? w * 7 : w * 13, cr: key(f, [[0, 0], [0.36, 2.5], [0.55, 5], [0.7, 4], [1, 0]]), step: key(f, [[0.36, 0], [0.52, 1], [0.76, 1], [1, 0]]), lead: key(f, [[0, 0], [0.36, -4], [0.55, 9], [0.72, 7], [1, 0]]),
+                hand: path(f, [[0, x, y, 1.5, 0], [0.17, x - 3, y - 20, 0.2, 0.5], [0.37, -13, -27, -1.5, 1], [0.42, -13, -28, -1.45, 1, 1], [0.48, 28, -19, -0.35, 1, 1], [0.53, 40, -2, 0.75, 1, 1], [0.59, 31, 26, 1.75, 0.9, 1], [0.7, 14, 36, 2.1, 0.55], [1, x, y, 1.5, 0]]),
+                jaw: key(f, [[0.3, 0], [0.46, 1], [0.62, 0.8], [0.85, 0]]), far: key(f, [[0, 0], [0.38, 1], [0.6, -0.6], [1, 0]]), wt: 0.02, wA: 0.08, wm: V.wm + key(f, [[0, 0], [0.38, 10], [0.56, -14], [1, 0]]), fold: V.fold - key(f, [[0, 0], [0.4, 0.28], [0.7, 0.2], [1, 0]]) };
+        },
+        /* quebra-chão: cresce para trás com as duas mãos no alto e a asa aberta, despenca o tronco inteiro e crava as mãos no chão, segura, levanta */
+        slam(f) {
+            const [x, y] = V.arm, [u, v] = V.far;
+            return { tw: key(f, [[0, 0], [0.34, -11], [0.42, -12], [0.54, 42], [0.76, 40], [1, 0]]), cr: key(f, [[0, 0], [0.16, 3], [0.38, -1.5], [0.54, 13], [0.76, 12], [1, 0]]), lead: key(f, [[0, 0], [0.38, -5], [0.54, 8], [0.78, 7], [1, 0]]), step: key(f, [[0.4, 0], [0.53, 0.8], [0.8, 0.8], [1, 0]]),
+                hand: path(f, [[0, x, y, 1.5, 0], [0.17, 17, 12, 0.1, 0.4], [0.36, -13, -35, -1.7, 0.9], [0.43, -17, -34, -2, 1, 1], [0.49, 24, -32, -0.5, 1, 1], [0.545, 29, 29, 0.35, 1, 1], [0.6, 29, 30, 0.02, 1], [0.77, 27, 29, 0.1, 0.9], [1, x, y, 1.5, 0]]),
+                hand2: path(f, [[0, u, v, 1.3, 0], [0.17, 24, 8, 0, 0.4], [0.36, 25, -33, -0.95, 0.9], [0.43, 21, -36, -1.15, 1, 1], [0.49, 36, -20, -0.3, 1, 1], [0.545, 34, 23, 0.3, 1, 1], [0.6, 34, 24, -0.05, 1], [0.77, 32, 23, 0.05, 0.9], [1, u, v, 1.3, 0]]),
+                low: key(f, [[0.44, 0], [0.54, 1], [0.76, 1], [0.86, 0]]), hd: key(f, [[0, 0], [0.38, -0.7], [0.54, 0.4], [0.78, 0.2], [1, 0]]), jaw: key(f, [[0.12, 0], [0.36, 1], [0.5, 1], [0.62, 0.7], [0.85, 0]]), wt: 0.02, wA: 0.08, wm: V.wm + key(f, [[0, 0], [0.38, 14], [0.55, 9], [0.78, 9], [1, 0]]), fold: V.fold - key(f, [[0, 0], [0.38, 0.4], [0.76, 0.3], [1, 0]]) };
+        },
+        /* sopro: puxa o ar com o peito enchendo e a cabeça indo para trás, planta o pé e solta, com os braços abertos para trás segurando o tranco */
+        breath(f) {
+            const [x, y] = V.arm, [u, v] = V.far, on = f > 0.47 && f < 0.88 ? 1 : 0, j = on * (Math.round(f * 12) % 2 ? 0.8 : -0.8);
+            return { tw: key(f, [[0, 0], [0.36, -13], [0.42, -13], [0.5, 15], [0.86, 13], [1, 0]]) + j, cr: key(f, [[0, 0], [0.38, 1], [0.5, 6], [0.86, 6], [1, 0]]), lead: key(f, [[0, 0], [0.4, -5], [0.5, 7], [0.86, 6], [1, 0]]), step: key(f, [[0.4, 0], [0.5, 1], [0.88, 1], [1, 0]]), air: key(f, [[0, 0], [0.38, 1], [0.5, 0.75], [0.86, 0], [1, 0]]),
+                hand: path(f, [[0, x, y, 1.5, 0], [0.38, 6, 30, 0.9, 0.5], [0.5, -20, 27, 2.1, 1], [0.86, -18, 28, 2, 1], [1, x, y, 1.5, 0]]), hand2: path(f, [[0, u, v, 1.3, 0], [0.38, 17, 25, 0.5, 0.5], [0.5, 12, 32, 1.4, 0.9], [0.86, 12, 32, 1.4, 0.9], [1, u, v, 1.3, 0]]),
+                hd: key(f, [[0, 0], [0.38, -1], [0.43, -1], [0.51, 1], [0.86, 0.9], [1, 0]]), jaw: key(f, [[0.4, 0], [0.5, 1.25], [0.85, 1.15], [0.95, 0]]), heat: key(f, [[0, 0], [0.34, 1], [0.86, 1], [1, 0]]), hx: j, wt: 0.02, wA: 0.08, wm: V.wm + key(f, [[0, 0], [0.38, 12], [0.5, -8], [0.86, -6], [1, 0]]), fold: V.fold - key(f, [[0, 0], [0.4, 0.3], [0.86, 0.36], [1, 0]]) };
+        },
+        flap(f) { const s = beat(f - 0.08); return { flap: 1, tw: 5, cr: 2 + s * 3, jaw: 0.4, wt: f, wA: 1, wm: 42, fold: 0, drop: 0, open: 0.8 }; }
     };
-    const N = { idle: 8, walk: 12, claw: 10, slam: 12, breath: 12, flap: 12 };
+    const N = { idle: 8, walk: 12, claw: 16, slam: 16, breath: 14, flap: 12 };
 
-    /* mão: palma larga, polegar separado e três dedos com duas falanges. Cada garra continua a curva do dedo.
-       w = punho, a = direção da mão, open = dedos abertos (0..1), curl = quanto fecham */
-    function hand(B, w, a, open, curl, z, dk) {
-        const T = (d, s) => [w[0] + cos(a) * d - sin(a) * s, w[1] + sin(a) * d + cos(a) * s], sk = { m: 'main', dark: dk, step: 0.5 };
-        const digit = (d, s, da, l1, l2, r, cl, zz) => {
-            const p0 = T(d, s), a1 = a + da, a2 = a1 + 0.35 + curl * 0.5, a3 = a2 + 0.3 + curl * 0.35, p1 = [p0[0] + cos(a1) * l1, p0[1] + sin(a1) * l1], p2 = [p1[0] + cos(a2) * l2, p1[1] + sin(a2) * l2], id = ++B.pid;
-            B.chain([[p0[0], p0[1], zz, r * 1.02], [p1[0], p1[1], zz + 0.3, r], [p2[0], p2[1], zz, r * 0.82]], Object.assign({ id }, sk));
-            B.chain([[p1[0], p1[1], zz + 1.1, r * 1.04], [p1[0] + cos(a2) * 0.6, p1[1] + sin(a2) * 0.6, zz + 1.1, r * 0.9]], Object.assign({ id }, sk, { dark: dk - 0.5 }));   // nó do dedo
-            const c1 = [p2[0] + cos(a3) * cl * 0.45, p2[1] + sin(a3) * cl * 0.45], c2 = [c1[0] + cos(a3 + 0.45) * cl * 0.55, c1[1] + sin(a3 + 0.45) * cl * 0.55];
-            B.chain([[p2[0], p2[1], zz + 0.4, r * 0.8], [c1[0], c1[1], zz + 0.4, r * 0.56], [c2[0], c2[1], zz + 0.4, 0.4]], { m: 'claw', dark: dk * 0.7, step: 0.5, fn: (e) => e.s < e.len * 0.3 ? { tone: e.tone - 1.6 } : null });
+    /* mão. w = punho, a = direção (0 = para a frente, PI/2 = para baixo), open 0 = solta, de lado, com os dedos juntos e as garras recolhidas; 1 = aberta para rasgar */
+    function hand(B, w, a, open, z, dk, k) {
+        const T = (d, s) => [w[0] + (cos(a) * d - sin(a) * s) * k, w[1] + (sin(a) * d + cos(a) * s) * k], sk = { m: 'main', dark: dk, step: 0.5 };
+        const digit = (d, s, da, l1, l2, r, cl, zz, c1, c2) => {
+            const p0 = T(d, s), a1 = a + da, a2 = a1 + c1, a3 = a2 + c2, p1 = [p0[0] + cos(a1) * l1 * k, p0[1] + sin(a1) * l1 * k], p2 = [p1[0] + cos(a2) * l2 * k, p1[1] + sin(a2) * l2 * k], id = ++B.pid; r *= k; cl *= k;
+            B.chain([[p0[0], p0[1], zz, r * 1.04], [p1[0], p1[1], zz + 0.3, r], [p2[0], p2[1], zz, r * 0.8]], Object.assign({ id }, sk));
+            const q1 = [p2[0] + cos(a3) * cl * 0.45, p2[1] + sin(a3) * cl * 0.45], q2 = [q1[0] + cos(a3 + c2 * 0.8) * cl * 0.55, q1[1] + sin(a3 + c2 * 0.8) * cl * 0.55];
+            B.chain([[p2[0], p2[1], zz + 0.2, r * 0.76], [q1[0], q1[1], zz + 0.2, r * 0.52], [q2[0], q2[1], zz + 0.2, 0.4]], { m: 'claw', dark: dk * 0.7 + (1 - open) * 0.5, step: 0.5, fn: (e) => e.s < e.len * 0.3 ? { tone: e.tone - 1.6 } : null });
         };
-        const o = lerp(0.14, 0.46, open);
-        digit(3.4, 4.6, 1.2 - curl * 0.25, 5, 3.6, 2.5, 7, z + 6.4);              // polegar, do lado de quem olha
-        digit(8.6, -4.2, -o * 1.25, 6.2, 5.2, 2.6, 9.5, z - 2.4);                 // dedo de trás
-        digit(10, -0.4, -o * 0.1, 6.8, 5.6, 2.8, 10.5, z + 1.2);                  // dedo do meio
-        digit(8.4, 3.6, o * 1.1, 6, 5, 2.6, 9.5, z + 4.8);                        // dedo da frente
-        B.chain([[w[0], w[1], z + 0.6, 4.4], [...T(4.4, 0), z + 1, 5.8], [...T(8.4, 0), z + 0.6, 5.4]], Object.assign({ scale: 0 }, sk));   // palma
-        return T;
+        /* solta: três dedos quase um atrás do outro, dobrados para trás (para a palma); aberta: em leque, esticados */
+        const o = open, L = (r, v) => lerp(r, v, o);
+        digit(L(8.4, 8.4), L(-2.6, -4.2), L(0.02, -0.5), L(4.8, 6.4), L(4, 5.2), 2.4, L(5.6, 10.5), z - 3, L(0.3, 0.3), L(0.42, 0.42));   // dedo de trás
+        digit(L(9, 9.8), L(0, -0.4), L(0.1, -0.04), L(5.2, 7), L(4.4, 5.6), 2.6, L(6, 11.5), z + 0.8, L(0.34, 0.32), L(0.46, 0.44));        // dedo do meio
+        digit(L(8, 8.4), L(2.6, 3.6), L(0.2, 0.46), L(4.8, 6.2), L(4, 5), 2.5, L(5.6, 10.5), z + 4.2, L(0.4, 0.34), L(0.5, 0.46));            // dedo da frente
+        digit(L(3, 3.4), L(-3.4, 4.8), L(-0.25, 1.15), L(4.4, 5), L(3.4, 3.8), 2.2, L(3.6, 7.5), z + 5.6, L(0.3, 0.3), L(0.35, 0.4));            // polegar
+        B.chain([[w[0], w[1], z + 1, 4.4 * k], [...T(4.4, 0), z + 1.6, L(5.1, 5.8) * k], [...T(8.2, 0), z + 1.2, L(4.7, 5.4) * k]], Object.assign({ scale: 0 }, sk));   // costas da mão
     }
     /* grilhão de Solaris: aro dourado no punho e o que sobrou da corrente */
-    function cuff(B, e, w, z, dk, sway) {
+    function cuff(B, e, w, z, dk, sway, k) {
         const a = Math.atan2(w[1] - e[1], w[0] - e[0]), p = (d) => [w[0] - cos(a) * d, w[1] - sin(a) * d], id = ++B.pid;
-        B.chain([[...p(6), z + 0.8, 5.5], [...p(2.2), z + 0.8, 5.3]], { m: 'gold', dark: dk * 0.8, id, fn: (q) => ({ tone: q.tone + (q.s < 1.3 || q.len - q.s < 1.3 ? 1 : -0.7) }) });
+        B.chain([[...p(6), z + 0.8, 5.7 * k], [...p(2.2), z + 0.8, 5.3 * k]], { m: 'gold', dark: dk * 0.8, id, fn: (q) => ({ tone: q.tone + (q.s < 1.3 || q.len - q.s < 1.3 ? 1 : -0.7) }) });
         let x = p(5)[0], y = p(5)[1] + 5; for (let i = 0; i < 3; i++) { const dx = sway * (i + 1) * 0.9, r = 2; B.chain([[x + dx - (i % 2 ? 0 : 1), y, z + 1.4 + i * 0.1, i % 2 ? 0.8 : 1.3], [x + dx + (i % 2 ? 0 : 1), y + 2.6, z + 1.4 + i * 0.1, i % 2 ? 0.8 : 1.3]], { m: 'gold', dark: dk * 0.8 + (i % 2 ? 1 : 0) }); y += r * 1.9; }
     }
 
     /* q: { mode, f: 0..1, rage } */
     function draw(c, q) {
-        const B = new Scene(W, H, OX, OY, K), f = q.f, p = TAU * f, P = Object.assign({ br: 0, bob: 0, ln: 0, cr: 0, A: 0, claw: 0, slam: 0, hd: 0, jaw: 0, heat: 0, brace: 0, swing: 0, wt: 0, wA: 0.1, wm: 52, fold: 0.4 }, POSE[q.mode](f)), mv = !!P.mv, rage = !!q.rage;
-        const st = (o) => mv ? step(f + o, 18, 6, 0.62) : { x: 0, up: 0, a: 0 }, skin = { m: 'main', scale: 5 };
-        const hip = [-10, -38 + P.bob * 0.7 + P.cr], ch = [8 + P.ln + P.A * 3, -67 - P.bob + P.ln * 0.55 + P.cr * 0.9];
-        const HL = { l: [21, 20, 14], r: [11.5, 6.4, 4.2, 4.4], bend: -1, foot: 0.6, toe: 5.4, claw: 4, heel: 5 };
-        const leg = (dx, x, o, z, dk) => { const s = st(o); B.leg([hip[0] + dx, hip[1] + 3, z], { x: x + s.x, up: s.up, a: s.a }, HL, { m: 'main', dark: dk, scale: dk ? 0 : 5 }); };
-        leg(5, mv ? -2 : 13, 0.5, -15, 1.7);
-        const tw = (i) => sin((mv || q.mode === 'idle' || P.flap ? p : 0) - i * 0.9) * i * (mv ? 1.4 : 0.8), hx = 30 + P.ln * 1.35 + P.A * 9 + (P.hd < 0 ? P.hd * 9 : P.hd * 9), hy = -84 - P.bob + P.ln * 0.9 + P.cr + (P.A > 0 ? P.A * 7 : P.A * 3) + (P.hd < 0 ? P.hd * 5 : P.hd * 9) + P.br;
-        /* corpo. Com raiva (ou puxando ar) a barriga acende entre as placas */
-        const hot = Math.max(rage ? 0.75 + 0.25 * sin(p) : 0, P.heat), glowFn = (e) => { if (!hot) return null; const pl = 5 * K, g = ((e.s + (e.v - 0.5) * 2) % pl + pl) % pl; if (e.v > 0.42 && e.s > e.len * (rage ? 0.12 : 0.42) && (g < (rage ? 2.7 : 1.5) || (P.heat && e.v > 0.55 && e.s > e.len * (1 - 0.5 * hot)))) return { m: 'glow', tone: 3 + hot * 3 - (g < (rage ? 2.7 : 1.5) ? 0 : 1.6) }; return null; };
-        const body = B.chain([[-72, -22 + tw(4), 0, 1.2], [-62, -13 + tw(3), 0, 2.8], [-49, -11 + tw(2), 0, 4.6], [-35, -17 + tw(1) + P.cr * 0.4, 0, 7], [-22, -29 + P.cr * 0.8, 0, 10], [hip[0], hip[1] - 2, 0, 12.4], [lerp(hip[0], ch[0], 0.5) - 1, lerp(hip[1], ch[1], 0.52), 0, 12.6 + P.br * 0.4], [ch[0], ch[1], 0, 15.4 + P.br * 0.6 + P.heat * 0.8], [lerp(ch[0], hx, 0.5), lerp(ch[1], hy, 0.62), 0, 10.6], [hx - 4, hy + 1, 0, 8]], Object.assign({ belly: 'belly', bw: 0.42, plate: 5 * K, fn: glowFn }, skin));
-        B.spines(body, 0.08, 0.95, 6.2, (u) => 3.6 + 7.4 * sin(u * PI) ** 1.4, { lean: 0.6, w: 0.4 });
-        for (let i = 0; i < 4; i++) { const s = body[4 + i * 6], sg = i % 2 ? 1 : -1, x = s[0] / K, y = s[1] / K; B.chain([[x, y, i % 2 ? 2 : -2, 2], [x - 3, y + sg * 6, i % 2 ? 3 : -3, 1.3], [x - 7, y + sg * 9, 2, 0.5]], { m: 'spine' }); }
-        leg(0, mv ? -6 : -11, 0, 10, 0);
-        /* braços: descansam à frente, balançam no passo, rasgam, batem no chão */
-        const arm = (dx, ph, z, dk, near) => {
-            const S0 = [ch[0] + dx, ch[1] + 1], s = mv ? sin(p + ph) * 7 : P.br * 0.8, R = near ? [24, 26, 0.62] : [27, 11, 0.12]; let h = [R[0] + s, R[1] - Math.abs(s) * 0.35], ha = R[2] - s * 0.03, open = (near ? 0.45 : 0.7) + (mv ? 0 : 0.15 * P.br), curl = near ? 0.5 : 0.35, bend = 1;
-            if (P.brace) { h = [lerp(h[0], near ? 20 : 25, P.brace), lerp(h[1], near ? 28 : 13, P.brace)]; ha = lerp(ha, near ? 1.1 : 0.2, P.brace); open = lerp(open, 1, P.brace); curl = lerp(curl, 0.2, P.brace); }
-            if (P.claw && near) { const A = P.claw; h = A < 0 ? [lerp(24, 6, -A), lerp(26, -32, -A)] : [lerp(24, 41, A), lerp(26, 22, A)]; ha = A < 0 ? lerp(R[2], -1.15, -A) : lerp(R[2], 1.0, A); open = 0.5 + Math.abs(A) * 0.5; curl = A < 0 ? 0.35 : 0.65; if (f > 0.34 && f < 0.5) { const u = ease((f - 0.34) / 0.16); h = [lerp(6, 41, u) + sin(u * PI) * 7, lerp(-32, 22, u)]; ha = lerp(-1.15, 1.0, u); } }
-            if (P.slam) { const A = P.slam; h = A < 0 ? [lerp(R[0], near ? 3 : 24, -A), lerp(R[1], near ? -40 : -34, -A)] : [lerp(R[0], near ? 33 : 39, A), lerp(R[1], near ? 34 : 31, A)]; ha = A < 0 ? lerp(R[2], -1.0, -A) : lerp(R[2], 0.62, A); open = 0.4 + Math.abs(A) * 0.6; curl = A < 0 ? 0.6 : 0.25; if (f > 0.4 && f < 0.54) { const u = ease((f - 0.4) / 0.14); h = [lerp(near ? 3 : 24, near ? 33 : 39, u) + sin(u * PI) * 14, lerp(near ? -40 : -34, near ? 34 : 31, u)]; ha = lerp(-1.0, 0.62, u); } }
-            if (!near && !P.slam) { const lo = Math.max(0, P.claw, P.hd); h = [h[0] + lo * 3, h[1] + lo * 13]; ha += lo * 0.35; }   // cabeça avança: a mão de trás desce e não tapa a boca
-            const w = [S0[0] + h[0], Math.min(S0[1] + h[1], P.slam > 0 ? -15 - P.slam * 3 : -20)], e = ik(S0[0], S0[1], w[0], w[1], 21, 21, bend), wr = [e[2], e[3]], o = { m: 'main', dark: dk, scale: dk ? 0 : 5 };
-            B.chain([[S0[0], S0[1], z - 1, 9], [lerp(S0[0], e[0], 0.55), lerp(S0[1], e[1], 0.55), z + 1, 7], [e[0], e[1], z + 1.5, 5.4]], o); B.chain([[e[0], e[1], z + 1.6, 5.4], [lerp(e[0], wr[0], 0.4), lerp(e[1], wr[1], 0.4), z + 2, 6.4], [wr[0], wr[1], z + 2, 4]], Object.assign({}, o, { scale: 0 }));
-            const ea = Math.atan2(e[1] - (S0[1] + wr[1]) / 2, e[0] - (S0[0] + wr[0]) / 2); B.chain([[e[0], e[1], z + 2, 2.4], [e[0] + cos(ea) * 5, e[1] + sin(ea) * 5, z + 2, 1.5], [e[0] + cos(ea - 0.2) * 9.5, e[1] + sin(ea - 0.2) * 9.5, z + 2, 0.5]], { m: 'spine', dark: dk * 0.7 });   // espinho do cotovelo
-            cuff(B, e, wr, z + 2, dk, mv ? -s * 0.12 : P.br * 0.3 - (P.claw + P.slam) * 1.2);
-            hand(B, wr, ha, open, curl, z + 2, dk);
+        const B = new Scene(W, H, OX, OY, K), f = q.f, p = TAU * f, P = Object.assign({ br: 0, bob: 0, tw: 0, cr: 0, step: 0, lead: 0, jaw: 0, heat: 0, far: 0, hx: 0, open: 0, air: 0, hd: 0, low: 0, wt: 0, wA: 0.08, wm: V.wm, fold: V.fold, drop: V.drop, sw: null }, POSE[q.mode](f)), mv = !!P.mv, rage = !!q.rage;
+        const st = (o) => mv ? step(f + o, 21, 6.5, 0.62) : { x: 0, up: 0, a: 0 }, skin = { m: 'main', scale: 5 };
+        /* o tronco gira em volta do quadril: tw em graus de inclinação */
+        const hip = [V.hip[0] + P.lead * 0.7, V.hip[1] + P.bob * 0.7 + P.cr], an0 = P.tw * PI / 180, turn = (x, y) => { const dx = x - V.hip[0], dy = y - V.hip[1]; return [hip[0] + dx * cos(an0) - dy * sin(an0), hip[1] + dx * sin(an0) + dy * cos(an0)]; };
+        const ch = turn(V.ch[0], V.ch[1]); ch[1] -= P.bob * 0.5;
+        const HL = { l: [21.5, 20.5, 14], r: [12, 6.6, 4.2, 4.5], bend: -1, foot: 0.55, toe: 5.4, claw: 4, heel: 5 };
+        const leg = (dx, x, o, z, dk, fwd) => { const s = st(o); B.leg([hip[0] + dx, hip[1] + 3, z], { x: x + s.x + (fwd || 0), up: s.up + (fwd ? 5 * sin(clamp(fwd / 17, 0, 1) * PI) : 0), a: s.a }, HL, { m: 'main', dark: dk, scale: dk ? 0 : 5 }); };
+        leg(5, mv ? -1 : 9, 0.5, -15, 1.7, P.step * 17);
+        /* rabo: sai grosso do quadril, afina logo, encosta perto do chão e sobe na ponta; a onda corre da base para a ponta */
+        const Lt = V.tail, TA = [], nT = 9; for (let i = nT; i >= 1; i--) { const u = i / nT, wv = sin((mv || q.mode === 'idle' || P.flap ? p : 0) - u * 4.2) * u * u * (mv ? 9 : 6) + (P.tw - 1.5) * u * -0.6, x = hip[0] - 7 - Lt * u + (u > 0.8 ? (u - 0.8) * 26 : 0), base = lerp(hip[1] + 3, -6.5, Math.min(1, Math.pow(u / 0.46, 0.8))) - (u > 0.5 ? Math.pow((u - 0.5) / 0.5, 1.7) * V.curl : 0); TA.push([x, Math.min(-3 - V.tr * (1 - u) * 0.8, base + wv * (u > 0.3 ? 1 : 0.3)), 0, Math.max(0.9, V.tr * Math.pow(1 - u, 0.72) + 0.9)]); }
+        const NK = V.neck.map((n, i) => { const t = turn(V.ch[0] + n[0], V.ch[1] + n[1]), k = P.hd * (0.3 + i * 0.35); return [t[0] + k * 9, t[1] + (P.hd > 0 ? k * 9 : 0), 0, n[2] + P.air]; }), H0 = turn(V.ch[0] + V.head[0], V.ch[1] + V.head[1]), hx = H0[0] + P.hx + P.lead * 0.25 - P.tw * 0.15 + P.hd * 9, hy = H0[1] - P.bob * 0.5 + P.br * 0.8 + Math.max(0, P.tw) * 0.25 + (P.hd > 0 ? P.hd * 10 : -P.hd * 2) - P.low * 9;
+        const hot = Math.max(rage ? 0.75 + 0.25 * sin(p) : 0, P.heat), glowFn = (e) => { if (!hot) return null; if (P.heat > 0.15 && e.v > (e.pec ? -0.12 : 0.4) && (e.pec || e.s > e.len * 0.56)) { const q = 5 * K, d = ((e.s + (e.v - 0.5) * 2) % q + q) % q; return { m: 'glow', tone: (d < 1.5 ? 4.2 : 1.6) + P.heat * 2.4 - Math.abs(e.v - 0.72) * 1.8 }; } const pl = 5 * K, g = ((e.s + (e.v - 0.5) * 2) % pl + pl) % pl; if (e.v > 0.42 && g < (rage ? 2.7 : 1.5)) return { m: 'glow', tone: 3 + hot * 3 }; return null; };
+        const waist = [lerp(hip[0], ch[0], 0.42) - 1.5, lerp(hip[1], ch[1], 0.42)], opt = Object.assign({ belly: 'belly', bw: 0.42, plate: 5 * K, fn: glowFn }, skin);
+        const body = B.chain([...TA, [hip[0] - 4, hip[1], 0, V.tr + 2.6], [hip[0], hip[1] - 3, 0, 12.2], [waist[0], waist[1], 0, V.rw + P.br * 0.2 + P.air * 1.4], [ch[0], ch[1], 0, V.rc + P.br * 0.6 + P.air * 1.5], ...NK, [hx - 6, hy + 2.5, 0, V.neck[V.neck.length - 1][2] * 0.96], [hx - 1, hy + 1, 0, 7]], opt), bid = B.pid;
+        /* peitoral: um segundo volume na frente do tronco, com as placas da barriga */
+        { const e = V.pe, a = turn(V.ch[0] - 1 + e, V.ch[1] + 21), b = turn(V.ch[0] + 5 + e * 5, V.ch[1] + 1), d = turn(V.ch[0] + V.neck[0][0] * 0.8, V.ch[1] + V.neck[0][1] * 0.8); B.chain([[a[0], a[1], 0, V.rw * 0.82], [b[0], b[1], 1, V.rc * 0.8 + P.br * 0.7 + P.air * 2.6], [d[0], d[1], 0, V.neck[0][2] * 0.9]], Object.assign({}, opt, { id: bid, bw: -0.15, fn: (e) => glowFn(Object.assign({}, e, { pec: 1 })) })); }
+        B.spines(body, 0.06, 0.96, 6.4, (u) => 2.6 + 7.2 * sin(Math.pow(u, 1.25) * PI) ** 1.5, { lean: 0.7, w: 0.36 });
+        const tp = body[0], ta = Math.atan2(-tp[6], -tp[5]), TL0 = B.local(tp[0] / K, tp[1] / K, ta, 1, 1);
+        TL0.poly([[-4, 0], [2, -5.5], [15, -1], [5, 0]], 'spine', 5); TL0.poly([[-4, 0], [5, 0], [15, -1], [2, 5]], 'spine', 3);
+        leg(0, mv ? -4 : -10, 0, 10, 0, 0);
+        /* braços: pendem ao lado do corpo; no passo balançam ao contrário da perna do mesmo lado */
+        const arm = (near, z, dk) => {
+            const S0 = turn(V.ch[0] + (near ? -2 : 7), V.ch[1] - 1), aw = V.aw; const A0 = near ? V.arm : V.far; let h = [A0[0], A0[1]], ha = near ? 1.5 : 1.3, open = P.open;
+            if (P.sw != null) { const s = -cos(P.sw + (near ? 0 : PI)); h = [h[0] + s * 8.5, h[1] - Math.abs(s) * 2.2 - (s > 0 ? s * 2 : 0)]; ha -= s * 0.28; } else if (!P.hand) { h[1] -= P.br * 0.5; h[0] += P.br * 0.4; }
+            if (P.flap) { h = [h[0] + 6, h[1] - 6]; ha = 0.9; }
+            if (P.hand) { if (near) { h = [P.hand[0], P.hand[1]]; ha = P.hand[2]; open = P.hand[3]; } else if (P.hand2) { h = [P.hand2[0], P.hand2[1]]; ha = P.hand2[2]; open = P.hand2[3]; } else { h = [h[0] + P.far * 12, h[1] - Math.abs(P.far) * 10]; ha -= P.far * 0.5; open = Math.max(0, P.far) * 0.5; } }
+            const w = [S0[0] + h[0], Math.min(S0[1] + h[1], P.low ? -12.5 : -15)], e = ik(S0[0], S0[1], w[0], w[1], 22, 21.5, 1), wr = [e[2], e[3]], o = { m: 'main', dark: dk, scale: dk ? 0 : 5 };
+            B.chain([[S0[0], S0[1], near ? V.rc * 0.52 : z - 1.5, 9.6 * aw], [lerp(S0[0], e[0], 0.5), lerp(S0[1], e[1], 0.5), z + 1, 7.2 * aw], [e[0], e[1], z + 1.5, 5.2 * aw]], o); B.chain([[e[0], e[1], z + 1.6, 5.2 * aw], [lerp(e[0], wr[0], 0.36), lerp(e[1], wr[1], 0.36), z + 2, 6.5 * aw], [wr[0], wr[1], z + 2, 4]], Object.assign({}, o, { scale: 0 }));
+            const ea = Math.atan2(e[1] - (S0[1] + wr[1]) / 2, e[0] - (S0[0] + wr[0]) / 2); B.chain([[e[0], e[1], z + 1, 2.4], [e[0] + cos(ea) * 5, e[1] + sin(ea) * 5, z + 1, 1.5], [e[0] + cos(ea - 0.2) * 9, e[1] + sin(ea - 0.2) * 9, z + 1, 0.5]], { m: 'spine', dark: dk * 0.7 });
+            hand(B, wr, ha, open, z + 2, dk, 0.94 + (aw - 1) * 0.5); cuff(B, e, wr, z + 2, dk, P.sw != null ? cos(P.sw) * 0.8 : P.br * 0.3 - (P.hand && near ? P.tw * 0.12 : 0), Math.max(1, aw * 0.98));
         };
-        arm(8, 0, -14, 1.7, false); arm(-1, PI, 14, 0, true);
-        /* asas atrás dos ombros; a de trás bate um nada depois */
-        const wing = (dx, dy, z, dk, lag) => { const o = wingPose({ t: P.wt - lag, A: P.wA, m: P.wm, fold: P.fold, sz: 1.06 + (P.flap ? 0.14 : 0) }, [ch[0] - 9 + dx, ch[1] - 6 + dy]); B.wing(Object.assign(o, { H: [hip[0] - 6 + dx, hip[1] - 14], z, m: 'mem', b: 'bone', dark: dk, r: 2.8, claw: 6, cd: [0.7, -0.7], sag: 0.17, bow: 0.12 })); };
+        arm(false, -14, 1.7); arm(true, V.rc + 6, 0);
+        /* asas nas costas, na altura do ombro; a de trás bate um nada depois */
+        const SH = turn(V.ch[0] - 10, V.ch[1] - 7), wing = (dx, dy, z, dk, lag) => { const o = wingPose({ t: P.wt - lag, A: P.wA, m: P.wm - P.tw, fold: P.fold, drop: P.drop, sz: V.wing }, [SH[0] + dx, SH[1] + dy]); B.wing(Object.assign(o, { H: [hip[0] - 8 + dx, hip[1] - 12], z, m: 'mem', b: 'bone', dark: dk, r: 3.1, claw: 7, cd: [0.7, -0.7], sag: 0.15, bow: 0.1 })); };
         wing(13, -2, -24, 1.7, 0.03); wing(0, 0, -6, 0.2, 0);
-        /* cabeça curta e pesada, chifres de touro */
-        const an = 0.1 + P.A * 0.1 + P.ln * 0.006 + (P.hd < 0 ? P.hd * 0.35 : P.hd * 0.1), jaw = P.jaw, HD = B.local(hx, hy, an, 1, 6), J = B.local(HD.T([3, 6])[0], HD.T([3, 6])[1], an + jaw * 0.55, 1, 5);
+        /* cabeça: focinho comprido (sn estica tudo que fica à frente do olho) */
+        const an = 0.1 + P.tw * 0.012 + (P.hd < 0 ? P.hd * 0.3 : P.hd * 0.06) - P.low * 0.5, jaw = P.jaw, sn = V.sn, X = (L) => L.map((v) => [v[0] > 9 ? 9 + (v[0] - 9) * sn : v[0], v[1] + (v[0] > 12 ? (v[0] - 12) * 0.05 : 0), ...v.slice(2)]), HD = B.local(hx, hy, an, 1, 6), J = B.local(HD.T([3, 6])[0], HD.T([3, 6])[1], an + jaw * 0.5, 1, 5), hp = (L, m, t, z) => HD.poly(X(L), m, t, z), jp = (L, m, t, z) => J.poly(X(L), m, t, z);
         const hn = (L, z, dk) => HD.chain(L, { m: 'horn', ring: 3.4 * K, dark: dk || 0 }, z);
-        hn([[4, -8, 3.4], [-4, -16, 3.2], [-1, -25, 2.4], [9, -30, 1.2], [15, -30, 0.5]].map((v) => [v[0] + 5, v[1] + 1, v[2]]), -10, 1.5);
-        if (jaw > 0.05) { J.poly([[0, -4], [19, -3], [18, 3], [3, 4]], hot ? 'glow' : 'mouth', hot ? 2 + hot * 3 : 2, -0.5); if (P.heat < 0.5) J.chain([[4, 1, 1.6], [10, 0, 1.8], [15, -3 * jaw, 1]], { m: 'tongue' }, 0.2); }
-        J.poly([[-6, -1], [5, 1.4], [14, 0.6], [20, -1.4], [22, 1], [20, 5.6], [12, 8], [3, 8], [-5, 5]], 'main', 2.7, 0.4); J.poly([[0, 5], [10, 5], [21, 2], [20, 5.6], [12, 8], [3, 8]], 'belly', 3.6, 0.5);
-        [[19, -0.6, 5.4], [14, 1, 2.6], [9.6, 1.4, 2.6]].forEach((t) => J.poly([[t[0] - 1.5, t[1] + 0.6], [t[0] + 1.4, t[1] + 0.6], [t[0] + 0.4, t[1] - t[2]]], 'teeth', 5, 2));
-        for (let i = 0; i < 3; i++) J.poly([[3 + i * 5, 7], [7 + i * 5, 7], [3.4 + i * 5, 12.4]], 'horn', 3.6 + i % 2, 0.3);
-        HD.poly([[-7, -3], [-3, -10], [4, -12], [11, -10], [15, -6], [20, -5.6], [24, -3], [25, 2], [23, 5], [15, 5], [9, 8], [3, 11], [-5, 9], [-8, 3]], 'main', 3.6, 1);
-        HD.poly([[-6, -5], [-3, -10], [4, -12], [11, -10], [15, -6], [20, -5.6], [24, -3], [18, -2.4], [12, -3.6], [4, -6.4]], 'main', 5.5, 1.1);
-        HD.poly([[10, 2.6], [17, 2], [25, 1.4], [23, 5], [15, 5], [9, 8]], 'main', 2.4, 1.2); HD.poly([[-6, 0], [2, -1], [7, 3], [5, 8], [2, 10.6], [-5, 9]], 'main', 3, 1.2); HD.poly([[-3, 1], [3, 1.4], [5, 5], [0, 7]], 'main', 4.7, 1.3);
-        HD.poly([[4, -7], [14, -4], [12, -0.6], [6, -1.6]], 'main', 0.5, 1.4); HD.poly([[1, -11.6], [9, -11.6], [16, -5.8], [14.4, -4], [9, -7], [2, -8]], 'main', 6.4, 1.5);
+        const HORN = [[0, -7, 3.6], [-9, -13, 3.3], [-19, -17, 2.6], [-28, -24, 1.6], [-33, -33, 0.5]];
+        hn(HORN.map((v) => [v[0] + 5, v[1] + 0.5, v[2] * 0.92]), -10, 1.5);
+        if (jaw > 0.05) { jp([[0, -4], [19, -3], [18, 3], [3, 4]], hot ? 'glow' : 'mouth', hot ? 2 + hot * 3 : 2, -0.5); if (P.heat < 0.5) J.chain(X([[4, 1, 1.6], [10, 0, 1.8], [15, -3 * jaw, 1]]), { m: 'tongue' }, 0.2); }
+        jp([[-6, -1], [5, 1.4], [14, 0.6], [20, -1.4], [22, 1], [20, 5.2], [12, 7], [3, 7.6], [-5, 5]], 'main', 2.7, 0.4); jp([[0, 5], [10, 4.6], [21, 2], [20, 5.2], [12, 7], [3, 7.6]], 'belly', 3.6, 0.5);
+        [[19, -0.6, 5], [15, 0.6, 2.4], [11.6, 1, 2.4], [8.4, 1.3, 2.4]].forEach((t) => { const x = X([[t[0], t[1]]])[0]; J.poly([[x[0] - 1.3, x[1] + 0.6], [x[0] + 1.3, x[1] + 0.6], [x[0] + 0.3, x[1] - t[2]]], 'teeth', 5, 2); });
+        for (let i = 0; i < 2; i++) J.poly([[0 + i * 5, 7], [4 + i * 5, 7], [-1 + i * 5, 12]], 'horn', 3.6 + i % 2, 0.3);
+        hp([[-7, -3], [-3, -10], [4, -12], [11, -10], [15, -6.4], [20, -6], [24, -3.6], [25, 2], [23, 5], [15, 5], [9, 8], [3, 11], [-5, 9], [-8, 3]], 'main', 3.6, 1);
+        hp([[-6, -5], [-3, -10], [4, -12], [11, -10], [15, -6.4], [20, -6], [24, -3.6], [18, -2.4], [12, -3.6], [4, -6.4]], 'main', 5.5, 1.1);
+        hp([[10, 2.6], [17, 2], [25, 1.4], [23, 5], [15, 5], [9, 8]], 'main', 2.4, 1.2); hp([[-6, 0], [2, -1], [7, 3], [5, 8], [2, 10.6], [-5, 9]], 'main', 3, 1.2); hp([[-3, 1], [3, 1.4], [5, 5], [0, 7]], 'main', 4.7, 1.3);
+        hp([[4, -7], [14, -4], [12, -0.6], [6, -1.6]], 'main', 0.5, 1.4); hp([[1, -11.6], [9, -11.6], [16, -5.8], [14.4, -4], [9, -7], [2, -8]], 'main', 6.4, 1.5);
+        const nh = X([[21, -5.6]])[0]; HD.poly([[nh[0] - 4, nh[1] + 1], [nh[0] + 2, nh[1] + 1], [nh[0] - 0.5, nh[1] - 6]], 'horn', 5, 1.2);   // chifre curto no focinho
         const e = HD.T([10, -3.4]), EY = rage ? ['#ffd84a', '#ffffff', '#ffb02a'] : ['#ff9a2a', '#fff6b0', '#ff7a1a']; [[-1, 0, 0], [0, 0, 1], [1, 0, 1], [2, 0, 0], [0, 1, 0], [1, 1, 2], [0, -1, 0]].forEach((d) => B.dot(e[0], e[1], EY[d[2]], d[0], d[1])); if (rage) [[-2, -1], [-3, -2], [-5, -2]].forEach((d) => B.dot(e[0], e[1], '#ff8a2a', d[0], d[1]));
-        const nn = HD.T([22, -2]); [[0, 0], [1, 0], [0, -1]].forEach((d) => B.dot(nn[0], nn[1], '#180a10', d[0], d[1]));
-        [[22, 4], [17.4, 4.4], [13, 4.8]].forEach((t) => HD.poly([[t[0] - 1.3, t[1]], [t[0] + 1.3, t[1]], [t[0], t[1] + 2.8]], 'teeth', 5, 1.6));
+        const nn = HD.T(X([[22, -2]])[0]); [[0, 0], [1, 0], [0, -1]].forEach((d) => B.dot(nn[0], nn[1], '#180a10', d[0], d[1]));
+        [[22, 4.4], [18.6, 3], [15.2, 4], [12, 2.8]].forEach((t) => { const x = X([[t[0], 0]])[0][0]; HD.poly([[x - 1.2, 4.6], [x + 1.2, 4.6], [x, 4.6 + t[1] * 0.8]], 'teeth', 5, 1.6); });
         for (let i = 0; i < 3; i++) HD.poly([[-3 + i * 4, -9.6 - (i === 1 ? 1.6 : 0.6)], [1 + i * 4, -10.4], [-5 + i * 4, -15.6 + i]], 'spine', 3.6 + i * 0.8, 0.9);
-        hn([[0, -7, 3.8], [-10, -14, 3.6], [-10, -25, 2.8], [0, -32, 1.6], [8, -33, 0.5]], 5); hn([[-3, 3, 2.4], [-11, 4, 2], [-17, 9, 0.6]], 4); hn([[-1, 8, 2], [-7, 13, 1.5], [-9, 19, 0.5]], 4);
-        const m = HD.T([24, 6]);
+        hn(HORN, 5); hn([[-3, 3, 2.4], [-11, 4, 2], [-18, 8, 0.6]], 4); hn([[-1, 8, 2], [-7, 13, 1.5], [-10, 18, 0.5]], 4);
+        const m = HD.T(X([[24, 6]])[0]);
         return { buf: B.finish({ main: ramp(c), belly: ramp(mix(c, '#f6dfa8', 0.74)), horn: ramp('#5a4a52'), spine: ramp('#5a4a52'), claw: ramp('#d8ccb0'), mem: ramp(mix(c, '#401828', 0.42)), bone: ramp(c), gold: ramp('#d9a436'), glow: Object.assign(['#7a1408', '#b02a0a', '#e2500f', '#ff7a1a', '#ffa22e', '#ffc850', '#ffe890', '#fff8d8'], { flat: true }), teeth: TEETH, mouth: ramp('#8a1f2a'), tongue: ramp('#d85a5a') }), mouth: [m[0] * K, m[1] * K] };
     }
     /* quadro pronto e recortado: { cv, fx, fy (pés), mx, my (boca, a partir dos pés) } */

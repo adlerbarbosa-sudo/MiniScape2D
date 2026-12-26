@@ -1,0 +1,29 @@
+name: Prévia (temporário)
+on:
+  push:
+    branches: [claude/project-thread-afn9u9]
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        t: [foto, umbragor, smoke, colosso, mobs, lore, rift, draconic]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --omit=dev
+      - run: npm i --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - if: matrix.t != 'foto'
+        run: node tests/${{ matrix.t }}.js
+      - if: matrix.t == 'foto'
+        run: SHOTS=shots VIDEO=1 node tests/umbragor.js || true
+      - if: matrix.t == 'foto'
+        run: |
+          for f in shots/*.jpg; do echo "FOTO $(basename $f .jpg) $(base64 -w0 $f) FIM"; done
+          for f in shots/*.webm; do base64 -w 60000 "$f" | awk '{print "PEDACO " NR " " $0 " FIM"}'; done
