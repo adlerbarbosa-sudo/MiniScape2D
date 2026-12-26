@@ -26,6 +26,7 @@ const createSecurity = require('./security');
 const BAL = require('./public/balance.js');        // balanceamento v2 (XP, vida, dano, monstros): mesma fonte do cliente
 const SKILLNODES = require('./public/skillnodes.js');
 const createSQ = require('./specialquests');
+const PETD = require('./public/petdata');   // pets e montarias: níveis, bônus e troca feita pelo admin
 const createDraco = require('./dracosrv');   // raça draconiana: quem ascendeu e o reset do personagem (dracosrv.js + public/draconic.js)
 const createEngageSrv = require('./engagesrv');   // engajamento: recompensa diária, missões, Códice, maestria, eventos (engagesrv.js + public/engage.js)
 const { cleanSQ } = createSQ;
@@ -144,6 +145,7 @@ function normalizeDB(d) {
     if (d.specialClaims && typeof d.specialClaims === 'object') for (const id of Object.keys(d.specialClaims)) { const c = d.specialClaims[id]; if (out.specialQuests[id] && c && typeof c === 'object' && !Array.isArray(c)) { const o = Object.create(null); for (const u of Object.keys(c)) if (Number.isFinite(c[u])) o[u] = c[u]; out.specialClaims[id] = o; } }
     if (d.specialProg && typeof d.specialProg === 'object') for (const id of Object.keys(d.specialProg)) { const c = d.specialProg[id]; if (out.specialQuests[id] && c && typeof c === 'object' && !Array.isArray(c)) { const o = Object.create(null); for (const u of Object.keys(c)) if (Number.isFinite(c[u]) && c[u] >= 0) o[u] = Math.min(1e6, Math.floor(c[u])); out.specialProg[id] = o; } }
     out.toggles = { fenda: !!(d.toggles && d.toggles.fenda === true), especiais: !(d.toggles && d.toggles.especiais === false), pixel: !(d.toggles && d.toggles.pixel === false) };   // eventos ligados/desligados pelo admin (painel Dev > Eventos)
+    { const c = PETD.cleanCfg(d.toggles && d.toggles.pets); if (Object.keys(c).length) out.toggles.pets = c; }   // bônus dos pets trocados na aba Dev > Pets
     if (d.toggles && Number.isSafeInteger(d.toggles.fundador) && d.toggles.fundador > 0) out.toggles.fundador = d.toggles.fundador;   // até quando o Pacote Fundador é vendido
     { const at = cleanSpot(d.toggles && d.toggles.fendaEm); if (at) out.toggles.fendaEm = at; }   // onde o admin deixou a Fenda Instável
     { const at = cleanSpot(d.toggles && d.toggles.colossoEm); out.toggles.colosso = !!at && d.toggles.colosso === true; if (at) { out.toggles.colossoEm = at; out.toggles.colossoT = Number.isFinite(d.toggles.colossoT) ? Math.min(d.toggles.colossoT, Date.now()) : 0; } }   // Colosso de Pedra: ligado, onde e desde quando
@@ -236,9 +238,10 @@ function worldPack() {
 }
 /* ---------- balanceamento v2: migração única das contas, do catálogo de monstros e do mundo salvo (idempotente: playerData.balV, def.balV) ---------- */
 function balanceMigrate() {
-    const out = { accounts: 0, mobs: 0, ents: 0 };
+    const out = { accounts: 0, mobs: 0, ents: 0, pets: 0 };
     const treeBonus = (tree, lv) => { const r = SKILLNODES.clean(tree, lv, Date.now()), b = SKILLNODES.bonusAll(r.tree); return { hp: b.maxHp || 0, mp: b.maxMp || 0 }; };
     for (const name of Object.keys(db.users)) { const u = db.users[name]; if (u && u.playerData && typeof u.playerData === 'object' && !(u.playerData.balV >= BAL.VERSION)) { try { BAL.migratePlayer(u.playerData, { tree: treeBonus }); out.accounts++; } catch (e) { console.error('[balanceamento] conta ' + name + ':', e.message); } } }
+    for (const name of Object.keys(db.users)) { const u = db.users[name]; try { if (u && PETD.migrate(u.playerData)) { out.pets++; touchUser(name); } } catch (e) { console.error('[pets] conta ' + name + ':', e.message); } }   // níveis de pet 1..30 e de montaria 1..100, uma vez só
     if (db.npcDB) out.mobs = BAL.applyNpcDB(db.npcDB);
     if (db.worldData) out.ents = BAL.applyWorld(db.worldData, db.npcDB || {});
     return out;
@@ -835,7 +838,7 @@ app.post('/api/save', (req, res) => {
         if (r.error) { sec.slog('SAVE-REJECT', req.user, ip, r.error, true); return res.status(400).json({ error: r.error, code: 'INVALID' }); }
         const pd = r.pd; const pendSig = (x) => x ? JSON.stringify([x.mkt || null, x.escrow || null, (x.mailDone || []).length, (x.tradeDone || []).length, (x.mailDone || []).slice(-1)[0] || '', (x.tradeDone || []).slice(-1)[0] || '']) : '';
         pendChanged = pendSig(pd) !== pendSig(u.playerData);
-        cleanFishData(pd); cleanStatsData(pd); sec.cleanTree(req.user, ip, pd, req.role); eng.cleanEngage(pd); extras.cleanPetData(pd); require('./mimicnames').cleanMimicData(pd);
+        cleanFishData(pd); cleanStatsData(pd); sec.cleanTree(req.user, ip, pd, req.role); eng.cleanEngage(pd); extras.cleanPetData(pd); PETD.keepBest(pd, u.playerData); require('./mimicnames').cleanMimicData(pd);
         sec.checkCollections(req.user, req.role, pd, u.playerData, ip);
         { const cut = sq.checkTake(req.user, pd); if (cut) { sec.slog('SQ-TAKE', req.user, ip, cut + ' item(ns) da entrega da missão especial retirados pelo servidor', true); } }
         { const irev = invRev(u); if (irev) pd.irev = irev; else delete pd.irev; }
@@ -1276,6 +1279,13 @@ app.post('/api/admin/events', auth, adminOnly, userLimit('evadm', 60, 60000), (r
         if (b.on === true && db.toggles.colosso !== true) { moveBoss(''); db.toggles.colossoT = Date.now(); } else moveBoss(b.on === true ? db.toggles.colossoEm.m : '');   // ligar = desperta agora, inteiro; mudar de lugar mantém a vida e o relógio
     }
     db.toggles[b.k] = b.on === true; sec.slog('EVENT', req.user, SEC_IP(req), b.k + ' = ' + db.toggles[b.k]); persistNow(); res.json({ ok: true, toggles: db.toggles, boss: extras.bossInfo() });
+});
+/* Dev > Pets: troca o bônus de um pet para todo mundo. b = { id, st: { atributo: valor no nível 30 } } ou { id, reset: true }. Chega aos jogadores pelo /sync, sem recarregar a página */
+app.post('/api/admin/pets', auth, adminOnly, userLimit('petadm', 60, 60000), (req, res) => {
+    const b = req.body || {}; if (typeof b.id !== 'string' || !hasOwn(PETD.PETS, b.id)) return res.json({ ok: false, error: 'Pet desconhecido.' });
+    const st = b.reset === true ? PETD.PETS[b.id][1] : PETD.cleanStats(b.st); if (!st) return res.json({ ok: false, error: 'Bônus inválidos.' });
+    const c = PETD.cleanCfg(Object.assign({}, db.toggles.pets, { [b.id]: st })); if (Object.keys(c).length) db.toggles.pets = c; else delete db.toggles.pets;
+    sec.slog('PET-CFG', req.user, SEC_IP(req), b.id + ' = ' + JSON.stringify(c[b.id] || 'original')); persistNow(); res.json({ ok: true, toggles: db.toggles });
 });
 app.get('/api/admin/specialquest', auth, adminOnly, userLimit('sqadm', 60, 60000), (req, res) => res.json({ ok: true, quests: sq.adminList(req.user) }));
 app.post('/api/admin/specialquest', auth, adminOnly, userLimit('sqadm', 60, 60000), (req, res) => res.json(sq.adminAct(req.user, req.body, SEC_IP(req))));

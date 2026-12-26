@@ -33,6 +33,7 @@
 <h4 style="color:#f39c12;margin:12px 0 4px">Últimos presentes</h4><div id="gf-hist" style="font-size:.7rem;color:#bdc3c7;max-height:140px;overflow-y:auto"></div>`;
         tab.appendChild(box);
         try { if (window.SQAdmin) SQAdmin.init(tab, bar); } catch (e) { console.error(e); }   // Missões Especiais (sqadmin.js)
+        try { if (window.PetsAdmin) PetsAdmin.init(tab, bar); } catch (e) { console.error(e); }   // Bônus dos pets (petsadmin.js)
         try { if (window.DevInv) DevInv.init(tab, bar); } catch (e) { console.error(e); }   // Inventários dos jogadores (devinv.js)
         setTimeout(sendMeta, 1500);
         const qb = $('gf-qb'); [1, 10, 100, 1000, 100000].forEach((n) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'dev-save-btn'; b.style.cssText = 'margin:0;padding:3px 8px;width:auto;background:#3d2e24'; b.textContent = n.toLocaleString('pt-BR'); b.onclick = () => { $('gf-qty').value = n; }; qb.appendChild(b); });

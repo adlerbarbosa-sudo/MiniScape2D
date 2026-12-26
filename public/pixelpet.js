@@ -4,7 +4,7 @@
      parado   respira, abana a cauda, pisca
      andando  sequência lateral, sempre com patas no chão
      correndo galope de verdade: as de trás empurram juntas, o corpo estica e recolhe
-   Crescimento: o pet cresce a cada nível (1..10) e no 10 EVOLUI para a forma bruta; a montaria cresce nos níveis 10/20/30 e no 30 vira a forma bruta.
+   Crescimento: 10 tamanhos de pet (aqui, lvl 1..10; o nível do jogo vai a 30 e PetData.petArt diz o tamanho): forma nova no 4 e no 7, e no 10 EVOLUI para a forma bruta; a montaria tem 4 fases (níveis 15/40/100) e na última vira a forma bruta.
      PX.Pet.pet(ctx, id, x, y, o)            seguidor (o.lvl 1..10; o.view, o.flip, o.t, o.ph, o.wp, o.mv, o.run, o.sleep)
      PX.Pet.mount(ctx, kind, id, x, y, o, cavaleiro)   kind 'mount' (o.stage 0..3) ou 'pet' (já evoluído). Chama cavaleiro(assento)
      PX.Pet.RIDE[id] = jeito de montar  { legs, lean: [andando, correndo], ... } (pets.js e pixelhook.js)
@@ -446,19 +446,19 @@
     }
 
     /* ================= ESPÉCIES ================= */
-    // medidas em pixels no tamanho 1; k = [nível 1, nível 9, evoluído]; evo = o que muda na forma bruta
+    // medidas em pixels no tamanho 1; k = [filhote, adulto, forma final]; e1 e e2 = o que muda na 1ª e na 2ª evolução; evo = o que muda na forma bruta
     const FURW = ramp('#8b94a6'), LMANE = [ramp('#3f4658'), ramp('#e6ebf4'), ramp('#7b869c')];
     const Q = {
         gato: { head: 'cat', hs: 1.05, c1: '#a4aab8', c2: '#f6f2ea', c3: '#6d7480', stripe: '#6a7082', inner: '#f0a0a8', eye: '#5ad06a', len: 8, lg: 5.6, r: [3.1, 2.9, 3], lw: [2.6, 1.8, 1.4, 1.6], neck: [3.6, -4.2], neckR: [5, -2.6], nr: 1.9, st: 7, tail: 'cat', sock: '#f6f2ea', hy: -4.4, hyB: -4, k: [0.62, 1, 1.42],
-            evo: { c1: '#8e94a8', stripe: '#3c4054', eye: '#8aff6a', ruff: 1, tw: 1.5, tailTip: '#3c4054', r: [3.3, 2.9, 3.7], ridge: ramp('#4a5068'), collar: '#c8323a' } },
+            evo: { c1: '#8e94a8', stripe: '#3c4054', eye: '#8aff6a', ruff: 1, tw: 1.5, tailTip: '#3c4054', r: [3.3, 2.9, 3.7], ridge: ramp('#4a5068'), collar: '#c8323a' }, e1: { collar: '#c8323a', tailTip: '#6a7082' }, e2: { collar: '#c8323a', tailTip: '#3c4054', stripe: '#3c4054', ruff: 1, eye: '#8aff6a' } },
         cachorro: { head: 'dog', ears: 'drop', hs: 1.05, sn: 0.75, c1: '#c88a4c', c2: '#f8ead0', c3: '#7a4826', patch: 1, eye: '#4a2a1a', len: 8.6, lg: 6, r: [3.3, 3.1, 3.5], neck: [3.6, -4.6], neckR: [5.2, -3], nr: 2.1, st: 7.5, tail: 'curl', sock: '#f8ead0', tongue: 1, collar: '#d0303a', hy: -4.8, hyB: -4.4, k: [0.62, 1, 1.45],
-            evo: { sn: 0.62, c1: '#a8642e', c3: '#4c2a1a', eye: '#ffb02e', r: [3.5, 3.2, 4.4], lw: [3.8, 2.6, 2.1, 2.3], collar: '#5a2a1a', cloth: '#a82a34', trim: '#ffd24a', hsE: 1.1, fluff: 1 } },
+            evo: { sn: 0.62, c1: '#a8642e', c3: '#4c2a1a', eye: '#ffb02e', r: [3.5, 3.2, 4.4], lw: [3.8, 2.6, 2.1, 2.3], collar: '#5a2a1a', cloth: '#a82a34', trim: '#ffd24a', hsE: 1.1, fluff: 1 }, e1: { fluff: 1, collar: '#2c56a8', c1: '#bc7a3c' }, e2: { fluff: 1, collar: '#2c56a8', c1: '#b26e34', cloth: '#2c56a8', trim: '#e8ecf4' } },
         coelho: { head: 'rabbit', hs: 1, c1: '#efe8dc', c2: '#ffffff', inner: '#f4a8b4', nose: '#e87a90', cheek: '#ffc4cc', eye: '#c03a52', len: 6, lg: 4, r: [3.5, 3.1, 2.7], lw: [2.8, 2, 1.5, 1.7], neck: [2.8, -3.6], neckR: [3.8, -2.4], nr: 1.8, st: 8, tail: 'puff', hop: 1, hy: -3.8, hyB: -3.6, k: [0.62, 1, 1.5],
-            evo: { c1: '#b89a78', c2: '#f4e8d2', eye: '#ff4a4a', horn: { t: 'antler', c: '#d8b070', l: 6, x: 0.4 }, ruff: 1, r: [4.1, 3.3, 3.1], lw: [3.4, 2.3, 1.7, 2] } },
+            evo: { c1: '#b89a78', c2: '#f4e8d2', eye: '#ff4a4a', horn: { t: 'antler', c: '#d8b070', l: 6, x: 0.4 }, ruff: 1, r: [4.1, 3.3, 3.1], lw: [3.4, 2.3, 1.7, 2] }, e1: { ruff: 1, c1: '#dcccb4' }, e2: { ruff: 1, c1: '#c8b08e', c2: '#f4e8d2', horn: { t: 'antler', c: '#d8b070', l: 3.4, x: 0.4 } } },
         raposa: { head: 'dog', ears: 'up', eh: 5.4, hs: 1, sn: 1, c1: '#ec7a2a', c2: '#fff6e8', c3: '#3a2426', inner: '#4a2a2a', earTip: '#2c1c22', eye: '#5a3a10', len: 8.8, lg: 6, r: [3, 2.7, 3], lw: [2.6, 1.7, 1.3, 1.5], neck: [3.8, -4.2], neckR: [5.4, -2.6], nr: 1.8, st: 7.5, tail: 'brush', sock: '#3a2426', hy: -4.4, hyB: -4, k: [0.62, 1, 1.42],
-            evo: { c1: '#f08a2c', eye: '#ffe04a', tails: 5, tipC: FIRE, ruff: 1, ridge: ramp('#c8321a') } },
+            evo: { c1: '#f08a2c', eye: '#ffe04a', tails: 5, tipC: FIRE, ruff: 1, ridge: ramp('#c8321a') }, e1: { ruff: 1 }, e2: { ruff: 1, ridge: ramp('#c8321a'), eye: '#c88a1a' } },
         lobinho: { head: 'dog', ears: 'up', eh: 4.4, hs: 1.05, sn: 0.95, mask3: 1, c1: '#8b94a6', c2: '#eef1f6', c3: '#5b6478', inner: '#d8a8a8', eye: '#e8b43a', backC: ramp('#5b6478'), len: 9.4, lg: 6.4, r: [3.2, 3, 3.5], neck: [3.6, -4.4], neckR: [5.4, -2.6], nr: 2.1, st: 8, tail: 'wolf', hy: -4.6, hyB: -4.2, fluff: 1, k: [0.62, 1.05, 1.62], seat: -1.6,
-            evo: { eye: '#ffc83a', mane: 'lion', maneR: LMANE, maneS: 1, r: [3.3, 3, 4], lw: [3.4, 2.3, 1.8, 2.1], ridge: ramp('#4a5268'), neck: [4.6, -5], neckR: [6.4, -3], hsE: 1.12, len: 10.4, lg: 7.3 } }
+            evo: { eye: '#ffc83a', mane: 'lion', maneR: LMANE, maneS: 1, r: [3.3, 3, 4], lw: [3.4, 2.3, 1.8, 2.1], ridge: ramp('#4a5268'), neck: [4.6, -5], neckR: [6.4, -3], hsE: 1.12, len: 10.4, lg: 7.3 }, e1: { ridge: ramp('#4a5268') }, e2: { ridge: ramp('#3a4258'), ruff: 1, eye: '#ffc83a', c1: '#7f889c' } }
     };
     const HORSE = { head: 'horse', hs: 1, len: 14, lg: 12.4, r: [4.7, 4.5, 5], lw: [3.6, 2.4, 1.9, 2], neck: [6.6, -10.2], neckR: [9.6, -7], nr: 2.5, st: 13, lift: 3, tail: 'hair', mane: 'hair', hoof: '#3a2a22', hy: -8.8, hyB: -10, seat: -1.5, inner: '#e0a8a0', eye: '#ff8a3a', hipY: -0.2, chY: 0.4 };
     const H = (o) => Object.assign({}, HORSE, o);
@@ -474,11 +474,13 @@
         pantera: { d: { head: 'panther', hs: 1.3, c1: '#40346a', c2: '#5e4c94', c3: '#2a2048', inner: '#8a6ad0', nose: '#a06ac8', eye: '#ffc02e', runes: '#8a68dc', len: 16, lg: 9.8, r: [4.5, 3.9, 4.8], lw: [4, 2.7, 2, 2.6], neck: [6.6, -4], neckR: [8.8, -1.6], nr: 2.5, st: 13, lift: 2.6, tail: 'cat', tw: 1.5, hy: -4.4, hyB: -4.6, seat: -2, belly: 0, tuck: 0.5 }, s: [{ hs: 1.4 }, {}, { runes: '#b48aff', spikes: '#8a6ad8' }, { c1: '#2e2454', runes: '#d8a8ff', spikes: '#c8a0ff', twin: 1, tailTip: '#d8a8ff', eye: '#ffd84a', aura: DARK, horn: { t: 'horn', c: '#b490f0', l: 4.4, x: -0.6 }, r: [5, 4.2, 5.7], lw: [4.6, 3.1, 2.4, 3.1] }], sad: { m: '#3a1a5a', c: '#4a2a4a', g: '#c8a0ff', fur: 1 } }
     };
     const MK = [0.84, 0.94, 1.05, 1.18];   // tamanho das montarias por fase
-    const SPEC = { golem: [0.5, 1.06, 2.02], slime: [0.62, 1, 1.75], coruja: [0.6, 0.92, 1.4], fenix: [0.5, 0.88, 1.5], fada: [0.6, 0.78, 1] };
-    const form = (l) => l >= 10 ? 3 : l >= 7 ? 2 : l >= 4 ? 1 : 0, kOf = (id, l) => { if (DRK[id]) return PX.Drake.size(clamp(l, 1, 10)) * 1.3; const q = Q[id] ? Q[id].k : SPEC[id]; return l >= 10 ? q[2] : q[0] + (q[1] - q[0]) * (clamp(l, 1, 9) - 1) / 8; };
+    const SPEC = { golem: [0.5, 1.06, 2.02], slime: [0.62, 1, 1.75], coruja: [0.6, 0.92, 1.4], fenix: [0.5, 0.88, 1.5], fada: [0.6, 0.83, 1] };
+    // tamanho: cresce um pouco a cada nível e dá um salto em cada evolução (4, 7 e 10)
+    const GROW = [0, 0, 0.125, 0.25, 0.55, 0.62, 0.7, 1, 1.12, 1.25];
+    const form = (l) => l >= 10 ? 3 : l >= 7 ? 2 : l >= 4 ? 1 : 0, kOf = (id, l) => { if (DRK[id]) return PX.Drake.size(clamp(l, 1, 10)) * 1.3; const q = Q[id] ? Q[id].k : SPEC[id]; if (l >= 10) return q[2]; const g = GROW[clamp(l | 0, 1, 9)]; return g > 1 ? q[1] + (q[2] - q[1]) * (g - 1) : q[0] + (q[1] - q[0]) * g; };
     const DRK = { dragao_fogo: 'fogo', dragao_gelo: 'gelo' };   // dragõezinhos: o mesmo desenho do Dragão Jovem (pixeldrake.js), com cores próprias
     const DEF = {};
-    function def(kind, id, lv) { const key = kind + id + (kind === 'mount' ? lv : lv >= 10 ? 'E' : ''); if (DEF[key]) return DEF[key]; if (kind === 'mount') return (DEF[key] = Object.assign({}, MNT[id].d, MNT[id].s[lv])); const q = Q[id]; return (DEF[key] = lv >= 10 ? Object.assign({}, q, q.evo) : q); }
+    function def(kind, id, lv) { const F = kind === 'mount' ? lv : form(lv), key = kind + id + F; if (DEF[key]) return DEF[key]; if (kind === 'mount') return (DEF[key] = Object.assign({}, MNT[id].d, MNT[id].s[lv])); const q = Q[id]; return (DEF[key] = Object.assign({}, q, [null, q.e1, q.e2, q.evo][F])); }
 
     /* ---------------- quadro ---------------- */
     function build(kind, id, view, mode, f, lv, ride) {
@@ -517,7 +519,7 @@
     function pet(ctx, id, x, y, o) {
         o = o || {}; const lv = clamp(o.lvl | 0 || 1, 1, 10), mode = modeOf(o), v = o.view === 'front' || o.view === 'back' ? (mode === 'sleep' ? 'side' : o.view) : 'side', fl = v === 'side' && o.flip < 0 ? -1 : 1, r = frame('pet', id, v, mode, frameNo(id, o, mode), lv, 0), X = rnd(x), Y = rnd(y), sc = o.scale || 1, up = o.lift || 0;
         const k = kOf(id, lv), w = (SHW[id] || (v === 'side' ? 8.5 : 5)) * k * U * sc; if (!o.noShadow) shadow(ctx, X, Y, w, FLY[id] && mode !== 'sleep' ? 0.22 : 0.3);
-        blit(ctx, r.back, X, Y - up, fl, sc); blit(ctx, r.front, X, Y - up, fl, sc); if (lv >= 10 && !o.still) sparks(ctx, id, X, Y - up, w, 24 * k, o.t, 5); return 0;
+        blit(ctx, r.back, X, Y - up, fl, sc); blit(ctx, r.front, X, Y - up, fl, sc); if (lv >= 7 && !o.still) sparks(ctx, id, X, Y - up, w, 24 * k, o.t, lv >= 10 ? 5 : 2); return 0;
     }
     function mount(ctx, kind, id, x, y, o, rider) {
         o = o || {}; const lv = kind === 'pet' ? 10 : clamp(o.stage | 0, 0, 3), mode = modeOf(o), v = o.view === 'front' || o.view === 'back' ? o.view : 'side', fl = v === 'side' && o.flip < 0 ? -1 : 1, r = frame(kind, id, v, mode, frameNo(id, o, mode), lv, 1), X = rnd(x), Y = rnd(y), sc = o.scale || 1, up = o.lift || 0;

@@ -382,7 +382,7 @@ module.exports = function createSecurity(opts) {
             if (allow < added.length) { for (const x of added.slice(allow)) delete pd[k][x]; strike(user, ip, 'coll', added.length - allow, k + ' novos: ' + added.slice(allow).join(',')); }
         }
         if (pd.mounts && typeof pd.mounts === 'object') {   // XP das montarias: orçamento por minuto (cavalgar ~300 XP/min + até 40% do XP do jogador, que já tem orçamento próprio); montaria nova começa no nível 1
-            const cum = (v) => { let t = (v && v.xp) || 0; for (let l = 1; l < ((v && v.lvl) || 1); l++) t += Math.round(250 * Math.pow(1.2, l - 1)); return t; };
+            const cum = require('./public/petdata').mountCum;
             let up = 0; const ups = [];
             for (const k of Object.keys(pd.mounts)) {   // montaria nova ainda não vista no save anterior conta a partir do nível 1 (o save pode atrasar em relação à compra)
                 const pv = prev && prev.mounts && prev.mounts[k], p = pv && typeof pv === 'object' ? pv : { lvl: 1, xp: 0 }, n = pd.mounts[k];

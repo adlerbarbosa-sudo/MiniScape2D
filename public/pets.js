@@ -1,11 +1,12 @@
 /* MiniScape 2D — Pets e Montarias.
    PETS: 12 companheiros (itens "Pet X": drop raro, pesca/baús, loja). Um pet equipado segue o dono (steering suave, colisão simples, teletransporte com poeira se ficar preso),
-   dá bônus em % e tem modos: Seguir / Atacar / Coletar itens / Coletar moedas / Coletar tudo. Ganha XP quando o jogador ganha XP (nível máx. 10).
-   MONTARIAS: 9 selas ("Sela X"): velocidade em % (tecla V ou botão). Velocidade + bônus; LUTA montado (melee, arco e magia). Pets de raridade RARA para cima, no nível 10, também são montáveis e dá para LUTAR montado neles (como nas montarias comuns); comuns e incomuns só acompanham.
+   dá bônus em % e tem modos: Seguir / Atacar / Coletar itens / Coletar moedas / Coletar tudo. Ganha XP quando o jogador ganha XP (nível máx. 30, evolui no 10, 20 e 30).
+   Bônus, níveis e curvas de XP ficam em petdata.js (o servidor usa o mesmo arquivo); o admin troca os bônus na aba Dev > Pets (petsadmin.js).
+   MONTARIAS: 9 selas ("Sela X"): velocidade em % (tecla V ou botão). Velocidade + bônus; LUTA montado (melee, arco e magia). Pets de raridade RARA para cima, no nível 30, também são montáveis e dá para LUTAR montado neles (como nas montarias comuns); comuns e incomuns só acompanham.
    Montado há dois passos: andar (velocidade da montaria) e correr com Shift/R (+80%), que gasta o fôlego da montaria (stats.js) e não a energia do jogador. Monta e anda montado em QUALQUER lugar (interiores, loja, banco, NPC, pesca, portais, mapa-múndi); desmonta só ao morrer, por comando (V/botão) ou ao reconectar.
-   Dados no jogador: player.pet {id,name,lvl,xp,mode}, player.pets {id:{lvl,xp,name}}, player.mounts {id:{lvl 1..30,xp,name?}} (formato antigo 1 é migrado), player.mount (id escolhido). Nada disso é fonte de verdade no servidor
+   Dados no jogador: player.pet {id,name,lvl,xp,mode}, player.pets {id:{lvl,xp,name}}, player.mounts {id:{lvl 1..100,xp,name?}} (formato antigo 1 é migrado), player.petV (escala de níveis: petdata.js), player.mount (id escolhido). Nada disso é fonte de verdade no servidor
    (cleanPetData/cleanPetSync em extras.js só sanitizam). O pet roda 100% no cliente; os outros jogadores veem `pet` {id,l} e `mount` pelo /sync e desenham o seguidor localmente.
-   Integração com atributos: Pets.bonus() -> {xp,luck,spd,crit,dmg,coins,regen,mregen} em %. Crítico e sorte de drop entram no sistema de atributos como fonte 'pets'
+   Integração com atributos: Pets.bonus() -> {xp,luck,spd,crit,dmg,coins,regen,mregen} em % (regen e mregen: % da vida/mana máxima por SEGUNDO). Crítico e sorte de drop entram no sistema de atributos como fonte 'pets'
    (Stats.addSource: o jogo aplica no golpe e no loot); a velocidade (pet + montaria) soma com itens/correr e o TOTAL tem teto de +80% a pé e +180% andando montado (player.speed é ajustado só durante update());
    XP, dano, moedas e regeneração em % são aplicados aqui (wrappers de addXP/applyDamage/update + pós-processamento do loot). Sem window.Stats, crítico e sorte também são aplicados aqui. */
 (function () {
@@ -20,24 +21,25 @@
 
     /* ============================ DADOS ============================ */
     const RARN = ['Comum', 'Incomum', 'Raro', 'Épico', 'Lendário'], RARC = ['#cfd6de', '#6ff09a', '#6ab7ff', '#c58bff', '#ffb347'];
-    const STN = { xp: 'XP', luck: 'Sorte de drop', spd: 'Velocidade', crit: 'Crítico', dmg: 'Dano', coins: 'Moedas', regen: 'Regen. de vida', mregen: 'Regen. de mana' };
-    const PET_MLVL = 10, PET_MRAR = 2, PM_MUL = 1.5, PM_SPD = 16, MAXLVL = 10, SPD_CAP = 80, RIDE_WALK_CAP = 180,   // pet raro+ no nível 10 vira montaria; SPD_CAP: teto a pé; RIDE_WALK_CAP: teto andando montado; bônus base sempre (40%..100% por nível), x1,5 montado, +16% (+4% por raridade) de velocidade
+    const D = window.PetData, STATS = D.STATS, MAXLVL = D.PET_MAX, PET_MLVL = MAXLVL, PET_MRAR = D.PET_RIDE_RAR, PM_MUL = 1.5, PM_SPD = 16, SPD_CAP = 80, RIDE_WALK_CAP = 180,   // pet raro+ na forma final vira montaria; SPD_CAP: teto a pé; RIDE_WALK_CAP: teto andando montado; bônus base sempre (26%..100% por nível), x1,5 montado, +16% (+4% por raridade) de velocidade
      COLLECT_R = 160, COLLECT_CD = 72;
-    // id: [nome, raridade, {atributos % no nível 1}, voa?, dica de onde vem]
-    const PETS = {
-        gato: ['Gato', 0, { coins: 4, spd: 2 }, 0, 'Loja do Mercador, ratos e pesca'],
-        cachorro: ['Cachorro', 0, { xp: 2, dmg: 3 }, 0, 'Goblins e javalis (raro)'],
-        coelho: ['Coelho', 0, { spd: 4, luck: 2 }, 0, 'Loja do Fazendeiro e coelhos'],
-        raposa: ['Raposa', 1, { luck: 4, crit: 2 }, 0, 'Cervos, cobras e baús de pesca'],
-        coruja: ['Coruja', 1, { xp: 4, mregen: 8 }, 1, 'Morcegos e magos sombrios'],
-        slime: ['Slime', 1, { regen: 8, coins: 3 }, 0, 'Gosmas'],
-        lobinho: ['Lobinho', 2, { dmg: 5, crit: 3 }, 0, 'Lobos e trolls'],
-        fada: ['Fada', 2, { luck: 5, mregen: 10, regen: 4 }, 1, 'Fantasmas e baús de pesca'],
-        golem: ['Golem Mini', 2, { dmg: 4, regen: 8 }, 0, 'Golens de pedra'],
-        dragao_gelo: ['Dragãozinho de Gelo', 3, { xp: 6, regen: 10, crit: 2 }, 1, 'Filhotes de dragão e o Lich Rei'],
-        dragao_fogo: ['Dragãozinho de Fogo', 3, { dmg: 7, crit: 4, xp: 3 }, 1, 'Filhotes de dragão e o Dragão Ancestral'],
-        fenix: ['Fênix Filhote', 4, { xp: 8, luck: 6, coins: 8, regen: 10 }, 1, 'Dragão Ancestral, Colosso e peixes lendários']
+    // id: [nome, voa?, dica de onde vem]; raridade e bônus vêm de petdata.js (e da aba Dev > Pets)
+    const PINFO = {
+        gato: ['Gato', 0, 'Loja do Mercador, ratos e pesca'],
+        cachorro: ['Cachorro', 0, 'Goblins e javalis (raro)'],
+        coelho: ['Coelho', 0, 'Loja do Fazendeiro e coelhos'],
+        raposa: ['Raposa', 0, 'Cervos, cobras e baús de pesca'],
+        coruja: ['Coruja', 1, 'Morcegos e magos sombrios'],
+        slime: ['Slime', 0, 'Gosmas'],
+        lobinho: ['Lobinho', 0, 'Lobos e trolls'],
+        fada: ['Fada', 1, 'Fantasmas e baús de pesca'],
+        golem: ['Golem Mini', 0, 'Golens de pedra'],
+        dragao_gelo: ['Dragãozinho de Gelo', 1, 'Filhotes de dragão e o Lich Rei'],
+        dragao_fogo: ['Dragãozinho de Fogo', 1, 'Filhotes de dragão e o Dragão Ancestral'],
+        fenix: ['Fênix Filhote', 1, 'Dragão Ancestral, Colosso e peixes lendários']
     };
+    // id: [nome, raridade, {bônus no nível 30}, voa?, dica]
+    const PETS = {}; for (const id of D.PET_IDS) PETS[id] = [PINFO[id][0], D.PETS[id][0], Object.assign({}, D.PETS[id][1]), PINFO[id][1], PINFO[id][2]];
     // id: [nome, raridade, velocidade % ANDANDO (correr soma RIDE_RUN), voa?, dica]
     const MOUNTS = {
         cav_marrom: ['Cavalo Marrom', 0, 65, 0, 'Loja do Fazendeiro ou criar (couro + ferro)'],
@@ -51,14 +53,13 @@
         dragao: ['Dragão Jovem', 4, 150, 1, 'Dragão Ancestral']
     };
     const PET_IDS = Object.keys(PETS), MOUNT_IDS = Object.keys(MOUNTS);
-    /* ---- evolução das montarias: nível 1..30, XP própria (cavalgar), estágios visuais nos níveis 10/20/30 ----
-       velocidade = base * (1 + até 20% relativo no nível 30), sempre sob o teto global SPD_CAP; bônus secundário por espécie ganha +valor a cada estágio (só montado). */
-    const MLVL = 30, MXP_PX = 40, MXP_SEC = 10, STAGEN = ['Filhote', 'Adestrada', 'Veterana', 'Lendária'];
-    const mNeed = (l) => Math.round(250 * Math.pow(1.2, l - 1));   // mesma curva do servidor (extras.js)
+    /* ---- evolução das montarias: nível 1..100, XP própria (cavalgar), fases visuais nos níveis 15/40/100 (petdata.js) ----
+       velocidade = base * (1 + até 20% relativo no nível 100), sempre sob o teto global; bônus secundário por espécie ganha +valor a cada fase (só montado). */
+    const MLVL = D.MOUNT_MAX, MEVO = D.MOUNT_EVO, MXP_PX = 40, MXP_SEC = 10, STAGEN = ['Filhote', 'Adestrada', 'Veterana', 'Lendária'];
+    const mNeed = D.mountNeed, mStage = D.mountStage, mPart = (l) => (D.mountEq(l) - 1) / 29;   // 0 no nível 1, 1 no nível máximo
     const MPCT_MAX = 40, MIX_MAX = 70;   // % máx. do XP do jogador desviado para a montaria equipada; Mímicos + montaria <= 70% (o jogador sempre fica com 30% ou mais)
-    const mStage = (l) => Math.min(3, Math.floor((l | 0) / 10));
-    const MSEC = { cav_marrom: ['coins', 2, 'Moedas'], cav_branco: ['regen', 3, 'Regen. de vida'], cav_guerra: ['xp', 2, 'XP'], lobo_gigante: ['luck', 2, 'Sorte de drop'], pantera: ['luck', 2, 'Sorte de drop'],
-        cav_esqueleto: ['mregen', 4, 'Regen. de mana'], cav_fogo: ['xp', 2, 'XP'], unicornio: ['regen', 4, 'Regen. de vida'], dragao: ['xp', 3, 'XP'] };
+    const MSEC = { cav_marrom: ['coins', 2], cav_branco: ['regen', 1], cav_guerra: ['xp', 2], lobo_gigante: ['luck', 2], pantera: ['luck', 2],
+        cav_esqueleto: ['mregen', 0.6], cav_fogo: ['xp', 2], unicornio: ['regen', 1.3], dragao: ['xp', 3] };
     const MSTAGE_DESC = { cav_marrom: ['Arreios de couro', 'Armadura de cavalo de guerra e aura', 'Penacho e aura forte com faíscas'], cav_branco: ['Arreios de couro', 'Armadura de cavalo de guerra e aura', 'Penacho e aura forte com faíscas'],
         cav_guerra: ['Arreios reforçados', 'Aura de guerra', 'Penacho e aura forte com faíscas'], lobo_gigante: ['Arreios', 'Aura gélida', 'Crista dourada e aura forte'], pantera: ['Arreios', 'Aura sombria', 'Crista dourada e aura forte'],
         cav_esqueleto: ['Arreios', 'Aura espectral', 'Aura espectral forte'], cav_fogo: ['Arreios', 'Rastro de brasas e aura', 'Penacho e aura forte'], unicornio: ['Arreios dourados', 'Aura de brilho', 'Penacho e aura forte'],
@@ -69,7 +70,7 @@
 
     // Drops: pets e montarias são RAROS. Por morte/evento há no máximo UMA rolagem de "pet ou montaria" com a chance-base do nível (abaixo);
     // a sorte multiplica no máximo 1,5x; lendários (raridade 4) só saem em metade das vezes em que a rolagem acerta. Nada é garantido.
-    const DROP_CH = { boss: 0.001, wboss: 0.003, mob: 0.0001, chest: 0.001, fish: 0.001 }, LUCK_CAP = 1.5, LEG_HALF = 0.5;
+    const PM_CAP = 0.001, DROP_CH = { boss: 0.002, wboss: 0.006, mob: 0.0002, chest: 0.001, fish: 0.001 }, LUCK_CAP = 1.5, LEG_HALF = 0.5;
     // criatura (dbKey) -> [nível, [candidatos 'pet:id'|'mount:id']]
     const DROP = {
         rat_base: ['mob', ['pet:gato']], rabbit_base: ['mob', ['pet:coelho']], chicken_base: ['mob', ['pet:coelho']], goblin_base: ['mob', ['pet:cachorro']],
@@ -91,11 +92,12 @@
 
     /* ============================ ESTADO ============================ */
     const P = { ref: null, mounted: false, pm: false, ver: 0, bc: null, bcV: -1, fol: Object.create(null), others: Object.create(null), tgt: null, tgtT: 0, cd: 0, atkCd: 0, scanT: 0, skip: Object.create(null), fullT: 0, regenAcc: 0, mregenAcc: 0,
-        mst: Object.create(null), solidsMap: '', solids: [], solidsT: 0, lastMap: '', ownerIdle: 0, flash: 0, ui: { tab: 'pet', open: false }, lastSig: '', gotAny: false, dustAcc: 0 };
+        mst: Object.create(null), solidsMap: '', solids: [], solidsT: 0, lastMap: '', ownerIdle: 0, flash: 0, wr: Object.create(null), ui: { tab: 'pet', open: false }, lastSig: '', gotAny: false, dustAcc: 0 };
 
     function ensure() {
         if (!gameOn()) return false;
         if (P.ref !== player) { P.ref = player; P.mounted = false; P.pm = false; P.tgt = null; P.skip = Object.create(null); P.fol = Object.create(null); P.lastMap = ''; bump(); }
+        if (D.migrate(player)) bump();   // conta de antes: níveis na escala nova, uma vez só
         if (!player.pets || typeof player.pets !== 'object' || Array.isArray(player.pets)) player.pets = {};
         if (!player.mounts || typeof player.mounts !== 'object' || Array.isArray(player.mounts)) player.mounts = {};
         for (const k of Object.keys(player.pets)) if (!PETS[k]) delete player.pets[k];
@@ -110,8 +112,8 @@
         return true;
     }
     const mLvl = (id) => (player.mounts && player.mounts[id] && player.mounts[id].lvl) | 0 || 1;
-    const mountSpd = (id, lvl) => r1(MOUNTS[id][2] * (1 + 0.2 * (clamp(lvl | 0 || 1, 1, MLVL) - 1) / (MLVL - 1)));
-    const mountSec = (id, lvl) => { const d = MSEC[id]; return d ? { k: d[0], v: d[1] * mStage(lvl), label: d[2], per: d[1] } : null; };
+    const mountSpd = (id, lvl) => r1(MOUNTS[id][2] * (1 + 0.2 * mPart(lvl)));
+    const mountSec = (id, lvl) => { const d = MSEC[id]; return d ? { k: d[0], v: r1(d[1] * mStage(lvl)), per: d[1] } : null; };
     const mountName = (id) => { const m = player.mounts && player.mounts[id]; return (m && m.name) || MOUNTS[id][0]; };
     const petDef = (id) => PETS[id] && { id, name: PETS[id][0], rar: PETS[id][1], st: PETS[id][2], fly: !!PETS[id][3], where: PETS[id][4] };
     const mountDef = (id) => MOUNTS[id] && { id, name: MOUNTS[id][0], rar: MOUNTS[id][1], spd: MOUNTS[id][2], fly: !!MOUNTS[id][3], where: MOUNTS[id][4] };
@@ -120,24 +122,20 @@
     const petCan = () => !!(player.pet && petRide(player.pet.id) && player.pet.lvl >= PET_MLVL);
     const riding = () => !!(gameOn() && (P.mounted || P.pm));
     // quanto o fôlego gasta (1 = cheio): a montaria de nível alto aguenta mais
-    const rideDrain = () => { try { return P.pm ? 0.75 : 1 - 0.4 * (mLvl(player.mount) - 1) / (MLVL - 1); } catch (e) { return 1; } };
-    const lvlMul = (l) => 1 + (clamp(l | 0, 1, MAXLVL) - 1) * 0.06;
-    const r1 = (v) => Math.round(v * 10) / 10;
-    function petStats(id, lvl) { const d = PETS[id]; if (!d) return {}; const o = {}; for (const k of Object.keys(d[2])) o[k] = r1(d[2][k] * lvlMul(lvl)); return o; }
-    const baseScale = (l) => (l | 0) >= PET_MLVL ? 1 : 0.4 + 0.6 * (clamp(l | 0, 1, MAXLVL) - 1) / (PET_MLVL - 1);   // pet equipado dá SEMPRE o atributo base: 40% no nível 1 até 100% no nível 10
-    function petBase(id, lvl) { const s = petStats(id, lvl), k = baseScale(lvl), o = {}; for (const x of Object.keys(s)) o[x] = r1(s[x] * k); return o; }
-    const needXP = (l) => Math.round(70 * Math.pow(1.45, l - 1));
-    const fmtPct = (v) => '+' + String(r1(v)).replace('.', ',') + '%';
+    const rideDrain = () => { try { return P.pm ? 0.75 : 1 - 0.4 * mPart(mLvl(player.mount)); } catch (e) { return 1; } };
+    const r1 = D.r1;
+    const petBase = (id, lvl) => (PETS[id] ? D.statsAt(PETS[id][2], lvl) : {});   // equipado, o pet dá SEMPRE isto: 26% no nível 1 até 100% no nível 30
+    const petMount = (id) => { const o = {}, st = PETS[id][2]; for (const k of Object.keys(st)) o[k] = r1(st[k] * PM_MUL); o.spd = r1((o.spd || 0) + pmSpd(id)); return o; };   // montado nele (forma final)
+    const needXP = D.petNeed, num = (v) => String(r1(v)).replace('.', ',');
+    const phrase = (k, v) => STATS[k][0].replace('{v}', num(v)), phrases = (st) => D.STAT_IDS.filter((k) => st[k] > 0).map((k) => phrase(k, st[k])).join(', ') || 'nenhum bônus';
 
     /* ---- bônus ---- */
     function bonus() {
         if (P.bcV === P.ver && P.bc) return P.bc;
         const b = { xp: 0, luck: 0, spd: 0, crit: 0, dmg: 0, coins: 0, regen: 0, mregen: 0 };
         try {
-            if (gameOn() && player.pet && PETS[player.pet.id]) {   // atributos do pet: SEMPRE (valor base, escala com o nível); montado (nível 10+) sobem x PM_MUL e ganha a velocidade extra
-                const lv = player.pet.lvl;
-                if (P.pm && lv >= PET_MLVL) { const s = petStats(player.pet.id, lv); for (const k of Object.keys(s)) b[k] += s[k] * PM_MUL; b.spd += pmSpd(player.pet.id); }
-                else { const s = petBase(player.pet.id, lv); for (const k of Object.keys(s)) b[k] += s[k]; }
+            if (gameOn() && player.pet && PETS[player.pet.id]) {   // bônus do pet: SEMPRE, com ele ao lado ou montado (aí sobem x PM_MUL e entra a velocidade extra)
+                const s = P.pm && player.pet.lvl >= PET_MLVL ? petMount(player.pet.id) : petBase(player.pet.id, player.pet.lvl); for (const k of Object.keys(s)) b[k] += s[k];
             }
             if (gameOn() && P.mounted && player.mount && MOUNTS[player.mount]) { const lv = mLvl(player.mount); b.spd += mountSpd(player.mount, lv); const sc = mountSec(player.mount, lv); if (sc && sc.v > 0) b[sc.k] += sc.v; }
         } catch (e) { }
@@ -161,11 +159,11 @@
 
     /* ============================ ITENS ============================ */
     const ICONC = { 0: '#8a8f98', 1: '#3f9a58', 2: '#3a76b8', 3: '#8e4fc0', 4: '#d8902a' };
-    function bonusText(id) { const s = petBase(id, MAXLVL); return Object.keys(s).map((k) => fmtPct(s[k]) + ' ' + STN[k]).join(', '); }
+    const petDesc = (id) => PETS[id][0] + ' (' + RARN[PETS[id][1]] + '). Equipado, no nível 1: ' + phrases(petBase(id, 1)) + '. No nível ' + MAXLVL + ': ' + phrases(PETS[id][2]) + (petRide(id) ? '. Na forma final vira montaria, e montado os bônus sobem x' + num(PM_MUL) : '') + '. Evolui nos níveis ' + D.PET_EVO.join(', ').replace(/, (\d+)$/, ' e $1') + '. Use para adicionar à sua coleção de pets.';
     function buildItems() {
         const it = {};
         PET_IDS.forEach((id) => {
-            const n = petItem(id); it[n] = { name: n, icon: '🐾', type: 'pet', petId: id, stackable: false, weight: 0.2, value: 400 + PETS[id][1] * 900, desc: PETS[id][0] + ' (' + RARN[PETS[id][1]] + '). ' + 'Bônus (nível 10): ' + bonusText(id) + (petRide(id) ? ' (x' + String(PM_MUL).replace('.', ',') + ' montado)' : '') + '. ' + (petRide(id) ? 'Vira montaria no nível 10. ' : '') + 'Use para adicionar à sua coleção de pets.' };
+            const n = petItem(id); it[n] = { name: n, icon: '🐾', type: 'pet', petId: id, stackable: false, weight: 0.2, value: 400 + PETS[id][1] * 900, desc: petDesc(id) };
         });
         MOUNT_IDS.forEach((id) => {
             const n = mountItem(id); it[n] = { name: n, icon: '🐎', type: 'mount', mountId: id, stackable: false, weight: 0.5, value: 800 + MOUNTS[id][1] * 1500, desc: MOUNTS[id][0] + ' (' + RARN[MOUNTS[id][1]] + '). Velocidade +' + MOUNTS[id][2] + '% andando e mais ' + RIDE_RUN + '% correndo. Use para adicionar à sua coleção de montarias (V monta e desmonta).' };
@@ -178,10 +176,20 @@
     const SHOPS = { merchant_base: [['Pet Gato', 1500], ['Sela Cavalo Branco', 9000]], farmer_npc: [['Pet Coelho', 1200], ['Sela Cavalo Marrom', 6000]] };
     function merge() {
         try {
-            if (typeof itemDB !== 'undefined') for (const k of Object.keys(ITEMS)) { const cur = itemDB[k]; if (!cur) itemDB[k] = Object.assign({}, ITEMS[k]); else { cur.type = ITEMS[k].type; cur.petId = ITEMS[k].petId; cur.mountId = ITEMS[k].mountId; cur.stackable = false; if (ITEMS[k].recipe && !cur.recipe) { cur.recipe = ITEMS[k].recipe; cur.craftQty = 1; } } }
+            if (typeof itemDB !== 'undefined') for (const k of Object.keys(ITEMS)) { const cur = itemDB[k]; if (!cur) itemDB[k] = Object.assign({}, ITEMS[k]); else { cur.type = ITEMS[k].type; cur.petId = ITEMS[k].petId; cur.mountId = ITEMS[k].mountId; cur.desc = ITEMS[k].desc; cur.stackable = false; if (ITEMS[k].recipe && !cur.recipe) { cur.recipe = ITEMS[k].recipe; cur.craftQty = 1; } } }
             if (typeof npcDB !== 'undefined') for (const nk of Object.keys(SHOPS)) { const n = npcDB[nk]; if (!n || n.hp > 0) continue; let s = n.shopStr || ''; SHOPS[nk].forEach(([name, cost]) => { if (s.indexOf(name + ',') < 0) s += (s ? '|' : '') + name + ',' + cost; }); n.shopStr = s; }
         } catch (e) { console.error(e); }
     }
+    /* bônus trocados na aba Dev > Pets: chegam em toggles.pets, pelo /sync */
+    let cfgRef = null, cfgSig = '{}';
+    function applyCfg() {
+        const raw = (window.EventToggles || {}).pets; if (raw === cfgRef) return; cfgRef = raw;
+        const c = D.cleanCfg(raw), sg = JSON.stringify(c); if (sg === cfgSig) return; cfgSig = sg;
+        for (const id of PET_IDS) { PETS[id][2] = Object.assign({}, c[id] || D.PETS[id][1]); ITEMS[petItem(id)].desc = petDesc(id); }
+        merge(); bump(); if (P.ui.open) renderPanel(true);
+    }
+    // a dica da mochila, do banco e das lojas mostra sempre o texto de agora (o item guardado traz o texto do dia em que foi achado)
+    const tipDesc = (it) => { const d = it && (it.petId || it.mountId || it.type === 'pet' || it.type === 'mount') && ITEMS[it.name]; return d ? d.desc : ''; };
     /* ícone do item (usado por icons.js): medalhão com o retrato do pet/montaria */
     function itemIcon(it, SZ) {
         try {
@@ -224,7 +232,7 @@
         ensure(); if (!PETS[id] || !player.pets[id]) return false; if (player.pet) commitPet();
         const s = player.pets[id], keep = player.pet && player.pet.mode;
         const wasPm = P.pm; P.pm = false; player.pet = { id, name: s.name || '', lvl: clamp(s.lvl | 0 || 1, 1, MAXLVL), xp: Math.max(0, s.xp | 0), mode: MODES[keep] ? keep : 'follow' };
-        P.tgt = null; delete P.fol.me; bump(); if (wasPm) land(); if (!silent) say(PETS[id][0] + ' equipado.', RARC[PETS[id][1]]); afterChange(); return true;
+        P.tgt = null; delete P.fol.me; bump(); if (wasPm) land(); if (!silent) say(PETS[id][0] + ' equipado: ' + phrases(petBase(id, player.pet.lvl)) + '.', RARC[PETS[id][1]]); afterChange(); return true;
     }
     function unequipPet() { ensure(); if (!player.pet) return; commitPet(); const n = PETS[player.pet.id][0]; P.pm = false; player.pet = null; P.tgt = null; delete P.fol.me; bump(); land(); say(n + ' guardado.', '#bdc3c7'); afterChange(); }
     function setMode(m) { ensure(); if (!player.pet || !MODES[m]) return; player.pet.mode = m; P.tgt = null; bump(); try { saveDataLogic(); } catch (e) { } renderChips(); if (P.ui.open) renderPanel(true); }
@@ -243,7 +251,7 @@
     let _mTick = 0;
     /* ---- XP desviado do jogador para a montaria EQUIPADA (0..40%, passos de 5, padrão 0) ----
        Ordem: primeiro os Mímicos (mimic.js, em XP base), depois a montaria (aqui, sobre o XP final que sobrou), com Mímicos + montaria <= 70%. A montaria recebe Z% do XP total
-       (Z = min(pct, 70 - pct dos Mímicos)); como os Mímicos já levaram Y%, sobre o que sobrou a fatia é Z/(100-Y). Restos acumulam (soma exata); montaria nível 30: o excedente volta ao jogador. */
+       (Z = min(pct, 70 - pct dos Mímicos)); como os Mímicos já levaram Y%, sobre o que sobrou a fatia é Z/(100-Y). Restos acumulam (soma exata); montaria no nível máximo: o excedente volta ao jogador. */
     const mountPctRaw = () => { const n = Math.floor(Number(player.mountPct)); return Number.isFinite(n) ? Math.floor(clamp(n, 0, MPCT_MAX) / 5) * 5 : 0; };
     function mixInfo() {   // {you, mimic, mount, why}: porcentagens EFETIVAS agora
         let Y = 0; try { if (window.Mimic && Mimic.effPct) Y = Mimic.effPct() | 0; } catch (e) { }
@@ -261,7 +269,7 @@
         const zr = Z * 100 / Math.max(1, 100 - mx.mimic);
         P.xacc = (P.xacc || 0) + T * zr; let g = Math.floor(P.xacc / 100 + 1e-9); P.xacc -= g * 100; if (P.xacc < 0) P.xacc = 0;
         if (g > T) { P.xacc += (g - T) * 100; g = T; }
-        const cap = mountRemain(m); if (g > cap) { g = cap; P.xacc = 0; }   // o excedente sobre o nível 30 volta ao jogador
+        const cap = mountRemain(m); if (g > cap) { g = cap; P.xacc = 0; }   // o excedente sobre o nível máximo volta ao jogador
         if (g <= 0) return 0;
         mountGain(g); P.xsum = (P.xsum || 0) + g; const now = performance.now();
         if (!P.xtxt || now - P.xtxt > 1200) { P.xtxt = now; try { addFloatingText(player.x, player.y - 56, '+' + P.xsum + ' XP Montaria', '#ffb347'); } catch (e) { } P.xsum = 0; }
@@ -273,11 +281,11 @@
     /* ---- XP do pet (ganha quando o jogador ganha XP) ---- */
     function onXP(a) {
         const p = player.pet; if (!p || !PETS[p.id] || !(a > 0)) return; if (p.lvl >= MAXLVL) return;
-        p.xp += Math.max(1, Math.round(a * 0.35)); let up = false;
+        p.xp += Math.max(1, Math.round(a * 0.35)); let up = false; const l0 = p.lvl;
         while (p.lvl < MAXLVL && p.xp >= needXP(p.lvl)) { p.xp -= needXP(p.lvl); p.lvl++; up = true; }
         if (p.lvl >= MAXLVL) p.xp = 0;
         commitPet();
-        if (up) { bump(); say((p.name || PETS[p.id][0]) + ' subiu para o nível ' + p.lvl + '!' + (p.lvl >= MAXLVL ? ' Evoluiu para a forma final!' + (petRide(p.id) ? ' Agora dá para MONTAR nele (tecla V ou painel do pet)!' : '') : ''), '#f1c40f'); sfx('levelup'); try { const F = P.fol.me; if (F && window.Art) Art.burst(F.x, F.y - 10, '#ffe27a', 14, 1.4); } catch (e) { } if (P.ui.open) renderPanel(true); }
+        if (up) { bump(); const evo = D.petStage(p.lvl) > D.petStage(l0); say((p.name || PETS[p.id][0]) + ' subiu para o nível ' + p.lvl + '!' + (p.lvl >= MAXLVL ? ' Evoluiu para a forma final!' + (petRide(p.id) ? ' Agora dá para MONTAR nele (tecla V ou painel do pet)!' : '') : evo ? ' Evoluiu!' : ''), evo ? '#ffb347' : '#f1c40f'); sfx('levelup'); try { const F = P.fol.me; if (F && window.Art) Art.burst(F.x, F.y - 10, '#ffe27a', evo ? 28 : 14, evo ? 1.7 : 1.4); } catch (e) { } if (P.ui.open) renderPanel(true); }
         P.xpDirty = true;
     }
 
@@ -292,7 +300,7 @@
     function mount() { const why = mountBlock(); if (why) { if (why !== 'x') say(why, '#e74c3c'); return false; } if (P.mounted) return true; if (P.pm) dismountPet(); P.mounted = true; bump(); puffAt(player.x, player.y + 6, 7); sfx('click'); say('Montou: ' + mountName(player.mount) + ' (Nv ' + mLvl(player.mount) + ', +' + String(mountSpd(player.mount, mLvl(player.mount))).replace('.', ',') + '% velocidade).', '#6ff09a'); renderChips(); return true; }
     function dismount(msg) { if (!P.mounted) return; P.mounted = false; bump(); land(); puffAt(player.x, player.y + 6, 6); if (msg) say(msg, '#e67e22'); renderChips(); }
     function toggleMount() { ensure(); if (P.mounted) dismount('Desmontou.'); else mount(); }
-    /* ---- montar no PET (nível 10+): o jogador senta no pet (que cresce), os atributos dele sobem (x PM_MUL) + velocidade extra, e o jogador PODE lutar montado (corpo a corpo, arco, magia e habilidades); desmontado o pet segue/coleta/ataca e continua dando o atributo base ---- */
+    /* ---- montar no PET (forma final): o jogador senta no pet (que cresce), os atributos dele sobem (x PM_MUL) + velocidade extra, e o jogador PODE lutar montado (corpo a corpo, arco, magia e habilidades); desmontado o pet segue/coleta/ataca e continua dando o atributo base ---- */
     function mountPet() {
         const why = mountBlock(true); if (why) { if (why !== 'x') say(why, '#e74c3c'); return false; } if (P.pm) return true;
         if (P.mounted) dismount(); P.pm = true; P.tgt = null; delete P.fol.me; bump(); puffAt(player.x, player.y + 6, 7); sfx('click');
@@ -300,7 +308,7 @@
     }
     function dismountPet(msg) { if (!P.pm) return; P.pm = false; delete P.fol.me; bump(); land(); puffAt(player.x, player.y + 6, 6); if (msg) say(msg, '#e67e22'); renderChips(); if (P.ui.open) renderPanel(true); }   // o seguidor reaparece ao lado no próximo tick
     function togglePetMount() { ensure(); if (P.pm) dismountPet('Desmontou do pet.'); else mountPet(); }
-    function ride() {   // tecla V / botão: desmonta o que estiver montado; senão monta a montaria comum (se houver) ou o pet nível 10+
+    function ride() {   // tecla V / botão: desmonta o que estiver montado; senão monta a montaria comum (se houver) ou o pet na forma final
         ensure(); if (P.mounted) return dismount('Desmontou.'); if (P.pm) return dismountPet('Desmontou do pet.');
         if (player.mount) return mount(); if (petCan()) return mountPet(); say(player.pet ? 'Você ainda não tem montaria. ' + mountBlock(true) : 'Você ainda não tem montaria.', '#bdc3c7');
     }
@@ -358,7 +366,7 @@
 
     /* ============================ SEGUIDOR (pet) ============================ */
     // quanto a passada avança por px andado: bicho grande dá passos mais longos (pixelpet.js)
-    const strideOf = (kind, id, lv, run) => (window.PX && PX.Pet && id && id !== 'dragao' ? PX.Pet.stride(kind, id, lv, run) : kind === 'pet' ? (run ? 0.085 : 0.125) : run ? 0.055 : 0.076);
+    const strideOf = (kind, id, lv, run) => (window.PX && PX.Pet && id && id !== 'dragao' ? PX.Pet.stride(kind, id, kind === 'pet' ? D.petArt(lv) : lv, run) : kind === 'pet' ? (run ? 0.085 : 0.125) : run ? 0.055 : 0.076);
     const roomOf = (id, lv) => (id === 'golem' && lv >= MAXLVL ? 22 : lv >= MAXLVL ? 8 : 0);   // forma final: fica um pouco mais longe do dono
     function newFol(ox, oy) { return { x: ox, y: oy + 12, vx: 0, vy: 0, lox: ox, loy: oy, hx: 0, hy: 1, fx: 0, fy: 1, view: 'front', flip: 1, ph: 0, mv: 0, idle: 0, stuck: 0, far: 0, map: currentMap, ox: ox, oy: oy, blockedNow: false, atk: 0, tp: 0, side: rnd() < 0.5 ? 1 : -1, last: performance.now() }; }
     function teleport(F, ox, oy, fly) {
@@ -438,7 +446,7 @@
     }
     function petAttack(F, t) {
         if (!t || !t.active || t.hp <= 1) return false;
-        const lvl = player.pet.lvl, dmg = Math.min(t.hp - 1, Math.round(5 * (1 + Math.floor(lvl / 3) + bonus().dmg * 0.05))); if (dmg < 1) return false;   // balanceamento v2: dano do pet x5; pet não dá XP (ver applyDamage)
+        const lvl = D.petEq(player.pet.lvl) + 1e-9, dmg = Math.min(t.hp - 1, Math.round(5 * (1 + Math.floor(lvl / 3) + bonus().dmg * 0.05))); if (dmg < 1) return false;   // balanceamento v2: dano do pet x5; pet não dá XP (ver applyDamage)
         P.own = true; try { applyDamage(t, dmg, 'combat', Math.max(1, dmg)); } catch (e) { } P.own = false;
         F.atk = 14; try { Art.burst(t.x + (t.w || 30) / 2, t.y + (t.h || 30) / 2, '#fff2b0', 5, 1.1); } catch (e) { } return true;
     }
@@ -453,9 +461,10 @@
         if (P.pm && (player.stats.hp <= 0 || !petCan())) dismountPet('Desmontou.');
         // montaria: estado de animação e poeira
         const mid = mountOfMe(); if (mid) { const st = mstate('me'), sp = hyp(player.x - (st.tx === undefined ? player.x : st.tx), player.y - (st.ty === undefined ? player.y : st.ty)); st.tx = player.x; st.ty = player.y; if (sp > 0 && sp < 30) { P.mxpPx = (P.mxpPx || 0) + sp; P.mxpT = (P.mxpT || 0) + 1; let g = Math.floor(P.mxpPx / MXP_PX); if (P.mxpT >= 60 * MXP_SEC) { P.mxpT = 0; g += 1; } if (g > 0) { P.mxpPx -= g * MXP_PX; if (P.mxpPx < 0) P.mxpPx = 0; mountGain(g); } P.dustAcc += sp; if (P.dustAcc > 26 && !MOUNTS[mid][3]) { P.dustAcc = 0; if (mid === 'cav_fogo' && mStage(mLvl(mid)) >= 2) { try { Art.burst(player.x, player.y + 8, '#ff8a1c', 3, 0.7); } catch (e) { } } else puffAt(player.x, player.y + 8, 3); } } }
-        // regeneração em % (vida e mana)
-        { const b = bonus(); if (b.regen > 0 && player.stats.hp > 0 && player.stats.hp < player.stats.maxHp) { const base = (1 + Math.floor((player.stats.skills.hp.level || 1) / 10)) * Balance.HEAL_MULT; P.regenAcc += (b.regen / 100) * base / 60 * 3; if (P.regenAcc >= 1) { P.regenAcc -= 1; player.stats.hp = Math.min(player.stats.maxHp, player.stats.hp + 1); try { updateUI(); } catch (e) { } } }
-            if (b.mregen > 0 && player.stats.mp < player.stats.maxMp) { P.mregenAcc += (player.stats.maxMp * b.mregen / 100) / 3600 * 8; if (P.mregenAcc >= 1) { P.mregenAcc -= 1; player.stats.mp = Math.min(player.stats.maxMp, player.stats.mp + 1); try { updateUI(); } catch (e) { } } } }
+        // cura e mana do pet/montaria: % do máximo por segundo (60 passos)
+        { const b = bonus(), st = player.stats;
+            if (b.regen > 0 && st.hp > 0 && st.hp < st.maxHp) { P.regenAcc += st.maxHp * b.regen / 6000; if (P.regenAcc >= 1) { const n = Math.floor(P.regenAcc); P.regenAcc -= n; st.hp = Math.min(st.maxHp, st.hp + n); try { updateUI(); } catch (e) { } } }
+            if (b.mregen > 0 && st.mp < st.maxMp) { P.mregenAcc += st.maxMp * b.mregen / 6000; if (P.mregenAcc >= 1) { const n = Math.floor(P.mregenAcc); P.mregenAcc -= n; st.mp = Math.min(st.maxMp, st.mp + n); try { updateUI(); } catch (e) { } } } }
         const pet = player.pet; if (!pet || !PETS[pet.id] || P.pm) {
             delete P.fol.me;
             // montado NO pet: ele mesmo recolhe o que estiver perto, seguindo o modo escolhido (itens / ouro / tudo)
@@ -490,7 +499,7 @@
                 const cx = t.x + (t.w || 30) / 2, cy = t.y + (t.h || 30) + 2, d = hyp(F.x - cx, F.y - cy);
                 // fica de lado do inimigo (do lado do dono) e ataca em intervalos
                 const ax = player.x - cx, ay = player.y - cy, al = hyp(ax, ay) || 1; goal = { x: cx + ax / al * 24, y: cy + ay / al * 12, r: 5 };
-                if (d < 40 && P.atkCd <= 0) { if (petAttack(F, t)) P.atkCd = Math.max(80, 150 - pet.lvl * 6); }
+                if (d < 40 && P.atkCd <= 0) { if (petAttack(F, t)) P.atkCd = Math.max(80, 150 - D.petEq(pet.lvl) * 6); }
             }
             if (P.hitT > 0) P.hitT--; else P.hit = null;
         }
@@ -506,8 +515,8 @@
         const sleep = !!F.sleep && F.mv < 0.1, flash = F.tp > 0;
         if (flash) { ctx.save(); ctx.globalAlpha = 0.55 + 0.45 * (1 - F.tp / 18); }
         flapStep(F, id, F.mv > 0.3, F.run);
-        const up = PETS[id][3] ? Math.round((F.lift || 0) / 2) * 2 : 0, px = !!(window.PX && PX.on && PX.on() && PX.Pet), big = px ? PX.Pet.kOf(id, lvl) : 1;
-        PetArt.pet(ctx, id, F.x, F.y - (px ? 0 : up), { lvl, lift: up, run: F.run, wp: F.wp, view: sleep ? 'side' : F.view, flip: F.flip, t: T + (key.length * 0.7), ph: F.ph, mv: F.mv, sleep: sleep, scale: px ? 1 : 1.08 + (lvl >= MAXLVL ? 0.06 : 0) });
+        const up = PETS[id][3] ? Math.round((F.lift || 0) / 2) * 2 : 0, px = !!(window.PX && PX.on && PX.on() && PX.Pet), art = D.petArt(lvl), big = px ? PX.Pet.kOf(id, art) : 1;
+        PetArt.pet(ctx, id, F.x, F.y - (px ? 0 : up), { lvl: art, lift: up, run: F.run, wp: F.wp, view: sleep ? 'side' : F.view, flip: F.flip, t: T + (key.length * 0.7), ph: F.ph, mv: F.mv, sleep: sleep, scale: px ? 1 : 1.08 + (lvl >= MAXLVL ? 0.06 : 0) });
         if (flash) ctx.restore();
         if (sleep) { const z = (T * 0.8) % 1; ctx.save(); ctx.font = 'bold 9px Arial'; ctx.fillStyle = 'rgba(255,255,255,' + (0.9 - z * 0.8) + ')'; ctx.strokeStyle = 'rgba(0,0,0,' + (0.5 - z * 0.4) + ')'; ctx.lineWidth = 2; const zx = F.x + 8 * big + z * 6, zy = F.y - 18 * big - z * 10; ctx.strokeText('z', zx, zy); ctx.fillText('z', zx, zy); ctx.restore(); }
         if (F.atk > 0) { ctx.save(); ctx.strokeStyle = 'rgba(255,240,170,' + (F.atk / 14) + ')'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(F.x + F.flip * 8, F.y - 9, 7 + (14 - F.atk) * 0.7, -0.9, 0.9); ctx.stroke(); ctx.restore(); }
@@ -603,7 +612,7 @@
         return e[1].map((w) => { const [k, id] = w.split(':'); const rar = ((k === 'pet' ? PETS : MOUNTS)[id] || [0, 0])[1]; return { what: w, rar, p: base * (rar >= 4 ? LEG_HALF : 1) / e[1].length }; });
     }
     function rollList(entry, mult) {
-        if (!entry) return false; const base = DROP_CH[entry[0]] || 0, cand = entry[1]; if (!base || !cand.length) return false;
+        P.rolls = (P.rolls || 0) + 1; if (!entry) return false; const base = DROP_CH[entry[0]] || 0, cand = entry[1]; if (!base || !cand.length) return false;
         const m = Math.min(LUCK_CAP, Math.max(0, mult || 1)) * dropMul.v;   // sorte limitada a 1,5x; dropMul é só um botão de balanceamento/teste (padrão 1)
         if (!(rnd() < base * m)) return false;
         const what = cand[Math.floor(rnd() * cand.length)], [k, id] = what.split(':'); const T = k === 'pet' ? PETS : MOUNTS; if (!T[id]) return false;
@@ -620,13 +629,13 @@
     }
     function rollSource(k) { try { rollList(SRC[k], luckMul()); } catch (e) { } }
     // trava para itens de pet/montaria que o admin ponha em tabela de loot: nunca mais que 0,1% (e sorte até 1,5x)
-    const capItemChance = (nm, ch) => { try { const it = itemDB[nm]; if (it && (it.petId || it.mountId)) return Math.min(ch, DROP_CH.boss); } catch (e) { } return ch; };
+    const capItemChance = (nm, ch) => { try { const it = itemDB[nm]; if (it && (it.petId || it.mountId)) return Math.min(ch, PM_CAP); } catch (e) { } return ch; };
 
     /* ============================ WRAPPERS (sem editar o código do jogo) ============================ */
     function wrapAll() {
-        const W = window;
-        if (typeof W.addXP === 'function' && !W.addXP._pets) { const o = W.addXP; W.addXP = function (sK, a) { let a2 = a; try { if (ensure() && a > 0) { const b = bonus(); if (b.xp > 0) a2 = sr(a * (1 + b.xp / 100)); } if (a > 0 && player.pet) onXP(a); } catch (e) { } return o.call(this, sK, a2); }; W.addXP._pets = 1; }
-        if (typeof W.applyDamage === 'function' && !W.applyDamage._pets) {
+        const W = window, one = (k) => typeof W[k] === 'function' && !P.wr[k] && (P.wr[k] = true);   // cada função é embrulhada uma vez só: outros módulos embrulham depois e uma marca na função se perdia (o bônus de dano valia em dobro)
+        if (one('addXP')) { const o = W.addXP; W.addXP = function (sK, a) { let a2 = a; try { if (ensure() && a > 0) { const b = bonus(); if (b.xp > 0) a2 = sr(a * (1 + b.xp / 100)); } if (a > 0 && player.pet) onXP(a); } catch (e) { } return o.call(this, sK, a2); }; }
+        if (one('applyDamage')) {
             const o = W.applyDamage; W.applyDamage = function (t, dmg, sT, maxHit) {
                 if (P.own) return o.apply(this, arguments);
                 let d2 = dmg, crit = false, n0 = -1, cur = null, was = false;
@@ -639,12 +648,12 @@
                 const r = o.call(this, t, d2, sT, crit ? Math.max(maxHit || 0, d2) : maxHit);
                 try { if (was && t && t.hp <= 0) { if (!t._lootDeferred) postKill(t, cur, n0); onKill(t); } } catch (e) { console.error(e); }   // online: o loot só sai quando o servidor confirma a morte (index.html: dropLootNow chama Pets.postKill)
                 return r;
-            }; W.applyDamage._pets = 1;
+            };
         }
-        if (typeof W.switchMap === 'function' && !W.switchMap._pets) { const o = W.switchMap; W.switchMap = function (id, x, y) { const r = o.apply(this, arguments); try { ensure(); P.tgt = null; const F = P.fol.me; if (F) { F.map = ''; } } catch (e) { } return r; }; W.switchMap._pets = 1; }
-        if (typeof W.useItem === 'function' && !W.useItem._pets) { const o = W.useItem; W.useItem = function (i) { try { if (!(typeof isBankOpen !== 'undefined' && isBankOpen)) { const it = player.inventory[i]; if (it && (it.petId || it.mountId || (itemDB[it.name] && (itemDB[it.name].petId || itemDB[it.name].mountId)))) { if (useItem(i)) return; } } } catch (e) { console.error(e); } return o.apply(this, arguments); }; W.useItem._pets = 1; }
-        if (typeof W.respawnAtVillage === 'function' && !W.respawnAtVillage._pets) { const o = W.respawnAtVillage; W.respawnAtVillage = function () { try { if (P.pm) dismountPet('Você caiu e desmontou do pet.'); else if (P.mounted) dismount('Você caiu e desmontou.'); } catch (e) { } return o.apply(this, arguments); }; W.respawnAtVillage._pets = 1; }
-        if (typeof W.update === 'function' && !P.upd) { P.upd = true;   // só uma vez: outros módulos embrulham o update depois, a marca na função se perdia e a velocidade (e o tick) valia em dobro
+        if (one('switchMap')) { const o = W.switchMap; W.switchMap = function (id, x, y) { const r = o.apply(this, arguments); try { ensure(); P.tgt = null; const F = P.fol.me; if (F) { F.map = ''; } } catch (e) { } return r; }; }
+        if (one('useItem')) { const o = W.useItem; W.useItem = function (i) { try { if (!(typeof isBankOpen !== 'undefined' && isBankOpen)) { const it = player.inventory[i]; if (it && (it.petId || it.mountId || (itemDB[it.name] && (itemDB[it.name].petId || itemDB[it.name].mountId)))) { if (useItem(i)) return; } } } catch (e) { console.error(e); } return o.apply(this, arguments); }; }
+        if (one('respawnAtVillage')) { const o = W.respawnAtVillage; W.respawnAtVillage = function () { try { if (P.pm) dismountPet('Você caiu e desmontou do pet.'); else if (P.mounted) dismount('Você caiu e desmontou.'); } catch (e) { } return o.apply(this, arguments); }; }
+        if (one('update')) {
             const o = W.update; W.update = function () {
                 let s0 = null; try { if (gameOn() && ensure()) { const m = speedFactor(); if (m !== 1) { s0 = player.speed; player.speed = s0 * m; } } } catch (e) { }
                 try { return o.apply(this, arguments); } finally { if (s0 !== null) player.speed = s0; try { tick(); } catch (e) { console.error(e); } }
@@ -696,8 +705,8 @@
 #pets-win .pw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px}
 #pets-win .pw-cell{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;border-radius:10px;background:rgba(0,0,0,.28);border:1px solid rgba(232,196,105,.18);cursor:pointer;text-align:center;min-height:92px}
 #pets-win .pw-cell.on{border-color:var(--gold-1,#c79a3a);box-shadow:0 0 0 1px #000,0 0 8px rgba(232,196,105,.35)} #pets-win .pw-cell.lock{opacity:.4;cursor:default;filter:grayscale(1)}
-#pets-win .pw-cell img{width:46px;height:46px} #pets-win .pw-cell b{font-size:.7rem;color:#f4e3b0;line-height:1.1} #pets-win .pw-cell small{font-size:.64rem;color:#bfae86}
-#pets-win .pw-st.rows{flex-direction:column;gap:3px} #pets-win .pw-st .r{display:flex;gap:6px;align-items:center;border-radius:8px;padding:2px 8px} #pets-win .pw-st .r b{min-width:96px;font-weight:700} #pets-win .pw-st .r i{font-style:normal;opacity:.62} #pets-win .pw-st .r i.act{opacity:1;color:#fff;background:rgba(111,240,154,.28);border-radius:6px;padding:0 5px;font-weight:700}
+#pets-win .pw-cell img{width:46px;height:46px} #pets-win .pw-cell b{font-size:.7rem;color:#f4e3b0;line-height:1.1} #pets-win .pw-cell small{font-size:.64rem;color:#bfae86} #pets-win .pw-cell small.bn{color:#9ff0b6;line-height:1.25}
+#pets-win .pw-st.rows{flex-direction:column;gap:3px} #pets-win .pw-st .r{display:flex;flex-wrap:wrap;gap:1px 10px;align-items:baseline;justify-content:space-between;border-radius:8px;padding:4px 9px} #pets-win .pw-st .r b{font-weight:700;font-size:.82rem;color:#c9ffd8} #pets-win .pw-st .r i{font-style:normal;color:#bfae86}
 #pets-win .pw-hint{font-size:.72rem;color:var(--muted,#a89a7c);line-height:1.35}
 #pets-win input.pw-in{background:#0f0905;border:1px solid #000;color:#f4e3b0;border-radius:6px;padding:3px 6px;font-size:.85rem;width:140px}
 html.touch #pets-win{left:6px;right:6px;top:6px;transform:none;width:auto;max-height:calc(100% - 12px)}
@@ -711,14 +720,17 @@ html.touch body.m-drawer #pet-row{display:none!important}
 html.touch #pet-row .mnt{display:none}
 `;
     function injectCSS() { if ($('pets-css')) return; const s = document.createElement('style'); s.id = 'pets-css'; s.textContent = CSS; document.head.appendChild(s); }
-    const lvOf = (id, kind) => (kind === 'pet' ? (player.pets && player.pets[id] && player.pets[id].lvl) | 0 || 1 : player.mounts && player.mounts[id] ? mStage(mLvl(id)) : 1);   // o retrato mostra o tamanho e a forma de agora
+    const lvOf = (id, kind) => (kind === 'pet' ? D.petArt((player.pets && player.pets[id] && player.pets[id].lvl) | 0 || 1) : player.mounts && player.mounts[id] ? mStage(mLvl(id)) : 1);   // o retrato mostra o tamanho e a forma de agora
     const img = (id, kind, s) => '<img alt="" draggable="false" src="' + portraitUrl(id, kind, s, lvOf(id, kind)) + '">';
     const _pu = Object.create(null);
     function portraitUrl(id, kind, s, lv) { const k = kind + id + s + '|' + lv; return _pu[k] || (_pu[k] = PetArt.portrait(id, kind, s, lv).toDataURL()); }
-        function statRows(id, lvl) {   // "Bônus: base X% / montado Y%" com o lado ativo destacado
-        const full = petStats(id, lvl), base = petBase(id, lvl), can = petRide(id) && lvl >= PET_MLVL, keys = Object.keys(full).concat(can && !('spd' in full) ? ['spd'] : []);
-        return keys.map((k) => { const b = base[k] || 0, m = can ? r1((full[k] || 0) * PM_MUL + (k === 'spd' ? pmSpd(id) : 0)) : null;
-            return '<span class="r"><b>' + STN[k] + '</b><i class="' + (!P.pm ? 'act' : '') + '">base ' + fmtPct(b) + '</i>' + (!petRide(id) ? '' : ' / <i class="' + (P.pm && can ? 'act' : '') + '">montado ' + (can ? fmtPct(m) : '(nv ' + PET_MLVL + ')') + '</i>') + '</span>'; }).join('');
+    /* o que o pet dá AGORA, uma linha por bônus, com a frase inteira (no celular não há dica ao passar o dedo) */
+    function statRows(id, lvl) {
+        const ride = petRide(id), mt = ride ? petMount(id) : {}, on = P.pm && lvl >= PET_MLVL, now = on ? mt : petBase(id, lvl), top = PETS[id][2];
+        return D.STAT_IDS.filter((k) => top[k] > 0 || (on && now[k] > 0)).map((k) => {
+            const more = on ? ['ao lado: ' + num(petBase(id, lvl)[k] || 0) + '%'] : (lvl < MAXLVL ? ['nível ' + MAXLVL + ': ' + num(top[k]) + '%'] : []).concat(ride ? ['montado: ' + num(mt[k]) + '%'] : []);
+            return '<span class="r"><b>' + phrase(k, now[k] || 0) + '</b>' + (more.length ? '<i>' + more.join(' · ') + '</i>' : '') + '</span>';
+        }).join('') || '<span class="r"><i>Este pet não dá bônus.</i></span>';
     }
 
     function ensureDOM() {
@@ -744,9 +756,9 @@ html.touch #pet-row .mnt{display:none}
         if (!ensureDOM()) return; ensure(); const row = $('pet-row'), pc = $('pet-chip'), mc = $('mount-chip'), mb = $('mount-btn');
         const pet = player.pet, hasM = !!player.mount && Object.keys(player.mounts).length > 0, hasPM = petCan(), hasAny = !!pet || hasM || Object.keys(player.pets).length > 0;
         row.classList.toggle('on', hasAny);
-        const sig = (pet ? pet.id + pet.lvl + pet.name + pet.mode : '-') + '|' + (hasM ? player.mount + mLvl(player.mount) + (player.mounts[player.mount] && player.mounts[player.mount].name || '') : '-') + P.mounted + P.pm + hasPM + '|' + hasAny;
+        const sig = (pet ? pet.id + pet.lvl + pet.name + pet.mode : '-') + '|' + (hasM ? player.mount + mLvl(player.mount) + (player.mounts[player.mount] && player.mounts[player.mount].name || '') : '-') + P.mounted + P.pm + hasPM + '|' + hasAny + cfgSig;
         if (sig === P.lastSig) return; P.lastSig = sig;
-        if (pet && PETS[pet.id]) { pc.style.display = ''; pc.innerHTML = img(pet.id, 'pet', 52) + '<span>' + esc(pet.name || PETS[pet.id][0]) + '</span><small>Nv ' + pet.lvl + '</small>'; pc.title = 'Pet: ' + (pet.name || PETS[pet.id][0]) + ' — ' + MODES[pet.mode] + '. Clique para gerenciar (P)'; }
+        if (pet && PETS[pet.id]) { pc.style.display = ''; pc.innerHTML = img(pet.id, 'pet', 52) + '<span>' + esc(pet.name || PETS[pet.id][0]) + '</span><small>Nv ' + pet.lvl + '</small>'; pc.title = 'Pet: ' + (pet.name || PETS[pet.id][0]) + ' nível ' + pet.lvl + ': ' + phrases(P.pm && hasPM ? petMount(pet.id) : petBase(pet.id, pet.lvl)) + '. ' + MODES[pet.mode] + '. Clique para gerenciar (P)'; }
         else if (hasAny) { pc.style.display = ''; pc.innerHTML = '<span>Pets</span>'; pc.title = 'Seus pets e montarias (P)'; } else pc.style.display = 'none';
         if (hasM && MOUNTS[player.mount]) { mc.style.display = ''; mc.classList.toggle('on', P.mounted); mc.innerHTML = img(player.mount, 'mount', 52) + '<span>Montaria</span><small>' + (P.mounted ? 'montado · V' : 'V') + '</small>'; mc.title = 'Abrir montarias (V monta/desmonta) · ' + mountName(player.mount) + ' Nv ' + mLvl(player.mount) + ' (+' + mountSpd(player.mount, mLvl(player.mount)) + '% velocidade)'; if (mb) { mb.style.display = ''; mb.classList.toggle('on', P.mounted); mb.innerHTML = img(player.mount, 'mount', 64); mb.title = mc.title; } }
         else { mc.style.display = 'none'; if (mb) mb.style.display = 'none'; }
@@ -759,7 +771,8 @@ html.touch #pet-row .mnt{display:none}
         const d = kind === 'pet' ? PETS[id] : MOUNTS[id], rar = d[1];
         if (!owned) return '<div class="pw-cell lock" title="' + esc(d[4]) + '">' + img(id, kind, 64).replace('<img', '<img style="filter:brightness(0)"') + '<b>???</b><small>' + RARN[rar] + '</small></div>';
         const lv = kind === 'pet' ? (player.pets[id].lvl | 0 || 1) : mLvl(id);
-        return '<div class="pw-cell' + (cur ? ' on' : '') + '" data-a="' + (kind === 'pet' ? 'eqp' : 'selm') + '" data-id="' + id + '">' + img(id, kind, 64) + '<b style="color:' + RARC[rar] + '">' + esc(d[0]) + '</b><small>' + (kind === 'pet' ? 'Nv ' + lv : 'Nv ' + lv + ' · +' + String(mountSpd(id, lv)).replace('.', ',') + '%') + '</small></div>';
+        const st = kind === 'pet' ? petBase(id, lv) : null;
+        return '<div class="pw-cell' + (cur ? ' on' : '') + '"' + (st ? ' title="' + esc(d[0] + ' nível ' + lv + ': ' + phrases(st) + (cur ? '' : '. Clique para equipar')) + '"' : '') + ' data-a="' + (kind === 'pet' ? 'eqp' : 'selm') + '" data-id="' + id + '">' + img(id, kind, 64) + '<b style="color:' + RARC[rar] + '">' + esc(d[0]) + '</b><small>Nv ' + lv + (kind === 'pet' ? '' : ' · +' + num(mountSpd(id, lv)) + '%') + '</small>' + (st ? '<small class="bn">' + D.STAT_IDS.filter((k) => st[k] > 0).map((k) => STATS[k][3] + ' ' + num(st[k]) + '%').join('<br>') + '</small>' : '') + '</div>';
     }
     function renderPanel(force) {
         const w = $('pets-win'); if (!w || !P.ui.open) return; ensure(); const tab = P.ui.tab;
@@ -770,8 +783,9 @@ html.touch #pet-row .mnt{display:none}
                 const d = PETS[pet.id], need = pet.lvl >= MAXLVL ? 1 : needXP(pet.lvl), pct = pet.lvl >= MAXLVL ? 100 : clamp(pet.xp / need * 100, 0, 100);
                 const nameEl = P.ui.renaming ? '<input class="pw-in" id="pw-name" maxlength="14" value="' + esc(pet.name || '') + '" placeholder="' + esc(d[0]) + '"><button class="pw-b go" data-a="rnok">OK</button>' : '<b>' + esc(pet.name || d[0]) + '</b> <button class="pw-b" data-a="ren" style="min-height:24px;padding:0 8px;font-size:.66rem">Nome</button>';
                 h += '<div class="pw-card">' + img(pet.id, 'pet', 128) + '<div class="pw-ct"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">' + nameEl + '</div><small>' + esc(d[0]) + ' · <span style="color:' + RARC[d[1]] + '">' + RARN[d[1]] + '</span> · Nível ' + pet.lvl + (pet.lvl >= MAXLVL ? ' (máx.)' : '') + '</small><div class="pw-bar"><i style="width:' + pct + '%"></i></div><small>' + (pet.lvl >= MAXLVL ? 'Nível máximo' : pet.xp + ' / ' + need + ' XP') + '</small></div></div>';
-                h += '<div class="pw-sec">Bônus do pet <small style="color:#ffd27a">(' + (P.pm ? 'montado: ATIVO' : 'base: ATIVO') + ')</small></div><div class="pw-st rows">' + statRows(pet.id, pet.lvl) + '</div>';
-                h += '<div class="pw-hint" style="color:#ffd27a">Equipado, o pet dá sempre o bônus <b>base</b> (' + Math.round(baseScale(pet.lvl) * 100) + '% do valor no nível ' + pet.lvl + '; sobe de 40% no nível 1 a 100% no nível ' + PET_MLVL + '). ' + (!petRide(pet.id) ? 'No <b>nível ' + MAXLVL + '</b> ele evolui para a forma final. Pets comuns e incomuns só acompanham você: para montar, só <b>raros, épicos e lendários</b>.' : pet.lvl >= PET_MLVL ? 'Montado nele, os bônus sobem (x' + String(PM_MUL).replace('.', ',') + ') e você ganha velocidade extra, e dá para <b>lutar montado</b> (corpo a corpo, arco, magia e habilidades).' : 'No <b>nível ' + PET_MLVL + '</b> ele evolui para a forma final e dá para montar nele: os bônus sobem (x' + String(PM_MUL).replace('.', ',') + ') e vem velocidade extra, e dá para lutar montado nele.') + '</div>' + (petCan() ? '<div><button class="pw-b go" data-a="pmnt">' + (P.pm ? 'Desmontar do pet' : 'Montar no pet') + (player.mount ? '' : TT(' (V)')) + '</button></div>' : '');
+                const evo = D.PET_EVO.find((n) => n > pet.lvl);
+                h += '<div class="pw-sec">O que ele dá agora <small style="color:#ffd27a">(nível ' + pet.lvl + (P.pm ? ', montado' : '') + ')</small></div><div class="pw-st rows">' + statRows(pet.id, pet.lvl) + '</div>';
+                h += '<div class="pw-hint" style="color:#ffd27a">Vale o tempo todo com o pet equipado e cresce a cada nível. ' + (evo ? 'Próxima evolução no <b>nível ' + evo + '</b>. ' : '') + (!petRide(pet.id) ? 'Pets comuns e incomuns só acompanham você: para montar, só <b>raros, épicos e lendários</b>.' : pet.lvl >= PET_MLVL ? 'Montado nele, os bônus sobem (x' + num(PM_MUL) + '), você ganha +' + num(pmSpd(pet.id)) + '% de velocidade e pode <b>lutar montado</b>.' : 'No <b>nível ' + PET_MLVL + '</b> dá para montar nele: os bônus sobem (x' + num(PM_MUL) + '), vem +' + num(pmSpd(pet.id)) + '% de velocidade e dá para lutar montado.') + '</div>' + (petCan() ? '<div><button class="pw-b go" data-a="pmnt">' + (P.pm ? 'Desmontar do pet' : 'Montar no pet') + (player.mount ? '' : TT(' (V)')) + '</button></div>' : '');
                 h += '<div class="pw-sec">O que o pet faz</div>' + Object.keys(MODES).map((k) => '<div class="pw-mode' + (pet.mode === k ? ' on' : '') + '" data-a="mode" data-id="' + k + '"><i></i>' + MODES[k] + '</div>').join('');
                 h += '<div class="pw-hint">Coleta itens e moedas do chão por perto, um de cada vez, e só se houver espaço na mochila. Atacar: ajuda com dano pequeno, nunca dá o golpe final. Montado nele, o pet só carrega você (em qualquer mapa).</div><div><button class="pw-b bad" data-a="unp">Guardar pet</button></div>';
             } else h += '<div class="pw-hint">Nenhum pet equipado. Pets são raríssimos: podem ser encontrados com monstros e chefes, em baús e na pesca, e alguns estão à venda. Use o item <b>Pet ...</b> da mochila e escolha abaixo.</div>';
@@ -780,18 +794,18 @@ html.touch #pet-row .mnt{display:none}
             const cm = player.mount && MOUNTS[player.mount];
             if (cm) {
                 const id = player.mount, d = MOUNTS[id], m = player.mounts[id], lv = m.lvl, st = mStage(lv), need = lv >= MLVL ? 1 : mNeed(lv), pct = lv >= MLVL ? 100 : clamp(m.xp / need * 100, 0, 100);
-                const spd = mountSpd(id, lv), sc = mountSec(id, lv), nxt = lv < MLVL ? mountSpd(id, lv + 1) : spd, nst = st < 3 ? (st + 1) * 10 : 0, sd = MSEC[id];
+                const spd = mountSpd(id, lv), sc = mountSec(id, lv), nxt = lv < MLVL ? mountSpd(id, lv + 1) : spd, nst = MEVO[st] || 0, sd = MSEC[id];
                 const nameEl = P.ui.renamingM ? '<input class="pw-in" id="pw-mname" maxlength="14" value="' + esc(m.name || '') + '" placeholder="' + esc(d[0]) + '"><button class="pw-b go" data-a="mrnok">OK</button>' : '<b>' + esc(m.name || d[0]) + '</b> <button class="pw-b" data-a="mren" style="min-height:24px;padding:0 8px;font-size:.66rem">Nome</button>';
                 h += '<div class="pw-card">' + '<img alt="" draggable="false" src="' + PetArt.portrait(id, 'mount', 128, st).toDataURL() + '">' + '<div class="pw-ct"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">' + nameEl + '</div><small>' + esc(d[0]) + ' · <span style="color:' + RARC[d[1]] + '">' + RARN[d[1]] + '</span>' + (d[3] ? ' · voa baixo' : '') + '</small>'
                     + '<small>Nível ' + lv + (lv >= MLVL ? ' (máx.)' : '') + ' · Fase: <b style="color:#ffd27a">' + STAGEN[st] + '</b></small><div class="pw-bar"><i style="width:' + pct + '%"></i></div><small>' + (lv >= MLVL ? 'Nível máximo' : 'XP ' + m.xp.toLocaleString('pt-BR') + ' / ' + need.toLocaleString('pt-BR')) + '</small>'
                     + '<div><button class="pw-b go" data-a="mnt">' + (P.mounted ? 'Desmontar' : 'Montar') + TT(' (V)') + '</button></div></div></div>';
-                h += '<div class="pw-sec">Bônus atuais</div><div class="pw-st"><span>+' + String(spd).replace('.', ',') + '% Velocidade andando</span><span>+' + RIDE_RUN + '% a mais ao correr (Shift)</span>' + (sc && sc.v > 0 ? '<span>' + fmtPct(sc.v) + ' ' + sc.label + '</span>' : '') + '</div>';
-                h += '<div class="pw-sec">Próximo</div><div class="pw-hint">' + (lv < MLVL ? 'Nível ' + (lv + 1) + ': velocidade +' + String(nxt).replace('.', ',') + '%.' : 'Nível máximo alcançado.') + (nst ? ' No nível ' + nst + ' (fase ' + STAGEN[st + 1] + '): ' + esc(MSTAGE_DESC[id][st]) + (sd ? ' e +' + sd[1] + '% ' + sd[2] + ' (só montado)' : '') + '.' : '') + '</div>';
+                h += '<div class="pw-sec">Bônus atuais</div><div class="pw-st"><span>+' + String(spd).replace('.', ',') + '% Velocidade andando</span><span>+' + RIDE_RUN + '% a mais ao correr (Shift)</span>' + (sc && sc.v > 0 ? '<span>' + phrase(sc.k, sc.v) + '</span>' : '') + '</div>';
+                h += '<div class="pw-sec">Próximo</div><div class="pw-hint">' + (lv < MLVL ? 'Nível ' + (lv + 1) + ': velocidade +' + String(nxt).replace('.', ',') + '%.' : 'Nível máximo alcançado.') + (nst ? ' No nível ' + nst + ' (fase ' + STAGEN[st + 1] + '): ' + esc(MSTAGE_DESC[id][st]) + (sd ? ' e mais um bônus montado (' + phrase(sd[0], sd[1]) + ')' : '') + '.' : '') + '</div>';
                 { const mx = mixInfo(), want = mx.want; h += '<div class="pw-box"><div class="pw-sec">XP do jogador para a montaria</div><div class="pw-pcts">' + [0, 5, 10, 15, 20, 25, 30, 35, 40].map((v) => '<button class="pw-b' + (want === v ? ' go' : '') + '" data-a="mpct" data-id="' + v + '">' + v + '%</button>').join('') + '</div>'
                     + '<div class="pw-split" title="Divisão do XP"><i class="a" style="width:' + mx.you + '%"></i><i class="m" style="width:' + mx.mimic + '%"></i><i class="b" style="width:' + mx.mount + '%"></i></div>'
                     + '<div class="pw-mix"><b>Você recebe ' + mx.you + '%</b>' + (mx.mimic ? ' · <b style="color:#c58bff">Mímicos ' + mx.mimic + '%</b>' : ' · Mímicos 0%') + ' · <b style="color:#ffb347">Montaria ' + mx.mount + '%</b></div>'
                     + '<div class="pw-hint">' + (mx.why ? esc(mx.why) + ' ' : '') + 'Além do XP de cavalgar, a montaria <b>equipada</b> (montado ou não) recebe essa parte do XP que você ganha em qualquer perícia, até o nível ' + MLVL + ' (aí o XP volta todo para você). Primeiro vão os Mímicos, depois a montaria; juntos levam no máximo ' + MIX_MAX + '%, então você sempre fica com 30% ou mais.</div></div>'; }
-                h += '<div class="pw-hint">A montaria ganha XP enquanto você cavalga. A velocidade cresce até +20% sobre a base no nível 30, sempre dentro do limite de +' + RIDE_WALK_CAP + '% andando (itens + montaria). <b>Correr</b> (Shift ou R) soma mais ' + RIDE_RUN + '% e gasta o fôlego da montaria, não a sua energia; quanto maior o nível dela, mais ela aguenta. Montado em qualquer montaria, comum ou pet, você luta normalmente.</div>';
+                h += '<div class="pw-hint">A montaria ganha XP enquanto você cavalga. Ela evolui nos níveis ' + MEVO.join(', ').replace(/, (\d+)$/, ' e $1') + '. A velocidade cresce até +20% sobre a base no nível ' + MLVL + ', sempre dentro do limite de +' + RIDE_WALK_CAP + '% andando (itens + montaria). <b>Correr</b> (Shift ou R) soma mais ' + RIDE_RUN + '% e gasta o fôlego da montaria, não a sua energia; quanto maior o nível dela, mais ela aguenta. Montado em qualquer montaria, comum ou pet, você luta normalmente.</div>';
             }
             else h += '<div class="pw-hint">Nenhuma montaria ainda. Compre uma <b>Sela Cavalo...</b> no Fazendeiro/Mercador, crie a sela de couro, ou, com muita sorte, encontre selas raríssimas com chefes e em tesouros. Use a sela da mochila para aprender a montaria.</div>';
             h += '<div class="pw-sec">Coleção de montarias</div><div class="pw-grid">' + MOUNT_IDS.map((id) => cell('mount', id, !!player.mounts[id], player.mount === id)).join('') + '</div>';
@@ -823,14 +837,14 @@ html.touch #pet-row .mnt{display:none}
     function wire() {
         wrapAll(); merge(); registerStats();
         try { if (typeof updateUI === 'function') { /* mantém os chips em dia sem tocar no updateUI */ } } catch (e) { }
-        setInterval(() => { try { if (gameOn() && ensure()) { renderChips(); if (P.ui.open) renderPanel(false); } } catch (e) { } }, 500);
+        setInterval(() => { try { if (gameOn() && ensure()) { applyCfg(); renderChips(); if (P.ui.open) renderPanel(false); } } catch (e) { } }, 500);
     }
     window.addEventListener('load', () => { wire(); setTimeout(() => { wrapAll(); registerStats(); }, 1500); });
 
     window.Pets = {
-        PETS, MOUNTS, PET_IDS, MOUNT_IDS, MODES, RARN, RARC, cfg: { dropMul, DROP_CH, LUCK_CAP, LEG_HALF, COLLECT_R, SPD_CAP, RIDE_WALK_CAP, RIDE_RUN, FLAP, MAXLVL },
+        PETS, MOUNTS, PET_IDS, MOUNT_IDS, MODES, RARN, RARC, cfg: { dropMul, DROP_CH, LUCK_CAP, LEG_HALF, COLLECT_R, SPD_CAP, RIDE_WALK_CAP, RIDE_RUN, FLAP, MAXLVL, MLVL },
         bonus, speedFactor, merge, tick, queue, mountOf, drawMounted, itemIcon, fill, onSync, onXP, useItem, equip: equipPet, unequip: unequipPet, setMode, rename, renameMount, mountSpd, mStage, mNeed, mLvl, mount, dismount, toggleMount, choose: chooseMount,
-        open: openPanel, close: closePanel, petBase, petItem, mountItem, petStats, grant, rollSource, onKill, postKill, dropTable, capItemChance,
+        open: openPanel, close: closePanel, petBase, petMount, petItem, mountItem, petDesc, phrase, phrases, tipDesc, applyCfg, STATS, grant, rollSource, rollCount: () => P.rolls | 0, onKill, postKill, dropTable, capItemChance,
         mountPet, dismountPet, togglePetMount, ride, petCan, petRide, riding, rideDrain, PET_MLVL, PM_MUL, mixInfo, xpShare, setMountPct, mountPct: () => (gameOn() && ensure() ? player.mountPct : 0), isMounted: () => P.mounted, flying, flyingOther, topOf, runningOf: (u) => !!(P.others[u] && P.others[u].rn), isPetMounted: () => P.pm, state: () => ({ mounted: P.mounted, pm: P.pm, pet: player && player.pet, fol: P.fol.me && { x: P.fol.me.x, y: P.fol.me.y, view: P.fol.me.view, sleep: !!P.fol.me.sleep, mv: P.fol.me.mv }, tgt: !!P.tgt, others: P.others }),
         _P: P
     };

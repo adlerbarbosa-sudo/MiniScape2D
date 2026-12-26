@@ -78,7 +78,7 @@
         fogo: [{ c: '#e0542c', bel: '#ffdc9a', wm: '#f08a3a', horn: '#f6e6bc', sp: '#ffb03a', eye: '#ffe27a' }, { c: '#b8301e', bel: '#ffb84a', wm: '#ee6a1c', horn: '#3a2226', sp: '#ffa02a', eye: '#ffe04a' }],
         gelo: [{ c: '#74c2ee', bel: '#f0faff', wm: '#a8e0fa', horn: '#eef8ff', sp: '#d8f4ff', eye: '#2a6ac8' }, { c: '#3a86cc', bel: '#dff6ff', wm: '#7ad4f6', horn: '#f0fbff', sp: '#c8f4ff', eye: '#b8f8ff' }]
     };
-    const size = (l) => l >= 10 ? 1 : 0.44 + 0.3 * (l - 1) / 8;
+    const size = (l) => l >= 10 ? 1 : 0.44 + 0.3 * [0, 0, 0.125, 0.25, 0.55, 0.62, 0.7, 1, 1.08, 1.16][Math.max(1, l | 0)];   // salto em cada evolução, como em pixelpet.js
     const SD = { m: '#8e2a2e', m2: '#5e181e', g: '#e8bc4a', l: '#7a4520', L: '#b87838', st: '#4a2a16' };   // cores da sela
     const BW = 200, BH = 170, OX = 100, OY = 122;   // tela do sprite e o ponto do chão
 

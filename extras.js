@@ -178,26 +178,26 @@ module.exports = function createExtras(ctx) {
     }
 
     /* ---------- pets e montarias: só ids conhecidos (lista branca) e números limitados ---------- */
-    const PET_IDS = new Set(['gato', 'cachorro', 'coelho', 'raposa', 'coruja', 'slime', 'lobinho', 'fada', 'golem', 'dragao_fogo', 'dragao_gelo', 'fenix']);
-    const MOUNT_IDS = new Set(['cav_marrom', 'cav_branco', 'cav_guerra', 'lobo_gigante', 'cav_esqueleto', 'cav_fogo', 'unicornio', 'pantera', 'dragao']);
-    const PET_RIDE = new Set(['lobinho', 'fada', 'golem', 'dragao_fogo', 'dragao_gelo', 'fenix']);   // montáveis: só de raro para cima
+    const PETD = require('./public/petdata'), PET_IDS = new Set(PETD.PET_IDS), MOUNT_IDS = new Set(PETD.MOUNT_IDS), PET_MAX = PETD.PET_MAX;   // níveis, curvas e bônus: o mesmo arquivo do navegador
+    const PET_RIDE = new Set(PETD.PET_IDS.filter((k) => PETD.PETS[k][0] >= PETD.PET_RIDE_RAR));   // montáveis: só de raro para cima
     const PET_MODES = new Set(['follow', 'attack', 'items', 'coins', 'all']);
     const pInt = (v, a, b, d) => { v = Math.floor(Number(v)); return Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : d; };
-    function cleanPetSync(p) { if (!p || typeof p !== 'object' || Array.isArray(p) || typeof p.id !== 'string' || !PET_IDS.has(p.id)) return null; const l = pInt(p.l, 1, 10, 1); return { id: p.id, l, m: (p.m && l >= 10 && PET_RIDE.has(p.id)) ? 1 : 0 }; }   // m: 1 = o jogador está montado no pet (só nível 10 e raro para cima)
-    const MOUNT_MAXLVL = 30, mountNeed = (l) => Math.round(250 * Math.pow(1.2, l - 1));   // mesma curva do cliente (pets.js)
+    function cleanPetSync(p) { if (!p || typeof p !== 'object' || Array.isArray(p) || typeof p.id !== 'string' || !PET_IDS.has(p.id)) return null; const l = pInt(p.l, 1, PET_MAX, 1); return { id: p.id, l, m: (p.m && l >= PET_MAX && PET_RIDE.has(p.id)) ? 1 : 0 }; }   // m: 1 = o jogador está montado no pet (só na forma final e raro para cima)
+    const MOUNT_MAXLVL = PETD.MOUNT_MAX, mountNeed = PETD.mountNeed;
     function cleanMountStage(v) { return pInt(v, 0, 3, 0); }
     function cleanMountId(m) { return typeof m === 'string' && MOUNT_IDS.has(m) ? m : null; }
     function cleanPetData(pd) {
         if (!pd || typeof pd !== 'object') return;
+        PETD.migrate(pd);   // save de uma aba com o jogo antigo: níveis na escala nova (petdata.js)
         const nm = (s) => (typeof s === 'string' ? s.replace(/[^\p{L}\p{N} '\-]/gu, '').trim().slice(0, 14) : '');
-        const st = (v) => { if (!v || typeof v !== 'object' || Array.isArray(v)) return null; const o = { lvl: pInt(v.lvl, 1, 10, 1), xp: pInt(v.xp, 0, 1e9, 0) }; const n = nm(v.name); if (n) o.name = n; return o; };
+        const st = (v) => { if (!v || typeof v !== 'object' || Array.isArray(v)) return null; const o = { lvl: pInt(v.lvl, 1, PET_MAX, 1), xp: pInt(v.xp, 0, 1e9, 0) }; if (o.lvl >= PET_MAX) o.xp = 0; const n = nm(v.name); if (n) o.name = n; return o; };
         if (pd.pets !== undefined) { const out = {}; if (pd.pets && typeof pd.pets === 'object' && !Array.isArray(pd.pets)) for (const k of Object.keys(pd.pets)) { if (!PET_IDS.has(k)) continue; const s = st(pd.pets[k]); if (s) out[k] = s; } pd.pets = out; }
         if (pd.pet !== undefined) {
             let o = null; const v = pd.pet;
             if (v && typeof v === 'object' && !Array.isArray(v) && typeof v.id === 'string' && PET_IDS.has(v.id)) { o = st(v) || { lvl: 1, xp: 0 }; o.id = v.id; o.mode = PET_MODES.has(v.mode) ? v.mode : 'follow'; }
             pd.pet = o;
         }
-        if (pd.mounts !== undefined) {   // montarias: {lvl 1..30, xp, name?}; o formato antigo (1) vira nível 1
+        if (pd.mounts !== undefined) {   // montarias: {lvl 1..100, xp, name?}; o formato antigo (1) vira nível 1
             const out = {}; if (pd.mounts && typeof pd.mounts === 'object' && !Array.isArray(pd.mounts)) for (const k of Object.keys(pd.mounts)) {
                 if (!MOUNT_IDS.has(k) || !pd.mounts[k]) continue; const v = pd.mounts[k];
                 if (typeof v !== 'object' || Array.isArray(v)) { out[k] = { lvl: 1, xp: 0 }; continue; }
