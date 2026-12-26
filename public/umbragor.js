@@ -72,7 +72,7 @@
             hz(s, { cone: 1, x, y, a, w: 0.42, r: 400, t0: c.t0, delay: c.ms * 0.48, dur: c.ms * 0.4, every: 280, f: 0.13 });
             [0.45, 0.7, 0.92].forEach((k, i) => hz(s, { x: x + cos(a + (i - 1) * 0.2) * 380 * k, y: y + sin(a + (i - 1) * 0.2) * 380 * k, r: 46 + i * 6, t0: c.t0 + c.ms * 0.62, delay: 300, dur: 5000, f: 0.09, every: 500 }));
         },
-        flap(o, s, c) { const b = feet(o); hz(s, { x: b.x, y: b.y, r: 330, r0: 150, t0: c.t0 + c.ms * 0.32, delay: c.ms * 0.5, f: 0.4 }); },
+        flap(o, s, c) { const b = feet(o); hz(s, { x: b.x, y: b.y, r: 330, r0: 165, t0: c.t0 + c.ms * 0.3, delay: c.ms * 0.49, f: 0.4 }); },
         rain(o, s, c) { for (let i = 0; i < 9; i++) { const h1 = hash(c.seed + i * 17), h2 = hash(c.seed + i * 31 + 5), a = h1 * 6.283, r = i ? 40 + h2 * 210 : 0; hz(s, { x: c.tx + cos(a) * r, y: c.ty + sin(a) * r, r: 48, t0: c.t0 + 500 + i * 130, delay: 1050, f: 0.2, fall: 1 }); } }
     };
     function begin(o, s, kind, seed) {
@@ -96,7 +96,7 @@
     /* jato de fogo: sai da boca, no alto, e bate no chão na frente dele */
     function jet(x, y, a, r, z, ms) {
         let acc = 0; F.F.light(x + cos(a) * r * 0.5, y + sin(a) * r * 0.5, r * 1.2, 'fire', ms + 250, 1);
-        F.F.over(ms, (u, dt) => { acc += dt * 260; while (acc > 1) { acc--; const q = a + (Math.random() + Math.random() - 1) * 0.42, life = 0.42 + Math.random() * 0.26, sp = r / life * (0.72 + Math.random() * 0.36); F.F.part('b', x, y + sin(a) * 8, { z, vx: cos(q) * sp, vy: sin(q) * sp, vz: -z / life * (0.75 + Math.random() * 0.4), r: 2, r1: 6 + Math.random() * 6, grow: 1, life, rm: FIRE, dr: 0.35 }); if (Math.random() < 0.25) F.F.part('p', x, y, { z, vx: cos(q) * sp * 1.1, vy: sin(q) * sp * 1.1, vz: -z * 0.6 + Math.random() * 50, g: 60, r: 2, life: 0.7, rm: FIRE, flick: 1 }); } });
+        F.F.over(ms, (u, dt) => { acc += dt * 260; if (Math.random() < 0.8) F.F.fire(x + cos(a) * 14, y, { n: 3, r: 9, z: z - 8, s: 4, up: 0.2, vx: cos(a) * 150, vy: sin(a) * 90, c: FIRE, life: 0.6 }); while (acc > 1) { acc--; const q = a + (Math.random() + Math.random() - 1) * 0.42, life = 0.42 + Math.random() * 0.26, sp = r / life * (0.72 + Math.random() * 0.36); F.F.part('b', x, y + sin(a) * 8, { z, vx: cos(q) * sp, vy: sin(q) * sp, vz: -z / life * (0.75 + Math.random() * 0.4), r: 4, r1: 7 + Math.random() * 6, grow: 1, life, rm: FIRE, dr: 0.35 }); if (Math.random() < 0.25) F.F.part('p', x, y, { z, vx: cos(q) * sp * 1.1, vy: sin(q) * sp * 1.1, vz: -z * 0.6 + Math.random() * 50, g: 60, r: 2, life: 0.7, rm: FIRE, flick: 1 }); } });
         for (let i = 0; i < 6; i++) F.F.after(200 + i * 130, () => { const q = a + (Math.random() - 0.5) * 0.7, d = r * (0.4 + Math.random() * 0.6); F.F.mark('burn', x + cos(q) * d, y + sin(q) * d, 22 + Math.random() * 18, { ms: 5200 }); });
     }
     const mouth = (o, s, mode, f) => { const r = P.frame(mode, f, raging(o), DEF.c1), b = feet(o); return { x: b.x + s.face * r.mx * U, y: b.y + r.my * U }; };
