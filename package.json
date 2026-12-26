@@ -54,6 +54,7 @@
     "test:touchitems": "node tests/touchitems.js",
     "test:rooted": "node tests/rooted.js",
     "test:resume": "node tests/resume.js",
+    "test:chat": "node tests/fala.js",
     "test:ground": "node tests/ground.js"
   },
   "keywords": [],

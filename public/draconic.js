@@ -140,7 +140,7 @@
         if (act && S.ph === 'ground') { m.mode = 'atk'; m.f = fa; } else if (act && S.ph === 'air') { m.mode = 'airatk'; m.a = fa < 0.35 ? -fa / 0.35 : fa < 0.5 ? -1 + 2 * (fa - 0.35) / 0.15 : fa < 0.8 ? 1 : (1 - fa) / 0.2; } else if (m.mode === 'run') m.mode = 'gal';
         const fr = PX.DragonForm.frame(FORMA, { mode: m.mode, f: m.f, r: m.r, a: m.a, c1: f.c }), alt = Math.round((S.alt || 0) / U) * U, w = 58 - 12 * alt / A.AIR.ALT;
         ctx.save(); ctx.imageSmoothingEnabled = false; ctx.fillStyle = 'rgba(0,0,0,.30)'; ctx.beginPath(); ctx.ellipse(x, y - 1, w, w * 0.225, 0, 0, TAU); ctx.fill(); ctx.translate(x, y - alt); ctx.scale(q.face < 0 ? -U : U, U); ctx.drawImage(fr.cv, -fr.fx, -fr.fy); ctx.restore();
-        ctx.save(); ctx.font = 'bold 12px Arial'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.fillStyle = '#ffb45a'; ctx.strokeText(item.name, x, y + 22); ctx.fillText(item.name, x, y + 22); ctx.restore(); return true;
+        ctx.save(); ctx.font = 'bold 12px Arial'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.fillStyle = '#ffb45a'; ctx.strokeText(item.name, x, y + 22); ctx.fillText(item.name, x, y + 22); ctx.restore(); if (window.Fala) Fala.mark(ctx, item.name, x + (q.face < 0 ? -62 : 62), y - alt - 180); return true;
     }
 
     /* salto: o boneco sai do chão por alguns instantes (nome null = o próprio jogador) */
