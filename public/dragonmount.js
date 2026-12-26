@@ -73,7 +73,7 @@
     const cache = new Map(), MAX = 560; const cut = (im) => ({ cv: K.toCanvas(im), x: -im.fx, y: -im.fy });
     function shot(C, key, view, mode, i, h, sad) {
         const one = mode === 'take' || mode === 'land'; i = one ? clamp(i, 0, N - 1) : ((i % N) + N) % N; const id = key + '|' + view + '|' + mode + (h || 0) + '|' + i + (sad ? '|s' : ''); let v = cache.get(id); if (v) { cache.delete(id); cache.set(id, v); return v; }
-        C.M = C.M || C.mat(); const S = SK[C.sk], P = () => Object.assign(POSE[mode](C, S, one ? i / (N - 1) : i / N, (h || 0) / 3), { sad: sad ? 1 : 0 }), low = (q) => { if (sad && view === 'front') { q.hd = [q.hd[0] * 0.5 + 5 * S.G / 34, q.hd[1] * 0.6 - (mode === 'run' ? 11 : 20) * S.hd[1] / 77]; q.pit *= 0.4; q.hs = -11 * S.G / 34; q.low = 1; } return q; }, a = D.rig(C, low(P()), view, 'back'), b = D.rig(C, low(P()), view, 'front')   /* de frente, com cavaleiro, ele abaixa a cabeça para não tapar quem monta */;
+        C.M = C.M || C.mat(); const S = SK[C.sk], P = () => Object.assign(POSE[mode](C, S, one ? i / (N - 1) : i / N, (h || 0) / 3), { sad: sad ? 1 : 0 }), low = (q) => { if (sad && view !== 'side') { const fr = view === 'front'; q.hd = [q.hd[0] * 0.5 + (fr ? 8 : 2) * S.G / 34, q.hd[1] * 0.5 - (fr ? 34 : 43) * S.hd[1] / 77]; q.pit *= 0.4; q.low = 1; } return q; }, a = D.rig(C, low(P()), view, 'back'), b = D.rig(C, low(P()), view, 'front')   /* de frente, com cavaleiro, ele abaixa a cabeça para não tapar quem monta */;
         v = { back: cut(a), front: cut(b), seat: { x: rnd(a.seat[0]) * U, y: rnd(a.seat[1]) * U }, bad: a.cut || b.cut }; cache.set(id, v); if (cache.size > MAX) cache.delete(cache.keys().next().value); return v;
     }
 
