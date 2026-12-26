@@ -54,7 +54,8 @@
     "test:touchitems": "node tests/touchitems.js",
     "test:rooted": "node tests/rooted.js",
     "test:resume": "node tests/resume.js",
-    "test:ground": "node tests/ground.js"
+    "test:ground": "node tests/ground.js",
+    "test:atalhos": "node tests/atalhos.js"
   },
   "keywords": [],
   "author": "",
