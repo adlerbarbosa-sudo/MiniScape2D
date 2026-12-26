@@ -50,8 +50,8 @@
         cav_esqueleto: ['Cavalo Esqueleto', 3, 110, 0, 'Esqueletos e Lich Rei Ossian'],
         cav_fogo: ['Cavalo de Fogo', 3, 130, 0, 'Dragões e o Colosso'],
         unicornio: ['Unicórnio', 4, 135, 0, 'Colosso e baús de pesca'],
-        dragao: ['Dragão Jovem', 4, 150, 1, 'Dragão Ancestral'],
-        // míticas (raridade 5): desenho em dragonforms.js. Ainda não caem de ninguém: o admin decide de onde vêm
+        dragao: ['Dragão Jovem', 5, 150, 1, 'Dragão Ancestral'],
+        // míticas (raridade 5, como o Dragão Jovem): desenho em dragonforms.js. Estas três ainda não caem de ninguém: o admin decide de onde vêm
         serpe: ['Serpe', 5, 150, 1, 'Mítica'], celestial: ['Dragão Celestial', 5, 150, 1, 'Mítica'], espectral: ['Dragão Espectral', 5, 150, 1, 'Mítica']
     };
     const PET_IDS = Object.keys(PETS), MOUNT_IDS = Object.keys(MOUNTS);
@@ -163,7 +163,7 @@
     }
 
     /* ============================ ITENS ============================ */
-    const ICONC = { 0: '#8a8f98', 1: '#3f9a58', 2: '#3a76b8', 3: '#8e4fc0', 4: '#d8902a' };
+    const ICONC = { 0: '#8a8f98', 1: '#3f9a58', 2: '#3a76b8', 3: '#8e4fc0', 4: '#d8902a', 5: '#c8405e' };
     const petDesc = (id) => PETS[id][0] + ' (' + RARN[PETS[id][1]] + '). Equipado, no nível 1: ' + phrases(petBase(id, 1)) + '. No nível ' + MAXLVL + ': ' + phrases(PETS[id][2]) + (petRide(id) ? '. Na forma final vira montaria, e montado os bônus sobem x' + num(PM_MUL) : '') + '. Evolui nos níveis ' + D.PET_EVO.join(', ').replace(/, (\d+)$/, ' e $1') + '. Use para adicionar à sua coleção de pets.';
     function buildItems() {
         const it = {};
