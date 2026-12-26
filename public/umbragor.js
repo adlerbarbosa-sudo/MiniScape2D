@@ -65,7 +65,7 @@
     const hz = (s, h) => s.haz.push(Object.assign({ r0: 0, dur: 0, tk: 0 }, h));
     const CAST = {
         slam(o, s, c) {
-            const b = feet(o), hx = b.x + s.face * HAND, hy = b.y + 4, t0 = c.t0, im = c.ms * 0.54, a = Math.atan2(c.ty - hy, c.tx - hx); hz(s, { x: hx, y: hy, r: 118, t0, delay: im, f: 0.45, big: 1 });
+            const b = feet(o), hx = b.x + s.face * HAND, hy = b.y + 4, t0 = c.t0, im = c.ms * 0.545, m = s.face < 0 ? Math.PI : 0, d0 = ((Math.atan2(c.ty - b.y, c.tx - b.x) - m + Math.PI * 3) % (Math.PI * 2)) - Math.PI, a = c.a = m + Math.max(-0.9, Math.min(0.9, d0)); hz(s, { x: hx, y: hy, r: 118, t0, delay: im, f: 0.45, big: 1 });
             [-0.42, 0, 0.42].forEach((d) => { for (let i = 1; i <= 6; i++) hz(s, { x: hx + cos(a + d) * (80 + i * 50), y: hy + sin(a + d) * (80 + i * 50), r: 32, t0: t0 + 260 + i * 80, delay: im - 160, f: 0.26, crack: 1 }); });
         },
         breath(o, s, c) {
@@ -91,7 +91,7 @@
         const b = feet(o);
         if (c.k === 'slam') {
             if (once(c, 'g', 0.3, u)) for (let i = 0; i < 4; i++) F.F.after(i * 90, () => F.F.dust(b.x + (R() - 0.5) * 120, b.y, { n: 6, sp: 70, s: 3 }));   // o peso vai para trás e o chão range
-            if (once(c, 'i', 0.545, u)) { const x = b.x + s.face * HAND, y = b.y + 4; F.F.mark('crater', x, y, 86, { ms: 9000 }); F.F.mark('crack', x, y, 130, { ms: 9000 }); F.F.light(x, y - 20, 300, 'fire', 700, 1); F.F.flash(x, y - 6, 46, 'fire'); F.F.wave(x, y, 190, 'fire', { th: 6, ms: 460 }); F.F.after(90, () => F.F.wave(x, y, 230, 'dust', { th: 5, ms: 620 })); F.F.rock(x, y, { n: 26, sp: 230, s: 5 }); F.F.dust(x, y, { n: 26, sp: 270, s: 5 }); F.F.ember(x, y, { n: 26, sp: 170, up: 2 }); F.shakeAt(x, y, 9, 620); snd('hit'); lava(x, y, Math.atan2(c.ty - y, c.tx - x)); }
+            if (once(c, 'i', 0.545, u)) { const x = b.x + s.face * HAND, y = b.y + 4; F.F.mark('crater', x, y, 86, { ms: 9000 }); F.F.mark('crack', x, y, 130, { ms: 9000 }); F.F.light(x, y - 20, 300, 'fire', 700, 1); F.F.flash(x, y - 6, 46, 'fire'); F.F.wave(x, y, 190, 'fire', { th: 6, ms: 460 }); F.F.after(90, () => F.F.wave(x, y, 230, 'dust', { th: 5, ms: 620 })); F.F.rock(x, y, { n: 26, sp: 230, s: 5 }); F.F.dust(x, y, { n: 26, sp: 270, s: 5 }); F.F.ember(x, y, { n: 26, sp: 170, up: 2 }); F.shakeAt(x, y, 9, 620); snd('hit'); lava(x, y, c.a); }
         }
         if (c.k === 'breath') {
             if (once(c, 'g', 0.06, u)) {   // puxa o ar: as brasas em volta correm para a boca e o peito acende
@@ -119,15 +119,15 @@
     /* rasgo da garra: três riscos acompanham a mão, de trás da cabeça até embaixo */
     function slash(o, s) {
         const b = feet(o), hot = raging(o), C = hot ? FIRE : ['#ffffff', '#ffe9c0', '#ffb068', '#d8482a', '#7a1a1c'];
-        F.F.stand(b.y + 40, 260, (g, u) => {
-            const hd = -1.15 + Math.min(1, u / 0.5) * 2.5, tl = -1.15 + Math.max(0, (u - 0.2) / 0.8) * 2.5; if (hd - tl < 0.03) return;
+        F.F.stand(b.y + 40, 330, (g, u) => {
+            const e = Math.max(0, Math.min(1, (u - 0.12) / 0.5)), hd = -1.15 + e * e * (3 - 2 * e) * 2.5, tl = -1.15 + Math.max(0, (u - 0.36) / 0.64) * 2.5; if (hd - tl < 0.03) return;
             for (let k = 0; k < 3; k++) { let p = null; const rx = 118 + k * 17, ry = 98 + k * 15; for (let i = 0; i <= 22; i++) { const v = i / 22, a = tl + (hd - tl) * v, q = [b.x + s.face * (34 + cos(a) * rx), b.y - 168 + sin(a) * ry]; if (p) { F.F.pline(g, p, q, C[v > 0.7 ? 1 : v > 0.35 ? 2 : 3], v > 0.25 ? 3 : 2); if (v > 0.45) F.F.pline(g, p, q, C[0], 1); } p = q; } }
         });
         F.F.after(90, () => { const x = b.x + s.face * 150; F.F.spark(x, b.y, { n: 12, z: 70, a: s.face > 0 ? 0.5 : 2.64, w: 0.8, c: hot ? 'fire' : 'spark' }); F.F.dust(x, b.y, { n: 8, sp: 90, s: 3 }); F.shakeAt(x, b.y, 3, 160); }); snd('swing');
     }
     /* jato de fogo: sai da boca, no alto, e bate no chão na frente dele. Miolo branco, chama grossa em volta e labaredas onde encosta */
     function jet(x, y, a, r, z, ms) {
-        let acc = 0; F.F.light(x + cos(a) * r * 0.5, y + sin(a) * r * 0.5, r * 1.3, 'fire', ms + 300, 1); const CORE = ['#ffffff', '#fffbe0', '#fff0a0', '#ffc850', '#f0601a'];
+        let acc = 0; F.F.light(x + cos(a) * r * 0.5, y + sin(a) * r * 0.5, r * 1.3, 'fire', ms + 300, 1); const CORE = ['#fffbe0', '#fff0a0', '#ffd860', '#ffb02a', '#f0601a'];
         F.F.over(ms, (u, dt) => {
             acc += dt * F.F.few(330); if (R() < 0.8) F.F.fire(x + cos(a) * 14, y, { n: 3, r: 9, z: z - 8, s: 4, up: 0.2, vx: cos(a) * 150, vy: sin(a) * 90, c: FIRE, life: 0.6 });
             while (acc > 1) {
@@ -142,7 +142,7 @@
     }
     /* brasa do sol: cai do alto deixando rastro e estoura no chão */
     function meteor(h) {
-        const ms = 520, dx = 90; F.F.after(Math.max(0, h.t0 + h.delay - ms - now()), () => { F.F.light(h.x, h.y, 150, 'fire', ms + 200, 0.8); F.F.over(ms, (u) => { const v = 1 - u, X = h.x + dx * v, z = 470 * v; F.F.part('b', X, h.y, { z, r: 7, r1: 2, life: 0.09, rm: ['#ffffff', '#fffbe0'] }); F.F.part('b', X + 4, h.y, { z: z + 10, vx: 20, vz: 40, r: 6, r1: 0.5, life: 0.34, rm: FIRE }); if (R() < 0.6) F.F.part('p', X, h.y, { z, vx: (R() - 0.5) * 70, vz: 40 * R(), g: 60, r: 2, life: 0.6, rm: FIRE, flick: 1 }); }); });
+        const ms = 520, dx = 90; F.F.after(Math.max(0, h.t0 + h.delay - ms - now()), () => { F.F.light(h.x, h.y, 150, 'fire', ms + 200, 0.8); F.F.over(ms, (u) => { const v = 1 - u, X = h.x + dx * v, z = 470 * v; F.F.part('b', X, h.y, { z, r: 7, r1: 2, life: 0.09, rm: ['#fffbe0', '#ffe680'] }); F.F.part('b', X + 4, h.y, { z: z + 10, vx: 20, vz: 40, r: 6, r1: 0.5, life: 0.34, rm: FIRE }); if (R() < 0.6) F.F.part('p', X, h.y, { z, vx: (R() - 0.5) * 70, vz: 40 * R(), g: 60, r: 2, life: 0.6, rm: FIRE, flick: 1 }); }); });
     }
     const mouth = (o, s, mode, f) => { const r = P.frame(mode, f, raging(o), DEF.c1), b = feet(o); return { x: b.x + s.face * r.mx * U, y: b.y + r.my * U }; };
 
@@ -216,11 +216,11 @@
             for (const h of s.haz) if (h.cone) { const e = t - h.t0; if (e < 0 || e > h.delay + 80) continue; const k = Math.min(1, e / h.delay), w = (r, c) => { g.beginPath(); g.moveTo(h.x, h.y); g.arc(h.x, h.y, r, h.a - h.w, h.a + h.w); g.closePath(); g.fillStyle = c; g.fill(); }; w(h.r, 'rgba(255,40,60,.16)'); w(h.r * k, 'rgba(255,122,26,.32)'); g.lineWidth = 2; g.strokeStyle = k > 0.75 && Math.floor(e / 70) % 2 ? '#fff' : 'rgba(255,110,80,.95)'; g.beginPath(); g.moveTo(h.x, h.y); g.arc(h.x, h.y, h.r, h.a - h.w, h.a + h.w); g.closePath(); g.stroke(); }
         } catch (e) { console.error('[umbragor]', e); } g.restore();
     };
-    /* barra de vida no alto da tela, com o risco onde ele perde o controle */
+    /* barra de vida embaixo, em cima da vida do jogador (no alto ela tapava a cara dele), com o risco onde ele perde o controle */
     let el = null;
     function bar(o) {
         if (!o) { if (el && el.style.display !== 'none') el.style.display = 'none'; return; }
-        if (!el) { const c = document.createElement('style'); c.textContent = '#umb-bar{position:absolute;left:50%;top:84px;transform:translateX(-50%);width:min(400px,62%);z-index:54;text-align:center;color:#ffe2b0;font:700 14px/1.5 "Palatino Linotype",Georgia,serif;text-shadow:0 1px 3px #000,0 0 6px #000;pointer-events:none}#umb-bar div{position:relative;height:12px;background:#1c0a0a;border:2px solid #0c0404;outline:1px solid #c9912e;overflow:hidden}#umb-bar i{display:block;height:100%;background:linear-gradient(#ff7a3a,#a01818);transform-origin:0 0;transition:transform .15s}#umb-bar u{position:absolute;left:40%;top:0;bottom:0;width:2px;background:#ffd98a}'; document.head.appendChild(c); el = document.createElement('div'); el.id = 'umb-bar'; el.innerHTML = '<b></b><div><i></i><u></u></div>'; (document.getElementById('game-container') || document.body).appendChild(el); el.firstChild.textContent = DEF.name; }
+        if (!el) { const c = document.createElement('style'); c.textContent = '#umb-bar{position:absolute;left:50%;bottom:98px;transform:translateX(-50%);width:min(400px,62%);z-index:54;text-align:center;color:#ffe2b0;font:700 14px/1.5 "Palatino Linotype",Georgia,serif;text-shadow:0 1px 3px #000,0 0 6px #000;pointer-events:none}html.touch #umb-bar{top:48px;bottom:auto;font-size:11px}#umb-bar div{position:relative;height:12px;background:#1c0a0a;border:2px solid #0c0404;outline:1px solid #c9912e;overflow:hidden}#umb-bar i{display:block;height:100%;background:linear-gradient(#ff7a3a,#a01818);transform-origin:0 0;transition:transform .15s}#umb-bar u{position:absolute;left:40%;top:0;bottom:0;width:2px;background:#ffd98a}'; document.head.appendChild(c); el = document.createElement('div'); el.id = 'umb-bar'; el.innerHTML = '<b></b><div><i></i><u></u></div>'; (document.getElementById('game-container') || document.body).appendChild(el); el.firstChild.textContent = DEF.name; }
         if (el.style.display !== 'block') el.style.display = 'block'; const k = Math.max(0, Math.min(1, o.hp / o.maxHp)).toFixed(4); if (el._k !== k) { el._k = k; el.querySelector('i').style.transform = 'scaleX(' + k + ')'; }
     }
     const fr = F.frame; F.frame = function () { const r = fr.apply(this, arguments); try { tick(); } catch (e) { console.error('[umbragor]', e); } return r; };
