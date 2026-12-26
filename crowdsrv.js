@@ -16,7 +16,7 @@ function createCrowd({ activePlayers }) {
         const a = activePlayers[user], i = info[user] || (info[user] = { map: null, pk: '', pr: 0, sk: '', sr: 0 });
         const p = [r1(a.x), r1(a.y), a.facing.x, a.facing.y, a.actionAnim], pk = p.join();
         if (pk !== i.pk) { i.p = p; i.pk = pk; i.pr = ++clock; }
-        const s = { map: a.map, equipment: a.equipment, look: a.look, title: a.title, emote: a.emote, pet: a.pet, mount: a.mount, ms: a.ms, rn: a.rn, au: a.au, tr: a.tr, st: a.st }, sk = JSON.stringify(s);
+        const s = { map: a.map, equipment: a.equipment, look: a.look, title: a.title, emote: a.emote, pet: a.pet, mount: a.mount, ms: a.ms, rn: a.rn, fl: a.fl, au: a.au, tr: a.tr, st: a.st }, sk = JSON.stringify(s);
         if (sk !== i.sk) { i.s = s; i.sk = sk; i.sr = ++clock; }
         if (i.map !== a.map) { const old = byMap.get(i.map); if (old) old.delete(user); i.map = a.map; }
         let set = byMap.get(a.map); if (!set) byMap.set(a.map, set = new Set()); set.add(user);

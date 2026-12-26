@@ -20,7 +20,7 @@
     const gameOn = () => typeof player !== 'undefined' && player && player.stats && $('game-wrapper') && $('game-wrapper').style.display !== 'none';
 
     /* ============================ DADOS ============================ */
-    const RARN = ['Comum', 'Incomum', 'Raro', 'Épico', 'Lendário'], RARC = ['#cfd6de', '#6ff09a', '#6ab7ff', '#c58bff', '#ffb347'];
+    const RARN = ['Comum', 'Incomum', 'Raro', 'Épico', 'Lendário', 'Mítico'], RARC = ['#cfd6de', '#6ff09a', '#6ab7ff', '#c58bff', '#ffb347', '#ff6a8a'];
     const D = window.PetData, STATS = D.STATS, MAXLVL = D.PET_MAX, PET_MLVL = MAXLVL, PET_MRAR = D.PET_RIDE_RAR, PM_MUL = 1.5, PM_SPD = 16, SPD_CAP = 80, RIDE_WALK_CAP = 180,   // pet raro+ na forma final vira montaria; SPD_CAP: teto a pé; RIDE_WALK_CAP: teto andando montado; bônus base sempre (26%..100% por nível), x1,5 montado, +16% (+4% por raridade) de velocidade
      COLLECT_R = 160, COLLECT_CD = 72;
     // id: [nome, voa?, dica de onde vem]; raridade e bônus vêm de petdata.js (e da aba Dev > Pets)
@@ -50,7 +50,9 @@
         cav_esqueleto: ['Cavalo Esqueleto', 3, 110, 0, 'Esqueletos e Lich Rei Ossian'],
         cav_fogo: ['Cavalo de Fogo', 3, 130, 0, 'Dragões e o Colosso'],
         unicornio: ['Unicórnio', 4, 135, 0, 'Colosso e baús de pesca'],
-        dragao: ['Dragão Jovem', 4, 150, 1, 'Dragão Ancestral']
+        dragao: ['Dragão Jovem', 4, 150, 1, 'Dragão Ancestral'],
+        // míticas (raridade 5): desenho em dragonforms.js. Ainda não caem de ninguém: o admin decide de onde vêm
+        serpe: ['Serpe', 5, 150, 1, 'Mítica'], celestial: ['Dragão Celestial', 5, 150, 1, 'Mítica'], espectral: ['Dragão Espectral', 5, 150, 1, 'Mítica']
     };
     const PET_IDS = Object.keys(PETS), MOUNT_IDS = Object.keys(MOUNTS);
     /* ---- evolução das montarias: nível 1..100, XP própria (cavalgar), fases visuais nos níveis 15/40/100 (petdata.js) ----
@@ -59,11 +61,14 @@
     const mNeed = D.mountNeed, mStage = D.mountStage, mPart = (l) => (D.mountEq(l) - 1) / 29;   // 0 no nível 1, 1 no nível máximo
     const MPCT_MAX = 40, MIX_MAX = 70;   // % máx. do XP do jogador desviado para a montaria equipada; Mímicos + montaria <= 70% (o jogador sempre fica com 30% ou mais)
     const MSEC = { cav_marrom: ['coins', 2], cav_branco: ['regen', 1], cav_guerra: ['xp', 2], lobo_gigante: ['luck', 2], pantera: ['luck', 2],
-        cav_esqueleto: ['mregen', 0.6], cav_fogo: ['xp', 2], unicornio: ['regen', 1.3], dragao: ['xp', 3] };
+        cav_esqueleto: ['mregen', 0.6], cav_fogo: ['xp', 2], unicornio: ['regen', 1.3], dragao: ['xp', 3],
+        serpe: ['luck', 3], celestial: ['xp', 4], espectral: ['mregen', 1] };
     const MSTAGE_DESC = { cav_marrom: ['Arreios de couro', 'Armadura de cavalo de guerra e aura', 'Penacho e aura forte com faíscas'], cav_branco: ['Arreios de couro', 'Armadura de cavalo de guerra e aura', 'Penacho e aura forte com faíscas'],
         cav_guerra: ['Arreios reforçados', 'Aura de guerra', 'Penacho e aura forte com faíscas'], lobo_gigante: ['Arreios', 'Aura gélida', 'Crista dourada e aura forte'], pantera: ['Arreios', 'Aura sombria', 'Crista dourada e aura forte'],
         cav_esqueleto: ['Arreios', 'Aura espectral', 'Aura espectral forte'], cav_fogo: ['Arreios', 'Rastro de brasas e aura', 'Penacho e aura forte'], unicornio: ['Arreios dourados', 'Aura de brilho', 'Penacho e aura forte'],
-        dragao: ['Dragão jovem: cresce, asas maiores e chifres', 'Dragão crescido: espinhos dourados e aura', 'Dragão adulto: enorme, asas largas, crista e aura forte'] };
+        dragao: ['Dragão jovem: cresce, asas maiores e chifres', 'Dragão crescido: espinhos dourados e aura', 'Dragão adulto: enorme, asas largas, crista e aura forte'],
+        serpe: ['Serpe jovem: pescoço comprido e primeiros chifres', 'Serpe crescida: coroa de chifres e brilho', 'Serpe adulta: chifres e espinhos dourados'], celestial: ['Celestial jovem: galhada, crina e bigodes', 'Celestial crescido: crina cheia e brilho', 'Celestial adulto: crina enorme e a pérola na garra'],
+        espectral: ['Espectral jovem: chifres curvos e asas rasgadas', 'Espectral crescido: fogo na boca e brilho', 'Espectral adulto: a alma vaza pela ponta das asas'] };
     const MODES = { follow: 'Seguir apenas', attack: 'Atacar (ajuda na luta)', items: 'Coletar itens', coins: 'Coletar só moedas', all: 'Coletar tudo' };
     const petItem = (id) => 'Pet ' + PETS[id][0], mountItem = (id) => 'Sela ' + MOUNTS[id][0];
     const dropMul = { v: 1 };   // multiplicador global de chance (balanceamento)
@@ -276,7 +281,7 @@
         return g;
     }
     function setMountPct(v) { if (!ensure()) return 0; const n = Math.floor(Number(v)); player.mountPct = Number.isFinite(n) ? Math.floor(clamp(n, 0, MPCT_MAX) / 5) * 5 : 0; P.xacc = 0; try { saveDataLogic(); } catch (e) { } if (P.ui.open) renderPanel(true); return player.mountPct; }
-    function chooseMount(id) { ensure(); if (!MOUNTS[id] || !player.mounts[id]) return; player.mount = id; if (P.mounted) { bump(); land(); } try { saveDataLogic(); } catch (e) { } renderChips(); if (P.ui.open) renderPanel(true); }
+    function chooseMount(id) { ensure(); if (!MOUNTS[id] || !player.mounts[id]) return; player.mount = id; if (P.mounted) { skyOff(); bump(); land(); } try { saveDataLogic(); } catch (e) { } renderChips(); if (P.ui.open) renderPanel(true); }
 
     /* ---- XP do pet (ganha quando o jogador ganha XP) ---- */
     function onXP(a) {
@@ -297,8 +302,8 @@
         if (player.stats.hp <= 0) return 'Você está sem vida.';
         return '';
     }
-    function mount() { const why = mountBlock(); if (why) { if (why !== 'x') say(why, '#e74c3c'); return false; } if (P.mounted) return true; if (P.pm) dismountPet(); P.mounted = true; bump(); puffAt(player.x, player.y + 6, 7); sfx('click'); say('Montou: ' + mountName(player.mount) + ' (Nv ' + mLvl(player.mount) + ', +' + String(mountSpd(player.mount, mLvl(player.mount))).replace('.', ',') + '% velocidade).', '#6ff09a'); renderChips(); return true; }
-    function dismount(msg) { if (!P.mounted) return; P.mounted = false; bump(); land(); puffAt(player.x, player.y + 6, 6); if (msg) say(msg, '#e67e22'); renderChips(); }
+    function mount() { const why = mountBlock(); if (why) { if (why !== 'x') say(why, '#e74c3c'); return false; } if (P.mounted) return true; if (P.pm) dismountPet(); P.mounted = true; skyOff(); bump(); puffAt(player.x, player.y + 6, 7); sfx('click'); say('Montou: ' + mountName(player.mount) + ' (Nv ' + mLvl(player.mount) + ', +' + String(mountSpd(player.mount, mLvl(player.mount))).replace('.', ',') + '% velocidade).', '#6ff09a'); renderChips(); return true; }
+    function dismount(msg) { if (!P.mounted) return; P.mounted = false; skyOff(); bump(); land(); puffAt(player.x, player.y + 6, 6); if (msg) say(msg, '#e67e22'); renderChips(); }
     function toggleMount() { ensure(); if (P.mounted) dismount('Desmontou.'); else mount(); }
     /* ---- montar no PET (forma final): o jogador senta no pet (que cresce), os atributos dele sobem (x PM_MUL) + velocidade extra, e o jogador PODE lutar montado (corpo a corpo, arco, magia e habilidades); desmontado o pet segue/coleta/ataca e continua dando o atributo base ---- */
     function mountPet() {
@@ -329,7 +334,7 @@
     }
     const PR = 5;
     /* batidas de asa por segundo: [pairando, voando, correndo]. O contador (wp) é contínuo: mudar de ritmo não dá pulo na asa. */
-    const FLAP = { dragao: [0.85, 1.2, 1.7], dragao_fogo: [1.7, 2.3, 3], dragao_gelo: [1.7, 2.3, 3], coruja: [1.4, 2, 2.7], fenix: [1.3, 1.9, 2.6], fada: [1.1, 1.6, 2.2] };   // o corpo balança junto com a asa: acima de ~3 o bicho parece tremer
+    const FLAP = { dragao: [0.85, 1.2, 1.7], serpe: [0.75, 1, 1.4], celestial: [0.45, 0.7, 1.05], espectral: [0.7, 0.95, 1.3], dragao_fogo: [1.7, 2.3, 3], dragao_gelo: [1.7, 2.3, 3], coruja: [1.4, 2, 2.7], fenix: [1.3, 1.9, 2.6], fada: [1.1, 1.6, 2.2] };   // o corpo balança junto com a asa: acima de ~3 o bicho parece tremer
     function flapStep(S, id, mv, run) { const f = FLAP[id]; if (!f) return; const n = performance.now(), dt = Math.min(0.1, S.wt ? (n - S.wt) / 1000 : 0); S.wt = n; S.wp = (S.wp || 0) + dt * f[mv ? (run ? 2 : 1) : 0]; }
     // andar ou correr: com folga entre ligar e desligar, para não ficar trocando de passo
     const gait = (S, v) => { if (S.run) { if (v < 2.75) S.run = false; } else if (v > 3.15) S.run = true; return S.run; };
@@ -356,8 +361,19 @@
     // profundidade de quem voa: por cima de tudo o que está sobrevoando
     const topOf = (x, y, base, pad) => Math.max(base, under(x, y, pad).sy);
     function land() { try { if (!flying() && typeof ensurePlayerFree === 'function') ensurePlayerFree(); } catch (e) { } }   // pousou em cima de uma árvore ou pedra: vai para o chão livre mais perto
-    const flying = () => { try { return !!(gameOn() && ((P.mounted && player.mount && MOUNTS[player.mount] && MOUNTS[player.mount][3]) || (P.pm && player.pet && PETS[player.pet.id] && PETS[player.pet.id][3]))); } catch (e) { return false; } };
-    function flyingOther(u) { const i = P.others[u]; if (!i) return false; if (i.pet && i.pet.m && petRide(i.pet.id) && i.pet.l >= PET_MLVL) return !!PETS[i.pet.id][3]; return !!(i.mount && MOUNTS[i.mount][3]); }
+    /* dragões de dragonforms.js: andam no chão, correm, pulam e só então voam (PX.DragonAir). No chão eles esbarram nas coisas como qualquer montaria */
+    const hasSky = (id) => !!(window.PX && PX.DragonAir && PX.DragonMount && PX.DragonMount.has(id)), skyUp = (key) => { const s = P.mst[key] && P.mst[key].sky; return !!(s && s.up); };
+    const skyOff = () => { const s = P.mst.me; if (s) s.sky = null; };   // montou, desmontou ou trocou: começa do chão
+    const skyNet = () => { const id = mountOfMe(), s = id && hasSky(id) && P.mst.me && P.mst.me.sky; return s ? s.net | 0 : window.Draco && Draco.skyNet ? Draco.skyNet() : 0; };
+    function skyStep(st, mk, item, px, py) {
+        const S = st.sky || (st.sky = { d: 0, x: px, y: py }), key = item.isMain ? 'me' : item.name, d = hyp(px - S.x, py - S.y), dt = S.t ? Math.min(0.1, (performance.now() - S.t) / 1000) : 0, sp = PX.DragonMount.STEP[mk] || [50, 110]; S.x = px; S.y = py;
+        if (S.id !== mk) { S.id = mk; S.ph = null; } if (d < 60) S.d += Math.min(d / sp[st.run ? 1 : 0], dt * (st.run ? 3.4 : 2.3));   // a passada acompanha o chão, até um limite para as patas não tremerem
+        const was = S.up; PX.DragonAir.step(S, { mv: st.mv > 0.3, run: st.run, act: (item.op.actionAnim | 0) > 0, flap: FLAP[mk], can: item.isMain ? !blocked(px, py, false) : true, air: item.isMain ? undefined : (P.others[key] && P.others[key].fl) | 0 });
+        if (S.ev) { const e = S.ev; S.ev = null; if (e !== 'land') { puffAt(px, py + 8, e === 'jump' ? 12 : 9); if (e === 'jump' && mk !== 'serpe') try { Art.burst(px, py + 4, mk === 'celestial' ? '#ffe9a0' : '#b48af0', 12, 1.2); } catch (e2) { } } }
+        if (item.isMain && was && !S.up) land(); return S;
+    }
+    const flying = () => { try { if (P.mounted && player.mount && hasSky(player.mount)) return !!(gameOn() && skyUp('me')); return !!(gameOn() && ((P.mounted && player.mount && MOUNTS[player.mount] && MOUNTS[player.mount][3]) || (P.pm && player.pet && PETS[player.pet.id] && PETS[player.pet.id][3]))); } catch (e) { return false; } };
+    function flyingOther(u) { const i = P.others[u]; if (!i) return false; if (i.pet && i.pet.m && petRide(i.pet.id) && i.pet.l >= PET_MLVL) return !!PETS[i.pet.id][3]; return !!(i.mount && (hasSky(i.mount) ? skyUp(u) : MOUNTS[i.mount][3])); }
     function freeSpot(ox, oy, hx, hy, fly) {
         const base = Math.atan2(-hy, -hx);
         for (const r of [28, 36, 46, 58]) for (const da of [0, 0.7, -0.7, 1.4, -1.4, 2.1, -2.1, 3.1]) { const a = base + da, x = ox + Math.cos(a) * r, y = oy + Math.sin(a) * r; if (!blocked(x, y, fly)) return { x, y }; }
@@ -460,7 +476,7 @@
         if (P.mounted && (player.stats.hp <= 0 || !player.mount || !MOUNTS[player.mount])) dismount('Desmontou.');
         if (P.pm && (player.stats.hp <= 0 || !petCan())) dismountPet('Desmontou.');
         // montaria: estado de animação e poeira
-        const mid = mountOfMe(); if (mid) { const st = mstate('me'), sp = hyp(player.x - (st.tx === undefined ? player.x : st.tx), player.y - (st.ty === undefined ? player.y : st.ty)); st.tx = player.x; st.ty = player.y; if (sp > 0 && sp < 30) { P.mxpPx = (P.mxpPx || 0) + sp; P.mxpT = (P.mxpT || 0) + 1; let g = Math.floor(P.mxpPx / MXP_PX); if (P.mxpT >= 60 * MXP_SEC) { P.mxpT = 0; g += 1; } if (g > 0) { P.mxpPx -= g * MXP_PX; if (P.mxpPx < 0) P.mxpPx = 0; mountGain(g); } P.dustAcc += sp; if (P.dustAcc > 26 && !MOUNTS[mid][3]) { P.dustAcc = 0; if (mid === 'cav_fogo' && mStage(mLvl(mid)) >= 2) { try { Art.burst(player.x, player.y + 8, '#ff8a1c', 3, 0.7); } catch (e) { } } else puffAt(player.x, player.y + 8, 3); } } }
+        const mid = mountOfMe(); if (mid) { const st = mstate('me'), sp = hyp(player.x - (st.tx === undefined ? player.x : st.tx), player.y - (st.ty === undefined ? player.y : st.ty)); st.tx = player.x; st.ty = player.y; if (sp > 0 && sp < 30) { P.mxpPx = (P.mxpPx || 0) + sp; P.mxpT = (P.mxpT || 0) + 1; let g = Math.floor(P.mxpPx / MXP_PX); if (P.mxpT >= 60 * MXP_SEC) { P.mxpT = 0; g += 1; } if (g > 0) { P.mxpPx -= g * MXP_PX; if (P.mxpPx < 0) P.mxpPx = 0; mountGain(g); } P.dustAcc += sp; if (P.dustAcc > 26 && (!MOUNTS[mid][3] || (hasSky(mid) && !skyUp('me') && !(player.facing && player.facing.y > 0)))) { P.dustAcc = 0; if (mid === 'cav_fogo' && mStage(mLvl(mid)) >= 2) { try { Art.burst(player.x, player.y + 8, '#ff8a1c', 3, 0.7); } catch (e) { } } else puffAt(player.x, player.y + 8, 3); } } }
         // cura e mana do pet/montaria: % do máximo por segundo (60 passos)
         { const b = bonus(), st = player.stats;
             if (b.regen > 0 && st.hp > 0 && st.hp < st.maxHp) { P.regenAcc += st.maxHp * b.regen / 6000; if (P.regenAcc >= 1) { const n = Math.floor(P.regenAcc); P.regenAcc -= n; st.hp = Math.min(st.maxHp, st.hp + n); try { updateUI(); } catch (e) { } } }
@@ -565,13 +581,13 @@
         const key = item.isMain ? 'me' : item.name, st = mstate(key), px = item.px, py = item.py, facing = item.op.facing || { x: 0, y: 1 }, now = T;
         st.run = item.isMain ? !!(window.Stats && Stats.running) : !!(P.others[key] && P.others[key].rn); const onP = mid.charAt(0) === '@', mk = onP ? mid.slice(1) : mid, stage = onP ? MAXLVL : item.isMain ? mStage(mLvl(mid)) : ((P.others[item.name] && P.others[item.name].ms) | 0);
         viewOf(st, px, py, facing, item.op.actionAnim || 0, now, item.isMain, onP ? 'pet' : 'mount', mk, stage);
-        const pxOn = !!(window.PX && PX.on && PX.on()), gy = py + 8, fly = onP ? !!PETS[mk][3] : !!MOUNTS[mid][3], T0 = T + (item.isMain ? 0 : key.length);
+        const pxOn = !!(window.PX && PX.on && PX.on()), gy = py + 8, sky = !onP && hasSky(mk) ? skyStep(st, mk, item, px, py) : (st.sky = null), fly = sky ? !!sky.up : onP ? !!PETS[mk][3] : !!MOUNTS[mid][3], T0 = T + (item.isMain ? 0 : key.length);
         flapStep(st, mk, st.mv > 0.3, st.run); st.lift = liftStep(st.lift, fly ? overAt(px, py, 24) : 0); const up = Math.round(st.lift / 2) * 2;   // por cima de uma árvore ou pedra: ganha altura
         /* a própria montaria encaixa no pixel da tela, com o cavaleiro junto (como o boneco a pé em pixelhook.js): arredondada pelo mundo, tremia 1 px andando */
         const cam = item.isMain && pxOn && Art.camPos, X = cam ? Math.round(px) : px, GY = cam ? Math.round(gy) : gy;
         const draw = () => { if (!cam) return paint(); ctx.save(); ctx.translate(Math.round(px + cam.x) - cam.x - X, Math.round(gy + cam.y) - cam.y - GY); try { paint(); } finally { ctx.restore(); } };
         const paint = () => {
-            (onP ? PetArt.petMount : PetArt.mount)(ctx, mk, X, GY - (pxOn ? 0 : up), { run: st.run, wp: st.wp, lift: up, view: st.view, flip: st.face, t: T0, ph: st.ph, mv: st.mv, scale: 1, stage }, (seat) => {
+            (onP ? PetArt.petMount : PetArt.mount)(ctx, mk, X, GY - (pxOn ? 0 : up), { run: st.run, wp: st.wp, sky, lift: up, view: st.view, flip: st.face, t: T0, ph: st.ph, mv: st.mv, scale: 1, stage }, (seat) => {
                 if (pxOn && PX.drawRider) { PX.drawRider(ctx, seat, mk, st, facing, item.op.actionAnim || 0, equip, item.name, item.isMain, extra); return; }   // cada montaria tem o seu jeito de montar (pixelhook.js)
                 const sit = Object.assign({}, extra, { sit: true });
                 const rpy = seat.y + 12 - 8;   // pés do cavaleiro = quadril + 12 (o quadril fica a ~12px acima dos pés)
@@ -591,11 +607,11 @@
 
     /* ============================ SINCRONIA (multiplayer) ============================ */
     function fill(payload) {
-        if (!gameOn()) return; payload.pet = (player.pet && PETS[player.pet.id]) ? { id: player.pet.id, l: player.pet.lvl, m: (P.pm && petCan()) ? 1 : 0 } : null; payload.mount = mountOfMe(); payload.ms = payload.mount ? mStage(mLvl(payload.mount)) : 0; payload.rn = window.Stats && Stats.running ? 1 : 0;
+        if (!gameOn()) return; payload.pet = (player.pet && PETS[player.pet.id]) ? { id: player.pet.id, l: player.pet.lvl, m: (P.pm && petCan()) ? 1 : 0 } : null; payload.mount = mountOfMe(); payload.ms = payload.mount ? mStage(mLvl(payload.mount)) : 0; payload.rn = window.Stats && Stats.running ? 1 : 0; payload.fl = skyNet();
     }
     function onSync(data) {
         if (!data || !data.players) return;
-        for (const u of Object.keys(data.players)) { const p = data.players[u]; if (!p) continue; const o = P.others[u] || (P.others[u] = {}); o.pet = p.pet && PETS[p.pet.id] ? { id: p.pet.id, l: p.pet.l | 0 || 1, m: p.pet.m ? 1 : 0 } : null; o.mount = p.mount && MOUNTS[p.mount] ? p.mount : null; o.ms = clamp(p.ms | 0, 0, 3); o.rn = p.rn ? 1 : 0; }
+        for (const u of Object.keys(data.players)) { const p = data.players[u]; if (!p) continue; const o = P.others[u] || (P.others[u] = {}); o.pet = p.pet && PETS[p.pet.id] ? { id: p.pet.id, l: p.pet.l | 0 || 1, m: p.pet.m ? 1 : 0 } : null; o.mount = p.mount && MOUNTS[p.mount] ? p.mount : null; o.ms = clamp(p.ms | 0, 0, 3); o.rn = p.rn ? 1 : 0; o.fl = p.fl ? 1 : 0; }
         for (const u of Object.keys(P.others)) if (!data.players[u]) { delete P.others[u]; delete P.mst[u]; }
     }
 
@@ -846,7 +862,7 @@ html.touch #pet-row .mnt{display:none}
         PETS, MOUNTS, PET_IDS, MOUNT_IDS, MODES, RARN, RARC, cfg: { dropMul, DROP_CH, LUCK_CAP, LEG_HALF, COLLECT_R, SPD_CAP, RIDE_WALK_CAP, RIDE_RUN, FLAP, MAXLVL, MLVL },
         bonus, speedFactor, merge, tick, queue, mountOf, drawMounted, itemIcon, fill, onSync, onXP, useItem, equip: equipPet, unequip: unequipPet, setMode, rename, renameMount, mountSpd, mStage, mNeed, mLvl, mount, dismount, toggleMount, choose: chooseMount,
         open: openPanel, close: closePanel, petBase, petMount, petItem, mountItem, petDesc, phrase, phrases, tipDesc, applyCfg, STATS, grant, rollSource, rollCount: () => P.rolls | 0, onKill, postKill, dropTable, capItemChance,
-        mountPet, dismountPet, togglePetMount, ride, petCan, petRide, riding, rideDrain, PET_MLVL, PM_MUL, mixInfo, xpShare, setMountPct, mountPct: () => (gameOn() && ensure() ? player.mountPct : 0), isMounted: () => P.mounted, flying, flyingOther, topOf, runningOf: (u) => !!(P.others[u] && P.others[u].rn), isPetMounted: () => P.pm, state: () => ({ mounted: P.mounted, pm: P.pm, pet: player && player.pet, fol: P.fol.me && { x: P.fol.me.x, y: P.fol.me.y, view: P.fol.me.view, sleep: !!P.fol.me.sleep, mv: P.fol.me.mv }, tgt: !!P.tgt, others: P.others }),
+        mountPet, dismountPet, togglePetMount, ride, petCan, petRide, riding, rideDrain, PET_MLVL, PM_MUL, mixInfo, xpShare, setMountPct, mountPct: () => (gameOn() && ensure() ? player.mountPct : 0), isMounted: () => P.mounted, flying, flyingOther, skyNet, topOf, runningOf: (u) => !!(P.others[u] && P.others[u].rn), isPetMounted: () => P.pm, state: () => ({ mounted: P.mounted, pm: P.pm, pet: player && player.pet, fol: P.fol.me && { x: P.fol.me.x, y: P.fol.me.y, view: P.fol.me.view, sleep: !!P.fol.me.sleep, mv: P.fol.me.mv }, tgt: !!P.tgt, others: P.others }),
         _P: P
     };
 })();

@@ -42,7 +42,9 @@
     });
     SF.define('d_sopro', (o, F) => {
         const c = flame(o.c), a = Math.atan2(o.ty - o.y, o.tx - o.x), R = o.r || 170, pos = at0(o), mouth = () => { const p = pos(); return { x: p.x + cos(a) * 12, y: p.y + sin(a) * 6 }; }, m = mouth(); if (!o.remote) D.sound('sopro');
-        F.cone(m.x, m.y, a, R, { ms: 950, w: 0.5, c, z: 22, from: mouth, rate: 170, s: 1.1 }); F.shakeAt(o.x, o.y, 2.2, 900);
+        const nm = o.remote ? o.by : null, dg = D.inForm && D.inForm(nm) ? D.mouthOf(nm, cos(a)) : null;   // na forma de dragão o fogo sai da boca e desce até o alvo
+        if (dg) { const at = () => { const p = pos(); return { x: p.x + dg.x, y: p.y + dg.y + 22 }; }, s = at(), dx = o.tx - s.x, dy = o.ty - s.y; F.after(150, () => F.cone(s.x, s.y, Math.atan2(dy, dx), Math.max(110, Math.hypot(dx, dy) + 30), { ms: 780, w: 0.42, c, z: 22, from: at, rate: 190, s: 1.35 })); }
+        else F.cone(m.x, m.y, a, R, { ms: 950, w: 0.5, c, z: 22, from: mouth, rate: 170, s: 1.1 }); F.shakeAt(o.x, o.y, 2.2, 900);
         for (let i = 0; i < 7; i++) F.after(180 + i * 100, () => { const q = (rnd() - 0.5) * 0.8, d = R * (0.35 + rnd() * 0.6); F.mark('burn', o.x + cos(a + q) * d, o.y + sin(a + q) * d + 4, 13 + rnd() * 12, { ms: 5200, c: c[3] }); });
     });
     /* escamas que giram em volta do corpo enquanto a couraça dura (r = segundos) */
@@ -54,7 +56,7 @@
     /* rugido: ondas, tremor e a sombra de um dragão atrás de quem ruge */
     SF.define('d_rugido', (o, F) => {
         const c = flame(o.c), pos = at0(o), p = pos(), R = o.r || 170; for (let i = 0; i < 4; i++) F.after(i * 130, () => F.wave(p.x, p.y + 4, R, i % 2 ? c : 'dust', { th: 4, ms: 520 })); F.shakeAt(p.x, p.y, 7, 750); F.light(p.x, p.y - 10, R * 1.6, c, 800, 1); F.ember(p.x, p.y, { n: 26, c, sp: R * 1.1 }); F.dust(p.x, p.y + 4, { n: 18, sp: R * 1.7 });
-        if (window.PX && PX.Mob) { const s = F.stand(p.y - 2, 900, (ctx, u) => { const q = pos(); s.y = q.y - 2; const f = PX.Mob.frame('dragon', { view: 'side', w: -1, act: u < 0.8 ? 6 : 3, c1: o.c, c2: '#ffe2a0', t: 0 }); if (!f) return; ctx.globalAlpha = (u < 0.15 ? u / 0.15 : 1 - (u - 0.15) / 0.85) * 0.5; const z = 2; ctx.translate(F.snap(q.x), F.snap(q.y + 8)); ctx.drawImage(f.cv, -f.fx * z, -f.fy * z, f.cv.width * z, f.cv.height * z); }); }
+        if (window.PX && PX.Mob) { const s = F.stand(p.y - 2, 900, (ctx, u) => { const q = pos(); s.y = q.y - 2; const f = PX.DragonForm ? PX.DragonForm.frame('anciao', { mode: 'atk', f: u < 0.8 ? 0.65 : 0.9, c1: o.c }) : PX.Mob.frame('dragon', { view: 'side', w: -1, act: u < 0.8 ? 6 : 3, c1: o.c, c2: '#ffe2a0', t: 0 }); if (!f) return; ctx.globalAlpha = (u < 0.15 ? u / 0.15 : 1 - (u - 0.15) / 0.85) * 0.5; const z = 2; ctx.translate(F.snap(q.x), F.snap(q.y + 8)); ctx.drawImage(f.cv, -f.fx * z, -f.fy * z, f.cv.width * z, f.cv.height * z); }); }
     });
     SF.define('d_forma', (o, F) => {
         const c = flame(o.c), p = at0(o)(); if (o.remote && o.by) D.setForm(o.by, (o.r || 12) * 1000, o.c); F.boom(p.x, p.y, 78, { c, mark: 'burn', shake: 7 }); for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; F.part('b', p.x + cos(a) * 58, p.y + sin(a) * 34, { vx: -cos(a) * 120, vy: -sin(a) * 70, vz: 80, r: 4, r1: 1, life: 0.55, rm: c }); } if (!o.remote) D.sound('rugido');

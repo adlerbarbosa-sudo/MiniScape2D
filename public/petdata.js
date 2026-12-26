@@ -20,7 +20,7 @@
         dragao_gelo: [3, { xp: 9.2, regen: 5, crit: 3.1 }], dragao_fogo: [3, { dmg: 22.8, crit: 6.2, xp: 4.6 }],
         fenix: [4, { xp: 12.3, luck: 9.2, coins: 12.3, regen: 5 }]
     };
-    const MOUNT_IDS = ['cav_marrom', 'cav_branco', 'cav_guerra', 'lobo_gigante', 'pantera', 'cav_esqueleto', 'cav_fogo', 'unicornio', 'dragao'];
+    const MOUNT_IDS = ['cav_marrom', 'cav_branco', 'cav_guerra', 'lobo_gigante', 'pantera', 'cav_esqueleto', 'cav_fogo', 'unicornio', 'dragao', 'serpe', 'celestial', 'espectral'];
     const PET_MAX = 30, PET_EVO = [10, 20, 30], PET_RIDE_RAR = 2, MOUNT_MAX = 100, MOUNT_EVO = [15, 40, 100];
 
     /* ---- XP para passar do nível l ao seguinte ---- */

@@ -180,9 +180,9 @@
         const PA = root.PetArt; if (!PA || PA._px || !PX.Pet) return; PA._px = true;
         const o0 = { pet: PA.pet, mount: PA.mount, petMount: PA.petMount, portrait: PA.portrait };
         PA.pet = function (ctx, id, x, y, o) { return PX.on() ? PX.Pet.pet(ctx, id, x, y, o || {}) : o0.pet.apply(this, arguments); };
-        PA.mount = function (ctx, id, x, y, o, rider) { return !PX.on() ? o0.mount.apply(this, arguments) : id === 'dragao' ? PX.Drake.mount(ctx, x, y, o || {}, rider) : PX.Pet.mount(ctx, 'mount', id, x, y, o || {}, rider); };
+        PA.mount = function (ctx, id, x, y, o, rider) { if (PX.DragonMount && PX.DragonMount.has(id)) return PX.DragonMount.mount(ctx, id, x, y, o || {}, rider); return !PX.on() ? o0.mount.apply(this, arguments) : id === 'dragao' ? PX.Drake.mount(ctx, x, y, o || {}, rider) : PX.Pet.mount(ctx, 'mount', id, x, y, o || {}, rider); };
         PA.petMount = function (ctx, id, x, y, o, rider) { return PX.on() ? PX.Pet.mount(ctx, 'pet', id, x, y, o || {}, rider) : o0.petMount.apply(this, arguments); };
-        PA.portrait = function (id, kind, size, lv) { return !PX.on() ? o0.portrait.apply(this, arguments) : id === 'dragao' ? PX.Drake.portrait(size || 48, lv) : PX.Pet.portrait(id, kind, size || 48, lv); };   // lv: fase da montaria (0..3) ou nível do pet (1..10)
+        PA.portrait = function (id, kind, size, lv) { if (PX.DragonMount && PX.DragonMount.has(id)) return PX.DragonMount.portrait(id, size || 48, lv); return !PX.on() ? o0.portrait.apply(this, arguments) : id === 'dragao' ? PX.Drake.portrait(size || 48, lv) : PX.Pet.portrait(id, kind, size || 48, lv); };   // lv: fase da montaria (0..3) ou nível do pet (1..10)
     }
     wrapPets(); setTimeout(wrapPets, 500);
     setInterval(ensure, 1500);
