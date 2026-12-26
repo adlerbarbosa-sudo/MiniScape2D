@@ -1,6 +1,6 @@
 'use strict';
 /* Voltar sozinho depois de uma atualização ou queda (resumesrv.js + public/resume.js), com reinícios de verdade do servidor.
-   Uso: node tests/resume.js [parte...]   partes: casa mundo itens mapa queda fogos luzes seguranca (sem nada: todas, uma depois da outra). Precisa do playwright, como o smoke.js.
+   Uso: node tests/resume.js [parte...]   partes: fechar casa mundo itens mapa queda fogos luzes seguranca (sem nada: todas, uma depois da outra). Precisa do playwright, como o smoke.js.
    Na frente do servidor fica um repassador que, como o Caddy da VM, responde 502 enquanto ele está fora do ar. "Atualizar" = parar com SIGTERM, trocar a versão do jogo e subir de novo. */
 const { spawn } = require('child_process'), http = require('http'), net = require('net'), fs = require('fs'), os = require('os'), path = require('path');
 const ROOT = path.join(__dirname, '..'), PW = 'Smoke-Teste-Forte-123', PASS = 'Abacate!9x', sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -43,6 +43,15 @@ const note = (page) => until(page, () => !!document.getElementById('volta-nota')
 const tough = async (page) => { const f = () => setInterval(() => { try { if (player.stats.hp > 0) player.stats.hp = player.stats.maxHp; } catch (e) { } }, 60); await page.addInitScript(f); await page.evaluate(f); };   // arqueiro que não cai antes do fim do teste
 
 const PARTS = {
+    /* a cópia de rotina caindo entre o último retrato e a saída do servidor: os itens do chão continuam guardados (sem navegador) */
+    async fechar() {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-fechar-')), si = global.setInterval, jobs = [], open = () => { const drops = { pantano: {} }, seen = {}; global.setInterval = (f, ms) => { if (ms === 15000) jobs.push(f); return { unref() { } }; };
+            try { const R = require('../resumesrv')({ getDB: () => ({ users: {}, sessions: {} }), dataDir: dir, activePlayers: { Ana: { lastSeen: Date.now(), map: 'pantano' } }, markDirty() { }, slog() { } }); R.add('drops', (clean) => (clean ? drops : undefined), (d) => { seen.d = d; }); return { R, drops, seen }; } finally { global.setInterval = si; } };
+        try {
+            const a = open(); a.drops.pantano.moeda1 = { item: 'Coins', qty: 777, by: 'Ana' }; jobs[0](); const b = open(); b.R.load(); ok(!b.seen.d, 'parou sem aviso: os itens do chão ficam por conta de quem largou');
+            a.R.save(true); jobs[0](); const c = open(), l = c.R.load(); ok(l && l.clean && c.seen.d && c.seen.d.pantano.moeda1.qty === 777, 'fechou normalmente: a cópia de rotina não apaga os itens do chão já guardados');
+        } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+    },
     /* fogueiras: a fixa do mapa é uma só, aconteça o que acontecer; a acesa por alguém aparece para todos uma vez; nada mais se repete */
     async fogos(errs) {
         const W = await world(''), P = await players(W, ['Ana', 'Bia'], errs), { Ana, Bia, admin } = P, all = [Ana, Bia, admin];
