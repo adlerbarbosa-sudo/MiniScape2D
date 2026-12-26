@@ -14,7 +14,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     try {
         for (let i = 0; i < 60; i++) { try { if ((await fetch(url + '/healthz')).ok) break; } catch (e) { } await wait(250); }
         const login = async (p, user) => {
-            await p.goto(url); await p.fill('#auth-user', user); await p.fill('#auth-pass', PW); await p.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /entrar/i.test(x.textContent)); b && b.click(); });
+            await p.evaluate(() => { try { Resume.forget(); } catch (e) { } }); await p.goto(url); await p.fill('#auth-user', user); await p.fill('#auth-pass', PW); await p.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /entrar/i.test(x.textContent)); b && b.click(); });
             await p.waitForFunction(() => { try { return !!currentUser && !!player && !!gameMaps.floresta_cogumelos && !!gameMaps.clareira_fadas && !!window.Ninfas; } catch (e) { return false; } }, null, { timeout: 40000 });
         };
         const enter = async (user, reg) => {
