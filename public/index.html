@@ -239,7 +239,9 @@
     <script src="townlife.js"></script>
     <script src="terrain.js"></script>
     <script src="petart.js"></script>
+    <script src="petdata.js"></script>
     <script src="pets.js"></script>
+    <script src="petsadmin.js"></script>
     <script src="mimic.js"></script>
     <script src="pixel.js"></script>
     <script src="pixelicon.js"></script>
@@ -488,7 +490,7 @@
 
         function showTooltip(item) { 
             if(!item) return; 
-            let html = `<div class="tt-title">${esc(item.name)}</div><div class="tt-desc">${esc(Balance.fixDesc(item.desc||''))}</div>`; 
+            let html = `<div class="tt-title">${esc(item.name)}</div><div class="tt-desc">${esc((window.Pets && Pets.tipDesc(item)) || Balance.fixDesc(item.desc||''))}</div>`; 
             if (item.bonusDmg) { if (item.slot === 'weapon') { const _st = item.tool === 'magic' ? 'magic' : item.tool === 'ranged' ? 'ranged' : 'melee'; const _r = playerRange(_st, item); html += `<div class="tt-stat">Dano: ${_r.lo}-${_r.hi}</div>`; } else html += `<div class="tt-stat">Dano: +${Math.round(Balance.RATING_W * 100 * item.bonusDmg)}%</div>`; }
             if (item.ench) html += `<div class="tt-stat" style="color:#7a4ab8">Encantado +${item.ench}</div>`; if (item.mp) html += `<div class="tt-stat">MP: +${Balance.mpOf(item.mp)}</div>`; 
             if (item.defBonus) html += `<div class="tt-stat">🛡️ Defesa: +${item.defBonus * Balance.ARMOR_W}</div>`; 
