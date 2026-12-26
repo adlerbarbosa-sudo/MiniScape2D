@@ -20,7 +20,7 @@ module.exports = function createChat({ getDB, markDirty, visible }) {
     const from = new Map(); let last = 0;   // conta -> começo da conversa dela
     const next = () => { if (!last) { const db = getDB(); for (const c of db.chat) last = Math.max(last, c.t || 0); for (const k of Object.keys(db.sessions)) last = Math.max(last, db.sessions[k].cs || 0); } return (last = Math.max(Date.now(), last + 1)); };
     function trim() {
-        const db = getDB(), now = Date.now(); let n = 0; const l = db.chat.filter((c) => now - (c.t || 0) < (waiting(c) ? WAIT_MS : OLD_MS));
+        const db = getDB(), now = Date.now(); let n = 0; const l = db.chat.filter((c) => (waiting(c) ? !c.t || now - c.t < WAIT_MS : now - (c.t || 0) < OLD_MS));   // recado sem hora: de antes desta versão, ainda não entregue
         for (let i = l.length - 1; i >= 0; i--) if (!waiting(l[i]) && ++n > MAX) l.splice(i, 1);
         db.chat = l.slice(-HARD);
     }
