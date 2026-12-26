@@ -79,6 +79,9 @@
         stop(); me = { s, map: currentMap, t: now(), back: { x: player.x, y: player.y }, hp: player.stats.hp, x: player.x, y: player.y, chk: now() }; player.destX = player.x; player.destY = player.y;
         player.facing.x = FACE[s.f][0]; player.facing.y = FACE[s.f][1]; say('Você sentou. Ande ou clique de novo para levantar.');
     }
+    /* voltar sentado depois de uma atualização (resume.js) */
+    const info = () => (on() && me.map === currentMap ? { sx: me.s.x, sy: me.s.y, bx: me.back.x, by: me.back.y } : null);
+    function again(i) { const s = at(i.sx, i.sy); if (!s || sitter(s)) return false; if (Number.isFinite(i.bx) && Number.isFinite(i.by)) { player.x = i.bx; player.y = i.by; } sit(s); if (me) me.t -= IN; return !!me; }
     function stand() {   // guarda para onde o jogador ia: a ordem continua valendo depois de levantar
         if (!me || me.out) return; const moved = hyp(player.destX - me.x, player.destY - me.y) > 2;
         me.out = now(); me.from = { x: me.x, y: me.y }; me.dest = moved ? { x: player.destX, y: player.destY, a: player.pendingAutoAction } : null;
@@ -155,5 +158,5 @@
         const ou = root.update; root.update = function () { try { tick(); } catch (e) { if (!tick._e) { tick._e = 1; console.error('[assento]', e); } me = null; want = null; } return ou.apply(this, arguments); };
         const oi = root.tryInteract; root.tryInteract = function (t) { if (is(t)) { go(t); return; } if (on() && t && t.type === 'enemy') stand(); return oi.apply(this, arguments); };   // Espaço ou botão Ação perto do assento
     });
-    root.Seat = { is, click, go, cancel, on, pick, pose, sort, slots, door, stand, state: () => (me ? (me.out ? 'out' : 'on') : want ? 'go' : '') };
+    root.Seat = { info, again, is, click, go, cancel, on, pick, pose, sort, slots, door, stand, state: () => (me ? (me.out ? 'out' : 'on') : want ? 'go' : '') };
 })(window);

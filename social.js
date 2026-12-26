@@ -7,7 +7,7 @@
 
 const MIMIC = require('./mimicnames');
 const RELIC_NAMES = require('./public/royalitems').NAMES;
-const MAX_PARTY = 5, INVITE_MS = 60000, OPEN_IDLE_MS = 10 * 60000, COMMIT_MS = 20000, OFFLINE_MS = 120000, STALE_MS = 30 * 86400000;
+const MAX_PARTY = 5, INVITE_MS = 60000, OPEN_IDLE_MS = 10 * 60000, COMMIT_MS = 20000, OFFLINE_MS = 120000, AWAY_MS = 20000, HOLD_MS = 90000, STALE_MS = 30 * 86400000;
 const ITEM_RE = /^[\p{L}\p{N}_.'’()+%!:\- ]{1,40}$/u;
 const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
@@ -22,7 +22,7 @@ module.exports = function createSocial(ctx) {
     function guildLeave(u) { const id = guildOf[u], g = id && db.guilds[id]; if (!g) return; delete guildOf[u]; g.members = g.members.filter((m) => m !== u); if (!g.members.length) delete db.guilds[id]; else if (g.leader === u) g.leader = g.members[0]; markDirty(); }
     function guildView(u) { const id = guildOf[u], g = id && db.guilds[id]; if (!g) return null; const l = gLvl(g); return { name: g.name, leader: g.leader, lvl: l, xp: g.xp | 0, next: l >= 11 ? 0 : 3000 * l * l, base: 3000 * (l - 1) * (l - 1), bonus: l - 1, members: g.members.map((m) => ({ u: m, on: online(m) })) }; }
     const parties = Object.create(null), partyOf = Object.create(null), invites = Object.create(null), tradeOf = Object.create(null);
-    let seq = 1;
+    let seq = 1, holdUntil = 0; const away = Object.create(null);
     const now = () => Date.now();
     const online = (u) => !!activePlayers[u] && now() - activePlayers[u].lastSeen < 6000;
 
@@ -69,7 +69,7 @@ module.exports = function createSocial(ctx) {
     function tick() {
         const n = now();
         for (const u of Object.keys(invites)) if (invites[u].exp < n || !parties[invites[u].pid]) delete invites[u];
-        for (const pid of Object.keys(parties)) { const p = parties[pid]; for (const m of p.members.slice()) { const a = activePlayers[m]; if (!a || n - a.lastSeen > OFFLINE_MS) dropFromParty(m); } }
+        for (const pid of Object.keys(parties)) { const p = parties[pid]; for (const m of p.members.slice()) { const a = activePlayers[m]; if (a) { delete away[m]; if (n - a.lastSeen > OFFLINE_MS) dropFromParty(m); } else if (n > holdUntil && n - (away[m] || (away[m] = n)) > AWAY_MS) { delete away[m]; dropFromParty(m); } } }   // quem recarrega a página, ou volta depois de uma atualização, continua no grupo
         for (const id of Object.keys(db.trades)) {
             const t = db.trades[id]; if (!t) continue;
             if (t.st === 'invite' && n - t.t > INVITE_MS) endTrade(t, 'sem resposta');
@@ -189,7 +189,13 @@ module.exports = function createSocial(ctx) {
         if (t && (t.st === 'invite' || t.st === 'open' || t.st === 'commit')) endTrade(t, why || 'jogador saiu');
         delete invites[u];
     }
+    /* grupos atravessam o reinício do servidor (live.json, resumesrv.js): esperam 90 s pelos jogadores */
+    const partyDump = () => Object.keys(parties).map((k) => ({ id: k, leader: parties[k].leader, members: parties[k].members }));
+    function partyLoad(list) {
+        if (!Array.isArray(list)) return; holdUntil = now() + HOLD_MS;
+        for (const p of list.slice(0, 2000)) { if (!p || typeof p.id !== 'string' || !/^p[\w]{1,30}$/.test(p.id) || parties[p.id] || !Array.isArray(p.members)) continue; const ms = p.members.filter((m) => typeof m === 'string' && hasOwn(db.users, m) && !partyOf[m]).slice(0, MAX_PARTY); if (ms.length < 2) continue; parties[p.id] = { id: p.id, leader: ms.includes(p.leader) ? p.leader : ms[0], members: ms }; ms.forEach((m) => { partyOf[m] = p.id; }); }
+    }
     function chatVisible(u, c) { if (c.guild) return c.guild === guildOf[u]; return !c.party || c.party === partyOf[u]; }
     function rebind(nd) { db = nd; if (!db.trades || typeof db.trades !== 'object') db.trades = Object.create(null); if (!db.guilds || typeof db.guilds !== 'object') db.guilds = Object.create(null); rebuildTrades(); rebuildGuilds(); }
-    return { act, view, dropUser, chatVisible, rebind, partyOf: (u) => partyOf[u] || null, guildOf: (u) => guildOf[u] || null, guildName: (u) => { const g = db.guilds[guildOf[u]]; return g ? g.name : null; }, tick, _t: { parties, invites, tradeOf } };
+    return { act, view, partyDump, partyLoad, dropUser, chatVisible, rebind, partyOf: (u) => partyOf[u] || null, guildOf: (u) => guildOf[u] || null, guildName: (u) => { const g = db.guilds[guildOf[u]]; return g ? g.name : null; }, tick, _t: { parties, invites, tradeOf } };
 };

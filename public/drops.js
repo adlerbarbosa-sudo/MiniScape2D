@@ -2,7 +2,7 @@
    Quem gera o drop (loot de monstro, item largado) o publica no próximo sync; os outros o veem como item normal (marca sh) e disputam: quem confirma primeiro em /api/drop leva. */
 (function () {
     'use strict';
-    const mine = Object.create(null);   // sid -> entidade publicada por mim
+    const mine = Object.create(null), redo = [];   // sid -> entidade publicada por mim; redo: a publicar de novo
     const sid = () => { let s = ''; for (let i = 0; i < 9; i++) s += 'abcdefghijklmnopqrstuvwxyz0123456789'[Math.floor(Math.random() * 36)]; return s; };
     const offline = () => typeof isOfflineMode !== 'undefined' && isOfflineMode;
     const DropSync = {
@@ -24,6 +24,7 @@
                     if (out.drops.length >= 6) break; o.sid = sid(); mine[o.sid] = o;
                     out.drops.push({ s: o.sid, item: o.item, qty: Math.max(1, Math.floor(o.qty || 1)), x: Math.round(o.x), y: Math.round(o.y), ttl: Math.max(5, Math.min(300, Math.round((o.life || 3000) / 60))) });
                 }
+                if (redo.length) for (const k of redo.splice(0, 6)) { const o = mine[k]; if (o && o.active !== false && o.type === 'ground_item' && m.entities.indexOf(o) >= 0) out.drops.push({ s: k, item: o.item, qty: Math.max(1, Math.floor(o.qty || 1)), x: Math.round(o.x), y: Math.round(o.y), ttl: Math.max(5, Math.min(300, Math.round((o.life || 3000) / 60))) }); }
                 for (const k of Object.keys(mine)) { const o = mine[k]; if (!o || o.active === false || m.entities.indexOf(o) < 0) { if (out.drel.length < 20) { out.drel.push(k); delete mine[k]; } } }
             } catch (e) { }
             return out;
@@ -43,6 +44,17 @@
                     if (d.k === 'fire') { m.entities.push({ id: (typeof newEntId === 'function' ? newEntId() : 'sd_' + k), type: 'fire', name: 'Fire', x: +d.x, y: +d.y, w: 30, h: 30, active: true, sh: 1, sid: k, np: 1, life: Math.max(300, (d.ttl | 0) * 60 + 60) }); continue; }
                     m.entities.push({ id: (typeof newEntId === 'function' ? newEntId() : 'sd_' + k), type: 'ground_item', item: d.item, qty: Math.max(1, d.qty | 0), x: +d.x, y: +d.y, w: 20, h: 20, active: true, np: 1, sh: 1, sid: k, life: Math.max(300, (d.ttl | 0) * 60 + 60) }); }
             } catch (e) { }
+        },
+        /* o servidor reiniciou com a página aberta: publica de novo, com a mesma marca, o que ainda está no chão (o que alguém já pegou o servidor recusa) */
+        restarted() { redo.length = 0; for (const k of Object.keys(mine)) { if (!mine[k]) continue; mine[k]._ack = 0; redo.push(k); } },
+        waiting() { try { const m = gameMaps[currentMap]; return !/^casa/.test(currentMap) && !!m && (m.entities || []).some((o) => o && o.type === 'ground_item' && !o.wi && !o.sh && !o.sid && o.active !== false && typeof o.item === 'string'); } catch (e) { return false; } },
+        /* a página recarregou: os itens que eu larguei e ainda estão no chão voltam a aparecer para mim */
+        adopt(list) {
+            for (const d of Array.isArray(list) ? list : []) {
+                const m = d && gameMaps[d.map]; if (!m || (d.k !== 'fire' && !itemDB[d.item])) continue; if (!m.entities) m.entities = []; if (m.entities.some((o) => o && o.sid === d.s)) continue;
+                const o = d.k === 'fire' ? { id: newEntId(), type: 'fire', name: 'Fire', x: +d.x, y: +d.y, w: 30, h: 30, active: true, np: 1, sid: d.s, _ack: 1, life: Math.max(300, (d.ttl | 0) * 60) } : { id: newEntId(), type: 'ground_item', item: d.item, qty: Math.max(1, d.qty | 0), x: +d.x, y: +d.y, w: 20, h: 20, active: true, np: 1, sid: d.s, _ack: 1, life: Math.max(300, (d.ttl | 0) * 60) };
+                m.entities.push(o); if (d.map === currentMap) mine[d.s] = o;
+            }
         },
         /* confirma a coleta no servidor: Promise<boolean> (offline ou sem sid: sempre true) */
         async take(o) {

@@ -13,10 +13,11 @@
         if (stopped || ws || !tok || Date.now() < failUntil || location.protocol === 'file:' || typeof WebSocket === 'undefined') return;
         try {
             const w = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); ws = w;
-            w.onopen = () => w.send(JSON.stringify({ t: 'auth', token: tok }));
+            w.onopen = () => w.send(JSON.stringify({ t: 'auth', token: tok, rz: 1 }));   // rz: sabe salvar e voltar sozinho (resume.js)
             w.onmessage = (e) => {
                 let m; try { m = JSON.parse(e.data); } catch (x) { return; }
                 if (m.t === 'replaced' || (m.t === 'auth' && m.code === 'session_replaced')) { stopped = true; try { window.onSessionReplaced && window.onSessionReplaced(); } catch (x) { } return; }
+                if (m.t === 'closing') { if (window.Resume) Resume.closing(m.n); return; }
                 if (m.t === 'auth') { wsReady = !!m.ok; if (m.ok) everReady = true; else failUntil = Date.now() + 30000; return; }
                 const p = pending.get(m.i); if (p) { pending.delete(m.i); clearTimeout(p.to); p.res(m.d); }
             };

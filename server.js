@@ -34,6 +34,8 @@ const createVip = require('./vippromo');           // VIP com prazo e promoção
 const createRent = require('./houserent');         // aluguel das casas de jogadores (houserent.js + public/houserent.js)
 const createRoyal = require('./royalfavor');      // favores do Rei: provas, relíquias e acesso ao porão (royalfavor.js + public/royalfavor.js)
 
+const createResume = require('./resumesrv');      // fechar salvando todos, código de volta e o que só existia na memória (resumesrv.js + public/resume.js)
+
 const idle = require('./idlekick')(process.env);     // quem fica parado no mundo é avisado e desconectado (idlekick.js + public/idle.js)
 const scrypt = util.promisify(crypto.scrypt);
 const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -65,13 +67,16 @@ app.use('/api', (req, res, next) => {
     if (!ok) return res.status(403).json({ error: 'Acesso não permitido.' });
     next();
 });
+/* fechando para atualizar: ninguém novo entra; depois do último save, nada mais é aceito (o navegador espera e volta sozinho) */
+const CLOSING_MSG = 'O jogo está sendo atualizado. Tente de novo em instantes.';
+app.use('/api', (req, res, next) => { if (!resume.closing || (!resume.shut && !/^\/(login|register|resume)$/.test(req.path))) return next(); res.set('Connection', 'close').status(503).json({ error: CLOSING_MSG, code: 'CLOSING' }); });
 /* limites de corpo por rota: leves aceitam pouco; save exige login antes de ler corpo grande; restauração só admin */
-app.use(['/api/login', '/api/register'], express.json({ limit: '4kb' }));
+app.use(['/api/login', '/api/register', '/api/resume'], express.json({ limit: '4kb' }));
 app.use(['/api/chat', '/api/rank', '/api/logout'], express.json({ limit: '4kb' }));
 app.use(['/api/house', '/api/market', '/api/social'], express.json({ limit: '16kb' }));
 app.use('/api/sync', express.json({ limit: '64kb' }));
 app.use('/api/save', (req, res, next) => auth(req, res, next), (req, res, next) => userLimit('save', 150, 60000)(req, res, next), express.json({ limit: '8mb' }));   // login e limite por usuário ANTES de ler o corpo grande
-app.use('/api/restore', (req, res, next) => auth(req, res, () => adminOnly(req, res, next)), express.json({ limit: '30mb' }));
+app.use('/api/restore', (req, res, next) => auth(req, res, () => adminOnly(req, res, () => typedPassword(req, res, next))), express.json({ limit: '30mb' }));
 app.use('/api/admin/itemmeta', (req, res, next) => auth(req, res, () => adminOnly(req, res, next)), express.json({ limit: '512kb' }));   // catálogo inteiro (empilha / não empilha) enviado pelo admin
 app.use(express.json({ limit: '64kb' }));
 app.get('/balance.js', (req, res, next) => {   // XP_RATE (env) chega ao cliente: o mesmo valor vale no navegador e no servidor
@@ -159,7 +164,8 @@ function normalizeDB(d) {
     if (out.worldData) healWorld(out.worldData);
     if (Number.isFinite(d.mapVersion)) out.mapVersion = d.mapVersion;
     if (d.sessions && typeof d.sessions === 'object') {
-        for (const h of Object.keys(d.sessions)) { const s = d.sessions[h]; if (s && typeof s.user === 'string' && Number.isFinite(s.exp) && s.exp > Date.now() && /^[0-9a-f]{64}$/.test(h)) out.sessions[h] = { user: s.user, exp: s.exp, sid: Number.isFinite(s.sid) ? s.sid : 0, rep: s.rep ? 1 : 0 }; }
+        for (const h of Object.keys(d.sessions)) { const s = d.sessions[h]; if (s && typeof s.user === 'string' && Number.isFinite(s.exp) && s.exp > Date.now() && /^[0-9a-f]{64}$/.test(h)) out.sessions[h] = { user: s.user, exp: s.exp, sid: Number.isFinite(s.sid) ? s.sid : 0, rep: s.rep ? 1 : 0 }; if (s.rs) out.sessions[h].rs = 1;
+            if (/^[0-9a-f]{64}$/.test(s.rh) && Number.isFinite(s.rx) && /^[0-9a-f]{16}$/.test(s.pf)) { const o = out.sessions[h]; o.rh = s.rh; o.rx = s.rx; o.pf = s.pf; if (/^[0-9a-f]{64}$/.test(s.ph) && Number.isFinite(s.pt)) { o.ph = s.ph; o.pt = s.pt; } } }   // código de volta (resumesrv.js)
     }
     return out;
 }
@@ -304,16 +310,38 @@ function flushDB(fast) {
     lastFlushMs = Math.max(0, Date.now() - t0 - syncMs);   // custo de CPU/E-S de gravar (o tempo de fsync não conta: espera de disco, não de processamento)
 }
 setInterval(() => { if (dirty) flushDB(); }, 10000).unref();
-/* encerramento limpo: SIGTERM/SIGINT salvam tudo antes de sair (systemd usa SIGTERM no restart/stop) */
+/* encerramento limpo (systemd usa SIGTERM no restart/stop): grava o que já tem, avisa quem está jogando, espera cada um salvar pela última vez e só então fecha (resumesrv.js).
+   Um segundo sinal, ou um erro grave (code), fecha sem esperar. */
 let shuttingDown = false, srv = null;
-function shutdown(sig, code) {
-    if (shuttingDown) return; shuttingDown = true;
+async function shutdown(sig, code) {
+    if (shuttingDown) { if (!resume.shut) finishShutdown(code); return; } shuttingDown = true;
     console.log('[' + sig + '] salvando e encerrando...');
+    if (!code) {
+        try { dirty = true; flushDB(true); } catch (e) { console.error('[DB] salvamento antes de fechar:', e.message); }
+        try {
+            const r = await resume.close((n) => { const m = JSON.stringify({ t: 'closing', n }); for (const u of Object.keys(wsByUser)) for (const c of wsByUser[u]) c.send(m); }, () => Object.keys(wsByUser));
+            if (r.n) console.log('[volta] ' + r.n + ' jogando; ' + (r.late.length ? r.late.length + ' não responderam a tempo (vale o último save): ' + r.late.join(', ') : 'todos salvaram.'));
+        } catch (e) { console.error('[volta]', e); }
+    }
+    finishShutdown(code);
+}
+function finishShutdown(code) {
+    if (resume.shut) return; resume.shut = true;
     try { if (srv) srv.close(); } catch (e) { }
+    try { savePositions(); } catch (e) { console.error('[volta] posições:', e.message); } resume.save(true);
     try { dirty = true; flushDB(); } catch (e) { console.error('[DB] falha no salvamento final:', e.message); }
     try { if (sql && sql.close) sql.close(); } catch (e) { }
-    process.exit(code || 0);
+    setTimeout(() => process.exit(code || 0), code ? 0 : 120);   // um instante para as últimas respostas saírem
 }
+/* quem não conseguiu salvar no fim (aba congelada, página antiga) fica ao menos no lugar em que o servidor o viu por último; mochila e resto continuam os do último save dele */
+function savePositions() {
+    for (const user of Object.keys(activePlayers)) {
+        const a = activePlayers[user], u = hasOwn(db.users, user) ? db.users[user] : null, pd = u && u.playerData; if (!pd || typeof pd !== 'object' || finalSaved.has(user) || Date.now() - a.lastSeen > 30000) continue;
+        const own = /^casa_/.test(a.map) ? houseOwner(a.map) : null, map = own ? 'casa' : a.map; if (!own && !(db.worldData && hasOwn(db.worldData, map))) continue;
+        const n = Object.assign({}, pd, { x: a.x, y: a.y, currentMap: map }); if (own) n.house = Object.assign({ items: [], guests: [] }, pd.house, { at: own }); if (pd.act && pd.currentMap !== map) delete n.act; u.playerData = n;
+    }
+}
+const finalSaved = new Set();
 ['SIGINT', 'SIGTERM'].forEach(sig => process.on(sig, () => shutdown(sig, 0)));
 process.on('exit', () => { try { flushDB(); } catch (e) { } });
 /* exceções não tratadas são registradas e o jogo continua (uma rota com defeito não derruba todo mundo); se virar enxurrada (30 em 1 min) ou faltar memória, salva e sai para o systemd reiniciar */
@@ -381,24 +409,25 @@ const sha = t => crypto.createHash('sha256').update(t).digest('hex');
 /* SESSÃO ÚNICA: cada conta tem no máximo UM token válido. Um novo login marca o(s) anterior(es) como derrubados (rep=1, motivo 'outro_login') e só esse "túmulo" resta
    (para o cliente antigo receber 401 session_replaced em vez de "expirou"). `sid` cresce a cada login da conta e nunca volta. Tudo aqui é síncrono: não há janela com dois tokens válidos. */
 const wsByUser = Object.create(null);   // user -> Set de conexões WebSocket abertas (derrubadas junto com a sessão)
-function newSession(user, ip) {
-    const token = crypto.randomBytes(32).toString('hex'); const now = Date.now();
+/* from: { key, h } quando a conta voltou pelo código (a página antiga é a mesma, que recarregou): a sessão dela é trocada em silêncio, sem túmulo nem aviso de "outro login" */
+function newSession(user, ip, from) {
+    const token = crypto.randomBytes(32).toString('hex'); const now = Date.now(), oldSid = from && db.sessions[from.key] ? db.sessions[from.key].sid | 0 : 0; if (from) delete db.sessions[from.key];
     let maxSid = 0, hadLive = false; const mine = [];
     for (const h of Object.keys(db.sessions)) { const s = db.sessions[h]; if (s.user !== user) continue; mine.push(h); if ((s.sid | 0) > maxSid) maxSid = s.sid | 0; if (!s.rep && s.exp > now) hadLive = true; }
     for (const h of mine) { const t = db.sessions[h]; if (!t.rep) { t.rep = 1; t.repAt = now; } t.exp = Math.min(t.exp, now + TOMB_MS); }   // o túmulo só serve para avisar o cliente antigo: some em 7 dias
     const tombs = mine.sort((a, b) => (db.sessions[b].sid | 0) - (db.sessions[a].sid | 0));
     for (const h of tombs.slice(MAX_TOMBS)) delete db.sessions[h];
-    const sid = maxSid + 1; db.sessions[sha(token)] = { user, exp: now + SESSION_MS, sid, rep: 0 };
+    const sid = Math.max(maxSid, oldSid) + 1, ns = db.sessions[sha(token)] = { user, exp: now + SESSION_MS, sid, rep: 0 }, code = resume.issue(ns, user); if (from) { ns.rs = 1; ns.ph = from.h; ns.pt = now; }
     const wasOnline = !!activePlayers[user] && now - activePlayers[user].lastSeen < 15000;
-    if (hadLive) {
-        sec.slog('session_replaced', user, ip, 'sid ' + (sid - 1) + ' -> ' + sid + (wasOnline ? ' (estava online)' : ''));
+    if (hadLive || from) {
+        if (hadLive) sec.slog('session_replaced', user, ip, 'sid ' + (sid - 1) + ' -> ' + sid + (wasOnline ? ' (estava online)' : ''));
         delete activePlayers[user];                                  // some do mapa na hora (sem fantasma duplicado)
         try { social.dropUser(user, 'outro login na conta'); } catch (e) { console.error('[sessão]', e); }   // cancela trocas pendentes (o depósito volta para quem tinha)
         const set = wsByUser[user]; if (set) for (const c of [...set]) { try { c.send(JSON.stringify({ t: 'replaced' })); c.close(1008); } catch (e) { } }
         delete wsByUser[user];
     }
-    idle.forget(user); markDirty(); if (hadLive) flushDB();   // o último save válido da sessão antiga já está em db.users: grava antes de seguir
-    return { token, sid, replaced: hadLive && wasOnline };
+    if (!from) idle.forget(user); markDirty(); if (hadLive || from) persistNow();   // o último save válido da sessão antiga já está em db.users: grava antes de seguir
+    return { token, sid, back: code, replaced: hadLive && wasOnline };
 }
 const REPLACED_MSG = 'Sua conta foi conectada em outro lugar. Você foi desconectado.';
 function auth(req, res, next) {
@@ -410,8 +439,10 @@ function auth(req, res, next) {
         return res.status(401).json({ error: 'Sessão expirada. Entre novamente.', code: 'AUTH' });
     }
     if (s.exp - Date.now() < SESSION_MS - 3600000) { s.exp = Date.now() + SESSION_MS; markDirty(); }   // renova (no máximo 1 gravação por hora)
-    req.user = s.user; req.role = db.users[s.user].role; req.tokenKey = key; req.sess = s; next();
+    resume.touch(s); req.user = s.user; req.role = db.users[s.user].role; req.tokenKey = key; req.sess = s; next();
 }
+/* quem voltou pelo código joga normalmente, mas o que mexe em contas ou no banco inteiro pede a senha de novo */
+function typedPassword(req, res, next) { if (req.sess && req.sess.rs) return res.status(403).json({ error: 'Por segurança, saia e entre com a senha para fazer isso.', code: 'PASSWORD' }); next(); }
 function adminOnly(req, res, next) {
     if (req.role !== 'admin') return res.status(403).json({ error: 'Apenas administradores.' });
     next();
@@ -419,6 +450,7 @@ function adminOnly(req, res, next) {
 
 /* ---------------- LIMITES (anti-abuso) ---------------- */
 const hits = new Map();
+const resume = createResume({ getDB: () => db, dataDir: DATA_DIR, activePlayers: Object.create(null), markDirty, slog: (...a) => sec.slog(...a) });   // volta depois de atualização ou queda (resumesrv.js)
 const failedLogins = new Map();      // ip|usuário -> {n, until}
 const userFails = new Map();         // usuário -> {n, t}   (só gera ATRASO: nunca bloqueia a conta de outra pessoa)
 const ipFails = new Map();           // ip -> {n, t, until}
@@ -447,7 +479,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 setInterval(() => { const now = Date.now(); for (const [k, e] of failedLogins) if (e.until < now) failedLogins.delete(k); for (const [k, e] of hits) if (e.reset < now) hits.delete(k); for (const [k, e] of userHits) if (e.reset < now) userHits.delete(k); for (const [k, e] of userFails) if (now - e.t > 600000) userFails.delete(k); for (const [k, e] of ipFails) if (now - e.t > 600000 && e.until < now) ipFails.delete(k); for (const [k, a] of regByIp) { const b = a.filter(t => now - t < 3600000); if (b.length) regByIp.set(k, b); else regByIp.delete(k); } for (const h of Object.keys(db.sessions)) if (db.sessions[h].exp < now) delete db.sessions[h]; }, 60000).unref();
 
 /* ---------------- ESTADO EM TEMPO REAL ---------------- */
-const activePlayers = Object.create(null);   // user -> {x,y,map,facing,actionAnim,equipment,lastSeen}
+const activePlayers = resume.players;   // user -> {x,y,map,facing,actionAnim,equipment,lastSeen}
 const serverMobs = Object.create(null);      // map -> id -> {hp,maxHp,aggro,isDead,deadTime}
 const mobPos = Object.create(null);          // map -> id -> {x,y}  (enviado pelo host)
 /* posições em delta: mpMeta[map] = { ver, reset, by, v: id -> versão }. O host manda a lista completa de tempos em tempos (mobPos) e, no meio, só quem andou (mobD).
@@ -551,7 +583,7 @@ function cleanupPlayers() {
     crowd.sweep();
     const mapsInUse = new Set(Object.values(activePlayers).map(p => p.map));
     for (const m of Object.keys(hostByMap)) { const h = hostByMap[m]; if (!activePlayers[h] || activePlayers[h].map !== m) delete hostByMap[m]; }
-    for (const m of Object.keys(serverMobs)) if (!mapsInUse.has(m)) {   // mapa vazio: só os mortos ficam guardados (o relógio de respawn continua); os feridos curam
+    if (!resume.warming()) for (const m of Object.keys(serverMobs)) if (!mapsInUse.has(m)) {   // mapa vazio: só os mortos ficam guardados (o relógio de respawn continua); os feridos curam
         for (const id of Object.keys(serverMobs[m])) if (!serverMobs[m][id].isDead) delete serverMobs[m][id];
         if (!Object.keys(serverMobs[m]).length) delete serverMobs[m]; delete mobPos[m]; delete mpMeta[m];
     }
@@ -566,7 +598,7 @@ function electHost(map) {
 }
 
 /* ---------------- ROTAS ---------------- */
-app.get('/healthz', (req, res) => res.json({ ok: true, players: Object.keys(activePlayers).length }));
+app.get('/healthz', (req, res) => { res.set('Cache-Control', 'no-store'); const o = { ok: true, players: Object.keys(activePlayers).length, boot: resume.BOOT, ver: CLIENT_VER, n: resume.expected() }; if (resume.closing) o.closing = 1; res.json(o); });
 
 app.post('/api/register', rateLimit('reg', 10, 60000), async (req, res) => {
     const rb = req.body || {};
@@ -627,10 +659,26 @@ app.post('/api/login', rateLimit('login', 20, 60000), async (req, res) => {
         if (!user.password.startsWith('scrypt$')) { user.password = await hashPw(password); markDirty(); }   // migra conta antiga (texto puro) para scrypt
         vip.tick();
         const ns = newSession(real, ip); vip.hello(real);
-        const wp = worldPack();
-        const base = { success: true, token: ns.token, sid: ns.sid, replaced: ns.replaced, username: real, role: user.role, vip: vip.info(real), playerData: user.playerData, chat: chatFor(real), chatVer: db.chatVer, mapVersion: db.mapVersion, wtag: wp.tag };
-        if (typeof lb.wtag === 'string' && lb.wtag === wp.tag) { base.cached = true; return res.json(base); }   // o navegador já tem este mundo guardado: não manda 2,5 MB de novo
-        res.type('application/json').send(JSON.stringify(base).slice(0, -1) + ',' + wp.str.slice(1));
+        sendEntry(res, real, ns, lb.wtag);
+    });
+});
+/* o que o navegador recebe ao entrar, com senha ou pelo código de volta */
+function sendEntry(res, real, ns, wtag, extra) {
+    const user = db.users[real], wp = worldPack();
+    const base = Object.assign({ success: true, token: ns.token, sid: ns.sid, back: ns.back, boot: resume.BOOT, replaced: ns.replaced, username: real, role: user.role, vip: vip.info(real), playerData: user.playerData, chat: chatFor(real), chatVer: db.chatVer, mapVersion: db.mapVersion, wtag: wp.tag }, extra);
+    if (typeof wtag === 'string' && wtag === wp.tag) { base.cached = true; return res.json(base); }   // o navegador já tem este mundo guardado: não manda 2,5 MB de novo
+    res.type('application/json').send(JSON.stringify(base).slice(0, -1) + ',' + wp.str.slice(1));
+}
+/* voltar sem senha: só quem estava com o jogo aberto tem o código (resumesrv.js). q = último save que a página antiga mandou ao recarregar: espera ele chegar, para não voltar com o estado de antes */
+app.post('/api/resume', rateLimit('resume', 240, 60000), async (req, res) => {
+    const b = req.body || {}, ip = SEC_IP(req), f0 = resume.find(b.code), no = (f) => { sec.slog('RESUME-DENY', '-', ip, f.why); return res.status(401).json(f.replaced ? { error: REPLACED_MSG, code: 'REPLACED' } : { error: 'Digite a senha para entrar de novo.', code: 'AUTH' }); };
+    if (!f0.s) return no(f0); const q = Number.isInteger(b.q) && b.q > 0 ? b.q : 0;
+    for (let i = 0; q && i < 15 && (f0.s.seq === undefined ? -1 : f0.s.seq) < q; i++) await sleep(100);
+    return withUserLock(f0.s.user.toLowerCase(), async () => {
+        const f = resume.find(b.code); if (!f.s) return no(f); const user = f.s.user;   // confere de novo: um login com senha pode ter passado na frente
+        vip.tick(); const ns = newSession(user, ip, f); vip.hello(user);
+        const pd = db.users[user].playerData, mk = pd && typeof pd.currentMap === 'string' ? pd.currentMap : '', mob = mk && hasOwn(mobPos, mk) && !mapsLive(mk) ? mobPos[mk] : undefined;
+        sendEntry(res, user, ns, b.wtag, { resumed: 1, mine: dropsOwn(user), mobs: mob });
     });
 });
 
@@ -806,6 +854,7 @@ app.post('/api/save', (req, res) => {
     const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
     /* numeração opcional dos saves (body.seq, crescente por sessão): um save mais antigo que chega atrasado (rede fora de ordem) é ignorado em vez de sobrescrever o mais novo */
     if (Number.isInteger(body.seq) && body.seq >= 0 && body.seq <= 1e12) { if (body.seq <= (req.sess.seq === undefined ? -1 : req.sess.seq)) { sec.slog('SAVE-OLD', req.user, SEC_IP(req), 'seq ' + body.seq + ' <= ' + req.sess.seq); return res.json({ success: true, stale: true, mapVersion: db.mapVersion }); } req.sess.seq = body.seq; }
+    const final = body.final === 1 && resume.closing; if (final) res.on('finish', () => { if (res.statusCode < 300) finalSaved.add(req.user); resume.done(req.user); });   // último save antes de fechar
     const { playerData, worldData, itemDB, npcDB } = body;
     const u = hasOwn(db.users, req.user) ? db.users[req.user] : null; if (!u) return res.status(401).json({ error: 'Conta não encontrada.', code: 'AUTH' });
     const ip = SEC_IP(req), now = Date.now(), isAdmin = req.role === 'admin';
@@ -828,7 +877,7 @@ app.post('/api/save', (req, res) => {
             const lu = sec.lockedUntil(req.user);
             if (lu) return res.status(423).json({ error: 'Atividade suspeita detectada. Seu progresso fica em pausa por alguns minutos; tente novamente mais tarde.', code: 'LOCKED', until: lu, retryAfter: Math.max(1, Math.ceil((lu - now) / 1000)) });
             const sb = saveBurst[req.user] || (saveBurst[req.user] = []); while (sb.length && now - sb[0] > 10000) sb.shift();   // no máximo 12 saves em 10 s (o jogo salva a cada 2,5 s no máximo, mais salvamentos manuais)
-            if (sb.length >= 12) { sec.slog('RATE:save-burst', req.user, ip, '12 saves em 10s'); return res.status(429).json({ error: 'Calma! O jogo está salvando rápido demais.', code: 'RATE', retryAfter: 3 }); }
+            if (sb.length >= 12 && !final) { sec.slog('RATE:save-burst', req.user, ip, '12 saves em 10s'); return res.status(429).json({ error: 'Calma! O jogo está salvando rápido demais.', code: 'RATE', retryAfter: 3 }); }
             sb.push(now);
         }
         let pdLen = 0; try { pdLen = (playerData && typeof playerData === 'object' && !Array.isArray(playerData)) ? JSON.stringify(playerData).length : -1; } catch (e) { pdLen = -1; }   // JSON profundo demais estoura a pilha: tratado como inválido
@@ -838,7 +887,7 @@ app.post('/api/save', (req, res) => {
         if (r.error) { sec.slog('SAVE-REJECT', req.user, ip, r.error, true); return res.status(400).json({ error: r.error, code: 'INVALID' }); }
         const pd = r.pd; const pendSig = (x) => x ? JSON.stringify([x.mkt || null, x.escrow || null, (x.mailDone || []).length, (x.tradeDone || []).length, (x.mailDone || []).slice(-1)[0] || '', (x.tradeDone || []).slice(-1)[0] || '']) : '';
         pendChanged = pendSig(pd) !== pendSig(u.playerData);
-        cleanFishData(pd); cleanStatsData(pd); sec.cleanTree(req.user, ip, pd, req.role); eng.cleanEngage(pd); extras.cleanPetData(pd); PETD.keepBest(pd, u.playerData); require('./mimicnames').cleanMimicData(pd);
+        cleanFishData(pd); cleanStatsData(pd); { const act = resume.cleanAct(pd.act, (n) => sec.knownItem(n)); if (act) pd.act = act; else delete pd.act; } sec.cleanTree(req.user, ip, pd, req.role); eng.cleanEngage(pd); extras.cleanPetData(pd); PETD.keepBest(pd, u.playerData); require('./mimicnames').cleanMimicData(pd);
         sec.checkCollections(req.user, req.role, pd, u.playerData, ip);
         { const cut = sq.checkTake(req.user, pd); if (cut) { sec.slog('SQ-TAKE', req.user, ip, cut + ' item(ns) da entrega da missão especial retirados pelo servidor', true); } }
         { const irev = invRev(u); if (irev) pd.irev = irev; else delete pd.irev; }
@@ -925,13 +974,13 @@ function takeDrop(user, s) {
     const a = activePlayers[user]; if (!a || typeof s !== 'string' || !/^[a-z0-9]{6,14}$/.test(s)) return { ok: false };
     const d = groundDrops[a.map] && groundDrops[a.map][s]; if (!d || d.exp < Date.now()) return { ok: false };
     if (Math.hypot(d.x - a.x, d.y - a.y) > 420) return { ok: false };   // longe demais do item
-    delete groundDrops[a.map][s]; return { ok: true };
+    delete groundDrops[a.map][s]; resume.noteTaken(s); return { ok: true };
 }
 function pubDrops(user, map, list) {
     if (!Array.isArray(list) || /^casa_/.test(map)) return; const m = dropsOf(map), now = Date.now();
     let mine = 0; for (const k in m) if (m[k].by === user) mine++;
     for (const d of list.slice(0, 6)) {
-        if (!d || typeof d.s !== 'string' || !/^[a-z0-9]{6,14}$/.test(d.s) || m[d.s] || mine >= 40) continue;
+        if (!d || typeof d.s !== 'string' || !/^[a-z0-9]{6,14}$/.test(d.s) || m[d.s] || mine >= 40 || resume.wasTaken(d.s)) continue;
         if (d.k === 'fire') { m[d.s] = { k: 'fire', item: 'fire', qty: 1, x: coord(d.x, 0), y: coord(d.y, 0), by: user, exp: now + Math.max(5, Math.min(300, num(d.ttl, 60))) * 1000 }; mine++; continue; }
         if (typeof d.item !== 'string' || !(sec.knownItem(d.item) || (db.itemDB && hasOwn(db.itemDB, d.item)))) continue;
         const q = Math.floor(num(d.qty, 1)); if (!(q >= 1)) continue;
@@ -950,6 +999,7 @@ function pubDep(user, map, list) {
     for (const d of list.slice(0, 8)) { if (!d || typeof d.i !== 'string' || !/^[A-Za-z0-9_\-]{1,30}$/.test(d.i)) continue; if (Object.keys(m).length >= 300) break; m[d.i] = { exp: now + Math.max(4, Math.min(120, num(d.s, 10))) * 1000, by: user }; }
 }
 function depView(user, map) { const m = depleted[map]; if (!m) return []; const now = Date.now(), out = []; for (const k of Object.keys(m)) { const d = m[k]; if (d.exp < now) { delete m[k]; continue; } if (d.by !== user) out.push({ i: k, s: Math.round((d.exp - now) / 1000) }); } return out.slice(0, 150); }
+function dropsOwn(user) { const now = Date.now(), out = []; for (const map of Object.keys(groundDrops)) for (const s of Object.keys(groundDrops[map])) { const d = groundDrops[map][s]; if (d.by === user && d.exp > now && out.length < 80) out.push({ s, map, k: d.k, item: d.item, qty: d.qty, x: d.x, y: d.y, ttl: Math.round((d.exp - now) / 1000) }); } return out; }   // quem recarregou a página volta a ver o que largou
 function dropsMine(user, map) { const m = groundDrops[map]; if (!m) return []; const now = Date.now(); return Object.keys(m).filter(k => m[k].by === user && m[k].exp >= now).slice(0, 60); }
 let lastTick = 0;
 function doSync(user, b, ip) {
@@ -961,9 +1011,10 @@ function doSync(user, b, ip) {
     let deny = false; if (!royal.canEnter(user, map)) { deny = true; sec.slog('ROYAL-DENY', user, ip, 'porão sem favor do Rei'); map = db.worldData && hasOwn(db.worldData, 'castelo_real') ? 'castelo_real' : 'lumbridge'; }
     const still = idle.check(user, map, hasOwn(db.users, user) && db.users[user].role === 'admin', b.ac, now);
     if (still && still.k) {   // some do mapa na hora; o cliente salva, sai e mostra o motivo
-        if (still.first) { sec.slog('IDLE-KICK', user, ip, 'parado em ' + map); delete activePlayers[user]; try { social.dropUser(user, 'jogador saiu'); } catch (e) { console.error('[parado]', e); } }
+        if (still.first) { resume.cancel(user); sec.slog('IDLE-KICK', user, ip, 'parado em ' + map); delete activePlayers[user]; try { social.dropUser(user, 'jogador saiu'); } catch (e) { console.error('[parado]', e); } }
         return { t: now, idle: { k: 1 } };
     }
+    if (b.rz === 1) resume.seen(user);
     const prev = activePlayers[user];
     const eq = (b.equipment !== undefined && b.equipment && typeof b.equipment === 'object' && JSON.stringify(b.equipment).length < 6000) ? sec.cleanSyncEquip(b.equipment) : (prev ? prev.equipment : ((hasOwn(db.users, user) && db.users[user].playerData && db.users[user].playerData.equipment && typeof db.users[user].playerData.equipment === 'object') ? sec.cleanSyncEquip(db.users[user].playerData.equipment) : null));   // sem estado (servidor reiniciou): usa o equipamento salvo
     try { if (eq) require('./mimicnames').syncVisual(eq, hasOwn(db.users, user) ? db.users[user].playerData : null); } catch (e) { }   // estágio/aparência dos Mímicos vistos pelos outros vêm do estado salvo
@@ -1060,7 +1111,7 @@ function doSync(user, b, ip) {
 
     const slim = b.pa !== undefined, players = slim ? undefined : {};   // slim: cliente novo, recebe só o que mudou em cada jogador
     if (!slim) for (const u of Object.keys(activePlayers)) if (u !== user && activePlayers[u].map === map) players[u] = activePlayers[u];
-    const out = { t: now, ver: CLIENT_VER, drops: dropsView(user, map), dmine: dropsMine(user, map), dep: depView(user, map), toggles: db.toggles, boss: extras.bossInfo(), players, mapVersion: db.mapVersion, serverMobs: serverMobs[map], isHost, chatVer: db.chatVer, social: social.view(user) };
+    const out = { t: now, ver: CLIENT_VER, boot: resume.BOOT, cl: resume.closing ? 1 : undefined, drops: dropsView(user, map), dmine: dropsMine(user, map), dep: depView(user, map), toggles: db.toggles, boss: extras.bossInfo(), players, mapVersion: db.mapVersion, serverMobs: serverMobs[map], isHost, chatVer: db.chatVer, social: social.view(user) };
     if (slim) crowd.view(user, map, b, isHost, now, out);
     if (b.chatVer !== db.chatVer) out.chat = chatFor(user);
     out.rv = royal.sig(user); if (deny) out.deny = 1; { const hr = rent.sig(user); if (hr) out.hr = hr; if (evict) out.hx = evict; }   // favores do Rei: o cliente pede o estado quando a assinatura muda
@@ -1133,6 +1184,7 @@ function onWsConnect(conn, req) {
     const kill = setTimeout(() => { if (!user) conn.close(1008); }, 5000); kill.unref();
     conn.on('close', () => clearTimeout(kill));
     conn.on('message', (txt) => {
+        if (resume.shut) return;
         let m; try { m = JSON.parse(txt); } catch (e) { return conn.close(1003); }
         if (!m || typeof m !== 'object') return;
         const t0 = Date.now(); if (t0 - win > 1000) { win = t0; n = 0; } if (++n > 40) return;   // no máximo 40 mensagens por segundo
@@ -1142,9 +1194,10 @@ function onWsConnect(conn, req) {
             if (s && s.rep) { conn.send(JSON.stringify({ t: 'auth', ok: false, code: 'session_replaced' })); return conn.close(1008); }
             if (!s || s.exp < Date.now() || !hasOwn(db.users, s.user)) { conn.send(JSON.stringify({ t: 'auth', ok: false })); return conn.close(1008); }
             user = s.user; (wsByUser[user] || (wsByUser[user] = new Set())).add(conn); conn.on('close', () => { const set = wsByUser[user]; if (set) { set.delete(conn); if (!set.size) delete wsByUser[user]; } });
-            return void conn.send(JSON.stringify({ t: 'auth', ok: true }));
+            if (m.rz === 1) resume.seen(user); conn.send(JSON.stringify({ t: 'auth', ok: true })); if (resume.closing) conn.send(JSON.stringify({ t: 'closing', n: 1 })); return;
         }
         const s = db.sessions[key]; if (!s || s.exp < Date.now() || s.rep) { conn.send(JSON.stringify(s && s.rep ? { t: 'replaced' } : { t: 'auth', ok: false })); return conn.close(1008); }
+        resume.touch(s);
         try {   // um defeito num pedido não pode derrubar o servidor nem a conexão dos outros
             if (m.t === 'sync') { if (!syncAllowed(user, conn.ip || '-')) return void conn.send(JSON.stringify({ t: 'sync', i: m.i, d: { error: 'Muitas ações seguidas. Aguarde um instante.', code: 'RATE' } })); conn.send(JSON.stringify({ t: 'sync', i: m.i, d: doSync(user, m.d, conn.ip) })); }
             else if (m.t === 'social') { const r = social.act(user, m.d); conn.send(JSON.stringify({ t: 'social', i: m.i, d: Object.assign({}, r, { social: social.view(user) }) })); }
@@ -1254,7 +1307,7 @@ app.get('/api/admin/search', auth, adminOnly, userLimit('search', 120, 60000), (
 /* engajamento: recompensa diária (/api/daily), missões, Códice, maestria e placar (/api/engage). Relógio e recompensas SEMPRE do servidor; entrega pelo correio com id único. */
 app.get('/api/daily', auth, userLimit('daily', 30, 60000), (req, res) => { const st = eng.state(req.user); res.json({ ok: true, now: st.now, daily: st.daily, boost: st.boost }); });
 app.post('/api/daily', auth, userLimit('daily', 20, 60000), (req, res) => { const r = eng.act(req.user, { a: 'daily' }, SEC_IP(req)); if (r && r.ok) persistNow(); res.json(r); });
-app.post('/api/engage', auth, userLimit('engage', 90, 60000), (req, res) => { const b = req.body; const r = eng.act(req.user, b, SEC_IP(req)); if (r && r.ok && b && ['daily', 'qclaim', 'qbonus', 'mclaim', 'lclaim', 'rend', 'rclaim'].includes(b.a)) persistNow(); res.json(r); });
+app.post('/api/engage', auth, userLimit('engage', 90, 60000), (req, res) => { const b = req.body; const r = eng.act(req.user, b, SEC_IP(req)); if (r && r.ok && b && (b.a === 'rstart' || b.a === 'rend')) resume.save(false); if (r && r.ok && b && ['daily', 'qclaim', 'qbonus', 'mclaim', 'lclaim', 'rend', 'rclaim'].includes(b.a)) persistNow(); res.json(r); });
 
 /* missões especiais: jogadores listam e resgatam; só o admin cria/edita (specialquests.js) */
 app.get('/api/specialquest/list', auth, userLimit('sqlist', 60, 60000), (req, res) => res.json({ ok: true, quests: (db.toggles && db.toggles.especiais === false) ? [] : sq.list(req.user) }));
@@ -1296,7 +1349,7 @@ app.get('/api/users', auth, adminOnly, userLimit('users', 30, 60000), (req, res)
     res.json({ users, activePlayers: Object.keys(activePlayers) });
 });
 
-app.post('/api/users/role', auth, adminOnly, userLimit('role', 30, 60000), (req, res) => {
+app.post('/api/users/role', auth, adminOnly, typedPassword, userLimit('role', 30, 60000), (req, res) => {
     const { targetUser, newRole } = req.body || {};
     if (typeof targetUser !== 'string' || !hasOwn(db.users, targetUser)) return res.status(404).json({ error: 'Usuário não encontrado.' });
     if (!ROLES.includes(newRole)) return res.status(400).json({ error: 'Cargo inválido.' });
@@ -1310,7 +1363,7 @@ app.post('/api/users/role', auth, adminOnly, userLimit('role', 30, 60000), (req,
 app.post('/api/admin/vip', auth, adminOnly, userLimit('vipadm', 60, 60000), (req, res) => res.json(vip.adminAct(req.user, req.body, SEC_IP(req))));
 app.post('/api/outfit', auth, userLimit('outfit', 30, 60000), (req, res) => { const k = (req.body || {}).k; res.json(vip.wear(req.user, typeof k === 'string' ? k : '')); });
 
-app.get('/api/backup', auth, adminOnly, userLimit('backup', 6, 60000), (req, res) => {
+app.get('/api/backup', auth, adminOnly, typedPassword, userLimit('backup', 6, 60000), (req, res) => {
     sec.slog('ADMIN-BACKUP', req.user, SEC_IP(req), 'download do banco', true);
     const copy = { ...db }; delete copy.sessions; res.json(copy);
 });
@@ -1341,7 +1394,20 @@ app.use((err, req, res, next) => {
 
 try { const fx = extras.fixGiftStacks((u, e) => { giftLog({ t: new Date().toISOString(), act: 'fix', admin: '(início)', to: u, item: e.item, qty: e.qty, id: e.id, why: 'presente de item não empilhável com quantidade ' + e.qty + ' reduzido para 1' }); sec.slog('ADMIN-FIX', '-', '-', u + ': correio ' + e.id + ' ' + e.qty + 'x ' + e.item + ' -> 1 (não empilhável)', true); }); if (fx) console.log('[correio] ' + fx + ' presente(s) de item não empilhável com quantidade > 1 corrigido(s) para 1.'); } catch (e) { console.error('[correio] correção de presentes:', e.message); }
 const PORT = process.env.PORT || 3000, HOST = process.env.HOST || undefined;   // HOST=127.0.0.1 quando há um proxy (Caddy/nginx) na frente: ninguém acessa a porta do jogo direto nem forja X-Forwarded-For
-hydrateDeaths();
+/* o que só existia na memória e atravessa o reinício. off = tempo com o servidor parado: os relógios (item no chão, prova do Rei, parado) não andam nesse tempo */
+{
+    const U = createResume.util, okMap = (m) => U.MAP_RE.test(m) && !RESERVED.has(m.toLowerCase()), each = (o, fn) => { if (U.isObj(o)) for (const k of Object.keys(o)) if (!U.BAD.has(k)) fn(k, o[k]); };
+    resume.add('mobs', () => { const o = {}; for (const m of Object.keys(serverMobs)) for (const id of Object.keys(serverMobs[m])) { const s = serverMobs[m][id]; if (!s.isDead && s.hp < s.maxHp) (o[m] || (o[m] = {}))[id] = [s.hp, s.maxHp, s.h]; } return o; },
+        (d) => each(d, (m, ids) => { if (okMap(m)) each(ids, (id, v) => { if (!ID_RE.test(id) || !Array.isArray(v) || !(v[0] > 0) || (serverMobs[m] && serverMobs[m][id])) return; const mx = sec.expectedMaxHp(m, id) || v[1]; if (!(mx > 0)) return; const s = { hp: Math.min(v[0], mx), maxHp: mx, aggro: null, isDead: false, deadTime: 0 }; if (Number.isFinite(v[2])) s.h = v[2]; (serverMobs[m] || (serverMobs[m] = Object.create(null)))[id] = s; }); }));
+    resume.add('pos', () => mobPos, (d) => each(d, (m, ids) => { if (!okMap(m)) return; const o = Object.create(null); each(ids, (id, v) => { const p = ID_RE.test(id) && cleanMP(v); if (p) o[id] = p; }); mobPos[m] = o; }));
+    resume.add('drops', (clean) => (clean ? groundDrops : undefined), (d, off) => each(d, (m, l) => { if (okMap(m)) each(l, (s, v) => { if (U.SID_RE.test(s) && U.isObj(v) && typeof v.by === 'string' && Number.isFinite(v.exp) && (v.k === 'fire' || (sec.knownItem(v.item) && v.qty >= 1)) && !resume.wasTaken(s)) dropsOf(m)[s] = { k: v.k === 'fire' ? 'fire' : undefined, item: v.item, qty: v.qty, x: coord(v.x, 0), y: coord(v.y, 0), by: v.by, exp: v.exp + off }; }); }));   // sem aviso (queda): quem largou publica de novo (drops.js)
+    resume.add('dep', () => depleted, (d, off) => each(d, (m, l) => { if (okMap(m)) each(l, (id, v) => { if (ID_RE.test(id) && U.isObj(v) && Number.isFinite(v.exp)) (depleted[m] || (depleted[m] = Object.create(null)))[id] = { exp: v.exp + off, by: String(v.by || '') }; }); }));
+    resume.add('party', () => social.partyDump(), (d) => social.partyLoad(d));
+    resume.add('rift', () => eng.riftDump(), (d, off) => eng.riftLoad(d, off));
+    resume.add('idle', () => idle.dump(Date.now()), (d) => idle.load(d, Date.now()));
+    resume.add('royal', () => 1, (d, off) => royal.pause(off));
+}
+hydrateDeaths(); resume.load();
 const rentTick = () => { try { rent.tick(); } catch (e) { console.error('[aluguel]', e); } }; rentTick(); setInterval(rentTick, +process.env.RENT_TICK_MS || 60000).unref();
 const vipTick = () => { try { vip.tick(); } catch (e) { console.error('[vip]', e); } }; vipTick(); setInterval(vipTick, +process.env.VIP_TICK_MS || 60000).unref();
 ensureAdmin().then(() => {

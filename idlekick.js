@@ -20,7 +20,10 @@ module.exports = function createIdle(env) {
         const s = Math.max(left, WARN - (now - e.w)); if (s > 0) return { s: Math.ceil(s / 1000) };
         e.out = 1; return { k: 1, first: true };
     }
+    /* o relógio de cada um atravessa o reinício do servidor (live.json): uma atualização não zera nem adianta o tempo parado */
+    const dump = (now) => { const o = {}; for (const [u, e] of st) if (now - e.seen < 60000 && !e.out) o[u] = now - e.t; return o; };
+    const load = (d, now) => { if (d && typeof d === 'object') for (const u of Object.keys(d)) if (Number.isFinite(d[u]) && d[u] >= 0 && u !== '__proto__') st.set(u, { t: now - Math.min(d[u], KICK || 0), w: 0, seen: now, out: 0 }); };
     const forget = (user) => { st.delete(user); };
     function sweep(now) { for (const [u, e] of st) if (now - e.seen > GONE_MS) st.delete(u); }
-    return { check, forget, sweep };
+    return { check, forget, sweep, dump, load };
 };

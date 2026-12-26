@@ -372,7 +372,7 @@
         setActionText(T.verb + '... (repete sozinho; ande ou clique de novo para parar)', '#e0b84a'); return true;
     }
     function trainTick() {
-        if (!tr || !tr.on) return; const T = TRAIN[tr.fk];
+        if (!tr || !tr.on) return; const T = TRAIN[tr.fk]; if (window.Resume && Resume.frozen()) { tr.t0 += 250; return; }   // servidor fora do ar: a sessão espera junto
         if (currentMap !== 'casa') { stopTrain(); return; }
         if (Math.hypot(player.x - tr.x, player.y - tr.y) > 30 || player.stats.hp < tr.hp || ed.on) { stopTrain(); return; }
         if (performance.now() - tr.t0 < trainSecs() * 1000) return;
@@ -382,6 +382,15 @@
         if (fk === 'hottub') { player.stats.hp = Math.min(player.stats.maxHp, player.stats.hp + Math.round(player.stats.maxHp * 0.25)); tr.hp = player.stats.hp; }
         setActionText(T.icon + ' +' + xp + ' XP de ' + Labels.skill(T.skill, sk.name) + '  (total ' + tr.xp + ')', '#2ecc71'); try { updateUI(); saveSoon(); } catch (e) { }
     }
+    /* ---- voltar ao treino depois de uma atualização (resume.js): o móvel, o total da série e quanto já tinha passado da sessão ---- */
+    const trainInfo = () => (tr && tr.on && currentMap === 'casa' ? { fk: tr.fk, id: tr.id, n: tr.n, xp: tr.xp, el: Math.round(performance.now() - tr.t0) } : null);
+    function trainFind(i) { const l = ((gameMaps.casa && gameMaps.casa.entities) || []).filter((o) => o && o.hf && o.fk === i.fk && o.active !== false); return l.find((o) => o.id === i.id) || l.sort((a, b) => Math.hypot(a.x + a.w / 2 - player.x, a.y + a.h / 2 - player.y) - Math.hypot(b.x + b.w / 2 - player.x, b.y + b.h / 2 - player.y))[0] || null; }   // o dono mudou a sala: vale o móvel igual mais perto
+    function trainAgain(i) {
+        if (currentMap !== 'casa' || !i || !TRAIN[i.fk]) return false; const t = trainFind(i); if (!t) return false; if (tr && tr.on) return true;
+        startTrain(t); if (!tr) return false; tr.n = Math.max(0, i.n | 0); tr.xp = Math.max(0, +i.xp || 0); tr.t0 = performance.now() - Math.max(0, Math.min(+i.el || 0, trainSecs() * 1000 - 300)); return true;
+    }
+    /* a sala já está pronta? (na casa de outro, os móveis chegam do servidor um instante depois) */
+    const roomReady = () => currentMap === 'casa' && (isMine() || !!(hctx && hctx.items.length));
     /* ---- Dev: XP de cada móvel de treino ---- */
     function ensureDevTab() {
         try { if (userRole !== 'admin') return; } catch (e) { return; }
@@ -581,5 +590,5 @@
         }, 7000);
     }
     window.addEventListener('load', wire);
-    window.World2 = { hasDoor, houseKey: () => (hctx && hctx.owner ? 'casa_' + String(hctx.owner).toLowerCase().replace(/[^\w\-]/g, '_').slice(0, 34) : null), ITEMS, CREATURES, FURN, HOUSE_MAX, record, kills, beastList, beastProgress, placeInWorld, merge, drawEntity, enterHouse, editDoor, openDecor, buy, refreshHouse, fpOf, canPlace, drawOverlay, onLogin, TRAIN, trainPose, trainState, remotePose, hit, furnEntity, drawRoom, inRoom: (x, y) => x > 70 && x < 830 && y > 160 && y < 552, training: () => !!(tr && tr.on), buildCatacombs, buildHouseShell };
+    window.World2 = { trainInfo, trainAgain, roomReady, decorOpen: () => ed.on, dropHeld: () => { if (ed.held) cancelHeld(); }, hasDoor, houseKey: () => (hctx && hctx.owner ? 'casa_' + String(hctx.owner).toLowerCase().replace(/[^\w\-]/g, '_').slice(0, 34) : null), ITEMS, CREATURES, FURN, HOUSE_MAX, record, kills, beastList, beastProgress, placeInWorld, merge, drawEntity, enterHouse, editDoor, openDecor, buy, refreshHouse, fpOf, canPlace, drawOverlay, onLogin, TRAIN, trainPose, trainState, remotePose, hit, furnEntity, drawRoom, inRoom: (x, y) => x > 70 && x < 830 && y > 160 && y < 552, training: () => !!(tr && tr.on), buildCatacombs, buildHouseShell };
 })();

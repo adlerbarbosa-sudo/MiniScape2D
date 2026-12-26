@@ -8,6 +8,7 @@
     <meta name="theme-color" content="#120c07">
     <title>MiniScape 2D</title>
     <link rel="stylesheet" href="ui.css">
+    <script src="resume.js"></script>
 </head>
 <body>
 
@@ -372,7 +373,7 @@
         let _sessionDead = false; const SESSION_DEAD_MSG = 'Sua conta foi conectada em outro lugar. Você foi desconectado.';
         function onSessionReplaced() { endSession('Sessão encerrada', SESSION_DEAD_MSG); }
         function endSession(head, msg) {   // também usado por idle.js (jogador parado)
-            if (_sessionDead) return; _sessionDead = true; authToken = null;
+            if (_sessionDead) return; _sessionDead = true; authToken = null; if (window.Resume) Resume.forget();   // quem foi desconectado não volta sozinho
             try { clearInterval(window._syncTimer); window._syncTimer = null; } catch (e) {}
             try { if (window.Net && Net.stop) Net.stop(); } catch (e) {}
             try { for (const k in keys) keys[k] = false; } catch (e) {}
@@ -392,9 +393,10 @@
             if (_sessionDead && path !== '/login' && path !== '/register') return { error: SESSION_DEAD_MSG, code: 'session_replaced', _status: 401 };   // sessão derrubada: nenhuma chamada sai mais daqui
             let res; try { res = await fetch(API_BASE + path, opts); } finally { clearTimeout(to); }
             let data = {}; try { data = await res.json(); } catch (e) {}
+            if (res.status >= 500 && !(data && data.error)) data = { error: 'O jogo está voltando. Tente de novo em instantes.', code: 'DOWN' };   // servidor reiniciando: o proxy responde sem JSON, e isso não pode contar como "deu certo"
             if (res.status === 401 && data.code === 'session_replaced') { onSessionReplaced(); data._status = 401; return data; }
             if (res.status === 401 && data.code === 'AUTH' && sent && sent === authToken) {   // só vale para a sessão que fez o pedido: um pedido feito antes do login respondia depois dele e derrubava a sessão nova
-                authToken = null; gameAlert('Sua sessão expirou. Entre novamente.').then(() => location.reload()); }
+                authToken = null; if (window.Resume) Resume.forget(); gameAlert('Sua sessão expirou. Entre novamente.').then(() => location.reload()); }
             data._status = res.status; return data;
         }
 
@@ -747,6 +749,7 @@
                 document.getElementById('login-msg').innerText = "Sessão encontrada. Digite a senha.";
                 document.getElementById('auth-user').value = savedSession;
             }
+            if (window.Resume) Resume.start().catch((e) => { console.error('[volta]', e); });   // o jogo estava aberto nesta aba: entra sozinho
         });
 
         async function register() {
@@ -806,8 +809,7 @@
                 if (data && data.success) { if (data.cached && wcOk) { data.worldData = wc.worldData; data.itemDB = wc.itemDB; data.npcDB = wc.npcDB; } else if (data.wtag) WorldCache.put(data.wtag, data); }
                 if (data) {
                     if (data.error || !data.success) { msg.innerText = data.error || "Usuário ou senha incorretos!"; return; }
-                    authToken = data.token; currentUser = data.username || user; userRole = data.role || 'player'; isOfflineMode = false;
-                    localStorage.setItem('miniscape_session', currentUser); finishLoginSetup(data); if (window.VipPromo) VipPromo.apply(data); return;
+                    enterGame(data, user); return;
                 }
                 throw new Error('offline');
             } catch(e) {
@@ -821,7 +823,11 @@
             }
         }
 
-        async function logOut() { try { await saveDataNow(); if(authToken) await api('/logout', {}); } catch(e) {} localStorage.removeItem('miniscape_session'); location.reload(); }
+        function enterGame(data, user) {   // resposta de /login ou /resume
+            authToken = data.token; currentUser = data.username || user; userRole = data.role || 'player'; isOfflineMode = false;
+            localStorage.setItem('miniscape_session', currentUser); if (window.Resume) Resume.entered(data); finishLoginSetup(data); if (window.VipPromo) VipPromo.apply(data);
+        }
+        async function logOut() { if (window.Resume) Resume.forget(); try { await saveDataNow(); if(authToken) await api('/logout', {}); } catch(e) {} localStorage.removeItem('miniscape_session'); location.reload(); }
 
         function finishLoginSetup(data) {
             if(userRole === 'admin') {
@@ -844,7 +850,7 @@
             
             if(data.playerData && Object.keys(data.playerData).length > 0) {
                 try { if (!(data.playerData.balV >= Balance.VERSION)) Balance.migratePlayer(data.playerData, { tree: _treeBonus }); } catch (e) { console.error('migração de balanceamento', e); }   // contas antigas: mesmo nível, XP na tabela nova, vida/mana recalculadas (uma vez só)
-                player = { ...playerDefault, ...data.playerData }; player.isPerformingAction = false; player.actionTarget = null; player.actionToolItem = null; player.pendingAutoAction = null;
+                player = { ...playerDefault, ...data.playerData }; player.isPerformingAction = false; player.actionTarget = null; player.actionToolItem = null; player.pendingAutoAction = null; delete player.act;
                 if(data.playerData.stats) player.stats = { ...playerDefault.stats, ...data.playerData.stats };
                 if(data.playerData.stats && data.playerData.stats.skills) player.stats.skills = { ...playerDefault.stats.skills, ...data.playerData.stats.skills };
             } else { player = JSON.parse(JSON.stringify(playerDefault)); player.balV = Balance.VERSION; if (!applyNewChar()) giveStarterItems(); const sm = gameMaps['lumbridge']; if (sm && sm.spawn) { player.x = sm.spawn.x; player.y = sm.spawn.y; player.destX = sm.spawn.x; player.destY = sm.spawn.y; } }
@@ -898,11 +904,12 @@
 
         async function syncMultiplayer() {
             if(!currentUser || isOfflineMode || isSyncing || !authToken || _sessionDead) return;
+            if (window.Resume && Resume.hold()) return;   // servidor fechando ou fora do ar: espera (resume.js)
             if (window.Fendas && Fendas.active()) return;   // dentro de uma Fenda: corrida só local (ninguém vê, nada vai ao servidor de mapa)
-            if (!Pace.due({ map: netMap(), acted: !!(window.Idle && Idle.acted), hits: pendingCombatLogs.length > 0, tp: !!window._tpPending, me: Math.round(player.x) + ',' + Math.round(player.y) + ',' + player.facing.x + ',' + player.facing.y + ',' + (player.actionAnim > 0) })) return;   // nada novo em volta: espera um pouco mais (pace.js)
+            if (!(window.Resume && Resume.forcing()) && !Pace.due({ map: netMap(), acted: !!(window.Idle && Idle.acted), hits: pendingCombatLogs.length > 0, tp: !!window._tpPending, me: Math.round(player.x) + ',' + Math.round(player.y) + ',' + player.facing.x + ',' + player.facing.y + ',' + (player.actionAnim > 0) })) return;   // nada novo em volta: espera um pouco mais (pace.js)
             isSyncing = true;
             try {
-                let payload = { x: player.x, y: player.y, map: netMap(), facing: player.facing, actionAnim: player.actionAnim, combatLogs: pendingCombatLogs, chatVer: lastChatVer, title: player.title || '' }; if (window.Life) { const _em = Life.pendingEmote(); if (_em) payload.emote = _em; }
+                let payload = { rz: 1, x: player.x, y: player.y, map: netMap(), facing: player.facing, actionAnim: player.actionAnim, combatLogs: pendingCombatLogs, chatVer: lastChatVer, title: player.title || '' }; if (window.Life) { const _em = Life.pendingEmote(); if (_em) payload.emote = _em; }
                 if (window.DropSync) { const dc = DropSync.collect(); if (dc.drops.length) payload.drops = dc.drops; if (dc.drel.length) payload.drel = dc.drel; if (dc.dep.length) payload.dep = dc.dep; }
                 try { payload.au = (window.SkillTree && SkillTree.aura && SkillTree.aura()) || null; } catch (e) { }
                 if (window.RemoteFx) { const fxo = RemoteFx.take(); if (fxo.length) payload.fx = fxo; }
@@ -926,7 +933,7 @@
                 } else if (_mpv && _mpHaveMap === payload.map) { payload.mpv = _mpv; payload.mpm = _mpHaveMap; }
                 _mpWasHost = isMapHost; Wildlife.send(payload); Crowd.ask(payload);
                 let data;
-                try { data = await (window.Net ? Net.sync(payload) : api('/sync', payload)); } catch(e) { Wildlife.undo(); if (window.Idle) Idle.undo(_ac); if (_mpSnap) _mpFull = true; pendingCombatLogs = sentLogs.concat(pendingCombatLogs); lastEqStr = ''; lastLookStr = ''; if (payload.tp) window._tpPending = true; throw e; }
+                try { data = await (window.Net ? Net.sync(payload) : api('/sync', payload)); if (data && data._status >= 500) throw new Error('fora do ar'); } catch(e) { if (window.Resume) Resume.failed(); Wildlife.undo(); if (window.Idle) Idle.undo(_ac); if (_mpSnap) _mpFull = true; pendingCombatLogs = sentLogs.concat(pendingCombatLogs); lastEqStr = ''; lastLookStr = ''; if (payload.tp) window._tpPending = true; throw e; }
                 if (data && data.code === 'session_replaced') { onSessionReplaced(); isSyncing = false; return; }
                 if (data.error) Wildlife.undo(); else Wildlife.recv(data.wf, payload.map);   // frutinhas dos arbustos
                 if (data.error && window.Idle) Idle.undo(_ac);
@@ -934,6 +941,7 @@
                 if (data.error && _mpSnap) _mpFull = true;   // o servidor não recebeu: a próxima leva a lista completa
                 if (data.error) { if (data._status !== 401) pendingCombatLogs = sentLogs.concat(pendingCombatLogs); lastEqStr = ''; lastLookStr = ''; if (payload.tp) window._tpPending = true; isSyncing = false; return; }
 
+                if (window.Resume) Resume.ok(data);
                 Crowd.read(data);   // remonta data.players (crowd.js)
                 if (data.mpFull) _mpFull = true;
                 if (data.tgs) { if (data.toggles !== undefined) { _tgC = data.toggles; _tgS = data.tgs; } else data.toggles = _tgC; }
@@ -949,7 +957,7 @@
                 try { if (window.RoyalFavor) RoyalFavor.onSync(data); } catch (e) { console.error(e); }   // favores do Rei
 
                 if (window.DropSync && data.drops) { DropSync.onSync(data.drops, data.dmine); DropSync.onDep(data.dep); }
-                if (data.ver) { const _mine = window.__BUILD || window._srvVer; if (!window._srvVer) window._srvVer = data.ver; if (_mine && data.ver !== _mine && !window._verWarn) { window._verWarn = 1; try { setActionText('Nova versão do jogo no ar! A página vai recarregar sozinha em instantes (Ctrl+F5 para já).', '#e8c469'); } catch (e) { } setTimeout(async () => { try { await saveDataNow(true); } catch (e) { } location.reload(); }, 90000); } }
+                if (data.ver) { const _mine = window.__BUILD || window._srvVer; if (!window._srvVer) window._srvVer = data.ver; if (_mine && data.ver !== _mine && window.Resume) Resume.versionChanged(); }
                 if (data.toggles && typeof data.toggles === 'object') window.EventToggles = data.toggles;   // eventos ligados pelo admin (Fenda, Missões Especiais)
                 if(data.players) {
                     try { if (window.RemoteFx) RemoteFx.onSync(data.players); } catch (e) { }
@@ -1057,10 +1065,10 @@
             } catch (e) { /* sem rede: o próximo sync tenta de novo */ } finally { _irevBusy = false; }
         }
         async function saveOnce(manual, opts) {
-            if (!currentUser || _sessionDead) return false;
+            if (!currentUser || _sessionDead) return false; const final = !!(opts && opts.final); if (window.Resume && Resume.frozen() && !final) return false;   // esperando o servidor: o último save já foi
             if (!isOfflineMode && window.location.protocol !== 'file:') {
                 if (userRole !== 'admin' && _saveLockUntil > Date.now()) { _saveWhy = 'LOCKED'; if (manual) warnOnce('lock', lockMsg(_saveLockUntil), '#e67e22', 20000); return false; }
-                const wait = _saveRateUntil - Date.now();
+                const wait = final ? 0 : _saveRateUntil - Date.now();
                 if (wait > 0) { if (opts && opts.wait && wait <= 6000) await new Promise((r) => setTimeout(r, wait + 60)); else { _saveWhy = 'RATE'; if (!_saveRetryT) _saveRetryT = setTimeout(() => { _saveRetryT = 0; saveDataLogic(); }, wait + 300); return false; } }
             }
             const sendWorldNow = !isOfflineMode && window.location.protocol !== 'file:' && userRole === 'admin' && worldDirty;
@@ -1068,7 +1076,7 @@
             let tempMaps = needMaps ? buildWorldCopy() : null;
 
             player.currentMap = currentMap;
-            const pd = Object.assign({}, player, { _em: undefined, actionTarget: null, actionToolItem: null, pendingAutoAction: null, isPerformingAction: false });
+            const pd = Object.assign({}, player, { _em: undefined, actionTarget: null, actionToolItem: null, pendingAutoAction: null, isPerformingAction: false }); if (window.Resume) Resume.stamp(pd);   // act: a ação em andamento, para voltar a ela (resume.js)
 
             if (isOfflineMode || window.location.protocol === 'file:') {
                 try { localStorage.setItem('miniscape_save_v58_' + currentUser, JSON.stringify({ playerData: pd, worldData: tempMaps, itemDB: itemDB, npcDB: npcDB })); if(manual) setActionText("Progresso salvo neste aparelho!", "#f1c40f"); return true; }
@@ -1076,7 +1084,7 @@
             }
             const sendWorld = sendWorldNow; if (sendWorld) worldDirty = false;
             try {
-                const body = { playerData: pd, seq: nextSaveSeq() }; if (sendWorld) { body.worldData = tempMaps; body.itemDB = itemDB; body.npcDB = window.Fendas ? Fendas.cleanDB(Object.assign({}, npcDB)) : npcDB; }
+                const body = { playerData: pd, seq: nextSaveSeq() }; if (final) body.final = 1; if (sendWorld) { body.worldData = tempMaps; body.itemDB = itemDB; body.npcDB = window.Fendas ? Fendas.cleanDB(Object.assign({}, npcDB)) : npcDB; }
                 if (userRole === 'admin' && !window._itemNamesSent) { body.itemNames = Object.keys(itemDB); window._itemNamesSent = true; }   // o servidor aprende os nomes do catálogo completo (lista de itens válidos)
                 Pace.saved(); const data = await api('/save', body);
                 if (data.code === 'session_replaced') return false;
@@ -1099,18 +1107,18 @@
         }
         function saveDataNow(manual = false, opts) {   // em fila: se já há um save em andamento, o próximo sai quando ele terminar (com o estado mais novo) e quem chamou espera por ele
             if (!_saveRun) { _saveRun = saveOnce(manual, opts).catch(() => false).finally(() => { _saveRun = null; }); return _saveRun; }
-            _saveNextOpts = { manual: manual || (_saveNextOpts && _saveNextOpts.manual), wait: (opts && opts.wait) || (_saveNextOpts && _saveNextOpts.wait) };
-            if (!_saveNext) _saveNext = _saveRun.then(() => { const o = _saveNextOpts; _saveNext = null; _saveNextOpts = null; return saveDataNow(!!o.manual, { wait: !!o.wait }); });
+            _saveNextOpts = { manual: manual || (_saveNextOpts && _saveNextOpts.manual), wait: (opts && opts.wait) || (_saveNextOpts && _saveNextOpts.wait), final: (opts && opts.final) || (_saveNextOpts && _saveNextOpts.final) };
+            if (!_saveNext) _saveNext = _saveRun.then(() => { const o = _saveNextOpts; _saveNext = null; _saveNextOpts = null; return saveDataNow(!!o.manual, { wait: !!o.wait, final: !!o.final }); });
             return _saveNext;
         }
         setInterval(() => { if(currentUser) saveDataLogic(); }, 60000);
         // ao fechar/minimizar a aba: grava o progresso do jogador (keepalive sobrevive ao fechamento da página)
         function flushOnHide() {
             try {
-                if (!currentUser || !authToken || isOfflineMode || _sessionDead || (userRole !== 'admin' && _saveLockUntil > Date.now())) return;
-                player.currentMap = currentMap;
-                const pd = Object.assign({}, player, { actionTarget: null, actionToolItem: null, pendingAutoAction: null });
-                fetch(API_BASE + '/save', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authToken }, body: JSON.stringify({ playerData: pd, seq: nextSaveSeq() }) }).catch(() => {});
+                if (!currentUser || !authToken || isOfflineMode || _sessionDead || (window.Resume && Resume.leaving()) || (userRole !== 'admin' && _saveLockUntil > Date.now())) return;
+                player.currentMap = currentMap; const seq = nextSaveSeq();
+                const pd = Object.assign({}, player, { actionTarget: null, actionToolItem: null, pendingAutoAction: null }); if (window.Resume) { Resume.stamp(pd); Resume.leave(seq); }
+                fetch(API_BASE + '/save', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authToken }, body: JSON.stringify({ playerData: pd, seq }) }).catch(() => {});
             } catch (e) {}
         }
         window.addEventListener('pagehide', flushOnHide);
@@ -1684,6 +1692,7 @@
             Object.keys(ks).forEach((key) => { if (!(ks[key] > 0) || !m || !m.entities) return; const o = m.entities.find((x) => x && x.type === 'enemy' && String(x.id) === key); if (!o || !o.dbKey) return; o._kd = Date.now(); try { dropLootNow({ dbKey: o.dbKey, x: o.x, y: o.y, map: mapId }, true); } catch (er) { console.error(er); } });
         }
         function applyDamage(t, dmg, sT, maxHit) {
+            if (dmg > 0 && window.Resume) Resume.hit();   // atacou: acaba a trégua de quem acabou de voltar
             let _cr = false; if (window.Stats && dmg > 0) { const _r = Stats.rollAttack(dmg); dmg = _r.dmg; _cr = _r.crit; const _h = Stats.lifestealHeal(dmg); if (_h > 0 && player.stats.hp < player.stats.maxHp) { player.stats.hp = Math.min(player.stats.maxHp, player.stats.hp + _h); Fx.dmg(floatingTexts, player.x, player.y - 50, _h, 'heal'); } }
             const _hp0 = Math.max(0, Number(t.hp) || 0), _dealt = (t.type === 'enemy' && dmg > 0) ? Math.min(dmg, _hp0) : 0;   // sem overkill: o XP conta só a vida que o alvo ainda tinha
             t.hp -= dmg; t.aggroTarget = currentUser;
@@ -2078,7 +2087,7 @@
                         const cxm = o.x + ow/2, cym = o.y + oh/2;
                         // monstro agressivo "vê" o jogador: manda um golpe de dano 0 para o servidor marcar o alvo (sem roubar alvo de outro jogador)
                         if (o._seen > 0) o._seen--;
-                        if (beh === 'aggressive' && !o.aggroTarget && !(o._seen > 0) && player.stats.hp > 0 && Math.hypot(player.x - cxm, player.y - cym) < ((def.range || 100) * (window.Env ? Env.rangeMul() : 1)) && (!window.LOS || LOS.clear(cxm, cym, player.x, player.y - 8, cur))) {
+                        if (beh === 'aggressive' && !o.aggroTarget && !(window.Resume && Resume.shield()) && !(o._seen > 0) && player.stats.hp > 0 && Math.hypot(player.x - cxm, player.y - cym) < ((def.range || 100) * (window.Env ? Env.rangeMul() : 1)) && (!window.LOS || LOS.clear(cxm, cym, player.x, player.y - 8, cur))) {
                             o._seen = 90; o.aggroTarget = currentUser; pendingCombatLogs.push({ id: o.id, dmg: 0, aggro: currentUser, maxHp: o.maxHp });
                         }
                         let threat = null;   // quem está atacando este monstro
@@ -2094,7 +2103,7 @@
                             } else {
                                 const reach = def.reach || Math.max(22, ow * 0.45 + 10);
                                 if (ed > reach) { if (simulate) mobStep(o, cur, ex, ey, ed, Math.min(spd * 0.95, 1.4), ow, oh); }
-                                else if (o.aggroTarget === currentUser && o.attackCooldown <= 0 && (!window.LOS || LOS.clear(cxm, cym, player.x, player.y - 8, cur))) {   // cada jogador sofre o próprio dano (e só se o bicho enxerga: nada de golpe pela parede)
+                                else if (o.aggroTarget === currentUser && o.attackCooldown <= 0 && !(window.Resume && Resume.shield()) && (!window.LOS || LOS.clear(cxm, cym, player.x, player.y - 8, cur))) {   // cada jogador sofre o próprio dano (e só se o bicho enxerga: nada de golpe pela parede)
                                     // golpe do monstro: acerta com chance por nível (Defesa), dano da tabela por nível, reduzido pela Defesa/armadura; só dano SOFRIDO dá XP de Vitalidade e Defesa
                                     const _ml = mobLevel(def), _dl = player.stats.skills.defence ? player.stats.skills.defence.level : 1, _hit = Math.random() < Balance.mobHitChance(_ml, _dl);
                                     let rD = _hit ? Math.round(Balance.mobDamage(def) * (def.adm ? 1 : Balance.levelEdge(_ml, Balance.combatLevel(player.stats.skills)))) : 0, fD = 0; o.attackCooldown = 70;
@@ -2394,7 +2403,7 @@
             let dt = timestamp - _lastTs; _lastTs = timestamp;
             if (dt > 250) dt = frameDelay;   // aba ficou em segundo plano: não "recupera" o tempo perdido
             _acc += dt; let n = 0;
-            while (_acc >= frameDelay && n < 4) { prevPX = player.x; prevPY = player.y; markMovers(); try { update(); } catch(e){ logErr(e); } _acc -= frameDelay; n++; }
+            if (window.Resume && Resume.frozen()) _acc = 0; while (_acc >= frameDelay && n < 4) { prevPX = player.x; prevPY = player.y; markMovers(); try { update(); } catch(e){ logErr(e); } _acc -= frameDelay; n++; }
             if (n >= 4) _acc = 0;
             const al = Math.min(1, _acc / frameDelay);
             if (Math.hypot(player.x - prevPX, player.y - prevPY) > 40) { renderPX = player.x; renderPY = player.y; } else { renderPX = prevPX + (player.x - prevPX) * al; renderPY = prevPY + (player.y - prevPY) * al; }

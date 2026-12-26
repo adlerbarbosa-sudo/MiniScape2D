@@ -182,7 +182,7 @@
         window.addEventListener('load', () => { const om = window.openModal; if (typeof om === 'function') window.openModal = function () { close(); return om.apply(this, arguments); }; });
     }
     window.Bank = {
-        open: openBank, close, isOpen: () => open, SLOTS: BANK_SLOTS, cap: bankMax, CHEST_SLOTS, list: L, render,
+        open: openBank, close, isOpen: () => open, where: () => mode, SLOTS: BANK_SLOTS, cap: bankMax, CHEST_SLOTS, list: L, render,
         deposit: (item) => { if (guard()) ask('dep', item); }, depositQty: doDeposit, withdraw: (item) => { if (guard()) ask('wd', item); }, withdrawQty: doWithdraw, depositAll,
         get selected() { return sel; }
     };
