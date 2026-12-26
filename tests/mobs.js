@@ -50,7 +50,7 @@ function placed() {
     try {
         for (let i = 0; i < 60; i++) { try { if ((await fetch(url + '/healthz')).ok) break; } catch (e) { } await new Promise((r) => setTimeout(r, 250)); }
         const page = await browser.newPage({ viewport: { width: 1280, height: 800 } }); page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => { if (/Draw Error|\[bichos\]/.test(m.text())) errs.push(m.text().slice(0, 200)); });
-        const enter = async () => { await page.goto(url + '/'); await page.fill('#auth-user', 'Admin'); await page.fill('#auth-pass', PW); await page.evaluate(() => { [...document.querySelectorAll('button')].find((x) => /entrar/i.test(x.textContent)).click(); }); await page.waitForFunction(() => { try { return !!currentUser && !window._worldHold && !!gameMaps.mina_abandonada.nm1; } catch (e) { return false; } }, null, { timeout: 60000 }); };
+        const enter = async () => { await page.evaluate(() => { try { Resume.forget(); } catch (e) { } }); await page.goto(url + '/'); await page.fill('#auth-user', 'Admin'); await page.fill('#auth-pass', PW); await page.evaluate(() => { [...document.querySelectorAll('button')].find((x) => /entrar/i.test(x.textContent)).click(); }); await page.waitForFunction(() => { try { return !!currentUser && !window._worldHold && !!gameMaps.mina_abandonada.nm1; } catch (e) { return false; } }, null, { timeout: 60000 }); };
         await enter();
         const s = await page.evaluate(sprites), L = (a) => (a.length ? ': ' + a.length + ' | ' + a.slice(0, 60).join(' | ') : '');
         ok(!s.missing.length, 'todo monstro tem desenho em pixel' + L(s.missing)); ok(s.n > 60 && !s.err.length, s.n + ' monstros redesenhados, ' + s.frames + ' quadros sem erro' + L(s.err));

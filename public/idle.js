@@ -32,5 +32,5 @@
         try { if (window.Net) Net.stop(); await api('/logout', {}); } catch (e) { }
         endSession('Você foi desconectado', 'Você ficou muito tempo parado.' + (saved === true ? ' Seu progresso foi salvo.' : '') + ' Dentro de uma casa dá para ficar o tempo que quiser.');
     }
-    window.Idle = { take() { const a = acted ? 1 : 0; acted = false; return a; }, undo(a) { if (a) acted = true; }, get acted() { return acted; }, onSync };
+    window.Idle = { take() { const a = acted ? 1 : 0; acted = false; return a; }, undo(a) { if (a) acted = true; }, get acted() { return acted; }, quiet() { acted = false; }, onSync };   // quiet: a página voltou sozinha (resume.js), não foi a pessoa
 })();

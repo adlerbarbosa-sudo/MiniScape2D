@@ -8,7 +8,7 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FALHOU ') + m); if (!c) f
     const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: Object.assign({}, process.env, { PORT: String(port), DATA_DIR: dir, ADMIN_PASSWORD: PW, REG_PER_IP_HOUR: '0' }), stdio: 'ignore' });
     const { chromium } = require('playwright'), browser = await chromium.launch(), errs = [];
     const enter = async (page) => {
-        await page.goto(base + '/'); await page.waitForTimeout(500); await page.fill('#auth-user', 'Admin'); await page.fill('#auth-pass', PW); await page.evaluate(() => { [...document.querySelectorAll('button')].find((x) => /entrar/i.test(x.textContent)).click(); });
+        await page.evaluate(() => { try { Resume.forget(); } catch (e) { } }); await page.goto(base + '/'); await page.waitForTimeout(500); await page.fill('#auth-user', 'Admin'); await page.fill('#auth-pass', PW); await page.evaluate(() => { [...document.querySelectorAll('button')].find((x) => /entrar/i.test(x.textContent)).click(); });
         await page.waitForFunction(() => { try { return !!currentUser && !!(gameMaps.vila_real && gameMaps.vila_real.c9) && !window._worldHold && !!document.getElementById('hf-btn'); } catch (e) { return false; } }, null, { timeout: 40000 }); await page.waitForTimeout(1500);
         await page.evaluate(() => { switchMap('vila_real', 1200, 1000); ensurePlayerFree(); Env.setDebugFrac(0.5); }); await page.waitForTimeout(500);
     };

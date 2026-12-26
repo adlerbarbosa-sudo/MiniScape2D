@@ -69,6 +69,7 @@ module.exports = function createRoyal(ctx) {
     const left = (e) => Math.max(0, e.slots - winners(e.id).length);
     const openEv = (e) => e.active && (!e.end || Date.now() < e.end) && left(e) > 0;
     function reset(p, user) { p.at = 0; p.p = 0; p.tries++; bump(user); }
+    function pause(ms) { if (!(ms > 0)) return; for (const id in D().prog) for (const u in D().prog[id]) { const p = D().prog[id][u]; if (p && p.at) p.at += ms; } markDirty(); }   // o tempo com o servidor parado não conta na prova
     function expire(e, p, user) { const t = e.trials[p.i]; if (t && t.mins && p.at && Date.now() > p.at + t.mins * 60000) reset(p, user); }
     function advance(e, p, user) {   // prova cumprida: vai para a próxima ou ganha o favor
         const t = e.trials[p.i]; if (!t || p.p < need(t)) return;
@@ -228,6 +229,6 @@ module.exports = function createRoyal(ctx) {
     }
     function tick() { const E = D().events; for (const id in E) { const e = E[id]; if (e.active && e.end && Date.now() >= e.end) { e.active = false; bump(); herald('O prazo de "' + e.name + '" acabou. O Rei encerrou o desafio.'); } } }
     setInterval(tick, 20000).unref();
-    return { state, act, adminList, adminAct, onKill, onVisit, sig, hasVault, canEnter, tick, NAMES };
+    return { state, act, adminList, adminAct, onKill, onVisit, sig, hasVault, canEnter, tick, pause, NAMES };
 };
 module.exports.cleanDB = cleanDB;

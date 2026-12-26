@@ -180,7 +180,9 @@ module.exports = function createEngageSrv(ctx) {
     ];
     const riftMod = (t) => RIFT_MODS[((E.weekIdx(t) % RIFT_MODS.length) + RIFT_MODS.length) % RIFT_MODS.length];
     const R = () => { const g = db0(); if (!g.rift || typeof g.rift !== 'object' || !g.rift.board) g.rift = cleanRift(g.rift); return g.rift; };
-    const runs = nul();   // corridas em andamento (memória: se o servidor reiniciar, a corrida é perdida)
+    const runs = nul();   // corridas em andamento (memória; atravessam o reinício do servidor pelo live.json, resumesrv.js)
+    const riftDump = () => runs;
+    function riftLoad(d, off) { if (d && typeof d === 'object') for (const u of Object.keys(d)) { const r = d[u]; if (hasOwn(getDB().users, u) && r && typeof r.id === 'string' && /^\w{4,30}$/.test(r.id) && Number.isFinite(r.t0)) runs[u] = { id: r.id, t0: r.t0 + off, from: int(r.from, 1, RIFT.MAX, 1) }; } }
     const riftGoal = () => Math.max(60, Math.min(3000, 50 + 15 * Object.keys(getDB().users).length));
     const RIFT_COMM_REWARD = { coins: 5000, items: [['Fragmento de Fenda', 25], ['Greater Health Potion', 5]] };
     const RIFT_PRIZE = [{ coins: 8000, items: [['Fragmento de Fenda', 40], ['Isca Dourada', 5]] }, { coins: 5000, items: [['Fragmento de Fenda', 25], ['Isca Dourada', 3]] }, { coins: 3000, items: [['Fragmento de Fenda', 15], ['Isca Dourada', 1]] }];
@@ -328,7 +330,7 @@ module.exports = function createEngageSrv(ctx) {
         return fail('Ação desconhecida.');
     }
     const cleanEngage = (pd) => { if (pd && typeof pd === 'object' && pd.engage !== undefined) pd.engage = E.cleanClient(pd.engage, (n) => sec.knownItem(n)); };
-    return { now, state, act, onKill, onVisit, onBossDamage, invasion, extraMob, isLegend, legend, cleanEngage, species, _S: S, _db0: db0 };
+    return { now, state, act, onKill, onVisit, onBossDamage, invasion, extraMob, isLegend, legend, cleanEngage, riftDump, riftLoad, species, _S: S, _db0: db0 };
 };
 module.exports.cleanDB = cleanDB;
 module.exports.cleanRift = cleanRift;

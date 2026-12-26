@@ -132,7 +132,7 @@
     /* ---------- a corrida, 10 vezes por segundo ---------- */
     function onTick() {
         if (!run) return; if (currentMap !== 'fenda' || !gameMaps.fenda) { finish(false); return; }   // caiu ou foi levado para fora
-        const p = performance.now(), dt = Math.min(150, p - run.last); run.last = p; run.clock += dt; const t = run.clock, m = gameMaps.fenda; let alive = 0;
+        const p = performance.now(), dt = Math.min(150, p - run.last); run.last = p; if (window.Resume && Resume.frozen()) return; run.clock += dt; const t = run.clock, m = gameMaps.fenda; let alive = 0;
         for (let i = run.later.length - 1; i >= 0; i--) if (t >= run.later[i][0]) { const f = run.later.splice(i, 1)[0][1]; if (!run.cleared0) f(); }
         for (const o of m.entities.slice()) if (o.type === 'enemy') { if (o.mut) mutTick(o, t, dt); if (o.active !== false && o.hp > 0) alive++; }
         if (run.boss && run.boss.active !== false && run.boss.hp > 0) bossTick(run.boss, t, dt);
@@ -167,7 +167,7 @@
         if (currentMap === 'fenda' || r.fell) { try { switchMap(gameMaps[o.m] ? o.m : 'lumbridge', o.x, o.y); } catch (e) { } }   // quem cai volta para a porta da Fenda
         delete gameMaps.fenda; r.keys.forEach((k) => { delete npcDB[k]; }); player.rift = Object.assign({}, player.rift || {}, { o, run: 0 });
         try { player.stats.hp = Math.max(player.stats.hp, Math.round(player.stats.maxHp * 0.5)); updateUI(); } catch (e) { }
-        flash('#b07aff'); let res = null; try { res = await api('/engage', { a: 'rend', id: r.id, fc: r.cleared }); } catch (e) { }
+        flash('#b07aff'); let res = null; for (let k = 0; k < 8; k++) { try { res = await api('/engage', { a: 'rend', id: r.id, fc: r.cleared }); } catch (e) { res = null; } if (res && !(res._status >= 500)) break; await new Promise((q) => setTimeout(q, 1500 + k * 1000)); }   // o servidor pode estar atualizando: insiste, para a corrida contar
         try { saveDataLogic(); } catch (e) { } resultPanel(res, r.fell);
     }
 

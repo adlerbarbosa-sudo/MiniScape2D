@@ -47,6 +47,8 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 
 `npm run test:window` (`tests/window.js`) confere a vista das janelas (`public/windowview.js`): de dentro da casa ou do castelo aparece uma cena animada do lugar onde a porta fica, com clima, hora do dia e as casas de perto, sem pesar; o castelo dá para o jardim dele. Para uma região nova, acrescente uma linha em `T`.
 
+`npm run test:resume` (`tests/resume.js`, aceita `casa`, `mundo`, `itens`, `mapa`, `queda` ou `seguranca` para rodar só uma parte) confere a volta depois de uma atualização ou queda (`resumesrv.js`, `public/resume.js`), com reinícios de verdade: antes de fechar o servidor espera todo mundo salvar, a página espera, recarrega se houver versão nova, entra sozinha e retoma a ação no mesmo lugar (treino, assento, pesca, coleta, fundição, cozimento, luta, caminho); itens no chão, trocas e grupos não somem nem se repetem. O navegador nunca guarda a senha: usa um código que só serve para voltar, vale 12 horas, muda a cada uso, fica no servidor só como hash e é cancelado ao sair, ao trocar a senha e quando a conta entra em outro lugar.
+
 `npm run test:idle` (`tests/idle.js`) confere os jogadores parados (`idlekick.js`, `public/idle.js`): aviso com contagem, qualquer tecla ou clique cancela, quem segue parado salva e cai mesmo com o personagem agindo sozinho, e dono, convidado e Admin não caem.
 
 `npm run test:rent` (`tests/rent.js`) confere o aluguel das casas: casa sem prazo ou em dia nunca é apagada, vencida fecha com tudo guardado, só some 15 dias depois, e aba antiga não a traz de volta. `STORAGE=sqlite` testa o outro banco.

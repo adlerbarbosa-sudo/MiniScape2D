@@ -611,8 +611,8 @@
         ctx.restore();
     }
     function draw(ctx, T) {
-        const dt = clamp(T - lastT, 0, 0.05); lastT = T;
-        try { if (S) update(dt); } catch (e) { console.error(e); endSession(); }
+        const dt = window.Resume && Resume.frozen() ? 0 : clamp(T - lastT, 0, 0.05); lastT = T;
+        try { if (S && dt) update(dt); } catch (e) { console.error(e); endSession(); }
         if (!S && !P.length) return;
         ctx.save();
         try {
@@ -753,7 +753,17 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', injectMenuBtn); else injectMenuBtn();
     window.addEventListener('load', () => { injectMenuBtn(); wrapInput(); installBuffs(); });
 
+    /* voltar a pescar depois de uma atualização (resume.js). Peixe já fisgado: a isca volta e ele morde de novo */
+    function info() {
+        if (!S || !S.spot) return null; const o = { md: S.mode, id: S.spot.id, sx: Math.round(S.spot.x + (S.spot.w || 46) / 2), sy: Math.round(S.spot.y + (S.spot.h || 46) / 2), w: S.spot.wild ? 1 : 0 };
+        if (S.mode === 'rod' && S.fish && (S.phase === 'bite' || S.phase === 'fight')) { if (S.bait) o.bt = S.bait.n; o.fk = S.fish.kind; if (S.fish.sp) { o.fs = S.fish.sp.id; o.ft = S.fish.t; } if (S.fish.d !== undefined) o.fd = S.fish.d; } return o;
+    }
+    function again(i, spot) {
+        if (!spot && i.w) spot = waterSpot(i.sx, i.sy); if (!spot) return false; const bt = i.bt && BAIT[i.bt]; if (bt) addInvItem(i.bt, 1);
+        if (i.fk === 'fish' && BYID[i.fs]) cfg.force = { id: i.fs, t: i.ft }; else if (i.fk && i.fk !== 'fish') cfg.force = { kind: i.fk, d: i.fd }; return begin(spot, i.md === 'net' ? 'net' : 'rod');
+    }
     window.Fishing = {
+        info, again, landing: () => !!S && (S.phase === 'reel' || S.phase === 'haul'),
         arrived, waterSpot, clickWater, nearWater, waterHint,
         NET, ROD, BAITS, ITEMS, SPECIES, BYID, RARN, ZONEN, cfg, start, begin, cancel, finish, menu, draw, merge, migrate, selectBait, activeBait, baitLine, isBait: (n) => !!BAIT[n],
         busy, rodOut, sim, roll, rollNow, zoneOf, difficulty, cookOut, openDiary, setHold, buffV, setBuff, renderBuffs, tipPos, weather,
