@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        t: [login, smoke, resume, touchitems, draconic, vip, house, idle, visit, hudfull]
+        t: [basicattack, biomes, borders, castle, chest, cities, colosso, crowd, decor, doors, draconic, farm, fence, focus, house, housesign, hudfull, idle, login, lore, mapedit, maps, mobs, natgroup, ninfas, pace, petdata, pets, prestige, rent, resume, rift, rooted, royal, seats, smoke, spells, tilt, tiltfurn, touchitems, umbragor, vip, visit, walk, water, wildlife, window, wings]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,5 +20,3 @@ jobs:
       - run: npm i --no-save playwright
       - run: npx playwright install --with-deps chromium
       - run: node tests/${{ matrix.t }}.js
-        env:
-          CENAS: 1,2,3

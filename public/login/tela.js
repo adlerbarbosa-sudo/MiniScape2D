@@ -20,7 +20,7 @@
     if (vv) { vv.addEventListener('resize', keys); vv.addEventListener('scroll', keys); } window.addEventListener('resize', keys); [user, pass].forEach((q) => { q.addEventListener('focus', () => setTimeout(keys, 60)); q.addEventListener('blur', () => setTimeout(keys, 60)); });
 
     /* a cena vem depois do formulário: primeiro dá para digitar, depois o castelo aparece */
-    const n = (location.search.match(/[?&]cena=([123])/) || [])[1] || ov.dataset.cena; ov.dataset.cena = n; let scene = null;
+    const n = ov.dataset.cena; let scene = null;
     const add = (f) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'login/' + f + '.js'; s.async = false; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
     function begin() { if (ov.style.display === 'none') return; Promise.all(['motor', 'pecas', 'mapa', 'cena' + n].map(add)).then(() => { if (ov.style.display === 'none') return; scene = LoginKit.start($('login-scene'), LoginKit.scenes[n]); ov.classList.add('viva'); window._loginScene = scene; }).catch((e) => console.error('[entrada]', e)); }
     if (root.classList.contains('voltando')) setTimeout(begin, 1500); else setTimeout(begin, 0);   // voltando sozinho de uma atualização (resume.js): o jogo tem a vez

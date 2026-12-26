@@ -1,6 +1,6 @@
 'use strict';
 /* Tela de entrada (public/login/): abas, conta nova pela aba de criar, nome lembrado, volta sozinha, teclado do celular, menos movimento e cena que para quando o jogo abre.
-   Uso: node tests/login.js (precisa do playwright e do Chromium, como o smoke.js). CENAS=1,2,3 confere mais de uma cena. Sai com código 1 se algo falhar. */
+   Uso: node tests/login.js (precisa do playwright e do Chromium, como o smoke.js). Sai com código 1 se algo falhar. */
 const { spawn } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
 const ROOT = path.join(__dirname, '..'), PW = 'Login-Teste-Forte-123', PASS = 'Abacate!9x', port = 3700 + Math.floor(Math.random() * 90), H = 'http://127.0.0.1:' + port; let failed = 0;
 const ok = (c, m) => { console.log((c ? '  ok   ' : '  FALHOU ') + m); if (!c) failed++; }, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -10,10 +10,10 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FALHOU ') + m); if (!c) f
     const br = await require('playwright').chromium.launch(), errs = [], open = async (o, u) => { const c = await br.newContext(o), p = await c.newPage(); p.on('pageerror', (e) => errs.push(e.message)); await p.goto(H + (u || '/')); return p; };
     const live = (p) => p.waitForFunction(() => window._loginScene && _loginScene.S.ready, null, { timeout: 20000 }), inGame = (p) => p.waitForFunction(() => { try { return !!currentUser && gameLoopStarted && document.getElementById('login-overlay').style.display === 'none'; } catch (e) { return false; } }, null, { timeout: 30000 });
     try {
-        for (const n of (process.env.CENAS || '').split(',').filter(Boolean)) {
-            const p = await open({ viewport: { width: 1280, height: 720 } }, '/?cena=' + n); await live(p);
+        {
+            const p = await open({ viewport: { width: 1280, height: 720 } }, '/'); await live(p);
             const d = await p.evaluate(async () => { const c = document.getElementById('login-scene'), g = c.getContext('2d'), snap = () => g.getImageData(0, 0, c.width, c.height).data, a = snap(); await new Promise((r) => setTimeout(r, 700)); const b = snap(); let k = 0; for (let i = 0; i < a.length; i += 4) if (a[i] !== b[i] || a[i + 1] !== b[i + 1]) k++; _loginScene.at(0.25, 5); const day = snap(); _loginScene.at(0.78, 5); const night = snap(), lum = (q) => { let s = 0; for (let i = 0; i < q.length; i += 4) s += q[i] + q[i + 1] + q[i + 2]; return s / q.length; }; return { k, day: lum(day), night: lum(night) }; });
-            ok(d.k > 200, 'cena ' + n + ' se mexe (' + d.k + ' pontos em 0,7 s)'); ok(d.day > d.night * 1.6, 'cena ' + n + ' tem dia e noite'); await p.context().close();
+            ok(d.k > 200, 'a cena se mexe (' + d.k + ' pontos em 0,7 s)'); ok(d.day > d.night * 1.6, 'a cena tem dia e noite'); await p.context().close();
         }
         const p = await open({ viewport: { width: 1280, height: 720 } }); await live(p);
         ok(await p.evaluate(() => [...document.querySelectorAll('button')].find((x) => /entrar/i.test(x.textContent)).type === 'submit'), 'o primeiro botão "entrar" da página é o de enviar');
