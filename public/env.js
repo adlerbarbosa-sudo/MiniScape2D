@@ -123,7 +123,7 @@
     }
     const WARM = 'rgba(255,190,100,0.9)', FIRE = 'rgba(255,140,60,0.95)', COOL = 'rgba(130,210,255,0.85)', TORCH = 'rgba(255,220,150,0.7)';
     const _tone = {}, tone = (h) => _tone[h] || (_tone[h] = 'rgba(' + parseInt(h.slice(1, 3), 16) + ',' + parseInt(h.slice(3, 5), 16) + ',' + parseInt(h.slice(5, 7), 16) + ',0.8)');   // luz da cor da peça (cristais da Fenda)
-    const ITEMGLOW = ['rgba(232,228,216,0.8)', 'rgba(111,240,154,0.8)', 'rgba(90,174,255,0.85)', 'rgba(192,122,255,0.9)', 'rgba(255,176,46,0.9)'];   // mesmas cores de rarity.js
+    const ITEMGLOW = ['rgba(232,228,216,0.8)', 'rgba(111,240,154,0.8)', 'rgba(90,174,255,0.85)', 'rgba(192,122,255,0.9)', 'rgba(255,176,46,0.9)', 'rgba(255,106,138,0.9)'];   // mesmas cores de rarity.js
     function glowAt(ctx, x, y, r, color, a) { ctx.globalAlpha = a; ctx.drawImage(lightSprite(color), x - r, y - r, r * 2, r * 2); }
 
     /* ---------- desenho principal (espaço da tela, depois do mundo) ---------- */

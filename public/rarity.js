@@ -1,10 +1,10 @@
-/* MiniScape 2D — RARIDADE DOS ITENS (Comum, Incomum, Raro, Épico, Lendário) e a luz do item caído no chão.
+/* MiniScape 2D — RARIDADE DOS ITENS (Comum, Incomum, Raro, Épico, Lendário e, só nas selas de dragão, Mítico) e a luz do item caído no chão.
    A raridade não fica salva em lugar nenhum: sai do próprio item, então todos os jogadores veem a mesma cor e item novo criado no Dev já ganha a dele.
    Ordem: reforja (rar) > peixe/pet/montaria (raridade que já existia) > tabela por nome > nível exigido para equipar > preço de venda. */
 (function (root) {
     'use strict';
-    const NAMES = ['Comum', 'Incomum', 'Raro', 'Épico', 'Lendário'];
-    const COLORS = ['#e8e4d8', '#6ff09a', '#5aaeff', '#c07aff', '#ffb02e'];   // mesma ordem de cores dos pets, da pesca e da reforja
+    const NAMES = ['Comum', 'Incomum', 'Raro', 'Épico', 'Lendário', 'Mítico'];
+    const COLORS = ['#e8e4d8', '#6ff09a', '#5aaeff', '#c07aff', '#ffb02e', '#ff6a8a'];   // mesma ordem de cores dos pets, da pesca e da reforja
     const BY_NAME = {
         'Coins': 0, 'Coal': 0, 'Gold Ore': 1, 'Gold Bar': 1, 'Steel Bar': 1, 'Mithril Ore': 2, 'Mithril Bar': 2, 'Yew Logs': 1, 'Magic Logs': 2, 'Maple Logs': 0,
         'Spider Silk': 1, 'Ectoplasm': 1, 'Troll Tooth': 1, 'Rabbit Foot': 1, 'Mana Blossom': 1, 'Mana Seed': 1, 'Healing Herb': 0, 'Stone Core': 2, 'Dark Tome': 2, 'Dragon Bones': 2, 'Dragon Scale': 3, 'Soul Gem': 3, 'Colossus Core': 4,
@@ -18,7 +18,7 @@
     const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
     function base(name, it) {
         if (it.fishId && root.Fishing && Fishing.BYID && Fishing.BYID[it.fishId]) return clamp(Fishing.BYID[it.fishId].rar);
-        const pm = root.Pets && (it.petId ? Pets.PETS[it.petId] : it.mountId ? Pets.MOUNTS[it.mountId] : null); if (pm) return clamp(pm[1]);
+        const pm = root.Pets && (it.petId ? Pets.PETS[it.petId] : it.mountId ? Pets.MOUNTS[it.mountId] : null); if (pm) return Math.max(0, Math.min(5, pm[1] | 0));
         if (it.mimic || it.mimicSkin) return 3; if (it.relic) return 4;
         if (has(BY_NAME, name)) return BY_NAME[name];
         if (it.type === 'equipment') {
@@ -41,16 +41,16 @@
         q.addColorStop(0, rgba(COLORS[r], 0.95)); q.addColorStop(0.4, rgba(COLORS[r], 0.5)); q.addColorStop(1, rgba(COLORS[r], 0)); g.fillStyle = q; g.fillRect(0, 0, 64, 64); return (_g[r] = c);
     }
     let _ray = [];
-    function ray(r) {   // facho fino que sobe do item (só Épico e Lendário)
+    function ray(r) {   // facho fino que sobe do item (Épico em diante)
         if (_ray[r]) return _ray[r]; const c = document.createElement('canvas'); c.width = 16; c.height = 48; const g = c.getContext('2d');
         for (let x = 0; x < 16; x++) { const k = 1 - Math.abs(x - 7.5) / 8, q = g.createLinearGradient(0, 48, 0, 0); q.addColorStop(0, rgba(COLORS[r], 0.75 * k * k)); q.addColorStop(1, rgba(COLORS[r], 0)); g.fillStyle = q; g.fillRect(x, 0, 1, 48); } return (_ray[r] = c);
     }
-    const ALPHA = [0.32, 0.64, 0.8, 0.8, 0.85], RAD = [13, 16, 18, 20, 22];
+    const ALPHA = [0.32, 0.64, 0.8, 0.8, 0.85, 0.9], RAD = [13, 16, 18, 20, 22, 24];
     /* desenha a luz ANTES do item. (x, y) = ponto do chão embaixo do item */
     function glow(ctx, r, x, y, t, seed) {
         const p = 0.88 + 0.12 * Math.sin(t * 2.2 + (seed || 0)), w = RAD[r], a0 = ctx.globalAlpha;
         ctx.globalAlpha = a0 * ALPHA[r] * p; ctx.drawImage(sprite(r), x - w, y - w * 0.62, w * 2, w * 1.24);
-        if (r >= 3) { ctx.globalAlpha = a0 * (r === 4 ? 0.62 : 0.42) * p; ctx.drawImage(ray(r), x - 8, y - (r === 4 ? 46 : 36), 16, r === 4 ? 46 : 36); }
+        if (r >= 3) { ctx.globalAlpha = a0 * (r >= 4 ? 0.62 : 0.42) * p; ctx.drawImage(ray(r), x - 8, y - (r >= 4 ? 46 : 36), 16, r >= 4 ? 46 : 36); }
         ctx.globalAlpha = a0;
     }
     /* faíscas DEPOIS do item (Raro em diante: 1, 2 e 3 pontinhos subindo devagar) */
