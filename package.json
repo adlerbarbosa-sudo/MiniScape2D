@@ -50,7 +50,8 @@
     "test:crowd": "node tests/crowd.js",
     "test:pace": "node tests/pace.js",
     "test:touchitems": "node tests/touchitems.js",
-    "test:rooted": "node tests/rooted.js"
+    "test:rooted": "node tests/rooted.js",
+    "test:resume": "node tests/resume.js"
   },
   "keywords": [],
   "author": "",

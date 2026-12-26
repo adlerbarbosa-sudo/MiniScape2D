@@ -48,6 +48,11 @@
         /* o servidor reiniciou com a página aberta: publica de novo, com a mesma marca, o que ainda está no chão (o que alguém já pegou o servidor recusa) */
         restarted() { redo.length = 0; for (const k of Object.keys(mine)) { if (!mine[k]) continue; mine[k]._ack = 0; redo.push(k); } },
         waiting() { try { const m = gameMaps[currentMap]; return !/^casa/.test(currentMap) && !!m && (m.entities || []).some((o) => o && o.type === 'ground_item' && !o.wi && !o.sh && !o.sid && o.active !== false && typeof o.item === 'string'); } catch (e) { return false; } },
+        /* o mundo foi trocado com o jogo aberto (o Admin salvou, cidade nova): o que eu larguei e ainda está no chão passa para o mapa novo, em vez de sumir */
+        carry(old, now) {
+            try { for (const k of Object.keys(old || {})) { const a = old[k] && old[k].entities, b = now && now[k]; if (!Array.isArray(a) || !b) continue; if (!b.entities) b.entities = [];
+                for (const o of a) if (o && !o.sh && !o.wi && o.active !== false && ((o.type === 'ground_item' && (o.np || o.owner || !(o.life >= 50000))) || (o.type === 'fire' && o.sid)) && b.entities.indexOf(o) < 0) b.entities.push(o); } } catch (e) { }
+        },
         /* a página recarregou: os itens que eu larguei e ainda estão no chão voltam a aparecer para mim */
         adopt(list) {
             for (const d of Array.isArray(list) ? list : []) {

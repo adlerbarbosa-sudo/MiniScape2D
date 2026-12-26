@@ -674,6 +674,8 @@ app.post('/api/resume', rateLimit('resume', 240, 60000), async (req, res) => {
     const b = req.body || {}, ip = SEC_IP(req), f0 = resume.find(b.code), no = (f) => { sec.slog('RESUME-DENY', '-', ip, f.why); return res.status(401).json(f.replaced ? { error: REPLACED_MSG, code: 'REPLACED' } : { error: 'Digite a senha para entrar de novo.', code: 'AUTH' }); };
     if (!f0.s) return no(f0); const q = Number.isInteger(b.q) && b.q > 0 ? b.q : 0;
     for (let i = 0; q && i < 15 && (f0.s.seq === undefined ? -1 : f0.s.seq) < q; i++) await sleep(100);
+    const twin = () => { const u = f0.s.user, p = activePlayers[u]; return !!wsByUser[u] && !!p && Date.now() - p.lastSeen < 1200; };   // aba duplicada: a primeira continua conectada e jogando (a que recarregou já parou de falar)
+    for (let i = 0; twin() && i < 20; i++) await sleep(100); if (twin()) return res.status(409).json({ error: 'Este aventureiro já está jogando em outra aba.', code: 'TWIN' });
     return withUserLock(f0.s.user.toLowerCase(), async () => {
         const f = resume.find(b.code); if (!f.s) return no(f); const user = f.s.user;   // confere de novo: um login com senha pode ter passado na frente
         vip.tick(); const ns = newSession(user, ip, f); vip.hello(user);

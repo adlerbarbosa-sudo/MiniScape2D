@@ -995,7 +995,7 @@
 
                 if(data.mapVersion > currentMapVersion && !window._worldHold) {   // _worldHold: pacotes/cidades mexendo no mundo agora; busca o mapa depois
                     currentMapVersion = data.mapVersion;
-                    if (!worldDirty) api('/map').then(m => { if (worldDirty || window._worldHold) { currentMapVersion = 0; return; } /* o mundo mudou aqui enquanto o mapa vinha: não troca o novo pelo antigo, pede de novo depois */ if (m && m.wtag) WorldCache.put(m.wtag, m); if(m.worldData) { gameMaps = m.worldData; if(!gameMaps[currentMap]) currentMap = 'lumbridge'; try { normalizeWorldItems(); } catch (e) {} } if(m.itemDB) itemDB = m.itemDB; if(m.npcDB) npcDB = m.npcDB; mergeCatalog(); try { ensurePlayerFree(); } catch (e) {} updateUI(); }).catch(() => {});
+                    if (!worldDirty) api('/map').then(m => { if (worldDirty || window._worldHold) { currentMapVersion = 0; return; } /* o mundo mudou aqui enquanto o mapa vinha: não troca o novo pelo antigo, pede de novo depois */ if (m && m.wtag) WorldCache.put(m.wtag, m); if(m.worldData) { const _old = gameMaps; gameMaps = m.worldData; if(!gameMaps[currentMap]) currentMap = 'lumbridge'; try { normalizeWorldItems(); } catch (e) {} if (window.DropSync) DropSync.carry(_old, gameMaps); if (window.Resume) Resume.relink(); } if(m.itemDB) itemDB = m.itemDB; if(m.npcDB) npcDB = m.npcDB; mergeCatalog(); try { ensurePlayerFree(); } catch (e) {} updateUI(); }).catch(() => {});
                 }
             } catch(e) {}
             isSyncing = false;

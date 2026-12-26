@@ -118,6 +118,12 @@
         try { saveDataLogic(); } catch (e) { }
     }
 
+    /* o mundo foi trocado com o jogo aberto (o Admin salvou logo depois da volta, por exemplo): o alvo da ação passa a ser o mesmo objeto do mapa novo, e ela não para */
+    function relink() {
+        const l = (gameMaps[currentMap] || {}).entities || [], to = (o) => { if (!o || o.id == null || l.indexOf(o) >= 0) return o; const n = l.find((e) => e && e.type === o.type && String(e.id) === String(o.id)); if (!n) return o; n.active = o.active; ['hp', 'maxHp', '_rd', '_dpub'].concat(o.type === 'enemy' ? ['x', 'y', 'homeX', 'homeY', 'aggroTarget'] : []).forEach((k) => { if (o[k] !== undefined) n[k] = o[k]; }); return n; };
+        try { rangedTarget = to(rangedTarget); focusTarget = to(focusTarget); player.actionTarget = to(player.actionTarget); player.pendingAutoAction = to(player.pendingAutoAction); if (currentMap === 'casa') World2.refreshHouse(); } catch (e) { }
+    }
+
     /* ---------- o servidor vai fechar, ou parou de responder ---------- */
     const pending = () => pendingCombatLogs.length > 0 || pendingLoot.length > 0 || DropSync.waiting();
     async function deliver() {   // últimos golpes e o que caiu deles
@@ -188,11 +194,12 @@
                 if (d.cached && wok) { d.worldData = wc.worldData; d.itemDB = wc.itemDB; d.npcDB = wc.npcDB; } code = { i: s.i }; const pd = d.playerData || {}, a = pd.act, pos = { x: pd.x, y: pd.y };
                 shieldTo = performance.now() + SHIELD; enterGame(d); hide(); document.documentElement.classList.remove('voltando'); if (Number.isFinite(pos.x) && Number.isFinite(pos.y)) after(d, a, pos); return true;
             }
+            if (d && d._status === 409) return pass(d.error);
             if (d && d._status === 401) return pass(d.code === 'REPLACED' ? 'Sua conta entrou em outro lugar. Digite a senha para jogar aqui.' : 'Digite a senha para entrar de novo.');
             if (n === 8) show(T[0], 'O jogo ainda está voltando. Pode deixar aberto.', T[2]); await sleep(pause(n));
         }
         return pass('Digite a senha para entrar.');
     }
 
-    window.Resume = { frozen, hold, forcing: () => forcing, stamp, closing, ok, failed, versionChanged, entered, forget, start, leaving: () => leaving || frozen(), leave: (q) => alive(q), shield: () => performance.now() < shieldTo, hit: () => { shieldTo = 0; }, phase: () => phase, _capture: capture };
+    window.Resume = { relink, frozen, hold, forcing: () => forcing, stamp, closing, ok, failed, versionChanged, entered, forget, start, leaving: () => leaving || frozen(), leave: (q) => alive(q), shield: () => performance.now() < shieldTo, hit: () => { shieldTo = 0; }, phase: () => phase, _capture: capture };
 })();
