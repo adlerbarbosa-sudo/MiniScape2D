@@ -24,6 +24,9 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FALHOU ') + m); if (!c) f
         ok(f.min >= 12 && f.med >= 14 && !f.cut.length, 'grade no painel: letra de ' + f.min.toFixed(1) + ' a mais px, nenhum nome cortado ' + f.cut); await shot('1-painel');
         ok(await A.evaluate(() => { const g = document.getElementById('map-grid-ui'), a = g.querySelector('.active-tile').getBoundingClientRect(), b = g.getBoundingClientRect(); return a.left >= b.left && a.right <= b.right && a.top >= b.top && a.bottom <= b.bottom; }), 'grade abre no mapa em que o personagem está');
 
+        ok(await A.evaluate(() => !document.querySelector('#dev-map-manager a') && typeof installCatalogWorld === 'undefined') && (await fetch(base + '/catalogo.html')).status === 404, 'Mundos não troca mapas prontos e o catálogo antigo não existe mais');
+        const px = await A.evaluate(async () => { const r = await api('/admin/events', { k: 'pixel', on: false }), k = window.EventToggles; window.EventToggles = Object.assign({}, k, { pixel: false }); const on = PX.on(); window.EventToggles = k; return [r.ok, on, /pixel art/i.test(document.getElementById('ev-list').textContent)]; }); ok(!px[0] && px[1] && !px[2], 'o pixel art é permanente: sem chave, e um pedido ou aviso antigo não desliga ' + px);
+
         /* soltar: o que foi digitado vai junto; o painel mostra o aviso; as outras partes seguem no lugar */
         await A.fill('#cur-map-name', 'Nome pela metade'); await A.click('#dw-gridbar button'); await A.waitForTimeout(200); ok(await vis(win('map-grid-ui') + ' .map-tile') && await A.inputValue('#cur-map-name') === 'Nome pela metade', 'a grade sai sozinha e o resto de Mundos fica igual');
         const f2 = await font(); ok(f2.med > f.med && !f2.cut.length, 'na janela a letra é maior: ' + f.med.toFixed(1) + ' > ' + f2.med.toFixed(1) + ' ' + f2.cut); await shot('2-solta');
