@@ -103,7 +103,7 @@
         paint(b, im, 48, 82); spark(b, f, 8, [[20, 26], [40, 44], [62, 40], [38, 6]]);
     };
     /* guardião de pedra: sentado, de frente, com as asas erguidas atrás */
-    const ROCK = { sk: 'adult', k: 0.62, W: 150, H: 130, ox: 75, oy: 100, wr: 60, wa: 3, wc: 6, fa: 40, fm: 18, tip: 'blade', sp: () => 3, hd: [-14, 0], nr: 1.05, scale: 4, head: Object.assign({}, KIN.ancestral.head, { k: 1.14, fw: 1.06, eye: ['#ff9a3a', '#fff0a0', '#5a1408', '#ff7a1e'], horns: [{ p: [[0, -7, 3.2, 4], [-6, -14, 2.8, 9], [-12, -23, 2, 12], [-17, -31, 0.7, 11]], z: 5, ring: 3.2 }, HA[1], HA[2]].map((q) => ({ p: q.p, z: q.z, ring: q.ring })) }) };
+    const ROCK = { sk: 'adult', k: 0.62, W: 150, H: 130, ox: 75, oy: 100, wr: 45, wa: 2.7, wc: 4, fa: 40, fm: 18, tip: 'blade', sp: () => 3, hd: [-14, 0], nr: 1.05, scale: 4, head: Object.assign({}, KIN.ancestral.head, { k: 1.14, fw: 1.06, eye: ['#ff9a3a', '#fff0a0', '#5a1408', '#ff7a1e'], horns: [{ p: [[0, -7, 3.2, 4], [-6, -14, 2.8, 9], [-12, -23, 2, 12], [-17, -31, 0.7, 11]], z: 5, ring: 3.2 }, HA[1], HA[2]].map((q) => ({ p: q.p, z: q.z, ring: q.ring })) }) };
     P.dragon_statue = (b, o, f) => {   // 59 x 85
         const im = once('statue', () => {
             ROCK.M = mats({ main: SLAB.map((c) => mix(c, '#8a88a0', 0.12)), belly: SLAB.slice(1).concat('#cfcad8'), horn: '#a29cb0', claw: '#b8b2c4', mem: '#54506a', bone: '#6c6880', spine: '#8a869a', teeth: '#c8c4d2', eye: FIRE }); const S = SK.adult, L = { nh: { x: 10, up: 0, a: 0 }, fh: { x: 10, up: 0, a: 0 }, nf: { x: 25, up: 0, a: 0 }, ff: { x: 25, up: 0, a: 0 } };
@@ -131,11 +131,11 @@
             const B = new Scene(110, 70, 55, 56, 1), V = [[-35, -2, 0, 1], [-28, -3.4, 0, 1.5], [-20, -6, 0, 2.1], [-10, -10, 0, 2.6], [0, -12, 0, 2.8], [9, -10, 0, 2.5], [15, -7.4, 0, 2.2]], S = B.chain(V, { m: 'bone', fn: (e) => e.tone + (e.s % 4 < 1.1 ? -2 : 0.5) });
             B.spines(S, 0.12, 0.9, () => 4, (u) => 2 + 2.6 * sin(u * PI), { m: 'bone', w: 0.3, lean: 0.5 });
             [-13, -8, -3, 2, 7].forEach((x, i) => { const h = 12.4 - abs(i - 2.4) * 1.5, y = -9 - (i === 0 ? 0 : 2.4) + (i === 4 ? 2 : 0); [[-5, 1.4, 1.2], [5, 0, 1.6]].forEach((q, n) => { const s = n ? 1 : -1; if (!n && i === 1) return; B.chain([[x, y, 1 * s, q[2]], [x - 4.6 - n, y - 3 + n * 6.4, 6 * s, q[2]], [x - 4 - n, y + h * (n ? 0.86 : 0.62), 8 * s, q[2] * 0.9], [x + 1.6, y + h * (n ? 1 : 0.7), 7 * s, 0.6]], { m: 'bone', dark: n ? 0 : 1.7 }); }); });   // costelas: as de longe mais escuras
-            [[[-18, -7], [-26, -22], [-14, -27]], [[-14, -27], [-31, -28], [-41, -20]], [[-14, -27], [-28, -34], [-42, -32]], [[-14, -27], [-22, -37], [-33, -40]]].forEach((q, i) => B.chain([[q[0][0], q[0][1], -14, i ? 1 : 1.9], [q[1][0], q[1][1], -14, i ? 0.8 : 1.5], [q[2][0], q[2][1], -14, i ? 0.5 : 1.8]], { m: 'bone', dark: 1.3 }));   // asa caída
+            [[[-18, -7], [-25, -20], [-14, -25]], [[-14, -25], [-29, -26], [-38, -18]], [[-14, -25], [-27, -32], [-38, -30]], [[-14, -25], [-22, -34], [-31, -37]]].forEach((q, i) => B.chain([[q[0][0], q[0][1], -14, i ? 1 : 1.9], [q[1][0], q[1][1], -14, i ? 0.8 : 1.5], [q[2][0], q[2][1], -14, i ? 0.5 : 1.8]], { m: 'bone', dark: 1.3 }));   // asa caída
             B.chain([[-16, -5, 9, 2.4], [-11, -1.8, 11, 1.7], [-7, -1, 11, 1.8]], { m: 'bone' }); [[-1, 1.4], [0.6, 0.2], [2, -1]].forEach((q) => B.chain([[-7, -1 + q[0] * 0.3, 12, 1], [-3, q[1] - 0.8, 12, 0.8], [-0.6, q[1] + 0.2, 12, 0.4]], { m: 'bone' }));
             skullSide(B, 20, -8.6, { k: 0.72, an: 0.16, jaw: 0.2, brow: 0.6, miss: [2], horns: [{ p: [[0, -7, 3, 3.4], [-9, -13, 2.6, 8], [-19, -15, 1.7, 13], [-28, -11, 0.6, 16]], z: 5 }, { p: [[-3, -1, 2.2, 5.6], [-11, -1, 1.7, 12], [-18, 2, 0.6, 17]], z: 4 }] });
             return B.finish(bm({ horn: '#7a6450' }), 1);
-        }); paint(b, im, 37, 35, true); [[6, 35], [25, 36], [48, 36], [66, 35]].forEach((p, i) => { for (let j = 0; j < 4 + (i & 1); j++) b.set(p[0] + j, p[1], BONE[3 + (j & 1)]); });
+        }); paint(b, im, 38, 33, true); [[6, 35], [25, 36], [48, 36], [66, 35]].forEach((p, i) => { for (let j = 0; j < 4 + (i & 1); j++) b.set(p[0] + j, p[1], BONE[3 + (j & 1)]); });
     };
     /* braseiro: três patas de dragão seguram a bacia; na frente, uma carranca com a argola na boca */
     P.dragon_brazier = (b, o, f) => {   // 26 x 42
@@ -179,7 +179,7 @@
                 B.chain([[0, -9, 3, 3.4], [0, -14, 4, 3.8], [0, -18, 3, 4.2]], { m: 'main', fn: (e) => (abs(e.x + 0.5) < 2.4 ? { m: 'belly', tone: e.tone + (e.y % 3 === 0 ? -1.6 : 0.4) } : null) }); B.chain([[0, -22, 5, 2.8], [0, -25.6, 6, 3]], { m: 'main' }); [-1, 1].forEach((s) => { B.chain([[s * 1.8, -27, 7, 1.2], [s * 4.4, -30, 7, 0.9], [s * 5, -33, 7, 0.4]], { m: 'horn', ring: 0 }); B.dot(s * 1.4 + 0.5, -25, '#fff6b0'); }); B.chain([[1, -7, -3, 1.6], [6, -1, -3, 1.2], [12, -1, -3, 0.5]], { m: 'main' }); return B.finish(C.M, 1); }); paint(clip(b), im, 37, 31);
             [[11, 1], [20, 1], [54, -1], [63, -1]].forEach((q, i) => person(b, q[0], 32 + (i === 1 || i === 2 ? 0 : 0), q[1], { h: ['#4a4650', '#7a5a3a', '#8a8894', '#3a3038'][i], f: '#c8a890', c: ['#6a8a90', '#5a7a88', '#6a8a90', '#587078'][i], a: '#c8a890', A: '#c8a890' }));
         }];
-    P.dragon_mural = (b, o) => { const i = ((o.v || 1) - 1 + 300) % 3; MURAL[i](clip(b)); worn(b, 5 + i); frame(b); };
+    P.dragon_mural = (b, o) => { const i = ((o.v || 1) - 1 + 300) % 3, t = once('mural' + i, () => { const q = new PX.Buf(75, 36); MURAL[i](clip(q)); worn(q, 5 + i); frame(q); return q; }); for (let y = 0; y < 36; y++) for (let x = 0; x < 75; x++) b.set(x, y, t.get(x, y)); };
     /* altar: a caveira do primeiro dragão, os dois chifres em arco e o coração que ainda bate */
     P.dragon_altar = (b, o, f) => {   // 75 x 65
         const im = once('altar', () => {
@@ -194,6 +194,11 @@
         paint(b, H, 37, by); [[-2, -2], [-1, 0], [-2, 2], [3, -2], [2, 0], [3, 2]].forEach((q) => b.set(37 + q[0], by + q[1], FIRE[k > 1 ? 6 : 4])); for (let i = 0; i < 5; i++) { const u = (f / 12 + i / 5) % 1; if (u < 0.8) b.set(rnd(37 + sin(i * 2.6 + u * 4) * 9), rnd(by + 8 - u * 22), FIRE[u < 0.4 ? 5 : 3]); }
     };
     PX.DragonArt.kit = { slab, plate, spark, pulse, ember, fire, hx, MARB, SLAB, little };
+    /* peça esticada no editor: pinta no tamanho de sempre e amplia sem borrar */
+    const BASE = { dragon_skull: [88, 66], relic_fang: [38, 66], relic_wing: [95, 79], dragon_statue: [59, 85], dragon_eggs: [58, 38], dragon_bones: [75, 37], dragon_brazier: [26, 42], trophy_head: [23, 22], dragon_mural: [75, 37], dragon_altar: [75, 65] };
+    Object.keys(P).forEach((k) => { const fn = P[k], [bw, bh] = BASE[k], M = 12; P[k] = (b, o, f, z, w, h) => {
+        if (!w || (abs(w - bw) < 2 && abs(h - bh) < 2)) return fn(b, o, f); const t = new PX.Buf(bw + M * 2, bh + M * 2), q = Object.create(t); q.set = (x, y, c) => t.set(rnd(x) + M, rnd(y) + M, c); q.get = (x, y) => t.get(rnd(x) + M, rnd(y) + M); fn(q, o, f);
+        const kx = w / bw, ky = h / bh; for (let y = -8; y < h + 8; y++) for (let x = -8; x < w + 8; x++) { const c = t.get(flo((x + 0.5) / kx) + M, flo((y + 0.5) / ky) + M); if (c) b.set(x, y, c); } }; });
     PX.Decor.add(P, { native: Object.keys(P), flat: ['trophy_head', 'dragon_mural'] });
 
     /* ---------- a caveira na boca da gruta do vulcão (pixelscene.js pede por ela) ---------- */

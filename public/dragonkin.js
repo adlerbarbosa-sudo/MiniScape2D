@@ -173,7 +173,7 @@
     /* ---------- asa em 3D [frente, fora, cima], projetada para a vista ----------
        pose = [sw braço, th braço, sw antebraço, th antebraço, (sw, th, comprimento) de cada dedo x4]: sw = quanto varre para trás, th = elevação (graus) */
     const RAD = PI / 180, dir = (sw, th) => [-sin(sw * RAD), cos(sw * RAD) * cos(th * RAD), cos(sw * RAD) * sin(th * RAD)];
-    const YAW = 0.5, WV = { side: (f, o, h) => [f - o * (o > 0 ? 0.5 : 0.3), -h * 0.95 + o * 0.24], front: (f, o, h) => [o, -h * 0.9 + f * 0.72], back: (f, o, h) => [o, -h * 0.9 - f * 0.72] }, VIEW = { side: (f, o, h) => [f - o * YAW, -h + o * 0.2, o], front: (f, o, h) => [o, -h + f * 0.42, f], back: (f, o, h) => [o, -h - f * 0.42, -f] };
+    const YAW = 0.5, WV = { side: (f, o, h) => [f - o * (o > 0 ? 0.5 : 0.3), -h * 0.95 + o * 0.24], ride: (f, o, h) => [f - o * (o > 0 ? 0.5 : -0.2), -h * 0.95 + o * 0.24], front: (f, o, h) => [o, -h * 0.9 + f * 0.72], back: (f, o, h) => [o, -h * 0.9 - f * 0.72] }, VIEW = { side: (f, o, h) => [f - o * YAW, -h + o * 0.2, o], front: (f, o, h) => [o, -h + f * 0.42, f], back: (f, o, h) => [o, -h - f * 0.42, -f] }; VIEW.ride = VIEW.side;   // ride: com cavaleiro, a asa de longe abre para trás e não fica atrás dele
     /* S = ombro em 3D, H = onde o couro prende no corpo (3D), sd = lado (1 perto, -1 longe), R = tamanho */
     function wingPts(view, S, H, sd, R, P) {   // a asa é vista um pouco mais de cima que o corpo (WV), para o couro aparecer
         const add = (p, d, k) => [p[0] + d[0] * k, p[1] + sd * d[1] * k, p[2] + d[2] * k], E = add(S, dir(P[0], P[1]), R * 0.32), W = add(E, dir(P[2], P[3]), R * 0.38), T = [4, 7, 10, 13].map((i) => add(W, dir(P[i], P[i + 1]), R * P[i + 2])), s0 = VIEW[view](S[0], S[1], S[2]), v = (p) => { const q = WV[view](p[0] - S[0], p[1] - S[1], p[2] - S[2]); return [s0[0] + q[0], s0[1] + q[1]]; };
@@ -279,7 +279,7 @@
             for (let i = -1; i < 2; i++) { const tx = f0[0] + i * r3 * 0.75, ty = f0[1] + r3 * 0.35, rr = r3 * 0.55; B.chain([[tx, ty, f0[2] + zz + 2.4, rr], [tx + i * 0.6, ty + rr * 0.7, f0[2] + zz + 2.6, rr]], { m: 'main', id, dark: -0.2 }); if (front) B.chain([[tx + i * 0.8, ty + rr * 1.3, f0[2] + zz + 3.4, min(rr, 1.15)], [tx + i * 1.1, ty + rr * 1.3 + (L.claw || 2) * 0.7, f0[2] + zz + 3.4, 0.5]], { m: 'claw' }); }
         };
         /* asa: presa no ombro, com o couro até o lombo */
-        const wing = (sd) => { if (S.wy) return armWing(sd); const s = C.sh ? R(C.sh[0], C.sh[1]) : R(S.sh[0], S.sh[1]), h = R(S.wh[0], S.wh[1]), far = sd < 0, w = wingPts(view, [s[0] + (side && far ? 7 * S.G / 28 : 0), sd * S.sh[2], s[1]], [h[0], sd * 4, h[1]], sd, C.wr, P.wing); B.wing(Object.assign(w, { z: side ? (far ? -22 : 18) : front ? -16 : 6, m: 'mem', b: 'bone', dark: dk(far), r: C.wa || 2.6, claw: C.wc == null ? 5 : C.wc, tip: C.wtip || 0, torn: C.torn || 0, sag: C.sag || 0.2, bow: side ? 0.1 : front ? -0.08 * sd : 0.08 * sd, scale: 0 })); };
+        const wing = (sd) => { if (S.wy) return armWing(sd); const s = C.sh ? R(C.sh[0], C.sh[1]) : R(S.sh[0], S.sh[1]), h = R(S.wh[0], S.wh[1]), far = sd < 0, rd = side && P.sad, w = wingPts(rd ? 'ride' : view, [s[0] + (side && far ? (rd ? -2 : 7) * S.G / 28 : 0), sd * S.sh[2], s[1]], [h[0], sd * 4, h[1]], sd, C.wr, P.wing); B.wing(Object.assign(w, { z: side ? (far ? -22 : 18) : front ? -16 : 6, m: 'mem', b: 'bone', dark: dk(far), r: C.wa || 2.6, claw: C.wc == null ? 5 : C.wc, tip: C.wtip || 0, torn: C.torn || 0, sag: C.sag || 0.2, bow: side ? 0.1 : front ? -0.08 * sd : 0.08 * sd, scale: 0 })); };
         /* serpe: a asa é o braço dela. No chão ela se apoia no punho, com os dedos dobrados para trás; no ar bate como as outras. P.air mistura as duas */
         const armWing = (sd) => {
             const far = sd < 0, s = R(S.sh[0], S.sh[1]), h = R(S.wh[0], S.wh[1]), sx = s[0] + (side && far ? 7 : 0), F = P.leg[far ? 'ff' : 'nf'], air = P.air || 0, q = C.wr / 66, wo = sd * (S.sh[2] + 9), wx = F.x + (side && far ? 9 : 0), wh = 2.6 + F.up * 1.1; let G = null, A = null;
@@ -416,42 +416,42 @@
     const AMBER = ['#ffb52a', '#fff3a0', '#2a0c0c', '#e8801a'];
     /* cada ficha: sk esqueleto · k tamanho · W H ox oy tela · wr asa · fa fm batida (amplitude, altura média) · mat(c1, c2) cores · head cabeça · z altura do voo · bps batidas por segundo */
     KIN.ancestral = {   // o senhor do covil: chifres em coroa, um deles quebrado, barba de espinhos e brasa entre as placas do peito
-        sk: 'adult', k: 0.84, bl: 46, bw2: 13, W: 224, H: 172, ox: 98, oy: 144, wr: 72, wa: 2.9, fa: 40, fm: 18, tip: 'blade', tk: 1.1, ember: 0.4, nr: 1.1, torn: 0.45, sw: 0.36, sp: (u, n) => 4 + 6.5 * sin(u * PI) ** 0.9 + (n & 1 ? -2 : 1), hd: [1, -3], z: 14, bps: 1.05, w: 150,
+        sk: 'adult', k: 0.84, bl: 46, bw2: 13, W: 216, H: 178, ox: 87, oy: 140, wr: 72, wa: 2.9, fa: 40, fm: 18, tip: 'blade', tk: 1.1, ember: 0.4, nr: 1.1, torn: 0.45, sw: 0.36, sp: (u, n) => 4 + 6.5 * sin(u * PI) ** 0.9 + (n & 1 ? -2 : 1), hd: [1, -3], z: 14, bps: 1.05, w: 150,
         head: { t: 'adult', k: 1.04, sn: 0.98, dp: 1.08, an: 0.2, brow: 1.4, nose: 5, tusk: 1.4, fw: 1.06, eye: AMBER,
             beard: [[3, 5, 1.9, 9], [8, 5.4, 1.7, 7.4], [13, 5, 1.4, 5.6]], crest: [[-1, -8, 3.4, 4.4], [4, -9.6, 3.4, 5.4]],
             horns: [{ p: [[0, -7, 3.4, 3.4], [-8, -13, 3.2, 8], [-18, -16, 2.6, 13], [-28, -13, 1.6, 16], [-33, -6, 0.6, 15]], z: 5 }, { p: [[-3, -2, 2.6, 5.6], [-11, -4, 2.2, 12], [-20, -3, 1.4, 17], [-26, 1, 0.5, 19]], near: [[-3, -2, 2.6, 5.6], [-9, -3.6, 2.4, 11], [-13, -3.6, 2.1, 13.6]], z: 4.4 }, { p: [[-1, 5, 1.9, 6.4], [-7, 9, 1.4, 10], [-11, 14, 0.5, 11]], z: 4 }] },
         mat: (a, b) => mats({ main: a, belly: mix(b, '#ffe0a0', 0.25), horn: '#5a4038', claw: '#ece0c0', mem: mix(a, b, 0.46), bone: mix(a, '#40100e', 0.3), spine: '#54382f', lava: FIRE })
     };
     KIN.filhote = {   // bebê de testa alta: tropeça, pula e bate as asinhas depressa
-        sk: 'baby', k: 0.86, W: 96, H: 84, ox: 42, oy: 66, wr: 28, wa: 1.8, wc: 1.8, fa: 44, fm: 20, tip: 'leaf', tk: 0.8, sp: () => 2, sg: () => 4, z: 12, bps: 2.3, w: 64, bl: 17, bw2: 6,
+        sk: 'baby', k: 0.86, W: 110, H: 82, ox: 48, oy: 64, wr: 28, wa: 1.8, wc: 1.8, fa: 44, fm: 20, tip: 'leaf', tk: 0.8, sp: () => 2, sg: () => 4, z: 12, bps: 2.3, w: 64, bl: 17, bw2: 6,
         head: { t: 'baby', k: 1.12, sn: 0.72, eye: ['#ffd23a', '#fff6c0', '#e89a1a'], crest: [[-3, -7, 2.6, 2.4]], horns: [{ p: [[-1, -7, 1.6, 3.4], [-5, -10, 1.3, 5], [-8.4, -10.6, 0.6, 6.4]], ring: 0, z: 4, fx: 3 }] },
         mat: (a, b) => mats({ main: a, belly: b, horn: '#f0e4c4', claw: '#f4ead0', mem: mix(a, b, 0.5), bone: a, spine: mix(b, a, 0.25) })
     };
     KIN.vulcanico = {   // dragonete criado na cratera: magro, espinhudo, com a cauda acesa
-        sk: 'kid', k: 0.8, W: 128, H: 112, ox: 56, oy: 88, wr: 36, wa: 1.8, wc: 2.6, fa: 42, fm: 20, tip: 'flame', lava: 7.5, lm: -0.4, sp: (u, n) => (n & 1 ? 2.6 : 4.4), sg: () => 4, sl: 1, z: 13, bps: 1.9, w: 70, bl: 24, bw2: 8,
+        sk: 'kid', k: 0.8, W: 134, H: 92, ox: 57, oy: 76, wr: 36, wa: 1.8, wc: 2.6, fa: 42, fm: 20, tip: 'flame', lava: 7.5, lm: -0.4, sp: (u, n) => (n & 1 ? 2.6 : 4.4), sg: () => 4, sl: 1, z: 13, bps: 1.9, w: 70, bl: 24, bw2: 8,
         head: { t: 'baby', k: 1, sn: 1.25, eye: ['#fff09a', '#ffffff', '#ff9a1a'], crest: [[-3, -7, 3, 4], [1, -8.6, 3, 4.6]], horns: [{ p: [[-2, -6, 1.9, 4], [-8, -10, 1.6, 7], [-15, -11, 0.6, 9.4]], z: 4, fx: 3 }, { p: [[-3, 0, 1.5, 6], [-9, 1, 1.2, 9.4], [-13, 3.6, 0.5, 11]], z: 3.6, fx: 3 }] },
         mat: (a, b) => mats({ main: a, belly: b, horn: '#4a2a28', claw: '#f0dcb8', mem: mix(a, b, 0.4), bone: mix(a, '#2a0a08', 0.25), spine: '#4a2a28', lava: FIRE })
     };
     KIN.magma = {   // filhote gorducho de casca rachada
-        sk: 'baby', k: 0.88, W: 100, H: 86, ox: 44, oy: 68, wr: 27, wa: 2, wc: 1.8, fa: 44, fm: 20, tip: 'flame', lava: 8.5, lm: 0.2, sm: 'rock', sp: (u, n) => (n & 1 ? 2.4 : 3.8), sg: () => 4.4, sw: 0.7, sl: 0.2, z: 11, bps: 2.3, w: 58, bl: 18, bw2: 7,
+        sk: 'baby', k: 0.88, W: 116, H: 82, ox: 51, oy: 65, wr: 27, wa: 2, wc: 1.8, fa: 44, fm: 20, tip: 'flame', lava: 8.5, lm: 0.2, sm: 'rock', sp: (u, n) => (n & 1 ? 2.4 : 3.8), sg: () => 4.4, sw: 0.7, sl: 0.2, z: 11, bps: 2.3, w: 58, bl: 18, bw2: 7,
         head: { t: 'baby', k: 1.12, sn: 0.72, eye: ['#fff09a', '#ffffff', '#ffb52e'], horns: [{ m: 'rock', p: [[-1, -7, 2.2, 3.8], [-4.4, -11, 1.8, 5.6], [-5, -14.4, 0.8, 6.4]], ring: 0, z: 4, fx: 3.4 }] },
         mat: (a, b) => mats({ main: mix(a, '#3a1c1c', 0.55), belly: b, horn: '#5a3a34', claw: '#e8d0a8', mem: mix(a, b, 0.3), bone: mix(a, '#3a1c1c', 0.6), spine: '#4a302e', rock: '#4a3836', lava: FIRE })
     };
     KIN.jovem = {   // adolescente: pernas compridas, asas grandes demais, barbatanas no lugar da coroa
-        sk: 'lean', k: 0.66, W: 172, H: 146, ox: 80, oy: 118, wr: 66, wa: 2.3, wc: 4, fa: 42, fm: 20, tip: 'spade', tk: 1.15, sp: (u) => 2.4 + 3 * sin(u * PI), sm: 'mem', z: 14, bps: 1.35, w: 128,
+        sk: 'lean', k: 0.66, W: 170, H: 132, ox: 69, oy: 105, wr: 66, wa: 2.3, wc: 4, fa: 42, fm: 20, tip: 'spade', tk: 1.15, sp: (u) => 2.4 + 3 * sin(u * PI), sm: 'mem', z: 14, bps: 1.35, w: 128,
         head: { t: 'adult', k: 1, sn: 1.04, dp: 0.92, an: 0.14, eye: ['#ffe27a', '#fffbe0', '#2a0c0c', '#e8a01a'], fw: 0.94, miss: 3,
             frill: (H, far) => { const o = far ? 4 : 0, d = far ? 1.5 : 0; [[[-3, 1], [-13, -6], [-10, 1]], [[-3, 3], [-14, 3], [-8, 6]], [[-2, 5], [-9, 12], [-3, 9]]].forEach((p, i) => H.poly(p.map((q) => [q[0] + o, q[1] - (far ? 2 : 0)]), 'mem', 5 - i, (far ? -9 : 2) + i * 0.1, { dark: d })); },
             horns: [{ p: [[1, -8, 2.4, 3.4], [-7, -12, 2, 6.4], [-16, -13, 1.3, 9], [-22, -11, 0.5, 11]], z: 5 }] },
         mat: (a, b) => mats({ main: a, belly: mix(b, '#fff0c0', 0.3), horn: '#ecdcb4', claw: '#f0e4c8', mem: mix(b, a, 0.22), bone: a, spine: mix(b, a, 0.3) })
     };
     KIN.kharzul = {   // o Dragão Negro: coroa de lanças, olho aceso, asa rasgada e a presa que falta
-        sk: 'adult', k: 0.95, W: 226, H: 190, ox: 106, oy: 160, wr: 70, wa: 2.8, wc: 6, wtip: 4, fa: 40, fm: 18, tip: 'scythe', tk: 1, torn: 1, ember: 0.3, sp: (u, n) => 3.4 + 7.4 * sin(u * PI) ** 1.2 + (n & 1 ? -2 : 1), sw: 0.3, sl: 1.1, hd: [-2, 5], z: 17, bps: 0.92, w: 188, bl: 44, bw2: 14,
+        sk: 'adult', k: 0.95, W: 240, H: 196, ox: 105, oy: 157, wr: 70, wa: 2.8, wc: 6, wtip: 4, fa: 40, fm: 18, tip: 'scythe', tk: 1, torn: 1, ember: 0.3, sp: (u, n) => 3.4 + 7.4 * sin(u * PI) ** 1.2 + (n & 1 ? -2 : 1), sw: 0.3, sl: 1.1, hd: [-2, 5], z: 17, bps: 0.92, w: 188, bl: 44, bw2: 14,
         head: { t: 'adult', k: 0.98, sn: 1.14, dp: 0.98, an: 0.2, brow: 2.4, nose: 0, eye: ['#c77dff', '#ffffff', '#f2dcff', '#8a2ad8'], wisp: ['#d89aff', '#a04af0', '#6a1fb0'], miss: 0, fw: 0.98, beard: [[2, 5, 1.6, 7], [7, 5.4, 1.4, 5.4]], crest: [[3, -9.4, 3, 5], [8, -9.6, 3, 4.4]],
             horns: [{ p: [[1, -7, 3, 3.2], [-9, -14, 2.7, 7.6], [-22, -20, 2, 11], [-37, -22, 0.6, 13]], z: 5, ring: 4 }, { p: [[-2, -4, 2.6, 5], [-12, -8, 2.2, 11], [-24, -10, 1.5, 16], [-34, -8, 0.5, 19]], z: 4.6, ring: 4 }, { p: [[-3, 1, 2.2, 6.4], [-12, 2, 1.8, 13], [-21, 5, 1, 17], [-27, 9, 0.5, 19]], z: 4.2, ring: 0 }, { p: [[-1, 6, 1.7, 6.4], [-7, 11, 1.2, 10], [-10, 17, 0.5, 11]], z: 4, ring: 0 }] },
         mat: (a, b) => mats({ main: mix(a, b, 0.07), belly: mix(a, b, 0.42), horn: '#6a6078', claw: '#d8d0e0', mem: mix(b, '#1c0a30', 0.52), bone: mix(a, b, 0.1), spine: mix('#6a6078', b, 0.25), lava: VIO, breath: VIO })
     };
     KIN.ignaros = {   // Dragão das Cinzas: casca de rocha com lava por baixo, chifres de carneiro e cauda de clava
-        sk: 'heavy', k: 0.92, W: 226, H: 180, ox: 106, oy: 154, wr: 66, wa: 3.4, wc: 6, fa: 38, fm: 16, tip: 'club', tk: 0.86, torn: 0.6, lava: 11, lm: 0.62, ember: 0.7, sm: 'rock', sp: (u, n) => 4 + 7 * sin(u * PI) ** 1.1 + (n & 1 ? -2 : 1), sg: () => 7.4, sw: 0.62, sl: 0.35, z: 13, bps: 0.9, w: 195, bl: 44, bw2: 15,
+        sk: 'heavy', k: 0.92, W: 238, H: 192, ox: 102, oy: 146, wr: 66, wa: 3.4, wc: 6, fa: 38, fm: 16, tip: 'club', tk: 0.86, torn: 0.6, lava: 11, lm: 0.62, ember: 0.7, sm: 'rock', sp: (u, n) => 4 + 7 * sin(u * PI) ** 1.1 + (n & 1 ? -2 : 1), sg: () => 7.4, sw: 0.62, sl: 0.35, z: 13, bps: 0.9, w: 195, bl: 44, bw2: 15,
         head: { t: 'adult', k: 1.12, sn: 0.88, dp: 1.2, an: 0.16, brow: 2, nose: 4.4, tusk: 2.4, beak: 1, fw: 1.16, eye: ['#ffd84a', '#ffffff', '#fff3a0', '#ff8a1e'], beard: [[4, 5.6, 2.2, 7], [11, 5.4, 1.9, 5.4]],
             horns: [{ m: 'rock', p: [[-1, -6, 4, 4], [-10, -12, 4, 10], [-19, -9, 3.6, 15], [-21, 0, 2.8, 16], [-14, 6, 1.9, 15], [-7, 4, 0.7, 15]], z: 5, ring: 3 }, { m: 'rock', p: [[4, -9, 2.4, 2.4], [-1, -16, 1.9, 4], [-5, -21, 0.6, 5]], z: 5.4, ring: 0 }] },
         extra: null,
@@ -461,12 +461,12 @@
     const shard = (L, x, y, a, l, w, dz, dk) => { const c = Math.cos(a), q = sin(a), P = (u, v) => [x + u * c - v * q, y + u * q + v * c]; L.poly([P(0, -w), P(l * 0.7, -w * 0.8), P(l, 0), P(l * 0.12, 0)], 'ice', 6, dz, { dark: dk || 0 }); L.poly([P(0, w), P(l * 0.7, w * 0.8), P(l, 0), P(l * 0.12, 0)], 'ice', 3.4, dz + 0.01, { dark: dk || 0 }); };
     const crown = (list) => (H, far) => list.forEach((q, i) => { if (far) shard(H, q[0] + 4, q[1] - 1, q[2], q[3] * 0.9, q[4], -9, 1.6); else shard(H, q[0], q[1], q[2], q[3], q[4], 2 + i * 0.1); });
     KIN.serpe = {   // Serpe de Gelo: a asa é o braço; coroa e dorso de lascas
-        sk: 'wyv', k: 0.56, W: 156, H: 128, ox: 72, oy: 100, wr: 62, wa: 2.4, fa: 42, fm: 18, tip: 'shard', sm: 'ice', sp: (u, n) => (n & 1 ? 2.4 : 4.6) + 3 * sin(u * PI), sw: 0.34, sl: 0.9, z: 13, bps: 1.35, w: 74, bl: 26, bw2: 9,
+        sk: 'wyv', k: 0.56, W: 146, H: 112, ox: 61, oy: 85, wr: 62, wa: 2.4, fa: 42, fm: 18, tip: 'shard', sm: 'ice', sp: (u, n) => (n & 1 ? 2.4 : 4.6) + 3 * sin(u * PI), sw: 0.34, sl: 0.9, z: 13, bps: 1.35, w: 74, bl: 26, bw2: 9,
         head: { t: 'adult', k: 1.08, sn: 1, dp: 0.88, an: 0.2, eye: ['#d6f6ff', '#ffffff', '#12305a', '#84ccf8'], fw: 0.94, horns: [], hf: 1, frill: crown([[0, -6, 3.45, 19, 2.6], [-2, -1, 3.2, 17, 2.4], [-2, 4, 2.8, 11, 2]]) },
         mat: (a, b) => mats({ main: a, belly: b, horn: '#cfeeff', claw: '#eef9ff', mem: mix(a, b, 0.55), bone: mix(a, '#1c3a6a', 0.2), spine: '#cfeeff', ice: ICE, breath: ICE, lava: ICE })
     };
     KIN.serpea = {   // Serpe Ancestral: maior, encouraçada de gelo velho, com barba de pingentes
-        sk: 'wyv', k: 0.72, W: 200, H: 160, ox: 92, oy: 128, wr: 66, wa: 2.8, wtip: 4, fa: 40, fm: 18, tip: 'shard', tk: 1.4, torn: 0.55, sm: 'ice', sp: (u, n) => (n & 1 ? 4 : 8) + 5 * sin(u * PI), sg: () => 6.4, sw: 0.36, sl: 0.6, ember: 0.35, z: 14, bps: 1.1, w: 90, bl: 36, bw2: 12,
+        sk: 'wyv', k: 0.72, W: 190, H: 148, ox: 80, oy: 113, wr: 66, wa: 2.8, wtip: 4, fa: 40, fm: 18, tip: 'shard', tk: 1.4, torn: 0.55, sm: 'ice', sp: (u, n) => (n & 1 ? 4 : 8) + 5 * sin(u * PI), sg: () => 6.4, sw: 0.36, sl: 0.6, ember: 0.35, z: 14, bps: 1.1, w: 90, bl: 36, bw2: 12,
         head: { t: 'adult', k: 1.12, sn: 1.06, dp: 1, an: 0.22, brow: 1.8, eye: ['#e0fbff', '#ffffff', '#f0fdff', '#52a8ea'], tusk: 1.6, fw: 1, horns: [], hf: 1, beard: [], frill: (H, far) => { crown([[1, -7, 3.75, 25, 3.2], [-2, -3, 3.4, 26, 3], [-3, 2, 3.05, 19, 2.6], [-1, 6, 2.6, 12, 2]])(H, far); if (!far) [[3, 9, 1.75, 8, 1.4], [8, 7, 1.7, 6, 1.2]].forEach((q) => shard(H, q[0], q[1], q[2], q[3], q[4], 0.4)); } },
         mat: (a, b) => mats({ main: a, belly: mix(b, a, 0.25), horn: '#bfe8ff', claw: '#e6f6ff', mem: mix(a, b, 0.36), bone: mix(a, '#0c1a40', 0.3), spine: '#bfe8ff', ice: ICE, breath: ICE, lava: ICE })
     };

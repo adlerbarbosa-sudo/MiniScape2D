@@ -47,7 +47,7 @@
     ].map((c, i) => Object.assign({ W: 230, H: 200, ox: 112, oy: 150, fm: 18, tip: i > 1 ? 'spade' : 'leaf', sm: i > 1 ? 'spine' : 'mem', sl: 0.9, sw: 0.36, saddle, z: 10, calm: MOUNT_CALM, step: [54 + i * 4, 122 + i * 8], rate: [2.3, 3.2] }, c, { sh: c.sk === 'mlean' ? [1, 44] : [0, 43], head: Object.assign({ t: 'adult', an: 0.16, eye: EYE }, c.head) }));
 
     /* ---------- dragõezinhos: bebê (1), criança com chifrinhos (4), jovem esguio (7) e a forma bruta (10) ---------- */
-    const SZ = [0, 0.42, 0.45, 0.48, 0.56, 0.59, 0.62, 0.55, 0.58, 0.61, 0.56], shard = D.shard, BE = { fogo: ['#ffc83a', '#fff6c0', '#f0901a'], gelo: ['#4ab0ff', '#e8fbff', '#2a78d8'] };
+    const SZ = [0, 0.42, 0.45, 0.48, 0.56, 0.59, 0.62, 0.64, 0.67, 0.7, 0.58], shard = D.shard, BE = { fogo: ['#ffc83a', '#fff6c0', '#f0901a'], gelo: ['#4ab0ff', '#e8fbff', '#2a78d8'] };
     const ice = (list) => (H, far) => list.forEach((q, i) => shard(H, q[0] + (far ? 3 : 0), q[1] - (far ? 1 : 0), q[2], q[3] * (far ? 0.9 : 1), q[4], far ? -9 : 2 + i * 0.1, far ? 1.6 : 0));
     const PF = {
         fogo: [

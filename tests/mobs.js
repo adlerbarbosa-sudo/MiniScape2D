@@ -13,10 +13,10 @@ function sprites() {   // roda no navegador
     Object.keys(npcDB).forEach((key) => {
         const def = npcDB[key]; if (!def || def.group === 'npc' || def.behavior === 'npc' || /^rf_/.test(key)) return; const t = PX.Kinds.of(key, def), sp = t ? t.sp : def.species, D = PX.Mob.SP[sp]; if (!D) { out.missing.push(key + ' (' + sp + ')'); return; }
         if (!t) return; out.n++;   // os corpos antigos já têm o próprio teste no smoke
-        const F = (st) => { out.frames++; const r = PX.Mob.frame(sp, Object.assign({ c1: def.c1, c2: def.c2, v: t.v, t: 0, w: -1, act: 0 }, st)); return Object.assign(box(r.cv), { fy: r.fy }); };
+        const F = (st) => { out.frames++; const r = PX.Mob.frame(sp, Object.assign({ c1: def.c1, c2: def.c2, v: t.v, t: 0, w: -1, act: 0 }, st)); return Object.assign(box(r.cv), { fy: r.fy, own: D.own ? 1 : 0, cut: r.cut }); };
         try {
             for (const view of ['side', 'front', 'back']) {
-                const id = key + '/' + view, chk = (b, s) => { if (b.x1 < 0) out.err.push(id + ' vazio ' + s); else if (b.x0 < 1 || b.y0 < 1 || b.x1 > b.w - 2 || b.y1 > b.h - 2) out.cut.push(id + ' ' + s + ' [' + [b.x0, b.y0, b.w - 1 - b.x1, b.h - 1 - b.y1] + ']'); return b; };
+                const id = key + '/' + view, chk = (b, s) => { if (b.x1 < 0) out.err.push(id + ' vazio ' + s); else if (b.own) { if (b.cut) out.cut.push(id + ' ' + s); } else if (b.x0 < 1 || b.y0 < 1 || b.x1 > b.w - 2 || b.y1 > b.h - 2) out.cut.push(id + ' ' + s + ' [' + [b.x0, b.y0, b.w - 1 - b.x1, b.h - 1 - b.y1] + ']'); return b; };
                 const st = chk(F({ view }), 'parado'); if (!D.fly && Math.abs(st.y1 - st.fy) > 2) out.foot.push(id + ' ' + (st.y1 - st.fy));
                 for (const run of [false, true]) { const B = []; for (let w = 0; w < NW; w++) B.push(chk(F({ view, w, run }), (run ? 'corrida ' : 'passo ') + w)); if (D.nowalk || D.hops) continue;
                     for (let w = 0; w < NW; w++) { const a = B[w], b = B[(w + 1) % NW], dt = Math.abs(a.y0 - b.y0), db = Math.abs(a.y1 - b.y1); if (dt > (run ? 4 : 2) || (!run && !D.fly && db > 2)) out.jump.push(id + (run ? ' corrida ' : ' passo ') + w + ' topo ' + dt + ' pé ' + db); } }
