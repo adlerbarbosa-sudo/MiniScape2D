@@ -7,12 +7,12 @@
 (function () {
     'use strict';
     const KEY = 'ms_fps_cap', CAPS = [0, 240, 144, 120, 60, 30], BASE = 1000 / 60;
-    let cap = 0, next = 0, drawn = 0, g0 = 0, game = 0, last = 0, seen = 0, w0 = 0, wn = 0, top = 0, topOld = 0, topT = 0, clean = 0, cleanT = -1e9, test = null;
+    let cap = 0, next = 0, drawn = 0, g0 = 0, game = 0, last = 0, w0 = 0, wn = 0, top = 0, topOld = 0, topT = 0, clean = 0, cleanT = -1e9, test = null;
     try { const v = +localStorage.getItem(KEY); if (CAPS.indexOf(v) > 0) cap = v; } catch (e) { }
     const WIN = 30;   // quadros por medida: curta o bastante para pegar um trecho livre
     /* a taxa do navegador é a melhor medida dos últimos 2 minutos: um lugar pesado abaixa a do jogo, não a dele */
     function loop(t) {
-        requestAnimationFrame(loop); if (document.hidden || t - last > 250) { w0 = 0; last = t; return; } last = t; seen = t;
+        requestAnimationFrame(loop); if (document.hidden || t - last > 250) { w0 = 0; last = t; if (test) test.t0 = test.n = 0; return; } last = t;
         if (test) { if (!test.t0) test.t0 = t; else test.n++; test.on(test.n); if (t - test.t0 >= 400 && test.n >= 12) { clean = test.n * 1000 / (t - test.t0); cleanT = t; const d = test.done; test = null; w0 = 0; d(clean); } return; }
         if (!w0) { w0 = t; wn = 0; return; } if (++wn < WIN) return;
         const v = wn * 1000 / (t - w0); w0 = t; wn = 0; if (t - topT > 60000) { topOld = top; top = 0; topT = t; } if (v > top) top = v;
