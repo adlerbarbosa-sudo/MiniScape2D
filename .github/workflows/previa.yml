@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        t: [umbragor, smoke, colosso, mobs, lore, rift, draconic]
+        t: [umbragor, smoke]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

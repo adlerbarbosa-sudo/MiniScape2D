@@ -31,6 +31,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
         /* cena da luta: só na tela deste navegador */
         await fetch(url + '/api/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'Teste2', password: PW2 }) });
         const q = await enter('Teste2', PW2); await q.evaluate(() => { try { Chargen.close(); } catch (e) { } document.getElementById('login-overlay').style.display = 'none'; player.look = Art.defaultLook(); });
+        await p.bringToFront();   // página escondida não desenha, e a luta roda junto com o desenho
         const at = await p.evaluate(() => { const m = gameMaps.vulcao, W = m.width, H = m.height; let best = null; for (let x = 420; x < W - 420; x += 40) for (let y = 460; y < H - 260; y += 40) { let n = 0; for (const o of m.entities) { if (o.active === false || o.type === 'enemy' || o.type === 'paint') continue; const cx = o.x + (o.w || 30) / 2, cy = o.y + (o.h || 30), dx = Math.abs(cx - x), dy = cy - y; if (dx < 420 && dy > -230 && dy < 260) n += /bones|bone/.test(o.kind || '') ? 1 : 10; } if (Art.isWater && Art.isWater(m, x, y)) n += 50; if (!best || n < best[0]) best = [n, x, y]; } return best; }); console.log('lugar', at);
         await q.evaluate(([, x, y]) => { switchMap('vulcao', x + 250, y + 95); }, at);
         await p.evaluate(([, x, y]) => {
