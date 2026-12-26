@@ -3,22 +3,6 @@ on:
   push:
     branches: [claude/project-thread-8uwmu6]
 jobs:
-  linux:
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
-    strategy:
-      fail-fast: false
-      matrix:
-        b: [chrome, edge, firefox]
-        m: [antes, depois]
-    steps:
-      - uses: actions/checkout@v4
-      - run: npm ci --omit=dev && sudo apt-get install -y -q xdotool openbox imagemagick xvfb >/dev/null
-      - run: |
-          export DISPLAY=:9 GAME=$PWD; Xvfb :9 -screen 0 1360x800x24 & sleep 1; DISPLAY=:9 openbox & sleep 1
-          case ${{ matrix.b }} in chrome) E=$(which google-chrome-stable google-chrome | head -1);; edge) E=$(which microsoft-edge-stable microsoft-edge | head -1);; firefox) E=$(which firefox);; esac
-          $E --version; timeout 200 node tests/real/real.js ${{ matrix.b }} $E ${{ matrix.m }} || true
-      - run: for f in shots/*.jpg; do echo "FOTO $(basename $f .jpg) $(base64 -w0 $f) FIM"; done
   windows:
     runs-on: windows-latest
     timeout-minutes: 10

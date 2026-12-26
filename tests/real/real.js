@@ -23,9 +23,9 @@ const shot = async (n) => { fs.mkdirSync('shots', { recursive: true }); const f 
     /* lutar andando para cima: Ctrl apertado, W apertado por um tempo */
     const fight = async (tag, ms) => { const id = P.id(); await down('ctrl'); await sleep(350); await keep('w', ms || 1300); await shot(tag); const s = await st(); await up('w'); await up('ctrl'); await sleep(1600); const live = P.alive(), same = live && P.id() === id; return { live: live && same, s }; };
     try {
-        await start(); log('entrou', JSON.stringify(await st()));
+        await start(); log('atalhos na página:', await P.ev('!!window.Atalhos')); log('entrou', JSON.stringify(await st()));
         /* 1. janela comum */
-        let r = await fight('janela'); const asked = r.s === 'SEM RESPOSTA' && !r.live; log('JANELA ctrl+w: página viva =', r.live, 'estado', JSON.stringify(r.s));
+        const dica = await (async () => { if (!FX || mode === 'antes') return null; await tap('ctrl'); await sleep(500); await shot('dica'); return P.ev("(document.getElementById('quase')||{}).innerText||''"); })(); if (dica !== null) log('DICA firefox:', JSON.stringify(dica)); let r = await fight('janela'); const asked = r.s === 'SEM RESPOSTA' && !r.live; log('JANELA ctrl+w: página viva =', r.live, 'estado', JSON.stringify(r.s));
         if (mode === 'antes') { await sleep(1500); log('JANELA depois de 3 s viva =', P.alive()); await shot('janela-depois'); return; }
         await tap('esc'); await sleep(1200); let s = await st(); log('JANELA esc na pergunta: viva =', P.alive(), JSON.stringify(s)); await shot('aviso');
         if (!P.alive()) { try { br.kill(); } catch (e) { } await sleep(1500); await start(); }
