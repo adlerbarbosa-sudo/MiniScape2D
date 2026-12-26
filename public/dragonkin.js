@@ -261,7 +261,7 @@
     const LOOPS = { idle: 16, walk: 12, run: 12, take: 12, fly: 12, hover: 12, land: 12, atk: 10, fatk: 10 };
 
     /* ---------- desenho ---------- */
-    function rig(C, P, view) {
+    function rig(C, P, view, part) {   // part: 'back' ou 'front' = só o que fica atrás ou na frente do cavaleiro (dragonmount.js)
         const S = SK[C.sk], side = view === 'side', front = view === 'front', B = new Scene(C.W, C.H, side ? C.ox : C.W >> 1, C.oy, C.k), V0 = VIEW[view], cp = cos(P.pit), spt = sin(P.pit), py = S.mid[1], dx = P.dx || 0;
         const R = (f, h) => [f * cp - (h - py) * spt + dx * clamp((f + 20) / 35, 0, 1), py + f * spt + (h - py) * cp + P.y], v = (f, o, h, r, rot) => { const q = rot === false ? [f, h] : R(f, h), u = V0(q[0], o, q[1]); u.push(r); return u; }, dk = (far) => (side && far ? 1.6 : 0);
         const sc = C.scale === 0 ? 0 : C.scale || S.scale, skin = { m: 'main', scale: sc, lava: C.lava, lm: C.lm }, base = side ? Object.assign({ belly: 'belly', bw: C.bw || 0.5, plate: S.plate }, skin) : skin;
@@ -279,7 +279,7 @@
             for (let i = -1; i < 2; i++) { const tx = f0[0] + i * r3 * 0.75, ty = f0[1] + r3 * 0.35, rr = r3 * 0.55; B.chain([[tx, ty, f0[2] + zz + 2.4, rr], [tx + i * 0.6, ty + rr * 0.7, f0[2] + zz + 2.6, rr]], { m: 'main', id, dark: -0.2 }); if (front) B.chain([[tx + i * 0.8, ty + rr * 1.3, f0[2] + zz + 3.4, min(rr, 1.15)], [tx + i * 1.1, ty + rr * 1.3 + (L.claw || 2) * 0.7, f0[2] + zz + 3.4, 0.5]], { m: 'claw' }); }
         };
         /* asa: presa no ombro, com o couro até o lombo */
-        const wing = (sd) => { if (S.wy) return armWing(sd); const s = R(S.sh[0], S.sh[1]), h = R(S.wh[0], S.wh[1]), far = sd < 0, w = wingPts(view, [s[0] + (side && far ? 7 * S.G / 28 : 0), sd * S.sh[2], s[1]], [h[0], sd * 4, h[1]], sd, C.wr, P.wing); B.wing(Object.assign(w, { z: side ? (far ? -22 : 18) : front ? -16 : 6, m: 'mem', b: 'bone', dark: dk(far), r: C.wa || 2.6, claw: C.wc == null ? 5 : C.wc, tip: C.wtip || 0, torn: C.torn || 0, sag: C.sag || 0.2, bow: side ? 0.1 : front ? -0.08 * sd : 0.08 * sd, scale: 0 })); };
+        const wing = (sd) => { if (S.wy) return armWing(sd); const s = C.sh ? R(C.sh[0], C.sh[1]) : R(S.sh[0], S.sh[1]), h = R(S.wh[0], S.wh[1]), far = sd < 0, w = wingPts(view, [s[0] + (side && far ? 7 * S.G / 28 : 0), sd * S.sh[2], s[1]], [h[0], sd * 4, h[1]], sd, C.wr, P.wing); B.wing(Object.assign(w, { z: side ? (far ? -22 : 18) : front ? -16 : 6, m: 'mem', b: 'bone', dark: dk(far), r: C.wa || 2.6, claw: C.wc == null ? 5 : C.wc, tip: C.wtip || 0, torn: C.torn || 0, sag: C.sag || 0.2, bow: side ? 0.1 : front ? -0.08 * sd : 0.08 * sd, scale: 0 })); };
         /* serpe: a asa é o braço dela. No chão ela se apoia no punho, com os dedos dobrados para trás; no ar bate como as outras. P.air mistura as duas */
         const armWing = (sd) => {
             const far = sd < 0, s = R(S.sh[0], S.sh[1]), h = R(S.wh[0], S.wh[1]), sx = s[0] + (side && far ? 7 : 0), F = P.leg[far ? 'ff' : 'nf'], air = P.air || 0, q = C.wr / 66, wo = sd * (S.sh[2] + 9), wx = F.x + (side && far ? 9 : 0), wh = 2.6 + F.up * 1.1; let G = null, A = null;
@@ -296,15 +296,17 @@
         const dorsal = (Q, a, b, z) => { if (!C.sp) return; if (side) return B.spines(Q, a, b, C.sg || ((u) => 4.6 + 1.5 * sin(u * PI)), C.sp, { lean: C.sl == null ? 0.8 : C.sl, w: C.sw || 0.42, m: C.sm || 'spine' }); if (front) return; const L = Q[Q.length - 1][4]; let nx = a * L; Q.forEach((q) => { if (q[4] < nx || q[4] > b * L) return; nx = q[4] + 4.4; const u = (q[4] / L - a) / (b - a), s = max(1.4, C.sp(clamp(u, 0, 1), 0) * 0.9); B.poly([[q[0] - 1.4, q[1] - q[3] * 0.3], [q[0] + 1.4, q[1] - q[3] * 0.3], [q[0], q[1] - q[3] * 0.3 - s]], q[2] + q[3] + 1.5, C.sm || 'spine', 4.4, { cov: 4 }); }); };
         const tip = (Q) => { const t = Q[0], a = side ? Math.atan2(-t[6], -t[5]) : front ? -PI / 2 : PI / 2 + (Q[0][0] - Q[6][0]) * -0.03; TIPS[C.tip || 'blade'](B, t, a, C, P); };
         const head = () => HEAD[C.head.t](B, hv, P, C, view);
+        if (part === 'front') { if (side) wing(1); else if (front) { ch([[N[0][0], N[0][1], N[0][2] + 3, N[0][3]]].concat([N[1], N3, N4].map((q) => [q[0], q[1], q[2] + 4, q[3]])), bly); head(); } else { wing(-1); wing(1); } return B.finish(C.M); }
+        if (C.saddle && P.sad !== 0) C.saddle(B, view, (f, o, h, r) => { const q = R(f, h), u = V0(q[0], o, q[1]); u.push(r); return u; }, S);
         if (side) {
-            wing(-1); leg('fh', -1); leg('ff', -1); const Q = ch(T.concat(trunk, N, [N3, N4])); dorsal(Q, C.s0 || 0.1, C.s1 || 0.93); tip(Q); leg('nh', 1); leg('nf', 1); if (C.extra) C.extra(B, Q, P, R); wing(1); head();
+            wing(-1); leg('fh', -1); leg('ff', -1); const Q = ch(T.concat(trunk, N, [N3, N4])); dorsal(Q, C.s0 || 0.1, C.s1 || 0.93); tip(Q); leg('nh', 1); leg('nf', 1); if (C.extra) C.extra(B, Q, P, R); if (!part) wing(1); head();
         } else if (front) {
             const Q = ch(T.concat([trunk[0]]), { dark: 1 }); tip(Q); wing(-1); wing(1); leg('nh', 1); leg('fh', -1); ch(trunk, bly); leg('nf', 1); leg('ff', -1); ch([[trunk[2][0], trunk[2][1], trunk[2][2] + 2, trunk[2][3] * 0.9]].concat(N.map((q) => [q[0], q[1], q[2] + 3, q[3]]), [[N3[0], N3[1], N3[2] + 4, N3[3]], [N4[0], N4[1], N4[2] + 4, N4[3]]]), bly); head();
         } else {
-            head(); const Q2 = ch([[trunk[2][0], trunk[2][1], trunk[2][2], trunk[2][3] * 0.85]].concat(N, [N3, N4])); dorsal(Q2, 0.15, 0.95); leg('nf', 1); leg('ff', -1); const Q = ch(T.concat(trunk)); leg('nh', 1); leg('fh', -1); dorsal(Q, 0.06, 0.96); tip(Q); wing(-1); wing(1);
+            head(); const Q2 = ch([[trunk[2][0], trunk[2][1], trunk[2][2], trunk[2][3] * 0.85]].concat(N, [N3, N4])); dorsal(Q2, 0.15, 0.95); leg('nf', 1); leg('ff', -1); const Q = ch(T.concat(trunk)); leg('nh', 1); leg('fh', -1); dorsal(Q, 0.06, 0.96); tip(Q); if (!part) { wing(-1); wing(1); }
         }
         if (P.fire) breath(B, B.mouth || hv, P, C, view);
-        return B.finish(C.M);
+        const im = B.finish(C.M); if (part) { const c = S.ch, q = R(c[0] - 1, c[1] + c[2] * 0.96), u = V0(q[0], 0, q[1]); im.seat = [u[0] * C.k, u[1] * C.k]; } return im;
     }
     const mixW = (a, b, k) => { const L = (p, q) => [lerp(p[0], q[0], k), lerp(p[1], q[1], k)]; return { S: L(a.S, b.S), E: L(a.E, b.E), W: L(a.W, b.W), T: a.T.map((t, i) => L(t, b.T[i])), H: L(a.H, b.H) }; };
     /* sopro: línguas de fogo que nascem finas na boca e abrem; as cores vão do branco ao vermelho com a distância */
@@ -379,6 +381,7 @@
         if (h.hf) iceFB(H, view);
         if (h.nose) H.poly([[-1.6, y1 - 4.4], [1.6, y1 - 4.4], [0, y1 - 5 - h.nose]], 'horn', 5, 1.45); horns(H, h.horns, view, false);
     }
+    const babyIce = (H, h, fr) => { if (h.hf) [-1, 1].forEach((s) => [[2.6, -7, -1.2, 5 + h.hf * 2.2], [5.4, -4, -0.75, 3 + h.hf * 2.4], [6, 0, -0.3, h.hf * 2.4]].slice(0, h.hf > 1 ? 3 : 1).forEach((q, i) => D.shard(H, s * q[0], q[1], s > 0 ? q[2] : PI - q[2], q[3], 1.7, fr ? 0.6 - i * 0.2 : 3 + i * 0.1))); };
     /* filhote: testa alta, focinho curto, olho grande. h.r = redondeza (1 bebê .. 0 jovem) */
     HEAD.baby = function (B, at, P, C, view) {
         const h = C.head, k = h.k || 1, jaw = P.jaw || 0, sn = h.sn || 1, g = 1 / B.k, fr = view === 'front', INK = '#24121c', E = h.eye;
@@ -398,11 +401,11 @@
             if (h.frill) h.frill(H, false); horns(H, h.horns, view, false); const m = H.T(X([[14, 4]])[0]); B.mouth = [m[0], m[1] + jaw * 2]; return;
         }
         const H = B.local(at[0], at[1], 0, k, at[2] + 13), y1 = 3 + 5 * sn, M = (p) => [p, p.map((q) => [-q[0], q[1]])];
-        if (!fr) { H.poly([[-6.4, -3], [-4, -8.4], [4, -8.4], [6.4, -3], [6.6, 2], [4, 5], [-4, 5], [-6.6, 2]], 'main', 3.6, 1); H.poly([[-3.6, -8.4], [3.6, -8.4], [4.4, -4], [-4.4, -4]], 'main', 5.4, 1.1); if (h.crest) H.poly([[-1, -8], [1, -8], [0.8, 4], [-0.8, 4]], 'spine', 4.6, 1.2); horns(H, h.horns, view, false); return; }
+        if (!fr) { H.poly([[-6.4, -3], [-4, -8.4], [4, -8.4], [6.4, -3], [6.6, 2], [4, 5], [-4, 5], [-6.6, 2]], 'main', 3.6, 1); H.poly([[-3.6, -8.4], [3.6, -8.4], [4.4, -4], [-4.4, -4]], 'main', 5.4, 1.1); if (h.crest) H.poly([[-1, -8], [1, -8], [0.8, 4], [-0.8, 4]], 'spine', 4.6, 1.2); babyIce(H, h, 0); horns(H, h.horns, view, false); return; }
         horns(H, h.horns, view, true); H.poly([[-3, y1 - 1.6], [3, y1 - 1.6], [2.2, y1 + 1.6 + jaw * 4], [-2.2, y1 + 1.6 + jaw * 4]], jaw > 0.1 ? 'mouth' : 'belly', 3.4, 0.8);
         H.poly([[-6.4, -3], [-4, -8.6], [4, -8.6], [6.4, -3], [7, 1.4], [5, 4.4], [3.8, 5], [3.4, y1], [-3.4, y1], [-3.8, 5], [-5, 4.4], [-7, 1.4]], 'main', 3.8, 1); H.poly([[-3.4, -8.6], [3.4, -8.6], [2.6, -2], [2.4, y1 - 2], [-2.4, y1 - 2], [-2.6, -2]], 'main', 5.5, 1.1);
         [-1, 1].forEach((s) => { const e = H.T([s * 4.4, -1.6]), d = (x, y, c) => B.dot(e[0] + x * g, e[1] + y * g, c); if (P.blink) { d(0, 1, INK); d(-s, 1, INK); } else { for (let y = 0; y < 3; y++) for (let x = 0; x < 2; x++) d(x - 0.5, y, INK); d(-0.5, 0, '#ffffff'); d(-0.5, 2, E[0]); d(0.5, 2, E[0]); d(-0.5, 1, E[1]); } const n = H.T([s * 1.5, y1 - 2]); B.dot(n[0], n[1], INK); H.poly([[s * 2.4 - 0.7, y1 - 0.6], [s * 2.4 + 0.7, y1 - 0.6], [s * 2.4, y1 + 1.6]], 'teeth', 5, 1.5); });
-        horns(H, h.horns, view, false);
+        babyIce(H, h, 1); horns(H, h.horns, view, false);
     };
     D.horns = horns;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -487,12 +490,12 @@
        Anda no chão; correndo, galopa um pouco, agacha, pula e só então bate as asas; no ar segue voando ou paira, e luta de lá;
        sossegado por CALM segundos, desce, toca o chão e recolhe as asas. */
     const RUNUP = 0.65, TAKE = 0.8, LAND = 0.95, CALM = 12;
-    function pilot(C, S, now, w) {   // S = estado · w: { mv andando, run correndo, busy brigando, calm: segundos até pousar }
+    function pilot(C, S, now, w) {   // S = estado · w: { mv andando, run correndo, busy brigando, calm: segundos até pousar, keep: andar também conta como estar voando, up: tem coisa embaixo e precisa subir já }
         const dt = S.at == null ? 0 : now - S.at; S.at = now; if (S.st == null || dt > 1.6 || dt < 0) { S.st = w.air ? 'air' : 'chao'; S.t = now; S.r = 0; S.q = 0; S.u = S.u || 0; S.h = w.mv ? 0 : 1; }   // sumiu da tela: volta já assentado
         const go = (st) => { S.st = st; S.t = now; }, el = now - S.t; let f = 0;
-        if (S.st === 'chao') { S.r = w.run && w.mv ? S.r + dt : Math.max(0, S.r - dt * 2); S.g = (S.g || 0) + dt * 1.8; if (S.r > RUNUP) { S.r = 0; go('pulo'); } S.z = 0; }
+        if (S.st === 'chao') { S.r = w.run && w.mv ? S.r + dt : Math.max(0, S.r - dt * 2); S.g = (S.g || 0) + dt * 1.8; if (S.r > RUNUP || w.up) { S.r = 0; go('pulo'); } S.z = 0; }
         if (S.st === 'pulo') { f = (now - S.t) / TAKE; if (f >= 1) { go('air'); S.u = 0; S.h = 0; S.q = 0; } else S.z = ez(seg(f, 0.3, 1)); }
-        if (S.st === 'air') { S.u += dt * C.bps * (w.mv ? (w.run ? 1.12 : 1) : 0.92); S.h += clamp((w.mv ? 0 : 1) - S.h, -dt * 2.6, dt * 2.6); S.q = w.busy || (w.mv && w.run) ? 0 : S.q + dt; S.z = 1; if (S.q > (w.calm || CALM) && !w.mv) go('pouso'); }
+        if (S.st === 'air') { S.u += dt * C.bps * (w.mv ? (w.run ? 1.12 : 1) : 0.92); S.h += clamp((w.mv ? 0 : 1) - S.h, -dt * 2.6, dt * 2.6); S.q = w.busy || w.up || (w.mv && (w.run || w.keep)) ? 0 : S.q + dt; S.z = 1; if (S.q > (w.calm || CALM) && !w.mv) go('pouso'); }
         if (S.st === 'pouso') { f = (now - S.t) / LAND; if (f >= 1) { go('chao'); S.r = 0; S.z = 0; } else if (w.run && w.mv && f < 0.4) { go('air'); S.q = 0; S.z = 1; } else S.z = 1 - ez(seg(f, 0, 0.5)); }
         S.f = clamp(f, 0, 0.999); return S;
     }
