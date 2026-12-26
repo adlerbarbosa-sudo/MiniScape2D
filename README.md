@@ -737,7 +737,7 @@ Os afixos são somados em campos comuns da peça (`crit`, `lifesteal`...), entã
 Conquistas novas (`life.js`): Selador de Fendas (1 guardião), Domador de Fendas (10 guardiões), Abismo Adentro (nível 50), Coração da Fenda (nível 100) e Forjador de Lendas (peça Lendária).
 
 ## Atalhos do navegador durante o jogo (`public/atalhos.js`)
-- Atacar é Ctrl e andar é WASD, e juntos eles são atalhos do navegador. Jogando, a página segura Ctrl com letra ou número, Alt, Tab, F1, F3, F6, F7, F10 e os botões laterais do mouse. Copiar, colar, zoom, F5, F11, F12 e a digitação em campos de texto continuam. Só se cancela o que o navegador faria: a tecla chega ao jogo do mesmo jeito.
+- Atacar é Ctrl (ou Tab) e andar é WASD, e Ctrl com letra é atalho do navegador. Jogando, a página segura Ctrl com letra ou número, Alt, Tab, F1, F3, F6, F7, F10 e os botões laterais do mouse. Copiar, colar, zoom, F5, F11, F12 e a digitação em campos de texto continuam. Só se cancela o que o navegador faria: a tecla chega ao jogo do mesmo jeito.
 - **Ctrl+W, Ctrl+T e Ctrl+N** o navegador só entrega à página em tela inteira (F11, Menu > Interface ou o botão do aviso). Na janela comum, Chrome e Edge perguntam antes de fechar quando o Ctrl está apertado; o Firefox pergunta, mas fecha se o W continuar segurado, por isso ele recebe a dica da tela inteira no primeiro ataque.
 - A pergunta não aparece ao fechar no ×, no F5, em Sair nem na volta sozinha das atualizações (`Resume.leaving()`). Se a página recarrega sozinha em tela inteira, ela volta à tela inteira no primeiro toque.
 - `npm run test:atalhos` confere tudo o que a página decide.
