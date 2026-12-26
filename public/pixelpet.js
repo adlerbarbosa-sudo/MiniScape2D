@@ -543,6 +543,7 @@
         cav_marrom: { legs: 'astride', lean: [0, 3], arms: 1 }, cav_branco: { legs: 'astride', lean: [-1, 2], arms: 1 }, cav_guerra: { legs: 'long', lean: [0, 4], arms: 1 },
         cav_esqueleto: { legs: 'long', lean: [-1, 1], arms: 1 }, cav_fogo: { legs: 'jockey', lean: [2, 5], arms: 1, up: [1, 3] }, unicornio: { legs: 'aside', lean: [0, 0], turn: 1 },
         lobo_gigante: { legs: 'tuck', lean: [3, 6], arms: 1 }, pantera: { legs: 'tuck', lean: [4, 7], arms: 1, up: [-1, -2] }, dragao: { legs: 'astride', lean: [0, 0] },
+        serpe: { legs: 'jockey', lean: [2, 6], arms: 1, up: [0, 1] }, celestial: { legs: 'astride', lean: [1, 4], arms: 1 }, espectral: { legs: 'long', lean: [1, 5], arms: 1 },
         lobinho: { legs: 'tuck', lean: [2, 5], arms: 1 }, golem: { legs: 'neck', lean: [0, 1] }, fada: { hang: 1 }, fenix: { legs: 'kneel', lean: [2, 5], arms: 1 },
         dragao_fogo: { legs: 'jockey', lean: [2, 4], arms: 1, up: [1, 2] }, dragao_gelo: { stand: 1, lean: [1, 3] }
     };

@@ -116,9 +116,31 @@
     const formOf = (item) => { if (item.isMain) { const S = window.SkillTree && SkillTree.api.S, b = S && S.pl === player && S.buffs.find((x) => x.id === 'd_forma' && x.until > S.frame); return b ? { c: col() } : null; } const f = forms[item.name]; return f && f.until > performance.now() ? f : null; };
     function drawForm(ctx, item, T) {   // devolve true quando desenhou o dragão no lugar do personagem
         const f = formOf(item); if (!f || !window.PX || !PX.Mob) return false; const k = item.name, q = wk[k] || (wk[k] = { x: item.px, y: item.py, w: 0, face: 1 }), dx = item.px - q.x, dy = item.py - q.y, sp = Math.hypot(dx, dy); q.x = item.px; q.y = item.py; if (Math.abs(dx) > 0.1) q.face = dx > 0 ? 1 : -1; else if (item.op.facing && item.op.facing.x) q.face = item.op.facing.x; if (sp < 60) q.w += sp * 0.09;
+        if (PX.DragonForm) return drawNew(ctx, item, T, f, q, sp);   // o desenho antigo fica só de reserva
         const an = item.op.actionAnim | 0, fr = PX.Mob.frame('dragon', { view: 'side', w: sp > 0.1 ? Math.floor(q.w) : -1, run: sp > 3, act: an > 0 ? Math.max(1, Math.min(10, Math.round((15 - an) / 1.5))) : 0, c1: f.c, c2: '#f2d9a0', t: T }); if (!fr) return false; const U = 1.5, x = item.px, y = item.py + 6;
         ctx.save(); ctx.imageSmoothingEnabled = false; ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(x, y, 40, 11, 0, 0, TAU); ctx.fill(); ctx.translate(Math.round(x), Math.round(y)); ctx.scale(q.face < 0 ? -U : U, U); ctx.drawImage(fr.cv, -fr.fx, -fr.fy); ctx.restore();
         ctx.save(); ctx.font = 'bold 12px Arial'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.fillStyle = '#ffb45a'; ctx.strokeText(item.name, x, y - 84); ctx.fillText(item.name, x, y - 84); ctx.restore(); return true;
+    }
+
+    /* o Ancião de dragonforms.js: 1 pixel da arte = 2 do mundo. No chão a passada anda junto com o terreno; correndo ele dá uma corridinha, pula, abre as asas e voa até ficar parado um bom tempo (PX.DragonAir) */
+    const FORMA = 'anciao', breath = Object.create(null), WALK_PX = 44, RUN_PX = 104, BREATH_MS = 1050;
+    const inForm = (name) => { if (!window.PX || !PX.DragonForm) return false; if (name) { const f = forms[name]; return !!f && f.until > performance.now(); } return !!formOf({ isMain: true }); };
+    const skyOf = (key) => { const q = wk[key]; return q && q.sky && performance.now() - (q.sky.t || 0) < 400 ? q.sky : null; };
+    const skyNet = () => { const s = inForm() && skyOf(mainKey); return s ? s.net | 0 : 0; };   // vai para os outros jogadores junto com a posição
+    /* boca do dragão em relação aos pés de quem se transformou (o sopro sai daqui) */
+    function mouthOf(name, dir) { breath[name || ''] = performance.now(); const s = skyOf(name || mainKey), h = s ? (s.alt || 0) / PX.DragonAir.AIR.ALT : 0, r = s && s.ph === 'air' ? s.r : 0; return { x: (dir < 0 ? -1 : 1) * (112 + 14 * r), y: -78 - (s ? s.alt || 0 : 0) - 14 * h + 22 * r }; }
+    let mainKey = '';
+    function drawNew(ctx, item, T, f, q, sp) {
+        const now = performance.now(), k = item.isMain ? '' : item.name, an = item.op.actionAnim | 0, b = now - (breath[k] || -1e9), R = window.Pets && Pets._P && Pets._P.others[item.name], A = PX.DragonAir, x = Math.round(item.px), y = Math.round(item.py + 8), U = 2; if (item.isMain) mainKey = item.name;
+        if (sp > 0.1 && sp < 60) q.mvT = now; const mv = now - (q.mvT || -1e9) < 130, run = item.isMain ? !!(window.Stats && Stats.running) : !!(R && R.rn) || sp > 4.6;   // telas rápidas desenham quadros sem passo no meio: não pode piscar para parado
+        if (!q.sky || now - (q.sky.t || 0) > 400) q.sky = { }; const S = q.sky, dt = S.t ? Math.min(0.1, (now - S.t) / 1000) : 0, act = b < BREATH_MS || an > 0; if (sp < 60) q.d = (q.d || 0) + Math.min(sp / (run ? RUN_PX : WALK_PX), dt * (run ? 3 : 2.6));   // quem acabou de se transformar começa no chão
+        A.step(S, { mv, run, act, air: item.isMain ? undefined : (R && R.fl) | 0, flap: [0.7, 0.9, 1.2] });
+        if (S.ev) { if (S.ev !== 'land' && window.Art && Art.puff) { const n = S.ev === 'jump' ? 9 : 7; for (const s of [-1, 0, 1]) Art.puff(x + s * 26, y - 2, 'rgba(205,195,170,', n, 6, 0.6); } S.ev = null; }
+        const fa = b < BREATH_MS ? (b < 170 ? 0.3 + b / 170 * 0.2 : b < 850 ? 0.5 + (b - 170) / 680 * 0.29 : 0.8 + (b - 850) / 200 * 0.19) : Math.max(0, 15 - an) / 15.01, m = A.mode(S, { mv, run, d: q.d, t: T });
+        if (act && S.ph === 'ground') { m.mode = 'atk'; m.f = fa; } else if (act && S.ph === 'air') { m.mode = 'airatk'; m.a = fa < 0.35 ? -fa / 0.35 : fa < 0.5 ? -1 + 2 * (fa - 0.35) / 0.15 : fa < 0.8 ? 1 : (1 - fa) / 0.2; } else if (m.mode === 'run') m.mode = 'gal';
+        const fr = PX.DragonForm.frame(FORMA, { mode: m.mode, f: m.f, r: m.r, a: m.a, c1: f.c }), alt = Math.round((S.alt || 0) / U) * U, w = 58 - 12 * alt / A.AIR.ALT;
+        ctx.save(); ctx.imageSmoothingEnabled = false; ctx.fillStyle = 'rgba(0,0,0,.30)'; ctx.beginPath(); ctx.ellipse(x, y - 1, w, w * 0.225, 0, 0, TAU); ctx.fill(); ctx.translate(x, y - alt); ctx.scale(q.face < 0 ? -U : U, U); ctx.drawImage(fr.cv, -fr.fx, -fr.fy); ctx.restore();
+        ctx.save(); ctx.font = 'bold 12px Arial'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.fillStyle = '#ffb45a'; ctx.strokeText(item.name, x, y + 22); ctx.fillText(item.name, x, y + 22); ctx.restore(); return true;
     }
 
     /* salto: o boneco sai do chão por alguns instantes (nome null = o próprio jogador) */
@@ -234,5 +256,5 @@
         const oi = window.tryInteract; window.tryInteract = function (t) { if (isAltar(t)) { openAltar(); return; } return oi.apply(this, arguments); };
     }
     window.addEventListener('load', () => setTimeout(wire, 80));
-    window.Draco = { on, col, claw, manaMul, fireMul, own, burn, capPre, capLines, adopt, apply, isAltar, approach, openAltar, closeAltar, isOpen, busy: () => working, passives, itemBonus, tip, setForm, wrap, leap, sound, setWise: (f) => { wise = f; }, isWise: () => wise > SkillTree.api.S.frame, SCALES, _ascend: ascend, _pick: (c) => { pick = c; } };
+    window.Draco = { on, col, claw, manaMul, fireMul, own, burn, capPre, capLines, adopt, apply, inForm, mouthOf, skyNet, _wk: () => skyOf(mainKey), isAltar, approach, openAltar, closeAltar, isOpen, busy: () => working, passives, itemBonus, tip, setForm, wrap, leap, sound, setWise: (f) => { wise = f; }, isWise: () => wise > SkillTree.api.S.frame, SCALES, _ascend: ascend, _pick: (c) => { pick = c; } };
 })();

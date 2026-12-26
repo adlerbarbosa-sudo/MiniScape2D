@@ -318,7 +318,7 @@
     function petIcon(it) {
         const PA = root.PetArt, P = root.Pets; if (!PA || !PA.portrait || !P) return null;
         const mount = !!it.mountId, id = it.mountId || it.petId, d = (mount ? P.MOUNTS : P.PETS)[id]; if (!d) return null;
-        const c = ['#8d97a4', '#3f9a58', '#3a78c8', '#8a50c8', '#e09a2a'][d[1]] || '#8d97a4', r = R(c);
+        const c = ['#8d97a4', '#3f9a58', '#3a78c8', '#8a50c8', '#e09a2a', '#c83a5a'][d[1]] || '#8d97a4', r = R(c);
         B = new PX.Buf(N, N); ell(16, 16, 15, 15, (x, y) => (x + y < 32 ? r[4] : r[1])); ell(16, 16, 13.4, 13.4, r[0]); ell(16, 16, 12.6, 12.6, (x, y) => (y > 23 ? r[1] : r[2])); B.outline();
         const out = B.canvas(); B = null; const g = out.getContext('2d'); g.imageSmoothingEnabled = false; const q = id === 'dragao' || id === 'fenix' ? 24 : mount ? 28 : 30; g.drawImage(PA.portrait(id, mount ? 'mount' : 'pet', q * 2), (N - q) / 2, id === 'dragao' ? 7 : (N - q) / 2, q, q);
         if (mount) { B = new PX.Buf(N, N); poly([21, 24, 24, 25.4, 28, 25.4, 30, 23, 30.4, 27, 28, 29.6, 23, 29.6, 21, 27], (x, y) => R('#a8602c')[y < 27 ? 3 : 1]); box(25, 28, 2, 2, R(GOLD)[3]); B.outline(); g.drawImage(B.canvas(), 0, 0); B = null; }
