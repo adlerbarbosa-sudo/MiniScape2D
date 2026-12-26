@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "test": "node tests/smoke.js",
+    "test:login": "node tests/login.js",
     "test:cities": "node tests/cities.js",
     "test:borders": "node tests/borders.js",
     "test:biomes": "node tests/biomes.js",
@@ -43,6 +44,7 @@
     "test:decor": "node tests/decor.js",
     "test:seats": "node tests/seats.js",
     "test:hudfull": "node tests/hudfull.js",
+    "test:devwin": "node tests/devwin.js",
     "test:prestige": "node tests/prestige.js",
     "test:nymphs": "node tests/ninfas.js",
     "test:idle": "node tests/idle.js",
@@ -52,7 +54,8 @@
     "test:touchitems": "node tests/touchitems.js",
     "test:rooted": "node tests/rooted.js",
     "test:resume": "node tests/resume.js",
-    "test:chat": "node tests/fala.js"
+    "test:chat": "node tests/fala.js",
+    "test:ground": "node tests/ground.js"
   },
   "keywords": [],
   "author": "",

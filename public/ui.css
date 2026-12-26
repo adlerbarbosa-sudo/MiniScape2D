@@ -204,9 +204,26 @@ html.touch #falas { font-size: 12px; } html.touch .chat-h { font-size: .84em; } 
 #mapedit-bar .n { padding: 0 4px; } #mapedit-bar button { padding: 5px 9px; border-radius: 7px; border: 1px solid #6a4c22; background: #2a1b0e; color: #f0e2bd; font: inherit; cursor: pointer; }
 #mapedit-bar button:hover { background: #4a3016; } #mapedit-bar button.on { background: #8f2118; border-color: #e0584a; color: #fff; } #mapedit-bar button:disabled { opacity: .45; cursor: default; }
 .dev-ent-item:hover { background: #2c1e12; color: var(--gold-2); } .dev-ent-item.selected { background: linear-gradient(#7a5426, #4a3018); font-weight: 700; color: #fff; }
-.map-tile-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; background: #0d0805; padding: 3px; border: 1px solid rgba(232, 196, 105, .3); border-radius: 10px; }
-.map-tile { aspect-ratio: 1; background: #1c130b; color: var(--muted); font-size: .6rem; display: flex; align-items: center; justify-content: center; cursor: pointer; text-align: center; word-break: break-all; border-radius: 6px; }
-.map-tile:hover { background: #3a2818; color: #fff; } .map-tile.active-tile { box-shadow: inset 0 0 0 2px var(--gold-2); background: #54391f; color: #fff; }
+.map-tile-grid { --mt: 100px; display: grid; grid-template-columns: repeat(5, var(--mt)); grid-auto-rows: var(--mt); gap: 4px; background: #0d0805; padding: 4px; border: 1px solid rgba(232, 196, 105, .3); border-radius: 10px; user-select: none; scrollbar-width: thin; scrollbar-color: var(--gold-0) transparent; }
+.map-tile { box-sizing: border-box; padding: 5px; overflow: hidden; background: #1c130b; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; text-align: center; border-radius: 6px; }
+.map-tile span { width: 100%; padding: 4px 0; color: #fff; background: rgba(12, 7, 3, .82); font-size: 14px; font-weight: 700; line-height: 1.12; letter-spacing: 0; overflow-wrap: anywhere; }
+.map-tile.free { color: #6d5a41; font-size: 22px; background: #150e08; } .map-tile:hover { filter: brightness(1.25); } .map-tile.free:hover { color: #fff; background: #3a2818; }
+.map-tile.active-tile { box-shadow: 0 0 0 3px var(--gold-3), inset 0 0 0 2px #000; } .map-tile.active-tile span { color: #ffe08a; }
+/* janelas soltas do painel Dev (devwin.js): por cima do mapa e da HUD, por baixo do painel lateral, do medalhão e dos avisos */
+.dw-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; color: var(--gold-2); font: 700 .84rem var(--serif); } .dw-bar button, .dw-head button { background: linear-gradient(#5a3f22, #33220f); color: var(--gold-3); border: 1px solid var(--gold-0); padding: 5px 10px; font: 700 .76rem var(--serif); cursor: pointer; border-radius: 7px; }
+.dw-bar button:hover, .dw-head button:hover { filter: brightness(1.3); } #dw-gridbar { margin-top: 8px; } html.touch .dw-bar { display: none; }
+.dev-sub-btn.dw-out { box-shadow: inset 0 -3px var(--gold-2); } .dw-ph { padding: 14px; border: 1px dashed var(--gold-0); text-align: center; font-size: .82rem; color: var(--muted); } .dw-ph p { margin: 0 0 6px; } .dw-ph .dev-save-btn { background: linear-gradient(#5a3f22, #33220f); }
+#dev-wins { position: fixed; inset: 0; z-index: 104; pointer-events: none; }
+.dev-win { position: absolute; display: flex; flex-direction: column; box-sizing: border-box; pointer-events: auto; background: linear-gradient(#2a1c10, #170e07); border: 3px solid var(--gold-1); border-radius: 10px; box-shadow: 0 10px 34px rgba(0, 0, 0, .7); color: var(--text); }
+.dw-head { zoom: var(--ui); flex: none; display: flex; align-items: center; gap: 6px; padding: 5px 6px 5px 12px; cursor: grab; touch-action: none; user-select: none; background: linear-gradient(#54391f, #33220f); border-bottom: 1px solid #000; } .dw-move .dw-head { cursor: grabbing; }
+.dw-head b { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--gold-3); font: 700 1rem var(--serif); } .dw-head [data-dw=x] { font-size: 1.05rem; line-height: 1; padding: 5px 11px; background: linear-gradient(#a3372a, #6a1c14); color: #fff; }
+.dw-body { zoom: calc(var(--ui) * var(--dwf, 1)); flex: 1; min-height: 0; overflow: auto; padding: 10px; scrollbar-width: thin; scrollbar-color: var(--gold-0) transparent; } .dw-move .dw-body { pointer-events: none; }
+.dw-body h3 { font-family: var(--serif); color: var(--gold-2); letter-spacing: .5px; } .dw-body > .dev-sub-content { display: block; } .dw-body > #map-grid-ui { box-sizing: border-box; height: 100%; min-height: 0 !important; max-height: none !important; align-content: start; }
+.dw-body > #dev-map { display: flex; flex-direction: column; min-height: 100%; } .dw-body > #dev-map > #dev-entity-list { flex: 1 1 190px; min-height: 190px; max-height: none; height: 0; } .dw-body > #dev-players > #dev-players-list { max-height: none !important; }
+.dev-win > i { position: absolute; } .dev-win > i[data-rs=n], .dev-win > i[data-rs=s] { left: 8px; right: 8px; height: 9px; cursor: ns-resize; } .dev-win > i[data-rs=e], .dev-win > i[data-rs=w] { top: 8px; bottom: 8px; width: 9px; cursor: ew-resize; }
+.dev-win > i[data-rs*=n] { top: -6px; } .dev-win > i[data-rs*=s] { bottom: -6px; } .dev-win > i[data-rs*=e] { right: -6px; } .dev-win > i[data-rs*=w] { left: -6px; } .dev-win > i[data-rs=ne], .dev-win > i[data-rs=nw], .dev-win > i[data-rs=se], .dev-win > i[data-rs=sw] { width: 18px; height: 18px; touch-action: none; }
+.dev-win > i[data-rs=nw], .dev-win > i[data-rs=se] { cursor: nwse-resize; } .dev-win > i[data-rs=ne], .dev-win > i[data-rs=sw] { cursor: nesw-resize; }
+.dev-win > i[data-rs=se] { bottom: -3px; right: -3px; width: 22px; height: 22px; background: linear-gradient(135deg, transparent 50%, var(--gold-1) 50%, var(--gold-1) 60%, transparent 60%, transparent 70%, var(--gold-1) 70%, var(--gold-1) 80%, transparent 80%, transparent 90%, var(--gold-1) 90%); }
 
 /* ---------- livro (craft / guia) ---------- */
 .book { display: flex; flex-direction: column; gap: 8px; height: 100%; }
@@ -297,6 +314,32 @@ html.voltando .login-wrap { visibility: hidden; }   /* voltando sozinho (resume.
 .login-btn.reg:hover { background: #7a5030; }
 #login-msg { font-family: 'PixelifySans', var(--sans); }
 .login-foot { font-family: 'PixelifySans', var(--sans); font-size: .85rem; color: #d8c8a0; text-shadow: 0 2px 0 #000; }
+
+/* ---------- cena viva, abas e lugar da caixa (login/) ---------- */
+#login-overlay { background: linear-gradient(#0e1e3c, #22466a 45%, #1c3a34 46%, #142a26); }
+#login-overlay::after { display: none; }
+#login-scene { inset: auto; left: 0; top: 0; opacity: 0; } #login-overlay.viva #login-scene { opacity: 1; transition: opacity .5s; }
+.login-wrap { position: absolute; inset: 0; width: auto; justify-content: center; gap: 20px; pointer-events: none; } .login-wrap > * { pointer-events: auto; } .login-logo { pointer-events: none; }
+.login-logo h1 { display: flex; align-items: center; gap: .22em; font-size: clamp(2.6rem, 6vw, 4.1rem); }
+.login-logo h1 span { margin: 0; font-size: .42em; letter-spacing: 2px; padding: 5px 10px 7px; }
+.login-box { width: 348px; padding: 20px 26px 22px; }
+.login-box::before, .login-box::after { display: none; }
+.login-tabs { display: flex; gap: 10px; margin: -34px -4px 14px; }
+.login-tabs button { flex: 1; min-height: 44px; padding: 10px 6px 12px; cursor: pointer; border: 0; border-radius: 0; font: 600 .98rem 'PixelifySans', var(--serif); letter-spacing: 0; white-space: nowrap; color: #d8bc88; background: #2a1a0c; text-shadow: 0 2px 0 #120a04;
+    box-shadow: inset 0 4px 0 #3a2614, -4px 0 0 #1b1109, 4px 0 0 #1b1109, 0 -4px 0 #1b1109; }
+.login-tabs button:hover { color: #ffe9b0; background: #35210f; }
+.login-tabs button[aria-selected=true] { color: #ffe27a; background: #5a3a1e; box-shadow: inset 0 4px 0 #e8c469, -4px 0 0 #1b1109, 4px 0 0 #1b1109, 0 -4px 0 #1b1109, 0 6px 0 #5a3a1e; }
+.login-tabs button:focus-visible, .login-btn:focus-visible { outline: 3px solid #fff3d0; outline-offset: 2px; }
+.login-lead { margin: 0 0 10px; min-height: 2.5em; display: flex; align-items: center; font: 400 .95rem/1.25 'PixelifySans', var(--sans); color: #f0dcb0; text-shadow: 0 2px 0 #1b1109; }
+#login-msg { min-height: 20px; line-height: 20px; margin: 0 0 6px; color: #ffb4a4; text-shadow: 0 1px 0 #1b1109; }
+.login-foot { max-width: 348px; padding: 7px 12px 9px; font-size: .8rem; line-height: 1.35; color: #f0e2bd; background: rgba(20, 12, 6, .78); }
+#login-overlay[data-cena="1"] .login-wrap { left: auto; right: clamp(8px, 6.5vw, 130px); }
+/* celular em pé: nome do jogo no alto, cena no meio, caixa embaixo */
+@media (max-aspect-ratio: 21/20) {
+    #login-overlay[data-cena] .login-wrap { left: 0; right: 0; justify-content: space-between; padding: max(14px, env(safe-area-inset-top)) 12px max(18px, env(safe-area-inset-bottom)); }
+    .login-logo h1 { font-size: clamp(2.1rem, 10.5vw, 3.6rem); } .login-foot { display: none; } .login-box { width: min(372px, 100%); padding: 18px 22px 18px; } .login-tabs { margin-top: -32px; margin-bottom: 8px; } .login-lead { margin-bottom: 6px; }
+}
+@media (max-height: 640px) and (min-aspect-ratio: 21/20) { .login-foot { display: none; } .login-wrap { gap: 14px; } }
 
 /* ---------- painel de som ---------- */
 .aud-row { display: flex; align-items: center; gap: 10px; font-family: var(--sans); font-size: .82rem; margin: 6px 0; color: #33251a; }
@@ -423,13 +466,16 @@ html.touch body.m-ingame.m-portrait #m-rotate { display: flex; }
     html.touch #m-ctl #mobile-atk-btn, html.touch #m-ctl #mount-btn { width: 52px; height: 52px; }
     html.touch #m-ctl #m-run { width: 46px; height: 46px; }
     html.touch .m-ib.big { width: 44px; height: 44px; }
-    /* entrada: título à esquerda e formulário à direita, para caber sem cortar */
-    html.touch #login-overlay { overflow-y: auto; }
-    html.touch .login-wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px); column-gap: 28px; align-items: center; width: min(760px, 94vw); margin: auto; padding: 6px 0; }
-    html.touch .login-logo { grid-column: 1; grid-row: 1; margin: 0; align-self: end; } html.touch .login-logo h1 { font-size: min(2.4rem, 5.4vw); }
-    html.touch .login-foot { grid-column: 1; grid-row: 2; align-self: start; margin: 8px 0 0; max-width: none; }
-    html.touch .login-box { grid-column: 2; grid-row: 1 / span 2; width: auto; max-width: none; padding: 16px 20px 14px; } html.touch .login-box::before, html.touch .login-box::after { display: none; }
+    /* entrada: caixa baixa, para caber deitado sem cortar */
+    html.touch .login-wrap { gap: 22px; padding: 4px 16px; } html.touch .login-logo h1 { font-size: 1.7rem; text-shadow: 2px 0 0 #1b1109, -2px 0 0 #1b1109, 0 -2px 0 #1b1109, 0 2px 0 #c07a18, 0 4px 0 #1b1109; } html.touch .login-logo h1 span { padding: 2px 7px 3px; }
+    html.touch .login-box { width: 330px; padding: 14px 20px 14px; } html.touch .login-tabs { margin: -28px -2px 6px; } html.touch .login-lead { display: none; } html.touch .login-field { margin-bottom: 7px; } html.touch .login-field label { font-size: .74rem; margin-bottom: 2px; } html.touch .login-input { padding-top: 9px; padding-bottom: 9px; font-size: 16px; } html.touch .login-btn { margin-top: 4px; padding: 9px 12px 12px; }
 }
+
+/* teclado aberto (login/tela.js): só a caixa, inteira, no pedaço da tela que sobrou */
+html.touch .login-input { font-size: 16px; }
+html.teclado #login-overlay[data-cena] .login-wrap { top: var(--vvt, 0); bottom: auto; height: var(--vvh, 100%); left: 0; right: 0; justify-content: center; align-items: center; padding: 4px 12px; overflow-y: auto; }
+html.teclado :is(.login-logo, .login-foot, .login-lead) { display: none; } html.teclado .login-box { width: min(372px, 100%); padding: 12px 20px 14px; margin: auto; } html.teclado .login-tabs { margin: 0 0 8px; } html.teclado .login-field { margin-bottom: 6px; } html.teclado .login-btn { margin-top: 2px; }
+html.baixo .login-box { width: min(620px, 100%); padding: 10px 18px 12px; } html.baixo .login-tabs { margin-bottom: 6px; } html.baixo .login-tabs button { min-height: 34px; padding: 5px 6px 7px; } html.baixo #login-panel { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; align-items: center; } html.baixo .login-field { margin-bottom: 4px; } html.baixo #login-msg { margin: 0; } html.baixo .login-btn { padding: 7px 10px 10px; }
 
 html.touch #ui-panel { padding-top: 58px; }
 html.touch .hud-header { display: none; }

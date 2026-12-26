@@ -442,7 +442,7 @@
 
     /* ---- coleta e ataque do pet (só o dono local) ---- */
     function eligible(o, mode) {
-        if (!o || !o.active || o.type !== 'ground_item' || typeof o.item !== 'string' || o.np || o.ench || o.owner) return false;
+        if (!o || !o.active || o._taking || o.type !== 'ground_item' || typeof o.item !== 'string' || o.np || o.ench || o.owner) return false;
         const coin = o.item === 'Coins'; if (mode === 'coins') return coin; if (mode === 'items') return !coin; return mode === 'all';
     }
     function scanGround(F, mode) {
@@ -454,10 +454,10 @@
         }
         return best;
     }
-    function petCollect(o) {   // mesma função de pegar do jogador (addInvItem): sem duplicar, 1 por vez
+    function petCollect(o) {   // mesma função de pegar do jogador (DropSync.pick): sem duplicar, 1 por vez
         if (!o.active) return false;
         if (typeof invSpaceFor === 'function' && !invSpaceFor(o.item, o.qty)) { P.skip[o.id] = performance.now() + 20000; const now = performance.now(); if (now - P.fullT > 15000) { P.fullT = now; say('Mochila cheia: o pet não consegue coletar.', '#e74c3c'); } return false; }
-        if (addInvItem(o.item, o.qty)) { o.active = false; try { if (window.onGroundTaken) onGroundTaken(o); } catch (e) { } try { addPickupText(o.item, o.qty); } catch (e) { } try { updateUI(); saveDataLogic(); } catch (e) { } return true; }
+        if (DropSync.pick(o)) { P.skip[o.id] = performance.now() + 4000; return true; }   // sem resposta do servidor: tenta de novo daqui a pouco
         P.skip[o.id] = performance.now() + 20000; return false;
     }
     function petAttack(F, t) {

@@ -49,23 +49,27 @@
 <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 5h12l-2 4 2 4H5"/></symbol>
 </defs></svg>
 
-    <div id="login-overlay">
-        <canvas id="login-scene"></canvas>
+    <div id="login-overlay" data-cena="1">
+        <canvas id="login-scene" aria-hidden="true"></canvas>
         <div class="login-wrap">
-            <div class="login-logo">
-                <h1>MiniScape<span>2 D</span></h1>
-                <div class="orn"><i></i><svg class="ic "><use href="#i-sword"/></svg><i></i></div>
-            </div>
-            <form class="login-box" onsubmit="event.preventDefault(); login();" autocomplete="on">
-                <div class="login-field"><label for="auth-user">Nome do aventureiro</label><svg class="ic "><use href="#i-user"/></svg><input type="text" id="auth-user" class="login-input" placeholder="Seu nome" autocomplete="username" maxlength="20"></div>
-                <div class="login-field"><label for="auth-pass">Senha</label><svg class="ic "><use href="#i-lock"/></svg><input type="password" id="auth-pass" class="login-input" placeholder="Sua senha secreta" autocomplete="current-password"></div>
-                <div id="login-msg"></div>
-                <button type="submit" class="login-btn"><svg class="ic "><use href="#i-crown"/></svg> Entrar no Reino</button>
-                <button type="button" class="login-btn reg" onclick="register()"><svg class="ic "><use href="#i-flag"/></svg> Criar novo aventureiro</button>
+            <div class="login-logo"><h1>MiniScape<span>2D</span></h1></div>
+            <form class="login-box" onsubmit="event.preventDefault(); LoginTela.send();" autocomplete="on" data-tab="entrar">
+                <div class="login-tabs" role="tablist" aria-label="Conta">
+                    <button type="button" role="tab" id="tab-conta" aria-controls="login-panel" aria-selected="true" data-tab="entrar">Já tenho conta</button>
+                    <button type="button" role="tab" id="tab-criar" aria-controls="login-panel" aria-selected="false" tabindex="-1" data-tab="criar">Criar conta</button>
+                </div>
+                <div id="login-panel" role="tabpanel" aria-labelledby="tab-conta">
+                    <p class="login-lead"></p>
+                    <div class="login-field"><label for="auth-user">Nome do aventureiro</label><svg class="ic "><use href="#i-user"/></svg><input type="text" id="auth-user" class="login-input" placeholder="Seu nome" autocomplete="username" maxlength="20" autocapitalize="off" spellcheck="false"></div>
+                    <div class="login-field"><label for="auth-pass">Senha</label><svg class="ic "><use href="#i-lock"/></svg><input type="password" id="auth-pass" class="login-input" placeholder="Sua senha secreta" autocomplete="current-password"></div>
+                    <div id="login-msg" role="status"></div>
+                    <button type="submit" class="login-btn"><svg class="ic "><use href="#i-crown"/></svg> <span>Entrar no Reino</span></button>
+                </div>
             </form>
             <div class="login-foot">Colha, lute, construa e explore. Dentro do jogo o <b>Livro de Ofícios</b> e o <b>Guia do Aventureiro</b> explicam tudo.</div>
         </div>
     </div>
+    <script src="login/tela.js"></script>
 
     <div id="game-wrapper" style="display: none; width: 100%; height: 100%; gap: 15px;">
         <div id="custom-modal-overlay"><div id="custom-modal-box"></div></div>
@@ -169,6 +173,7 @@
 
     <!-- SCRIPT GIGANTE E UNIFICADO DO JOGO -->
     <script src="dialog.js"></script>
+    <script src="devwin.js"></script>
     <script src="uiwin.js"></script>
     <script src="balance.js"></script>
     <script src="econ.js"></script>
@@ -754,6 +759,16 @@
             if (window.Resume) Resume.start().catch((e) => { console.error('[volta]', e); });   // o jogo estava aberto nesta aba: entra sozinho
         });
 
+        /* nenhuma senha fica escrita no aparelho. Versões antigas guardavam a senha de quem criava a conta sem internet: ela é apagada ao abrir o jogo.
+           Quem tem progresso salvo só neste aparelho (miniscape_save_v58_<nome>) não perde nada: fica guardado o nome, e ele entra nesse progresso quando o jogo está sem conexão, como antes. */
+        function localHeroes() { try { const l = JSON.parse(localStorage.getItem('miniscape_local') || '[]'); return Array.isArray(l) ? l.filter((n) => typeof n === 'string') : []; } catch (e) { return []; } }
+        (function dropOldPasswords() {
+            try {
+                const raw = localStorage.getItem('miniscape_users'); if (raw === null) return; let names = []; try { const o = JSON.parse(raw); if (o && typeof o === 'object') names = Object.keys(o); } catch (e) { }
+                localStorage.removeItem('miniscape_users'); const keep = localHeroes().concat(names.filter((n) => localStorage.getItem('miniscape_save_v58_' + n) !== null)); if (keep.length) localStorage.setItem('miniscape_local', JSON.stringify([...new Set(keep)]));
+            } catch (e) { }
+        })();
+
         async function register() {
             const user = document.getElementById('auth-user').value.trim();
             const pass = document.getElementById('auth-pass').value.trim();
@@ -763,15 +778,14 @@
             if(window.Chargen && !Chargen.NAME_RE.test(user)) { msg.innerText = Chargen.NAME_ERR; return; }
             msg.innerText = "";
             if(!window.Chargen) { msg.innerText = "Tela de criação indisponível. Recarregue a página."; return; }
+            let lost = '';   // nome cujo pedido saiu e ficou sem resposta: a conta pode ter sido criada mesmo assim
             // painel de criação: nick, sexo, raça, classe e aparência; só depois a conta é criada
             Chargen.open({ mode: 'create', name: user, onConfirm: async (c) => {
                 try {
                     const data = await api('/register', { username: c.name, password: pass });
-                    if(data.error) return data.error;
+                    if(data.error) return lost === c.name && data._status === 400 && /já está em uso/.test(data.error) ? 'Esse nome já existe. Se foi você, na tentativa anterior, toque em Voltar e entre com a sua senha.' : data.error;
                 } catch(e) {
-                    let users = JSON.parse(localStorage.getItem('miniscape_users') || '{}');
-                    if(users[c.name]) return "Esse nome já está em uso neste aparelho.";
-                    users[c.name] = pass; localStorage.setItem('miniscape_users', JSON.stringify(users));
+                    lost = c.name; return 'Sem conexão com o jogo: não deu para criar a conta. Confira a internet e toque em Criar aventureiro de novo.';
                 }
                 window._newChar = { name: c.name, look: c.look, cls: c.cls };
                 document.getElementById('auth-user').value = c.name; document.getElementById('auth-pass').value = pass;
@@ -815,8 +829,7 @@
                 }
                 throw new Error('offline');
             } catch(e) {
-                let users = JSON.parse(localStorage.getItem('miniscape_users') || '{}');
-                if (users[user] && users[user] === pass) {
+                if (localHeroes().includes(user)) {   // progresso que só existe neste aparelho
                     currentUser = user; userRole = 'player'; isOfflineMode = true;
                     localStorage.setItem('miniscape_session', user);
                     let sv = {}; try { sv = JSON.parse((localStorage.getItem('miniscape_save_v58_' + user) || localStorage.getItem('miniscape_save_v58')) || '{}'); } catch(er) {}
@@ -1435,7 +1448,7 @@
         function saveDevNPC(){ let k=document.getElementById('dn-id').value; if(!k)return; const _f=devNpcForm(), _hr=devNpcResolve(_f), _old=(npcDB[k]&&npcDB[k].group)||'', _grp=_f.group==='chefe'?'chefe':(_old==='chefe'?undefined:(_old||undefined)); npcDB[k]=Object.assign({}, npcDB[k]||{}, {species:document.getElementById('dn-species').value||undefined,behavior:document.getElementById('dn-behavior').value,w:parseInt(document.getElementById('dn-w').value)||30,h:parseInt(document.getElementById('dn-h').value)||30,speed:parseFloat(document.getElementById('dn-speed').value)||1,range:parseInt(document.getElementById('dn-range').value)||90,level:parseInt(document.getElementById('dn-level').value)||0,showName:document.getElementById('dn-showname').value!=='false',nameColor:document.getElementById('dn-namemode').value==='custom'?document.getElementById('dn-namecolor').value:undefined,name:document.getElementById('dn-name').value,hp:_f.hpBase>0?_f.hpBase:0,hpBase:_f.hpBase>0?_f.hpBase:undefined,hpLvl:_f.hpBase>0?_f.hpLvl:undefined,group:_grp,hit:_hr.hit,hitLvl:_hr.hitLvl>0?_hr.hitLvl:undefined,adm:_f.hpBase>0?true:undefined,balV:Balance.VERSION,xp:_f.xp>0?Math.min(Balance.MAX_MOB_XP,_f.xp):undefined,c1:document.getElementById('dn-c1').value,c2:document.getElementById('dn-c2').value,lootStr:document.getElementById('dn-loot').value,dialog:document.getElementById('dn-dialog').value,shopStr:document.getElementById('dn-shop').value}); try { Balance.applyMob(k, npcDB[k]); Balance.applyWorld(gameMaps, npcDB); } catch (e) { console.error(e); } populateDevNPCs(); document.getElementById('dev-npc-select').value=k; setActionText(`NPC salvo! HP final ${Balance.fmtNum(npcDB[k].hp||0)}`); saveDataLogic(false, true); buildDevEntityList();}
         function toggleDevBuild() { isDevBuildMode = !isDevBuildMode; document.getElementById('btn-build-mode').innerText=`Modo Construção: ${isDevBuildMode?'ON':'OFF'}`; document.getElementById('btn-build-mode').style.background=isDevBuildMode?'#2ecc71':'#e67e22'; setActionText(isDevBuildMode?"Modo Construção ligado.":"Modo Construção desligado.", "#f1c40f"); if (window.MapEdit) MapEdit.toggled(); }
 
-        function loadDevMapManager() { let grid = document.getElementById('map-grid-ui'); if(!grid) return; grid.innerHTML = ''; const _gk = Object.keys(gameMaps).filter(k => Number.isInteger(gameMaps[k].gridX) && Number.isInteger(gameMaps[k].gridY)); const gx0 = Math.min(-2, ..._gk.map(k => gameMaps[k].gridX - 1)), gx1 = Math.max(2, ..._gk.map(k => gameMaps[k].gridX + 1)), gy0 = Math.min(-2, ..._gk.map(k => gameMaps[k].gridY - 1)), gy1 = Math.max(2, ..._gk.map(k => gameMaps[k].gridY + 1)); grid.style.maxHeight = 'max(380px, calc(100vh - 230px))'; grid.style.minHeight = '360px'; grid.style.overflow = 'auto'; grid.style.cursor = 'grab'; if (!grid._pan) { grid._pan = true; let dn = null, moved = false; grid.addEventListener('mousedown', (e) => { if (e.button !== 0) return; dn = { x: e.clientX, y: e.clientY, sl: grid.scrollLeft, st: grid.scrollTop }; moved = false; }); window.addEventListener('mousemove', (e) => { if (!dn) return; const dx = e.clientX - dn.x, dy = e.clientY - dn.y; if (!moved && Math.hypot(dx, dy) > 5) { moved = true; grid.style.cursor = 'grabbing'; } if (moved) { grid.scrollLeft = dn.sl - dx; grid.scrollTop = dn.st - dy; e.preventDefault(); } }); window.addEventListener('mouseup', () => { dn = null; grid.style.cursor = 'grab'; setTimeout(() => { moved = false; }, 0); }); grid.addEventListener('click', (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); } }, true); let tp = null; grid.addEventListener('touchstart', (e) => { const t = e.touches[0]; tp = { x: t.clientX, y: t.clientY, sl: grid.scrollLeft, st: grid.scrollTop }; }, { passive: true }); grid.addEventListener('touchmove', (e) => { if (!tp) return; const t = e.touches[0]; grid.scrollLeft = tp.sl - (t.clientX - tp.x); grid.scrollTop = tp.st - (t.clientY - tp.y); }, { passive: true }); } grid.style.gridTemplateColumns = 'repeat(' + (gx1 - gx0 + 1) + ', minmax(64px, 1fr))'; for(let y = gy0; y <= gy1; y++) { for(let x = gx0; x <= gx1; x++) { let m = Object.keys(gameMaps).find(k => gameMaps[k].gridX === x && gameMaps[k].gridY === y); let div = document.createElement('div'); div.className = 'map-tile'; if(m) { div.innerText = gameMaps[m].name || m; div.title = m; div.style.background = gameMaps[m].color; } else { div.innerText = "+"; } if(m === currentMap) div.classList.add('active-tile'); div.onclick = () => handleGridClick(x, y, m); grid.appendChild(div); } } let cm = gameMaps[currentMap]; if(cm) { document.getElementById('cur-map-id-disp').innerText = cm.name; document.getElementById('cur-map-name').value = cm.name; document.getElementById('cur-map-w').value = cm.width || 800; document.getElementById('cur-map-h').value = cm.height || 600; document.getElementById('cur-map-color').value = cm.color || '#4a6b2d'; document.getElementById('cur-map-bio').checked = !cm.nobio && !cm.c10x; } }
+        function loadDevMapManager() { let grid = document.getElementById('map-grid-ui'); if(!grid) return; grid.innerHTML = ''; const _gk = Object.keys(gameMaps).filter(k => Number.isInteger(gameMaps[k].gridX) && Number.isInteger(gameMaps[k].gridY)); const gx0 = Math.min(-2, ..._gk.map(k => gameMaps[k].gridX - 1)), gx1 = Math.max(2, ..._gk.map(k => gameMaps[k].gridX + 1)), gy0 = Math.min(-2, ..._gk.map(k => gameMaps[k].gridY - 1)), gy1 = Math.max(2, ..._gk.map(k => gameMaps[k].gridY + 1)); grid.style.maxHeight = 'max(380px, calc(100vh - 230px))'; grid.style.minHeight = '360px'; grid.style.overflow = 'auto'; grid.style.cursor = 'grab'; if (!grid._pan) { grid._pan = true; let dn = null, moved = false; grid.addEventListener('mousedown', (e) => { if (e.button !== 0) return; dn = { x: e.clientX, y: e.clientY, sl: grid.scrollLeft, st: grid.scrollTop }; moved = false; }); window.addEventListener('mousemove', (e) => { if (!dn) return; const dx = e.clientX - dn.x, dy = e.clientY - dn.y; if (!moved && Math.hypot(dx, dy) > 5) { moved = true; grid.style.cursor = 'grabbing'; } if (moved) { grid.scrollLeft = dn.sl - dx; grid.scrollTop = dn.st - dy; e.preventDefault(); } }); window.addEventListener('mouseup', () => { dn = null; grid.style.cursor = 'grab'; setTimeout(() => { moved = false; }, 0); }); grid.addEventListener('click', (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); } }, true); let tp = null; grid.addEventListener('touchstart', (e) => { const t = e.touches[0]; tp = { x: t.clientX, y: t.clientY, sl: grid.scrollLeft, st: grid.scrollTop }; }, { passive: true }); grid.addEventListener('touchmove', (e) => { if (!tp) return; const t = e.touches[0]; grid.scrollLeft = tp.sl - (t.clientX - tp.x); grid.scrollTop = tp.st - (t.clientY - tp.y); }, { passive: true }); } grid.dataset.cols = gx1 - gx0 + 1; grid.style.gridTemplateColumns = 'repeat(' + (gx1 - gx0 + 1) + ', var(--mt))'; for(let y = gy0; y <= gy1; y++) { for(let x = gx0; x <= gx1; x++) { let m = Object.keys(gameMaps).find(k => gameMaps[k].gridX === x && gameMaps[k].gridY === y); let div = document.createElement('div'); div.className = 'map-tile'; if(m) { DevWin.tile(div, gameMaps[m].name || m); div.title = (gameMaps[m].name || m) + ' (' + m + ')'; div.style.background = gameMaps[m].color; } else { div.innerText = "+"; div.classList.add('free'); } if(m === currentMap) div.classList.add('active-tile'); div.onclick = () => handleGridClick(x, y, m); grid.appendChild(div); } } DevWin.fit(); let cm = gameMaps[currentMap]; if(cm) { document.getElementById('cur-map-id-disp').innerText = cm.name; document.getElementById('cur-map-name').value = cm.name; document.getElementById('cur-map-w').value = cm.width || 800; document.getElementById('cur-map-h').value = cm.height || 600; document.getElementById('cur-map-color').value = cm.color || '#4a6b2d'; document.getElementById('cur-map-bio').checked = !cm.nobio && !cm.c10x; } }
         function handleGridClick(x, y, existingMapId) {
             if (existingMapId) { openModal(`<h3 style="margin-top:0; color:#f1c40f;">Mapa: ${existingMapId}</h3><div style="display:flex; flex-direction:column; gap:8px; margin-top:10px;"><button class="dev-save-btn" style="background:#3498db;" onclick="closeModal(); switchMap('${existingMapId}', ${gameMaps[existingMapId].width/2}, ${gameMaps[existingMapId].height/2})">Viajar para cá</button><button class="dev-save-btn" style="background:#c0392b;" onclick="unlinkMap('${existingMapId}')">Desvincular</button><button class="dev-save-btn" style="background:#555;" onclick="closeModal()">Cancelar</button></div>`); } 
             else { let unlinked = Object.keys(gameMaps).filter(k => gameMaps[k].gridX === null || gameMaps[k].gridX === undefined); let opts = unlinked.map(k => `<option value="${k}">${k} (${gameMaps[k].name})</option>`).join(''); openModal(`<h3 style="margin-top:0; color:#2ecc71;">Vincular Mapa</h3><select id="mod-map-sel" class="dev-select" style="margin-top:5px; margin-bottom:10px;"><option value="">-- Selecione --</option>${opts}</select><div style="display:flex; flex-direction:column; gap:8px;"><button class="dev-save-btn" onclick="linkMap(${x}, ${y})">Vincular</button><button class="dev-save-btn" style="background:#e67e22;" onclick="quickCreateMap(${x}, ${y})">Criar Novo Aqui</button><button class="dev-save-btn" style="background:#555;" onclick="closeModal()">Cancelar</button></div>`); }
@@ -1520,9 +1533,9 @@
             if(player.isPerformingAction) { player.isPerformingAction = false; return; }
             let curM = gameMaps[currentMap]; if(!curM) return;
             let cur = curM.entities || []; 
-            let cItem = null; let minDItem = 35;
-            for(let o of cur) { if(o && o.active && o.type === 'ground_item') { let d = Math.hypot(player.x - (o.x+10), player.y - (o.y+10)); if(d < minDItem) { minDItem = d; cItem = o; } } }
-            if(cItem) { if(addInvItem(cItem.item, cItem.qty)) { cItem.active = false; addPickupText(cItem.item, cItem.qty); updateUI(); saveDataLogic(); } else setActionText("Mochila cheia!", "#e74c3c"); return; }
+            let cItem = null, busy = false; let minDItem = 35;
+            for(let o of cur) { if(o && o.active && o.type === 'ground_item') { let d = Math.hypot(player.x - (o.x+10), player.y - (o.y+10)); if (o._taking) { if (d < 35) busy = true; } else if(d < minDItem) { minDItem = d; cItem = o; } } }
+            if(cItem) { DropSync.pick(cItem); return; } if (busy) return;   // busy: esperando o servidor confirmar o item de perto
 
             const cObj = nearestUsable(cur) || (window.Fishing && Fishing.nearWater()) || null;
             if(cObj) {
@@ -1621,10 +1634,7 @@
             const wp = player.equipment ? player.equipment.weapon : null; 
             if (!tObj || !tObj.type || !tObj.active) return;
 
-            if (tObj.type === 'ground_item') { if (Math.hypot(player.x - (tObj.x + 10), player.y - (tObj.y + 10)) < 60) {
-                const _pick = () => { if (addInvItem(tObj.item, tObj.qty)) { tObj.active = false; onGroundTaken(tObj); addPickupText(tObj.item, tObj.qty); updateUI(); saveDataLogic(); } else setActionText('Mochila cheia!', '#e74c3c'); };
-                if (tObj.sid && window.DropSync && !isOfflineMode) { if (tObj._taking) return; if (!invSpaceFor(tObj.item, tObj.qty)) { setActionText('Mochila cheia!', '#e74c3c'); return; } tObj._taking = true; DropSync.take(tObj).then((ok) => { tObj._taking = false; if (ok) _pick(); else setActionText('Alguém pegou antes de você.', '#bdc3c7'); }); }
-                else _pick(); } return; }
+            if (tObj.type === 'ground_item') { if (Math.hypot(player.x - (tObj.x + 10), player.y - (tObj.y + 10)) < 60) { DropSync.pick(tObj); } return; }
             if (tObj.type === 'npc') { openShop(npcDB[tObj.dbKey]); return; }
             if (tObj.type === 'bank') { if (window.Bank) Bank.open(); return; }
             if (tObj.type === 'portal') { switchMap(tObj.destMap, tObj.destX, tObj.destY); return; }
