@@ -74,6 +74,7 @@
         
         <div id="game-container">
                         <canvas id="gameCanvas"></canvas>
+            <div id="falas" data-notr aria-hidden="true"></div>
             <div id="quest-tracker" title="Clique para abrir o Guia do Aventureiro"></div>
             <div id="hover-hint"></div>
             <div id="env-badge"></div>
@@ -299,6 +300,7 @@
     <script src="spellterrain.js"></script>
     <script src="umbragor.js"></script>
     <script src="seat.js"></script>
+    <script src="fala.js"></script>
     <script src="kingguard.js"></script>
     <script src="royaladmin.js"></script>
     <script src="sqadmin.js"></script>
@@ -846,7 +848,7 @@
             // mundos antigos: criaturas que ainda estão com o tamanho padrão 30x30 ganham o tamanho do catálogo (mantendo os pés no mesmo lugar)
             try { Object.keys(gameMaps).forEach(mk => (gameMaps[mk].entities || []).forEach(o => { const d = o && (o.type === 'enemy' || o.type === 'npc') && npcDB[o.dbKey]; if (d && d.species && d.w && o.w === 30 && o.h === 30) { o.y += 30 - d.h; o.w = d.w; o.h = d.h; } })); } catch (e) {}
             
-            if(data.itemDB) itemDB = data.itemDB; if(data.npcDB) npcDB = data.npcDB; mergeCatalog(); try { Balance.applyWorld(gameMaps, npcDB); } catch (e) { } if(data.chat) chatMessages = data.chat; lastChatVer = data.chatVer || 0;
+            if(data.itemDB) itemDB = data.itemDB; if(data.npcDB) npcDB = data.npcDB; mergeCatalog(); try { Balance.applyWorld(gameMaps, npcDB); } catch (e) { } if(data.chat) chatMessages = Fala.start(data.chat, !!data.resumed); lastChatVer = data.chatVer || 0;
             
             if(data.playerData && Object.keys(data.playerData).length > 0) {
                 try { if (!(data.playerData.balV >= Balance.VERSION)) Balance.migratePlayer(data.playerData, { tree: _treeBonus }); } catch (e) { console.error('migração de balanceamento', e); }   // contas antigas: mesmo nível, XP na tabela nova, vida/mana recalculadas (uma vez só)
@@ -973,7 +975,7 @@
                     Object.keys(otherPlayers).forEach(u => { if(!data.players[u]) delete otherPlayers[u]; });
                 }
 
-                if(data.chat) { chatMessages = data.chat; lastChatVer = data.chatVer || 0; updateChatUI(); }
+                if(data.chat) { chatMessages = Fala.take(data.chat, data.t); lastChatVer = data.chatVer || 0; updateChatUI(); }
 
                 if (isMapHost || !data.mpv) { mobPosFromHost = (!isMapHost && data.mobPos) ? data.mobPos : {}; _mpv = null; _mpHaveMap = ''; }
                 else { if (data.mobPos) mobPosFromHost = data.mobPos; else if (data.mobPosD && _mpHaveMap === data.mpm) Object.assign(mobPosFromHost, data.mobPosD); else if (_mpHaveMap !== data.mpm) mobPosFromHost = {}; _mpv = data.mpv; _mpHaveMap = data.mpm; }
@@ -1125,7 +1127,7 @@
         document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushOnHide(); });
 
         // --- CHAT ESTILO JOGO: Enter abre, Enter envia e continua digitando, Esc/clique no jogo fecha; fechado fica pequeno e translúcido ---
-        let chatOpen = false, _chatShown = 0;
+        let chatOpen = false;
         function releaseKeys() { for (const k in keys) keys[k] = false; }
         window.addEventListener('blur', releaseKeys);
         function chatOpenInput() { releaseKeys(); const c = document.getElementById('chat-container'), i = document.getElementById('chat-input'); c.classList.add('open'); chatOpen = true; i.focus(); const b = document.getElementById('chat-box'); b.scrollTop = b.scrollHeight; }
@@ -1136,14 +1138,10 @@
             input.value = ''; input.focus();   // continua aberto para a próxima frase
             try {
                 let cm = msg, pty = false, gld = false; const gm = /^\/(g|p)\s+(.+)$/i.exec(msg), gd = /^\/(gd|c)\s+(.+)$/i.exec(msg); if (gm) { cm = gm[2]; pty = true; } else if (gd) { cm = gd[2]; gld = true; }
-                const data = await api('/chat', gld ? { msg: cm, guild: true } : pty ? { msg: cm, party: true } : { msg: cm }); if (data.error) setActionText(data.error, '#e74c3c'); if(data.chat) { chatMessages = data.chat; lastChatVer = data.chatVer || 0; updateChatUI(); }
+                const data = await api('/chat', gld ? { msg: cm, guild: true } : pty ? { msg: cm, party: true } : { msg: cm }); if (data.error) setActionText(data.error, '#e74c3c'); if(data.chat) { chatMessages = Fala.take(data.chat); lastChatVer = data.chatVer || 0; updateChatUI(); }
             } catch(e) {}
         }
-        function updateChatUI() {
-            const box = document.getElementById('chat-box'); if(!box) return; box.innerHTML = '';
-            chatMessages.forEach((c, idx) => { const d = document.createElement('div'); d.className = 'chat-msg' + (idx >= _chatShown && _chatShown > 0 ? ' fresh' : ''); const sp = document.createElement('span'); sp.className = 'chat-who'; sp.style.color = /^#[0-9a-fA-F]{3,8}$/.test(c.color) ? c.color : '#ecdfb8'; sp.textContent = c.sender; d.appendChild(sp); d.appendChild(document.createTextNode(' ' + c.msg)); box.appendChild(d); });
-            _chatShown = chatMessages.length; box.scrollTop = box.scrollHeight;
-        }
+        function updateChatUI() { Fala.list(document.getElementById('chat-box'), chatMessages); }   // linhas com data e hora (fala.js)
         (function () {
             const inp = document.getElementById('chat-input'), cc = document.getElementById('chat-container');
             inp.addEventListener('keydown', function(e) { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); if (inp.value.trim()) sendChat(); else chatCloseInput(); } else if (e.key === 'Escape') { e.preventDefault(); chatCloseInput(); } });
@@ -2322,6 +2320,7 @@
                     } else if (item.type === 'fn') {
                         item.fn(ctx);
                     } else {
+                        Fala.who(ctx, item);   // quem está falando ganha o balão sobre a cabeça (fala.js)
                         let myWp = (item.isMain && player.isPerformingAction && player.actionToolItem) ? player.actionToolItem : (item.op.equipment ? item.op.equipment.weapon : null); 
                         let myEquip = { weapon: myWp, shield: item.op.equipment ? item.op.equipment.shield : null, body: item.op.equipment ? item.op.equipment.body : null, head: item.op.equipment ? item.op.equipment.head : null };
                         const _pf0 = () => { const tp = (window.Seat && Seat.pose(item)) || (item.isMain ? (window.World2 && World2.trainPose ? World2.trainPose(item.op, myEquip) : null) : (item.op.tr && window.World2 && World2.remotePose ? World2.remotePose(item.op, myEquip) : null)); if (tp && tp.skip) { if (tp.draw) tp.draw(ctx, item.px, item.py, T, item.name); return; } drawCharacter(ctx, item.px, item.py, (tp && tp.facing) || item.op.facing || {x:0, y:1}, tp && tp.anim != null ? tp.anim : (item.op.actionAnim || 0), (tp && tp.equip) || myEquip, item.name, item.isMain, { title: item.op.title || '', emote: item.op._em || null, look: item.op.look || null }); };
@@ -2359,6 +2358,7 @@
                 if (window.Edges) Edges.drawFade(ctx, LW, LH);
                 Art.drawVeil(ctx, LW, LH, Warm.step(mapObj, VW, T));
                 Art.drawAmbient(ctx, LW, LH, mapObj, T);
+                Fala.place(canvas);
             } catch (e) { console.error("Ignorado Draw Error", e); }
         }
 
