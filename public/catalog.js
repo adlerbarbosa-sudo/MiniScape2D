@@ -1,7 +1,7 @@
 /* ============================================================
    MiniScape 2D - CATÁLOGO (dados)
    Criaturas, NPCs, itens novos, construções e decoração.
-   Usado pelo jogo (index.html), pelo editor DEV e pelo catalogo.html.
+   Usado pelo jogo (index.html) e pelo editor DEV.
    Tudo aqui pode ser editado no jogo (aba DEV); o que o admin salvar
    tem prioridade sobre estes valores padrão.
    ============================================================ */

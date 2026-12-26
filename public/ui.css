@@ -726,7 +726,7 @@ html:not(.touch) :is(.sk-side) { width: 300px; font-size: .88rem; } html:not(.to
 html:not(.touch) .sk-tab { font-size: .9rem; min-height: 38px; } html:not(.touch) .sk-hint { display: none; } html:not(.touch) .sk-sh { font-size: .74rem; } html:not(.touch) .sk-pts { font-size: .92rem; } html:not(.touch) .sk-pts small { font-size: .76rem; } .sk-b.pr { margin-left: 6px; color: #ffd24a; border-color: #8a6420; } #sk-ft-r { display: flex; }
 
 /* ============================================================
-   MODO PIXEL ART nos menus e janelas (html.px-ui, ligado por pixelfont.js quando o Pixel art está ativo)
+   MODO PIXEL ART nos menus e janelas (html.px-ui, posto por pixelfont.js)
    Fonte pixel, cantos retos e molduras em degrau. No modo Clássico nada disto vale.
    ============================================================ */
 html.px-ui { --serif: 'PixelifySans', 'Palatino Linotype', Georgia, serif; --sans: 'PixelifySans', 'Trebuchet MS', sans-serif; --r: 0px; --r-sm: 0px;

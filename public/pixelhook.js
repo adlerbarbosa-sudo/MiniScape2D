@@ -8,9 +8,9 @@
     const Art = root.Art, PX = root.PX; if (!Art || !PX || !PX.Hum || !PX.Mob) return;
     const U = 2, PI = Math.PI, TAU = PI * 2, sin = Math.sin, abs = Math.abs;
     const orig = { drawCreature: Art.drawCreature, drawPlayer: Art.drawPlayer, drawLook: Art.drawLook };
-    // liga/desliga GERAL, só o admin muda (Dev > Eventos > Pixel art); vale para todos os jogadores na hora
+    // o pixel art é permanente: nada no jogo nem no servidor desliga
     let force = null;   // só para testes locais (PX.set)
-    PX.on = () => force !== null ? force : !(root.EventToggles && root.EventToggles.pixel === false);
+    PX.on = () => force !== null ? force : true;
     PX.set = (v) => { force = v == null ? null : !!v; };
     let enabled = true;
     const shadowsOn = () => !(root.Quality && root.Quality.level === 0);
