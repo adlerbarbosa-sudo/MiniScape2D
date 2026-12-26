@@ -73,8 +73,8 @@
     const cache = new Map(), MAX = 560; const cut = (im) => ({ cv: K.toCanvas(im), x: -im.fx, y: -im.fy });
     function shot(C, key, view, mode, i, h, sad) {
         const one = mode === 'take' || mode === 'land'; i = one ? clamp(i, 0, N - 1) : ((i % N) + N) % N; const id = key + '|' + view + '|' + mode + (h || 0) + '|' + i + (sad ? '|s' : ''); let v = cache.get(id); if (v) { cache.delete(id); cache.set(id, v); return v; }
-        C.M = C.M || C.mat(); const S = SK[C.sk], P = () => Object.assign(POSE[mode](C, S, one ? i / (N - 1) : i / N, (h || 0) / 3), { sad: sad ? 1 : 0 }), low = (q) => { if (sad && view === 'front') q.hd = [q.hd[0] * 0.3 + 6 * S.G / 34, q.hd[1] * 0.5 - (mode === 'run' ? 18 : 25) * S.hd[1] / 77]; return q; }, a = D.rig(C, low(P()), view, 'back'), b = D.rig(C, low(P()), view, 'front')   /* de frente, com cavaleiro, ele abaixa a cabeça para não tapar quem monta */;
-        v = { back: cut(a), front: cut(b), seat: { x: rnd(view === 'side' ? a.seat[0] : 0) * U, y: rnd(a.seat[1]) * U }, bad: a.cut || b.cut }; cache.set(id, v); if (cache.size > MAX) cache.delete(cache.keys().next().value); return v;
+        C.M = C.M || C.mat(); const S = SK[C.sk], P = () => Object.assign(POSE[mode](C, S, one ? i / (N - 1) : i / N, (h || 0) / 3), { sad: sad ? 1 : 0 }), low = (q) => { if (sad && view === 'front') { q.hd = [q.hd[0] * 0.5 + 5 * S.G / 34, q.hd[1] * 0.6 - (mode === 'run' ? 11 : 20) * S.hd[1] / 77]; q.pit *= 0.4; q.hs = -11 * S.G / 34; q.low = 1; } return q; }, a = D.rig(C, low(P()), view, 'back'), b = D.rig(C, low(P()), view, 'front')   /* de frente, com cavaleiro, ele abaixa a cabeça para não tapar quem monta */;
+        v = { back: cut(a), front: cut(b), seat: { x: rnd(a.seat[0]) * U, y: rnd(a.seat[1]) * U }, bad: a.cut || b.cut }; cache.set(id, v); if (cache.size > MAX) cache.delete(cache.keys().next().value); return v;
     }
 
     /* ---------- estado de cada um: fica guardado no próprio dono (PX.owner) ---------- */
@@ -90,7 +90,7 @@
     }
     const SPK = { dragao: ['#ffd24a', '#ff9a2a'], fogo: ['#ffb52e', '#f0701c'], gelo: ['#e8fbff', '#8ad8ff'] };
     function draw(ctx, C, key, x, y, o, rider, sad, spk, n) {
-        const v = o.view === 'front' || o.view === 'back' ? (o.sleep && !(o.mv > 0.3) ? 'side' : o.view) : 'side', S = step(C, key, x, y, o, !!sad), q = pick(S, o), r = shot(C, key, v, q[0], q[1], q[2], sad), sc = o.scale || 1, fl = v === 'side' && o.flip < 0 ? -1 : 1, X = rnd(x), Y = rnd(y), z = S ? S.z || 0 : 0, up = (o.lift || 0) + rnd(z * C.z) * U, s = SK[C.sk], w = (s.ch[0] - s.hip[0] + s.ch[2] * 1.6) * C.k * (v === 'side' ? 1 : 0.62) * sc * (1 - 0.16 * z);
+        const v = o.view === 'front' || o.view === 'back' ? (o.sleep && !(o.mv > 0.3) ? 'side' : o.view) : 'side', S = step(C, key, x, y, o, !!sad), q = pick(S, o), r = shot(C, key, v, q[0], q[1], q[2], sad), sc = o.scale || 1, fl = o.flip < 0 ? -1 : 1, X = rnd(x), Y = rnd(y), z = S ? S.z || 0 : 0, up = (o.lift || 0) + rnd(z * C.z) * U, s = SK[C.sk], w = (s.ch[0] - s.hip[0] + s.ch[2] * 1.6) * C.k * (v === 'side' ? 1 : 0.62) * sc * (1 - 0.16 * z);
         if (!o.noShadow) { ctx.fillStyle = 'rgba(0,0,0,' + (0.3 - 0.08 * z).toFixed(2) + ')'; ctx.beginPath(); ctx.ellipse(X, Y + 1, w, max(2.4, w * 0.27), 0, 0, TAU); ctx.fill(); }
         const blit = (p) => { const pre = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.save(); ctx.translate(X, Y - up); if (fl < 0) ctx.scale(-1, 1); ctx.drawImage(p.cv, p.x * U * sc, p.y * U * sc, p.cv.width * U * sc, p.cv.height * U * sc); ctx.restore(); ctx.imageSmoothingEnabled = pre; };
         blit(r.back); const seat = { x: X + r.seat.x * fl * sc, y: Y - up + r.seat.y * sc }; if (rider) rider(seat); blit(r.front);

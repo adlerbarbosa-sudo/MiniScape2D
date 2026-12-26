@@ -15,7 +15,7 @@
     /* ---------- da cena para a grade ---------- */
     const HX = new Map(), hx = (v) => { let c = HX.get(v); if (!c) { c = '#' + [v & 255, (v >> 8) & 255, (v >> 16) & 255].map((q) => ('0' + q.toString(16)).slice(-2)).join(''); HX.set(v, c); } return c; };
     const paint = (b, im, x, y, fl) => { x = rnd(x) + (fl ? im.fx - 1 : -im.fx); y = rnd(y) - im.fy; for (let j = 0, k = 0; j < im.h; j++) for (let i = 0; i < im.w; i++, k++) if (im.px[k]) b.set(fl ? x - i : x + i, y + j, hx(im.px[k])); };   // fl: espelhado
-    const memo = {}, once = (key, fn) => memo[key] || (memo[key] = fn());   // a parte parada da peça é a mesma em todos os quadros da animação
+    const memo = {}, once = (key, fn) => memo[key] || (memo[key] = K.reto(fn));   // a parte parada da peça é a mesma em todos os quadros da animação
 
     /* ---------- materiais ---------- */
     const BONE = ['#2a1c1c', '#54402f', '#86694a', '#b3966c', '#d6be92', '#ecdcb6', '#f9f0d6', '#fffdf2'], HOLE = ['#120a10', '#1a0f16', '#241620', '#30202a', '#3e2c34', '#4c3840', '#5a464c', '#6a5458'], GOLD = ['#3c2408', '#6e460e', '#a06c16', '#cc9422', '#e8b838', '#fbd860', '#fff0a2', '#fffbe0'], MARB = ['#5a5048', '#7a6e62', '#9c8f80', '#b9ae9b', '#d6ccb8', '#ebe3d2', '#f8f3e6', '#ffffff'], SLAB = ['#1a1620', '#2a2532', '#3a3444', '#4c4658', '#5e586c', '#736d82', '#8e889c', '#b0aabc'];
@@ -56,7 +56,8 @@
         D.horns(H, o.horns || [], 'side', false); return H.T([9.6, -2.6]);
     }
     /* de frente: arcadas fundas, focinho comprido, narinas e presas. o: { horns, k, sn: focinho, miss } -> [olho direito, olho esquerdo] */
-    function skullFront(B, x, y, o) {
+    const skullFront = (B, x, y, o) => K.reto(() => skullFront0(B, x, y, o));
+    function skullFront0(B, x, y, o) {
         const k = o.k || 1, sn = o.sn || 1, w = o.w || 1, H = B.local(x, y, 0, k, 6), M = (p) => [p, p.map((q) => [-q[0], q[1]])], y1 = 8 + 12 * sn, lit = (a, c) => (px, py) => lerp(a, c, clamp((py - y) / k / y1 * 0.6 + 0.35, 0, 1)) - clamp((px - x) / k / 11, -1, 1) * 0.9 + pore(px, py, 4);
         D.horns(H, o.horns || [], 'front', true); M([[7 * w, 2], [11.4 * w, 0], [14 * w, 3], [10.4 * w, 6.4], [7 * w, 7]]).forEach((p) => H.poly(p, 'bone', lit(4.8, 3), 0.8));
         const q = 1.18;   // focinho largo de réptil: abre de novo nas narinas

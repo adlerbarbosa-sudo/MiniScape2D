@@ -165,18 +165,25 @@
             nx += typeof gap === 'function' ? gap(u) : gap; n++; }
     };
     /* peças da cabeça: polígonos em coordenadas próprias, girados e postos no lugar */
-    SP.local = function (x, y, ang, k, z, fl) {
-        const c = cos(ang) * k, s = sin(ang) * k, me = this, id = ++me.pid, f = fl || 1, T = (p) => [x + (p[0] * c - p[1] * s) * f, y + p[0] * s + p[1] * c];
+    SP.local = function (x, y, ang, k, z, fl, tn) {   // tn: cabeça de frente ou de costas virada um pouco para o lado
+        const c = cos(ang) * k, s = sin(ang) * k, me = this, id = ++me.pid, f = fl || 1, T = tn && !RETO ? (p) => [x + (p[0] * (p[0] > 0 ? 0.82 : 1.06) + (p[1] + 3) * tn) * k, y + p[1] * k] : (p) => [x + (p[0] * c - p[1] * s) * f, y + p[0] * s + p[1] * c];
         return { T, id, z, k, poly: (P, mat, tone, dz, o) => me.poly(P.map(T), z + (dz || 0), mat, tone, Object.assign({ id, cov: 5 }, o)), chain: (P, o, dz) => me.chain(P.map((q) => { const t = T(q); return [t[0], t[1], z + (dz || 0) + (q[3] || 0), q[2] * k]; }), o), dot: (px, py, col) => { const t = T([px, py]); me.dot(t[0], t[1], col); } };
     };
 
     /* ---------- asa em 3D [frente, fora, cima], projetada para a vista ----------
        pose = [sw braço, th braço, sw antebraço, th antebraço, (sw, th, comprimento) de cada dedo x4]: sw = quanto varre para trás, th = elevação (graus) */
     const RAD = PI / 180, dir = (sw, th) => [-sin(sw * RAD), cos(sw * RAD) * cos(th * RAD), cos(sw * RAD) * sin(th * RAD)];
-    const YAW = 0.5, WV = { side: (f, o, h) => [f - o * (o > 0 ? 0.5 : 0.3), -h * 0.95 + o * 0.24], ride: (f, o, h) => [f - o * (o > 0 ? 0.5 : -0.2), -h * 0.95 + o * 0.24], front: (f, o, h) => [o, -h * 0.9 + f * 0.72], back: (f, o, h) => [o, -h * 0.9 - f * 0.72] }, VIEW = { side: (f, o, h) => [f - o * YAW, -h + o * 0.2, o], front: (f, o, h) => [o, -h + f * 0.42, f], back: (f, o, h) => [o, -h - f * 0.42, -f] }; VIEW.ride = VIEW.side;   // ride: com cavaleiro, a asa de longe abre para trás e não fica atrás dele
+    /* De frente e de costas o bicho não fica chapado para a câmera: ele vira TURN para o lado, como o corpo de lado visto por outro ângulo.
+       Assim a asa dobrada, o pescoço, os chifres e a cauda são os mesmos da vista de lado. tl = quanto a distância sobe ou desce na tela */
+    const YAW = 0.5, TURN = 0.52, CT = cos(TURN), ST = sin(TURN), ftX = (f, o) => f * ST - o * CT, ftD = (f, o) => f * CT + o * ST, bkX = (f, o) => f * ST + o * CT, bkD = (f, o) => o * ST - f * CT;
+    const WV = { side: (f, o, h) => [f - o * (o > 0 ? 0.5 : 0.3), -h * 0.95 + o * 0.24], ride: (f, o, h) => [f - o * (o > 0 ? 0.5 : -0.2), -h * 0.95 + o * 0.24], front: (f, o, h, a, t) => { if (RETO) return [o, -h * 0.9 + f * 0.72]; const c = cos(t), s = sin(t); return [f * s - o * c, -h * 0.93 + (f * c + o * s) * lerp(0.16, 0.66, a)]; }, back: (f, o, h, a, t) => { if (RETO) return [o, -h * 0.9 - f * 0.72]; const c = cos(t), s = sin(t); return [f * s + o * c, -h * 0.93 + (o * s - f * c) * lerp(0.34, 0.66, a)]; } };
+    /* RETO: estátua, troféus e murais (dragondecor.js) olham bem para a frente, sem virar o corpo */
+    let RETO = false; const reto = (fn) => { const v = RETO; RETO = true; try { return fn(); } finally { RETO = v; } }, VF = (f, o, h) => [o, -h + f * 0.42, f], VB = (f, o, h) => [o, -h - f * 0.42, -f];
+    const VIEW = { side: (f, o, h) => [f - o * YAW, -h + o * 0.2, o], front: (f, o, h) => RETO ? VF(f, o, h) : [ftX(f, o), -h + ftD(f, o) * 0.42, ftD(f, o)], back: (f, o, h) => RETO ? VB(f, o, h) : [bkX(f, o), -h + bkD(f, o) * 0.42, bkD(f, o)] }; VIEW.ride = VIEW.side;   // ride: com cavaleiro, a asa de longe abre para trás e não fica atrás dele
     /* S = ombro em 3D, H = onde o couro prende no corpo (3D), sd = lado (1 perto, -1 longe), R = tamanho */
-    function wingPts(view, S, H, sd, R, P) {   // a asa é vista um pouco mais de cima que o corpo (WV), para o couro aparecer
-        const add = (p, d, k) => [p[0] + d[0] * k, p[1] + sd * d[1] * k, p[2] + d[2] * k], E = add(S, dir(P[0], P[1]), R * 0.32), W = add(E, dir(P[2], P[3]), R * 0.38), T = [4, 7, 10, 13].map((i) => add(W, dir(P[i], P[i + 1]), R * P[i + 2])), s0 = VIEW[view](S[0], S[1], S[2]), v = (p) => { const q = WV[view](p[0] - S[0], p[1] - S[1], p[2] - S[2]); return [s0[0] + q[0], s0[1] + q[1]]; };
+    function wingPts(view, S, H, sd, R, P, air, ride, wf) {   // air: 0 dobrada no chão .. 1 aberta no ar (só muda de frente e de costas); no chão cada asa cai para o seu lado
+          // a asa é vista um pouco mais de cima que o corpo (WV), para o couro aparecer
+        const add = (p, d, k) => [p[0] + d[0] * k, p[1] + sd * d[1] * k, p[2] + d[2] * k], E = add(S, dir(P[0], P[1]), R * 0.32), W = add(E, dir(P[2], P[3]), R * 0.38), T = [4, 7, 10, 13].map((i) => add(W, dir(P[i], P[i + 1]), R * P[i + 2])), s0 = VIEW[view](S[0], S[1], S[2]), a = air == null ? 1 : air, tn = lerp(view === 'front' ? (sd > 0 ? TURN + 0.1 : max(-0.6, 0.5 - 3.2 * max(0, (wf || 0) - 0.15))) : sd > 0 ? (ride ? -0.14 : -0.1) : TURN + (ride ? 0.1 : 0.06), view === 'back' && ride && sd > 0 ? -0.12 : 0.16, a), v = (p) => { const q = WV[view](p[0] - S[0], p[1] - S[1], p[2] - S[2], a, tn); return [s0[0] + q[0], s0[1] + q[1]]; };
         return { S: s0, E: v(E), W: v(W), T: T.map(v), H: VIEW[view](H[0], H[1], H[2]) };
     }
     const mixP = (a, b, k) => a.map((v, i) => lerp(v, b[i], k));
@@ -186,7 +193,7 @@
         [[2, 0.8], [36, 0.9], [66, 0.88], [94, 0.72]].forEach((g, i) => { P.push(g[0] + fo * (34 - g[0] * 0.1), e2 - i * 3 * lag + i * 7 * tw, g[1]); }); return P;   // a borda de trás sobe na descida e cai na subida, porque o ar empurra o couro
     }
 
-    PX.DK = { Scene, ramp, step, ik, smooth, mix, clamp, lerp, ez, seg, hsl, rgb, hex, ink, h2, crack, VIEW, wingPts, mixP, flap, toCanvas, outline, TAU, PI };
+    PX.DK = { TURN, reto, isReto: () => RETO, Scene, ramp, step, ik, smooth, mix, clamp, lerp, ez, seg, hsl, rgb, hex, ink, h2, crack, VIEW, wingPts, mixP, flap, toCanvas, outline, TAU, PI };
 })(typeof window !== 'undefined' ? window : globalThis);
 /* ============================================================ esqueleto de quatro patas: parado, andando, correndo, decolando, voando, pairando, pousando e atacando */
 (function (root) {
@@ -197,7 +204,6 @@
     const mats = (o) => { const R = { teeth: TEETH, mouth: ramp('#7a1a26'), tongue: ramp('#d85a5a'), fire: FIRE, lava: FIRE, eye: FIRE, breath: FIRE }; for (const k in o) R[k] = Array.isArray(o[k]) ? o[k] : ramp(o[k]); return R; };
     const REST = [42, 70, -11, 86, 74, 80, 0.45, 88, 0, 0.84, 67, -78, 1.0, 43, -76, 0.96], HALF = [40, 40, -11, 60, 58, 50, 0.62, 74, 8, 0.92, 72, -44, 1.0, 58, -66, 0.94], UPW = [24, 74, -8, 84, 10, 72, 0.8, 42, 66, 0.92, 72, 40, 0.92, 88, 10, 0.8];   // asa recolhida no chão, meio aberta e erguida
 
-    const CLOAK = [16, 62, 4, 66, 14, 6, 0.5, 16, -44, 0.86, 18, -72, 1.02, 16, -88, 1];   // de frente, a asa recolhida cai dos lados como uma capa
     /* ---------- esqueletos: [frente, altura, raio] ---------- */
     const SK = {
         adult: { tail: [[-79, 26, 1], [-70, 16, 2.2], [-56, 11, 3.6], [-42, 15, 5.4], [-30, 25, 8]], hip: [-17, 31, 11.5], mid: [-2, 31.5, 12.2], ch: [15, 35, 13.2], nb: [25, 45, 10.2], n2: 7.6, n3: 6.2, n4: 5.6, hd: [41, 75], sh: [9, 44, 5], wh: [-20, 36], ho: 6.5, HL: { l: [16, 15, 10], r: [10, 5.4, 3.3, 3.3], bend: -1, foot: 0.55, toe: 3.6, claw: 3, heel: 4 }, FL: { l: [14, 14, 6], r: [7.5, 4.6, 3.4, 3.4], bend: 1, foot: -0.15, toe: 3.6, claw: 3 }, hx: -19, fx: 13, plate: 4, scale: 5, S: 16, lift: 4.5, G: 28 },
@@ -266,8 +272,7 @@
         const R = (f, h) => [f * cp - (h - py) * spt + dx * clamp((f + 20) / 35, 0, 1), py + f * spt + (h - py) * cp + P.y], v = (f, o, h, r, rot) => { const q = rot === false ? [f, h] : R(f, h), u = V0(q[0], o, q[1]); u.push(r); return u; }, dk = (far) => (side && far ? 1.6 : 0);
         const sc = C.scale === 0 ? 0 : C.scale || S.scale, skin = { m: 'main', scale: sc, lava: C.lava, lm: C.lm }, base = side ? Object.assign({ belly: 'belly', bw: C.bw || 0.5, plate: S.plate }, skin) : skin;
         const glow = P.glow || 0, seam = side && (C.ember || glow) ? { fn: (e) => { if (e.v > (C.bw || 0.5) && e.f > 0.5) { const g = ((e.s + (e.v - 0.5) * 2) % (S.plate) + S.plate) % S.plate, k = (C.ember || 0) + glow; if (g < 1 && k > 0.25) return { m: 'lava', tone: clamp(1.6 + k * 3.4 - abs(e.f - 0.72) * 6, 1, 6) }; } return null; } } : null;
-        const bly = front ? { fn: (e) => (abs(e.x + 0.5) < e.r * 0.6 * C.k + 0.5 && e.f < (glow > 0.3 ? 0.2 : 0.72) ? { m: 'belly', tone: e.tone + 0.8 - (((e.y % 4) + 4) % 4 === 0 ? 1.6 : 0) } : null) } : null;
-        if (!side && !P.spread) { P.spread = 1; const q = lerp(0.6, 1, P.air || 0); P.wing = P.wing.map((t, i) => (i === 1 || i === 3 || (i > 4 && (i - 5) % 3 === 0) ? (t > 0 ? t * q : t) : t)); if (front && !S.wy && q < 1) P.wing = mixP(mixP(CLOAK, flap(0.17, 34, 30), clamp(P.wf || 0, 0, 1)), P.wing, P.air || 0); }   // de frente e de costas, as asas recolhidas abrem mais para os lados
+        const bly = front ? { fn: (e) => ((K.isReto() ? abs(e.x + 0.5) < e.r * 0.6 * C.k + 0.5 : abs(e.nx - 0.42) < 0.5 && e.ny > -0.4 && e.nz > 0.1) && e.f < (glow > 0.3 ? 0.2 : 0.72) ? { m: 'belly', tone: e.tone + 0.8 - (((e.y % 4) + 4) % 4 === 0 ? 1.6 : 0) } : null) } : null;
         const ch = (P2, o) => B.chain(P2, Object.assign({}, base, seam, o));
         /* perna: dobra no plano do corpo e só depois vai para a vista */
         const leg = (n, sd) => {
@@ -279,19 +284,19 @@
             for (let i = -1; i < 2; i++) { const tx = f0[0] + i * r3 * 0.75, ty = f0[1] + r3 * 0.35, rr = r3 * 0.55; B.chain([[tx, ty, f0[2] + zz + 2.4, rr], [tx + i * 0.6, ty + rr * 0.7, f0[2] + zz + 2.6, rr]], { m: 'main', id, dark: -0.2 }); if (front) B.chain([[tx + i * 0.8, ty + rr * 1.3, f0[2] + zz + 3.4, min(rr, 1.15)], [tx + i * 1.1, ty + rr * 1.3 + (L.claw || 2) * 0.7, f0[2] + zz + 3.4, 0.5]], { m: 'claw' }); }
         };
         /* asa: presa no ombro, com o couro até o lombo */
-        const wing = (sd) => { if (S.wy) return armWing(sd); const s = C.sh ? R(C.sh[0], C.sh[1]) : R(S.sh[0], S.sh[1]), h = R(S.wh[0], S.wh[1]), far = sd < 0, rd = side && P.sad, w = wingPts(rd ? 'ride' : view, [s[0] + (side && far ? (rd ? -2 : 7) * S.G / 28 : 0), sd * S.sh[2], s[1]], [h[0], sd * 4, h[1]], sd, C.wr, P.wing); B.wing(Object.assign(w, { z: side ? (far ? -22 : 18) : front ? -16 : 6, m: 'mem', b: 'bone', dark: dk(far), r: C.wa || 2.6, claw: C.wc == null ? 5 : C.wc, tip: C.wtip || 0, torn: C.torn || 0, sag: C.sag || 0.2, bow: side ? 0.1 : front ? -0.08 * sd : 0.08 * sd, scale: 0 })); };
+        const wing = (sd) => { if (S.wy) return armWing(sd); const s = C.sh ? R(C.sh[0], C.sh[1]) : R(S.sh[0], S.sh[1]), h = R(S.wh[0], S.wh[1]), far = sd < 0, rd = side && P.sad, w = wingPts(rd ? 'ride' : view, [s[0] + (side && far ? (rd ? -2 : 7) * S.G / 28 : 0), sd * S.sh[2] * (side || K.isReto() ? 1 : part ? 2.15 : 1.8), s[1]], [h[0], sd * 4, h[1]], sd, C.wr, P.wing, P.air || 0, !!part && P.sad, P.wf); B.wing(Object.assign(w, { z: side ? (far ? -22 : 18) : front ? -16 : 6, m: 'mem', b: 'bone', dark: dk(far), r: C.wa || 2.6, claw: C.wc == null ? 5 : C.wc, tip: C.wtip || 0, torn: C.torn || 0, sag: C.sag || 0.2, bow: side ? 0.1 : front && K.isReto() ? -0.08 * sd : 0.08 * sd, scale: 0 })); };
         /* serpe: a asa é o braço dela. No chão ela se apoia no punho, com os dedos dobrados para trás; no ar bate como as outras. P.air mistura as duas */
         const armWing = (sd) => {
             const far = sd < 0, s = R(S.sh[0], S.sh[1]), h = R(S.wh[0], S.wh[1]), sx = s[0] + (side && far ? 7 : 0), F = P.leg[far ? 'ff' : 'nf'], air = P.air || 0, q = C.wr / 66, wo = sd * (S.sh[2] + 9), wx = F.x + (side && far ? 9 : 0), wh = 2.6 + F.up * 1.1; let G = null, A = null;
-            if (air < 1) { const k = ik(sx, -s[1], wx, -wh, 25 * q, 31 * q, 1), v = (f, o, hh) => { const u = V0(f, o, hh); return [u[0], u[1]]; }, sp2 = side ? 1 : 0.8, T = [[-54, 66], [-67, 48], [-70, 27], [-57, 11]].map((t, i) => v(wx + t[0] * q * sp2, wo + sd * (7 - i * 1.6), wh + t[1] * q * (side ? 1 : 0.86) + F.up * 0.5)); G = { S: v(sx, sd * S.sh[2], s[1]), E: v(k[0], sd * (S.sh[2] + 6), -k[1]), W: v(k[2], wo, -k[3]), T, H: v(h[0], sd * 4, h[1]) }; }
-            if (air > 0) A = wingPts(view, [sx, sd * S.sh[2], s[1]], [h[0], sd * 4, h[1]], sd, C.wr, P.wing);
+            if (air < 1) { const k = ik(sx, -s[1], wx, -wh, 25 * q, 31 * q, 1), v = (f, o, hh) => { const u = V0(f, o, hh); return [u[0], u[1]]; }, sp2 = side ? 1 : 0.8, T = [[-54, 66], [-67, 48], [-70, 27], [-57, 11]].map((t, i) => v(wx + t[0] * q * sp2, wo + sd * (7 - i * 1.6 - (side ? 0 : t[0] * q * (front ? (sd > 0 ? 0.35 : 0.06) : 0.6))), wh + t[1] * q * (side ? 1 : 0.86) + F.up * 0.5)); G = { S: v(sx, sd * S.sh[2], s[1]), E: v(k[0], sd * (S.sh[2] + 6), -k[1]), W: v(k[2], wo, -k[3]), T, H: v(h[0], sd * 4, h[1]) }; }
+            if (air > 0) A = wingPts(view, [sx, sd * S.sh[2], s[1]], [h[0], sd * 4, h[1]], sd, C.wr, P.wing, 1);
             const w = !A ? G : !G ? A : mixW(G, A, air), z = side ? (far ? -22 : 14) : front ? (air > 0.5 ? -16 : 5) : 6;
-            B.wing(Object.assign(w, { z, m: 'mem', b: 'bone', dark: dk(far), r: C.wa || 2.5, claw: 0, tip: C.wtip || 0, torn: C.torn || 0, sag: 0.15, bow: side ? 0.12 : front ? -0.08 * sd : 0.08 * sd }));
+            B.wing(Object.assign(w, { z, m: 'mem', b: 'bone', dark: dk(far), r: C.wa || 2.5, claw: 0, tip: C.wtip || 0, torn: C.torn || 0, sag: 0.15, bow: side ? 0.12 : 0.08 * sd }));
             for (let i = 0; i < 2; i++) B.chain([[w.W[0] + 1, w.W[1], z + 4 + i, 1.9], [w.W[0] + (side ? 4 + i * 2 : (i * 2 - 1) * 1.6), w.W[1] + (side ? 0.6 : 1.4), z + 4 + i, 1.4], [w.W[0] + (side ? 7.6 + i * 2.2 : (i * 2 - 1) * 2.6), w.W[1] + (side ? 2 : 4), z + 4 + i, 0.5]], { m: 'claw', dark: dk(far) * 0.7 });
         };
         /* cauda: onda que nasce na base e cresce até a ponta; no voo ela estica para trás */
         const tt = P.tl, tw = P.tw, T = S.tail.map((q, j) => { const i = 4 - j, u = (i + 1) / 5, wv = sin(tw[0] - i * 0.85) * tw[1] * i * 0.7, hT = lerp(q[1], S.hip[1] - 1 - i * 1.2 * S.G / 28, tt); return v(q[0] - (tt * i * 1.2), side ? 0 : sin(tw[0] * 1 - i * 0.7) * i * 1.9 * S.G / 28, hT + wv, q[2] * (C.tr || 1), u < 0.5); });
-        const hd = [S.hd[0] + (C.hd ? C.hd[0] : 0) + P.hd[0], S.hd[1] + (C.hd ? C.hd[1] : 0) + P.hd[1]], nr = C.nr || 1, N = [v(S.nb[0], 0, S.nb[1] + P.y * 0.3, S.nb[2] * nr), v(lerp(S.nb[0] + 8 * S.G / 28, hd[0], 0.15), 0, lerp(S.nb[1] + 9 * S.G / 28, hd[1], 0.12), S.n2 * nr)], kk = S.n3 * 1.1, hq = R(hd[0], hd[1]), hv = V0(hq[0], 0, hq[1]), N3 = v(hd[0] - kk * 0.75, 0, hd[1] - kk, S.n3 * nr), N4 = [hv[0] + (side ? 1 : 0), hv[1] + 1, hv[2], S.n4 * nr];
+        const hd = [S.hd[0] + (C.hd ? C.hd[0] : 0) + P.hd[0], S.hd[1] + (C.hd ? C.hd[1] : 0) + P.hd[1]], nr = C.nr || 1, N = [v(S.nb[0], 0, S.nb[1] + P.y * 0.3, S.nb[2] * nr), v(lerp(S.nb[0] + 8 * S.G / 28, hd[0], 0.15), 0, lerp(S.nb[1] + 9 * S.G / 28, hd[1], 0.12), S.n2 * nr)], kk = S.n3 * 1.1, hq = R(hd[0], hd[1]), hv = V0(hq[0], P.hs || 0, hq[1]), N3 = v(hd[0] - kk * 0.75, (P.hs || 0) * 0.85, hd[1] - kk, S.n3 * nr), N4 = [hv[0] + (side ? 1 : 0), hv[1] + 1, hv[2], S.n4 * nr];
         const trunk = [v(S.hip[0], 0, S.hip[1], S.hip[2]), v(S.mid[0], 0, S.mid[1], S.mid[2] + (P.br || 0) * 0.4), v(S.ch[0], 0, S.ch[1], S.ch[2] + (P.br || 0) * 0.5)];
         const dorsal = (Q, a, b, z) => { if (!C.sp) return; if (side) return B.spines(Q, a, b, C.sg || ((u) => 4.6 + 1.5 * sin(u * PI)), C.sp, { lean: C.sl == null ? 0.8 : C.sl, w: C.sw || 0.42, m: C.sm || 'spine' }); if (front) return; const L = Q[Q.length - 1][4]; let nx = a * L; Q.forEach((q) => { if (q[4] < nx || q[4] > b * L) return; nx = q[4] + 4.4; const u = (q[4] / L - a) / (b - a), s = max(1.4, C.sp(clamp(u, 0, 1), 0) * 0.9); B.poly([[q[0] - 1.4, q[1] - q[3] * 0.3], [q[0] + 1.4, q[1] - q[3] * 0.3], [q[0], q[1] - q[3] * 0.3 - s]], q[2] + q[3] + 1.5, C.sm || 'spine', 4.4, { cov: 4 }); }); };
         const tip = (Q) => { const t = Q[0], a = side ? Math.atan2(-t[6], -t[5]) : front ? -PI / 2 : PI / 2 + (Q[0][0] - Q[6][0]) * -0.03; TIPS[C.tip || 'blade'](B, t, a, C, P); };
@@ -311,7 +316,7 @@
     const mixW = (a, b, k) => { const L = (p, q) => [lerp(p[0], q[0], k), lerp(p[1], q[1], k)]; return { S: L(a.S, b.S), E: L(a.E, b.E), W: L(a.W, b.W), T: a.T.map((t, i) => L(t, b.T[i])), H: L(a.H, b.H) }; };
     /* sopro: línguas de fogo que nascem finas na boca e abrem; as cores vão do branco ao vermelho com a distância */
     function breath(B, m, P, C, view) {
-        const g = B.k, mi = B.mat('breath'), L = (C.bl || 34) * (view === 'side' ? 1 : 0.62) * Math.min(1, P.fire * 1.3), side = view === 'side', an = side ? (C.ba || 0.22) + (P.ha || 0) : view === 'front' ? PI / 2 : -PI / 2, ca = cos(an), sa = sin(an), T = P.ft * 10;
+        const g = B.k, mi = B.mat('breath'), L = (C.bl || 34) * (view === 'side' ? 1 : 0.62) * Math.min(1, P.fire * 1.3), side = view === 'side', an = side ? (C.ba || 0.22) + (P.ha || 0) : view === 'front' ? PI / 2 - 0.45 : -PI / 2 + 0.6, ca = cos(an), sa = sin(an), T = P.ft * 10;
         for (let i = 0; i < L * 1.15; i++) { const u = i / (L * 1.15), w = (1 + u * (C.bw2 || 11) * P.fire) * (u > 0.8 ? 1 - (u - 0.8) * 1.6 : 1); for (let j = -Math.ceil(w); j <= w; j++) { const d = abs(j) / (w + 0.01), n = h2((i * 0.34 - T * 2) | 0, (j * 0.45 + 40) | 0, 5); if (d > 1 || (u > 0.35 && d > 0.55 && n > 0.62) || (u > 0.72 && n > 1.5 - u)) continue; const x = m[0] * g + i * ca - j * sa, y = m[1] * g + i * sa + j * ca; for (let e = 0; e < 2; e++) B.put(Math.floor(x + e * 0.6), Math.floor(y), (view === 'back' ? -90 : 60) + (1 - d), clamp(8 - d * 3.2 - u * 4 + n * 1.2, 0.6, 7.9), mi, 990); } }
     }
     /* ponta da cauda. t = ponto, a = direção */
@@ -321,7 +326,7 @@
         scythe(B, t, a, C) { const L = B.local(t[0], t[1], a, C.tk || 1, t[2] + 1); L.poly([[-4, -1], [2, -4], [11, -9], [17, -17], [14, -5], [6, 1]], 'spine', 5.2); L.poly([[-4, -1], [6, 1], [14, -5], [11, 2], [3, 5]], 'spine', 3); L.chain([[-3, 2, 1.6], [2, 7, 1.2], [6, 12, 0.5]], { m: 'spine' }); L.chain([[-7, -1, 1.5], [-6, -7, 1], [-2, -11, 0.5]], { m: 'spine' }); },
         club(B, t, a, C) { const L = B.local(t[0], t[1], a, C.tk || 1, t[2] + 1); L.chain([[0, 0, 6], [6, 0, 7.4], [11, 0, 5.4]], { m: 'main', lava: C.lava }); [[2, -5, -3, -13], [8, -6, 9, -14], [13, -3, 20, -7], [13, 3, 20, 6], [8, 6, 10, 13], [2, 5, -2, 12]].forEach((q) => L.chain([[q[0], q[1], 2.4], [(q[0] + q[2]) / 2, (q[1] + q[3]) / 2, 1.7], [q[2], q[3], 0.5]], { m: 'spine' }, 3)); },
         leaf(B, t, a, C) { const L = B.local(t[0], t[1], a, C.tk || 1, t[2] + 1); L.poly([[-2, 0], [1, -3.4], [5, -3], [8, 0], [3, 0]], 'mem', 5); L.poly([[-2, 0], [3, 0], [8, 0], [5, 3], [1, 3.4]], 'mem', 3.4); },
-        flame(B, t, a, C, P) { const f = P.tw[0]; [[0, 3.4, 9, 3], [0.55, 2.4, 7, 4.4], [-0.5, 2.2, 6.4, 4.2]].forEach((q, i) => { const w = sin(f * 2 + i * 2) * 0.3, b = -PI / 2 * 0.55 + a * 0.45 + q[0] + w; B.chain([[t[0], t[1], 6 - i, q[1]], [t[0] + cos(b) * q[2] * 0.5, t[1] + sin(b) * q[2] * 0.5, 6 - i, q[1] * 0.85], [t[0] + cos(b) * q[2] * 1.25, t[1] + sin(b) * q[2] * 1.25, 6 - i, 0.5]], { m: 'fire', fn: (e) => clamp(5.8 - e.f * 3.4 + e.nz * 0.8, 1.5, 7) }); }); }
+        flame(B, t, a, C, P) { const f = P.tw[0]; [[0, 3.4, 9, 3], [0.55, 2.4, 7, 4.4], [-0.5, 2.2, 6.4, 4.2]].forEach((q, i) => { const w = sin(f * 2 + i * 2) * 0.3, b = -PI / 2 * 0.55 + a * 0.45 + q[0] + w; const z = t[2] + 6 - i; B.chain([[t[0], t[1], z, q[1]], [t[0] + cos(b) * q[2] * 0.5, t[1] + sin(b) * q[2] * 0.5, z, q[1] * 0.85], [t[0] + cos(b) * q[2] * 1.25, t[1] + sin(b) * q[2] * 1.25, z, 0.5]], { m: 'fire', fn: (e) => clamp(5.8 - e.f * 3.4 + e.nz * 0.8, 1.5, 7) }); }); }
     };
     const HEAD = {}, KIN = {};
     PX.DKin = { SK, POSE, LOOPS, rig, TIPS, HEAD, KIN, mats, REST, HALF, UPW, FIRE, ICE, VIO, breath, LEGS, tuck, stand };
@@ -336,7 +341,7 @@
             const o = { m: q.m || 'horn', ring: q.ring == null ? 3.2 : q.ring };
             if (view === 'side') { if (far) { if (!q.solo) L.chain(q.p.map((v) => [v[0] + (q.fx || 4), v[1] - 1, v[2] * 0.95]), Object.assign({ dark: 1.4 }, o), -9 - (q.z || 0) * 0.1); } else L.chain((q.near || q.p).map((v) => [v[0], v[1], v[2]]), o, q.z || 5); return; }
             if (view === 'front' ? far !== !!q.back : far) return;   // de frente os de trás vêm antes do crânio
-            [-1, 1].forEach((s) => L.chain((s > 0 && q.near ? q.near : q.p).map((v) => [s * v[3], v[1] * (view === 'back' ? 0.9 : 1) - v[0] * 0.25, v[2]]), o, view === 'front' ? (q.back ? -4 : 2) : 4));
+            const rt = K.isReto(); [-1, 1].forEach((s) => L.chain((s > 0 && q.near ? q.near : q.p).map((v) => rt ? [s * v[3], v[1] * (view === 'back' ? 0.9 : 1) - v[0] * 0.25, v[2]] : view === 'back' ? [s * v[3] * 0.9 + v[0] * 0.5, v[1] * 0.85 - v[0] * 0.3, v[2]] : [s * v[3] * 0.95 + v[0] * (L.low ? 0.24 : 0.36), v[1] * (L.low ? 0.55 : 1) + v[0] * (L.low ? -0.1 : 0.1), v[2]]), o, view === 'front' ? (q.back ? -4 : L.low ? -3 : 2) : 4));
         });
     }
     const eyeAt = (B, e, c, big) => { const g = 1 / B.k, d = (x, y, k) => B.dot(e[0] + x * g, e[1] + y * g, k); d(-1, 0, c[0]); d(0, 0, c[1]); d(1, 0, c[2]); if (big) { d(2, 0, c[0]); d(0, 1, c[3] || c[0]); d(1, 1, c[3] || c[0]); } };
@@ -365,12 +370,13 @@
         if (h.frill) h.frill(H, false); horns(H, h.horns, view, false);
         const m = H.T(X([[25, 4]])[0]); B.mouth = [m[0], m[1] + jaw * 3 * k];
     };
-    const iceFB = (H, view) => [-1, 1].forEach((s) => [[3.4, -6, -1.15, 15], [5.6, -3, -0.7, 14], [6.4, 1, -0.2, 10]].forEach((q, i) => { const a = s > 0 ? q[2] : PI - q[2]; D.shard(H, s * q[0], q[1], a, q[3], 2.2, view === 'front' ? -3 + i * 0.1 : 3 + i * 0.1); }));
+    const iceFB = (H, view) => [-1, 1].forEach((s) => [[3.4, -6, -1.15, 15], [5.6, -3, -0.7, 14], [6.4, 1, -0.2, 10]].forEach((q, i) => { const a = (s > 0 ? q[2] : PI - q[2]) - 0.55; D.shard(H, s * q[0], q[1], a, q[3], 2.2, view === 'front' ? -3 + i * 0.1 : 3 + i * 0.1); }));
     /* de frente e de costas */
     function adultFB(B, at, P, C, view) {
-        const h = C.head, k = (h.k || 1), fr = view === 'front', H = B.local(at[0], at[1], 0, k, at[2] + 14), M = (p) => [p, p.map((q) => [-q[0], q[1]])], y1 = 5 + 11 * (h.sn || 1) * (0.86 + (P.ha || 0)), w = h.fw || 1, jaw = P.jaw || 0;
-        if (!fr) { H.poly([[-7 * w, -4], [-4, -9], [4, -9], [7 * w, -4], [7.4 * w, 2], [4.6, 6], [-4.6, 6], [-7.4 * w, 2]], 'main', 3.4, 1); H.poly([[-3.6, -9], [3.6, -9], [4.8, -3], [-4.8, -3]], 'main', 5.2, 1.1); H.poly([[-1.2, -8], [1.2, -8], [0.8, 5], [-0.8, 5]], 'spine', 4.4, 1.2); horns(H, h.horns, view, false); if (h.hf) iceFB(H, view); return; }
-        horns(H, h.horns, view, true);
+        const h = C.head, rt = K.isReto(), k = (h.k || 1) * (rt ? 1 : 1.14), fr = view === 'front', H = B.local(at[0], at[1], 0, k, at[2] + 14, 1, fr ? 0.34 : -0.1), M = (p) => [p, p.map((q) => [-q[0], q[1]])], y1 = 5 + 11 * (h.sn || 1) * (0.86 + (P.ha || 0)), w = (h.fw || 1) * (rt ? 1 : 1.08), jaw = P.jaw || 0; H.low = P.low;
+        const web = !rt && h.frill && !h.hf && (fr ? -1 : 1), wing2 = () => { if (web) [[[-5, -1], [-15, -8], [-11, 0]], [[-5, 2], [-16, 2], [-9, 5]], [[-4, 4], [-11, 12], [-4, 8]]].slice(0, h.webs || 3).forEach((p, i) => { H.poly(p, 'mem', 5 - i, web * 2 + i * 0.1); H.poly(p.map((q) => [-q[0] * 0.8, q[1]]), 'mem', 4 - i, -3 + i * 0.1); }); };
+        if (!fr) { wing2(); { const q = 0.6 + 0.4 * (h.sn || 1), X = (p) => p.map((v) => [v[0] * q, v[1] * (h.dp || 1)]); H.poly(X([[1, -8], [8, -9.6], [15, -11], [19, -8.6], [18.6, -5], [12, 0], [5, 5]]), 'main', 3, -1.5); H.poly(X([[1, -8.4], [8, -9.8], [15, -11], [18.6, -8.8], [10, -6.4], [4, -4]]), 'main', 5.2, -1.4); if (h.nose) H.poly(X([[14.6, -10.4], [18, -9.4], [16, -11 - h.nose]]), 'horn', 5, -1.3); } H.poly([[-7 * w, -4], [-4, -9], [4, -9], [7 * w, -4], [7.4 * w, 2], [4.6, 6], [-4.6, 6], [-7.4 * w, 2]], 'main', 3.4, 1); H.poly([[-3.6, -9], [3.6, -9], [4.8, -3], [-4.8, -3]], 'main', 5.2, 1.1); H.poly([[-1.2, -8], [1.2, -8], [0.8, 5], [-0.8, 5]], 'spine', 4.4, 1.2); horns(H, h.horns, view, false); if (h.hf) iceFB(H, view); return; }
+        horns(H, h.horns, view, true); wing2();
         H.poly([[-3.4, y1 - 2], [3.4, y1 - 2], [2.8, y1 + 2 + jaw * 7], [-2.8, y1 + 2 + jaw * 7]], jaw > 0.1 ? 'mouth' : 'belly', 3, 0.8); if (jaw > 0.1) H.poly([[-3, y1 + jaw * 6], [3, y1 + jaw * 6], [2.2, y1 + 3 + jaw * 7], [-2.2, y1 + 3 + jaw * 7]], 'belly', 4, 0.9);
         H.poly([[-7 * w, -4], [-4, -9], [4, -9], [7 * w, -4], [8 * w, 1], [5.8 * w, 5], [4, 7], [4.4, y1 - 2.4], [2.8, y1], [-2.8, y1], [-4.4, y1 - 2.4], [-4, 7], [-5.8 * w, 5], [-8 * w, 1]], 'main', 3.6, 1);
         H.poly([[-3.4, -9], [3.4, -9], [2.7, -1], [2.8, y1 - 3], [-2.8, y1 - 3], [-2.7, -1]], 'main', 5.4, 1.1); if (C.lava) H.poly([[-0.8, -8], [0.6, -5], [-0.6, -1], [0.8, 4], [-0.4, 4], [-1.6, -1], [-0.6, -5]], 'lava', 4.6, 1.15);
@@ -381,7 +387,7 @@
         if (h.hf) iceFB(H, view);
         if (h.nose) H.poly([[-1.6, y1 - 4.4], [1.6, y1 - 4.4], [0, y1 - 5 - h.nose]], 'horn', 5, 1.45); horns(H, h.horns, view, false);
     }
-    const babyIce = (H, h, fr) => { if (h.hf) [-1, 1].forEach((s) => [[2.6, -7, -1.2, 5 + h.hf * 2.2], [5.4, -4, -0.75, 3 + h.hf * 2.4], [6, 0, -0.3, h.hf * 2.4]].slice(0, h.hf > 1 ? 3 : 1).forEach((q, i) => D.shard(H, s * q[0], q[1], s > 0 ? q[2] : PI - q[2], q[3], 1.7, fr ? 0.6 - i * 0.2 : 3 + i * 0.1))); };
+    const babyIce = (H, h, fr) => { if (h.hf) [-1, 1].forEach((s) => [[2.6, -7, -1.2, 5 + h.hf * 2.2], [5.4, -4, -0.75, 3 + h.hf * 2.4], [6, 0, -0.3, h.hf * 2.4]].slice(0, h.hf > 1 ? 3 : 1).forEach((q, i) => D.shard(H, s * q[0], q[1], (s > 0 ? q[2] : PI - q[2]) - 0.45, q[3], 1.7, fr ? 0.6 - i * 0.2 : 3 + i * 0.1))); };
     /* filhote: testa alta, focinho curto, olho grande. h.r = redondeza (1 bebê .. 0 jovem) */
     HEAD.baby = function (B, at, P, C, view) {
         const h = C.head, k = h.k || 1, jaw = P.jaw || 0, sn = h.sn || 1, g = 1 / B.k, fr = view === 'front', INK = '#24121c', E = h.eye;
@@ -400,8 +406,8 @@
             (h.crest || []).forEach((q, i) => H.poly([[q[0] - q[2] * 0.5, q[1] + 1.4], [q[0] + q[2] * 0.5, q[1] + 1.4], [q[0] - q[3] * 0.7, q[1] - q[3]]], 'spine', 4.6 + (i & 1), 1.55));
             if (h.frill) h.frill(H, false); horns(H, h.horns, view, false); const m = H.T(X([[14, 4]])[0]); B.mouth = [m[0], m[1] + jaw * 2]; return;
         }
-        const H = B.local(at[0], at[1], 0, k, at[2] + 13), y1 = 3 + 5 * sn, M = (p) => [p, p.map((q) => [-q[0], q[1]])];
-        if (!fr) { H.poly([[-6.4, -3], [-4, -8.4], [4, -8.4], [6.4, -3], [6.6, 2], [4, 5], [-4, 5], [-6.6, 2]], 'main', 3.6, 1); H.poly([[-3.6, -8.4], [3.6, -8.4], [4.4, -4], [-4.4, -4]], 'main', 5.4, 1.1); if (h.crest) H.poly([[-1, -8], [1, -8], [0.8, 4], [-0.8, 4]], 'spine', 4.6, 1.2); babyIce(H, h, 0); horns(H, h.horns, view, false); return; }
+        const H = B.local(at[0], at[1], 0, k, at[2] + 13, 1, fr ? 0.34 : -0.1), y1 = 3 + 5 * sn, M = (p) => [p, p.map((q) => [-q[0], q[1]])];
+        if (!fr) { H.poly([[1, -6], [7, -6.4], [11 + 2 * sn, -5.6], [12 + 2 * sn, -3], [8, 1], [4, 4]], 'main', 3.4, -1.5); H.poly([[1, -6.4], [7, -6.6], [11 + 2 * sn, -5.8], [7, -3.6]], 'main', 5.2, -1.4); H.poly([[-6.4, -3], [-4, -8.4], [4, -8.4], [6.4, -3], [6.6, 2], [4, 5], [-4, 5], [-6.6, 2]], 'main', 3.6, 1); H.poly([[-3.6, -8.4], [3.6, -8.4], [4.4, -4], [-4.4, -4]], 'main', 5.4, 1.1); if (h.crest) H.poly([[-1, -8], [1, -8], [0.8, 4], [-0.8, 4]], 'spine', 4.6, 1.2); babyIce(H, h, 0); horns(H, h.horns, view, false); return; }
         horns(H, h.horns, view, true); H.poly([[-3, y1 - 1.6], [3, y1 - 1.6], [2.2, y1 + 1.6 + jaw * 4], [-2.2, y1 + 1.6 + jaw * 4]], jaw > 0.1 ? 'mouth' : 'belly', 3.4, 0.8);
         H.poly([[-6.4, -3], [-4, -8.6], [4, -8.6], [6.4, -3], [7, 1.4], [5, 4.4], [3.8, 5], [3.4, y1], [-3.4, y1], [-3.8, 5], [-5, 4.4], [-7, 1.4]], 'main', 3.8, 1); H.poly([[-3.4, -8.6], [3.4, -8.6], [2.6, -2], [2.4, y1 - 2], [-2.4, y1 - 2], [-2.6, -2]], 'main', 5.5, 1.1);
         [-1, 1].forEach((s) => { const e = H.T([s * 4.4, -1.6]), d = (x, y, c) => B.dot(e[0] + x * g, e[1] + y * g, c); if (P.blink) { d(0, 1, INK); d(-s, 1, INK); } else { for (let y = 0; y < 3; y++) for (let x = 0; x < 2; x++) d(x - 0.5, y, INK); d(-0.5, 0, '#ffffff'); d(-0.5, 2, E[0]); d(0.5, 2, E[0]); d(-0.5, 1, E[1]); } const n = H.T([s * 1.5, y1 - 2]); B.dot(n[0], n[1], INK); H.poly([[s * 2.4 - 0.7, y1 - 0.6], [s * 2.4 + 0.7, y1 - 0.6], [s * 2.4, y1 + 1.6]], 'teeth', 5, 1.5); });
@@ -445,7 +451,7 @@
         mat: (a, b) => mats({ main: a, belly: mix(b, '#fff0c0', 0.3), horn: '#ecdcb4', claw: '#f0e4c8', mem: mix(b, a, 0.22), bone: a, spine: mix(b, a, 0.3) })
     };
     KIN.kharzul = {   // o Dragão Negro: coroa de lanças, olho aceso, asa rasgada e a presa que falta
-        sk: 'adult', k: 0.95, W: 240, H: 196, ox: 105, oy: 157, wr: 70, wa: 2.8, wc: 6, wtip: 4, fa: 40, fm: 18, tip: 'scythe', tk: 1, torn: 1, ember: 0.3, sp: (u, n) => 3.4 + 7.4 * sin(u * PI) ** 1.2 + (n & 1 ? -2 : 1), sw: 0.3, sl: 1.1, hd: [-2, 5], z: 17, bps: 0.92, w: 188, bl: 44, bw2: 14,
+        sk: 'adult', k: 0.95, W: 256, H: 210, ox: 113, oy: 164, wr: 70, wa: 2.8, wc: 6, wtip: 4, fa: 40, fm: 18, tip: 'scythe', tk: 1, torn: 1, ember: 0.3, sp: (u, n) => 3.4 + 7.4 * sin(u * PI) ** 1.2 + (n & 1 ? -2 : 1), sw: 0.3, sl: 1.1, hd: [-2, 5], z: 17, bps: 0.92, w: 188, bl: 44, bw2: 14,
         head: { t: 'adult', k: 0.98, sn: 1.14, dp: 0.98, an: 0.2, brow: 2.4, nose: 0, eye: ['#c77dff', '#ffffff', '#f2dcff', '#8a2ad8'], wisp: ['#d89aff', '#a04af0', '#6a1fb0'], miss: 0, fw: 0.98, beard: [[2, 5, 1.6, 7], [7, 5.4, 1.4, 5.4]], crest: [[3, -9.4, 3, 5], [8, -9.6, 3, 4.4]],
             horns: [{ p: [[1, -7, 3, 3.2], [-9, -14, 2.7, 7.6], [-22, -20, 2, 11], [-37, -22, 0.6, 13]], z: 5, ring: 4 }, { p: [[-2, -4, 2.6, 5], [-12, -8, 2.2, 11], [-24, -10, 1.5, 16], [-34, -8, 0.5, 19]], z: 4.6, ring: 4 }, { p: [[-3, 1, 2.2, 6.4], [-12, 2, 1.8, 13], [-21, 5, 1, 17], [-27, 9, 0.5, 19]], z: 4.2, ring: 0 }, { p: [[-1, 6, 1.7, 6.4], [-7, 11, 1.2, 10], [-10, 17, 0.5, 11]], z: 4, ring: 0 }] },
         mat: (a, b) => mats({ main: mix(a, b, 0.07), belly: mix(a, b, 0.42), horn: '#6a6078', claw: '#d8d0e0', mem: mix(b, '#1c0a30', 0.52), bone: mix(a, b, 0.1), spine: mix('#6a6078', b, 0.25), lava: VIO, breath: VIO })
