@@ -31,12 +31,17 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FALHOU ') + m); if (!c) f
             const base = _casaT.y + _casaT.h, sy = HouseSign.sortY(_d); o.front = sy > base && sy < base + 1; const n = HouseSign.nail(_d); o.dbg = [sy, base, n, _d, currentMap, HouseSign.home(_d)]; o.above = n.y < _d.y && n.y > _casaT.y && n.x > _casaT.x && n.x < _casaT.x + _casaT.w;
             o.ents = gameMaps.vila_real.entities.filter((e) => e.type === 'house_door' && e.id === 987654).length; o.keys = Object.keys(_d).sort().join();
             o.tilt = {}; for (const m of ['flat', 'tilt']) { Tilt.set(m); o.tilt[m] = _seen().join(); } Tilt.set('flat');
-            const c = document.createElement('canvas'); c.width = 1280; c.height = 800; const g = c.getContext('2d'); HouseSign.draw(g, _d, 0); const size = HouseSign._signs.size, t0 = performance.now(); for (let i = 0; i < 4000; i++) HouseSign.draw(g, _d, i / 60); g.getImageData(0, 0, 1, 1); o.ms = (performance.now() - t0) / 4000; o.cached = HouseSign._signs.size === size;
+            const c = document.createElement('canvas'); c.width = 1280; c.height = 800; const g = c.getContext('2d'); HouseSign.draw(g, _d, 0); const size = HouseSign._signs.size;
+            /* custo: comparado, na mesma hora e na mesma máquina, com o navegador só pintando a mesma imagem girada. Assim máquina lenta não reprova e plaquinha pesada não passa */
+            let im = null; HouseSign.draw({ save() { }, restore() { }, translate() { }, rotate() { }, drawImage(...a) { im = a; } }, _d, 0);
+            const run = (f) => { const t0 = performance.now(); for (let i = 0; i < 1000; i++) f(i / 60); g.getImageData(0, 0, 1, 1); return (performance.now() - t0) / 1000; }, med = (l) => l.sort((a, b) => a - b)[l.length >> 1], ours = [], bare = [];
+            for (let q = 0; q < 9; q++) { ours.push(run((t) => HouseSign.draw(g, _d, t))); bare.push(run((t) => { g.save(); g.translate(n.x, n.y); g.rotate(Math.sin(t * 1.6) * 0.1); g.imageSmoothingEnabled = true; g.drawImage(...im); g.restore(); })); }
+            o.ms = med(ours); o.min = med(bare); o.cached = HouseSign._signs.size === size;
             for (let i = 0; i < 300; i++) HouseSign.draw(g, Object.assign({}, _d, { owner: 'Jogador' + i }), 0); o.cap = HouseSign._signs.size; return o;
         });
         ok(s.swing > 0.05 && s.max <= 0.1 && s.jump < 0.03, 'balança de leve, sem pulo ' + s.swing.toFixed(3)); ok(s.front && s.above, 'fica acima da porta, à frente da casa e atrás de quem está na rua' + (s.front && s.above ? '' : ' ' + JSON.stringify(s.dbg)));
         ok(s.ents === 1 && s.keys === 'active,h,id,name,owner,type,w,x,y', 'é só desenho: a porta continua igual no mundo salvo'); ok(s.tilt.flat === 'Admin' && s.tilt.tilt === 'Admin', 'aparece na câmera plana e na inclinada');
-        ok(s.ms < 0.1 && s.cached && s.cap <= 80, 'leve: ' + s.ms.toFixed(4) + ' ms por plaquinha, desenho guardado'); ok(!errs.length, 'sem erros na página' + (errs.length ? ': ' + errs.slice(0, 4).join(' | ') : ''));
+        ok(s.ms < s.min * 1.35 && s.cached && s.cap <= 80, 'leve: ' + s.ms.toFixed(4) + ' ms por plaquinha (só pintar a imagem: ' + s.min.toFixed(4) + '), desenho guardado'); ok(!errs.length, 'sem erros na página' + (errs.length ? ': ' + errs.slice(0, 4).join(' | ') : ''));
     } catch (e) { ok(false, 'exceção: ' + e.message); } finally { await browser.close(); srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); }
     console.log(failed ? failed + ' falha(s)' : 'tudo certo'); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
