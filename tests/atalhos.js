@@ -56,6 +56,6 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FALHOU ') + m); if (!c) f
         ok(!errs.length, 'sem erros na página ' + errs.join(' | '));
         /* celular: não há botão nem aviso de tela inteira a mais */
         const m = await (await browser.newContext({ viewport: { width: 780, height: 360 }, isMobile: true, hasTouch: true })).newPage(); await m.goto(base + '/?touch=1'); await m.waitForTimeout(800); ok(await m.evaluate(() => !document.getElementById('inteira-btn')), 'celular: nada muda');
-    } catch (e) { console.error(e); failed++; } finally { await browser.close(); srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); }
+    } catch (e) { console.error(e); failed++; } finally { await browser.close(); srv.kill(); await new Promise((r) => setTimeout(r, 400)); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { } }
     console.log(failed ? failed + ' falha(s)' : 'tudo certo'); process.exit(failed ? 1 : 0);
 })();
