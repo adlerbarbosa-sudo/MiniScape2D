@@ -56,7 +56,8 @@
     "test:password": "node tests/password.js",
     "test:resume": "node tests/resume.js",
     "test:chat": "node tests/fala.js",
-    "test:ground": "node tests/ground.js"
+    "test:ground": "node tests/ground.js",
+    "test:atalhos": "node tests/atalhos.js"
   },
   "keywords": [],
   "author": "",

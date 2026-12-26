@@ -8,6 +8,7 @@
     <meta name="theme-color" content="#120c07">
     <title>MiniScape 2D</title>
     <link rel="stylesheet" href="ui.css">
+    <script src="atalhos.js"></script>
     <script src="resume.js"></script>
 </head>
 <body>
@@ -83,7 +84,7 @@
             <div id="quest-tracker" title="Clique para abrir o Guia do Aventureiro"></div>
             <div id="hover-hint"></div>
             <div id="env-badge"></div>
-            <div id="key-hints"><b>WASD</b>/setas andar · <b>Espaço</b> agir · <b>Ctrl</b> atacar · <b>Enter</b> chat · <b>H</b> guia · <b>U</b> tela cheia · clique direito: menu</div>
+            <div id="key-hints"><b>WASD</b>/setas andar · <b>Espaço</b> agir · <b>Ctrl</b> ou <b>Tab</b> atacar · <b>Enter</b> chat · <b>H</b> guia · <b>U</b> tela cheia · clique direito: menu</div>
             <div id="chat-container">
                 <div id="chat-hint">Enter para falar</div>
                 <div id="chat-box"></div>
@@ -1177,7 +1178,7 @@
             if(document.getElementById('login-overlay').style.display !== 'none') return;
             if(e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || e.target.tagName === "TEXTAREA") return;
             let k = e.key.toLowerCase(); if(['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright'].includes(k)) keys[k] = true;
-            if (e.code === 'Space') { if (!e.repeat) tryPickupOrInteract(); } if (e.key === 'Control') { tryAttack(); } 
+            if (e.code === 'Space') { if (!e.repeat) tryPickupOrInteract(); } if (e.key === 'Control' || (e.key === 'Tab' && e.defaultPrevented)) { tryAttack(); }
         });
         
         document.addEventListener('keyup', (e) => { 

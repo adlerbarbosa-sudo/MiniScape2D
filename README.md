@@ -742,6 +742,12 @@ Aba **Reforja** no painel da Fenda Instável. Escolha uma arma, armadura ou joia
 Os afixos são somados em campos comuns da peça (`crit`, `lifesteal`...), então `Stats` e o saneamento do servidor (`ITEM_CAPS`) já cobrem tudo; ficam gravados em `rar` (1-4), `aff` (`[[campo, valor], ...]`) e `pt`. Tooltip colorido pela raridade, borda colorida no slot da mochila/equipamento. Peça reforjada não é vendida a NPC (como as encantadas). O mercado entre jogadores só leva o nome do item: afixos não viajam por ele.
 Conquistas novas (`life.js`): Selador de Fendas (1 guardião), Domador de Fendas (10 guardiões), Abismo Adentro (nível 50), Coração da Fenda (nível 100) e Forjador de Lendas (peça Lendária).
 
+## Atalhos do navegador durante o jogo (`public/atalhos.js`)
+- Atacar é Ctrl (ou Tab) e andar é WASD, e Ctrl com letra é atalho do navegador. Jogando, a página segura Ctrl com letra ou número, Alt, Tab, F1, F3, F6, F7, F10 e os botões laterais do mouse. Copiar, colar, zoom, F5, F11, F12 e a digitação em campos de texto continuam. Só se cancela o que o navegador faria: a tecla chega ao jogo do mesmo jeito.
+- **Ctrl+W, Ctrl+T e Ctrl+N** o navegador só entrega à página em tela inteira (F11, Menu > Interface ou o botão do aviso). Na janela comum, Chrome e Edge perguntam antes de fechar quando o Ctrl está apertado; o Firefox pergunta, mas fecha se o W continuar segurado, por isso ele recebe a dica da tela inteira no primeiro ataque.
+- A pergunta não aparece ao fechar no ×, no F5, em Sair nem na volta sozinha das atualizações (`Resume.leaving()`). Se a página recarrega sozinha em tela inteira, ela volta à tela inteira no primeiro toque.
+- `npm run test:atalhos` confere tudo o que a página decide.
+
 ## Jornada (tecla L)
 
 Botão **Jornada** (ou tecla `L`; a `N` é dos Mímicos): recompensa diária com sequência de 7 dias, missões diárias e semanais (+ bônus por concluir todas), Códice (mapas, espécies, chefes, abates), Maestria após o nível 99 (bônus pequenos e com teto em Stats) e placar semanal do Colosso. Tudo que dá recompensa é decidido no servidor (`engagesrv.js`, `/api/engage`) e chega pelo correio; o cliente (`public/engage_ui.js`) só mostra e informa progresso de coleta, pesca, cozinha e fabricação (`Engage.prog`, em lote, com teto por minuto no servidor). `addXP(skill, n, true)` entrega XP bruto (sem multiplicadores) para recompensas de missão.
