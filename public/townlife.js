@@ -46,15 +46,23 @@
             else { const k = Math.min(1, dt * 1.6); b.x += (b.hx - b.x) * k; b.y += (b.hy - b.y) * k; b.z += (0 - b.z) * k; if (b.z < 3) { b.z = 0; b.st = 0; b.t = 1; b.nx = undefined; } }
         }
     }
-    const px = (g, c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+    const px = window.Atlas ? Atlas.rect : (g, c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+    /* pombo pronto, por cor, lado e pose (0 e 1 = asas voando, 2 = em pé, 3 = ciscando): uma figura no lugar de nove retângulos */
+    const poses = new Map();
+    function birdCv(col, f, pose) {
+        const key = col + f + pose; let cv = poses.get(key); if (cv) return cv; cv = document.createElement('canvas'); cv.width = 24; cv.height = 18; const g = cv.getContext('2d'), x = 12, y = 14, q = (n) => (f > 0 ? n : -n - 2), px = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+        if (pose < 2) { px('#2a2f3a', x - 6, y - 7, 12, 6); px(col, x - 4, y - 6, 8, 4); px(col, x + q(4), y - 8, 2, 2); if (pose) { px(col, x - 4, y - 12, 4, 6); px('#5a6374', x + 1, y - 11, 3, 5); } else px('#5a6374', x - 7, y - 4, 14, 2); }
+        else { const peck = pose === 3, hx = x + q(4), hy = peck ? y - 5 : y - 11; px('#2a2f3a', x - 5, y - 7, 10, 6); px(col, x - 4, y - 6, 8, 4); px('#5a6374', x + (f > 0 ? -6 : 2), y - 6, 4, 2); px('#4a7a6a', hx, hy + 2, 2, 4); px(col, hx, hy, 3, 3); px('#ffb03a', hx + (f > 0 ? 3 : -2), hy + 1, 2, 1); px('#d8604a', x - 2, y - 1, 1, 2); px('#d8604a', x + 1, y - 1, 1, 2); }
+        poses.set(key, window.Atlas ? Atlas.still(cv) : cv); return cv;
+    }
     function draw(g) {
-        const m = typeof gameMaps !== 'undefined' && gameMaps[currentMap]; if (!m || m !== mapSeen || low()) return; const t = performance.now() / 1000;
+        const m = typeof gameMaps !== 'undefined' && gameMaps[currentMap]; if (!m || m !== mapSeen || low()) return; const t = performance.now() / 1000, cam = !(window.Tilt && Tilt.on()) && A.camPos, W = g.canvas._lw || g.canvas.width, H = g.canvas._lh || g.canvas.height, sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false;
         for (const b of birds) {
-            if (b.st === 2) continue; const x = Math.round(b.x / 2) * 2, y = Math.round((b.y - b.z) / 2) * 2, f = b.face, fly = b.z > 0 || b.st, q = (n) => (f > 0 ? n : -n - 2);
-            g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(x - 5, Math.round(b.y / 2) * 2, 10, 2);
-            if (fly) { const up = Math.floor(t * 14 + b.hx) % 2; px(g, '#2a2f3a', x - 6, y - 7, 12, 6); px(g, b.c, x - 4, y - 6, 8, 4); px(g, b.c, x + q(4), y - 8, 2, 2); if (up) { px(g, b.c, x - 4, y - 12, 4, 6); px(g, '#5a6374', x + 1, y - 11, 3, 5); } else { px(g, '#5a6374', x - 7, y - 4, 14, 2); } }
-            else { const peck = Math.sin(t * 3 + b.hx) > 0.4 && b.nx === undefined; px(g, '#2a2f3a', x - 5, y - 7, 10, 6); px(g, b.c, x - 4, y - 6, 8, 4); px(g, '#5a6374', x + (f > 0 ? -6 : 2), y - 6, 4, 2); const hx = x + q(4), hy = peck ? y - 5 : y - 11; px(g, '#4a7a6a', hx, hy + 2, 2, 4); px(g, b.c, hx, hy, 3, 3); px(g, '#ffb03a', hx + (f > 0 ? 3 : -2), hy + 1, 2, 1); px(g, '#d8604a', x - 2, y - 1, 1, 2); px(g, '#d8604a', x + 1, y - 1, 1, 2); }
+            if (b.st === 2) continue; const x = Math.round(b.x / 2) * 2, y = Math.round((b.y - b.z) / 2) * 2, f = b.face, fly = b.z > 0 || b.st; if (cam && (x + cam.x < -30 || y + cam.y < -40 || x + cam.x > W + 30 || y + cam.y > H + 90)) continue;
+            px(g, 'rgba(0,0,0,0.22)', x - 5, Math.round(b.y / 2) * 2, 10, 2);
+            const up = fly ? (Math.floor(t * 14 + b.hx) % 2 ? 1 : 0) : 2 + (Math.sin(t * 3 + b.hx) > 0.4 && b.nx === undefined ? 1 : 0); g.drawImage(birdCv(b.c, f, up), x - 12, y - 14);
         }
+        g.imageSmoothingEnabled = sm;
         for (const b of flies) { const a = t * 0.8 + b.p, x = Math.round(b.x + Math.sin(a) * 34 + Math.sin(a * 2.7) * 9), y = Math.round(b.y - 14 + Math.cos(a * 1.4) * 14), w = Math.floor(t * 9 + b.p) % 2; px(g, b.c, x - (w ? 4 : 2), y - 3, w ? 3 : 2, 4); px(g, b.c, x + 1, y - 3, w ? 3 : 2, 4); px(g, '#2a1a1a', x - 0.5, y - 3, 1.5, 5); }
     }
     const ot = A.tickAll, od = A.fxDraw;

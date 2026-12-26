@@ -215,7 +215,15 @@
 
     /* ============================ NA TELA ============================ */
     /* água por baixo de tudo: correnteza, ondas chegando na beira, peixes, plantas e anéis (chamado por Art.drawWaterAnim, na camada do chão) */
+    const dot = window.Atlas ? Atlas.rect : (g, c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };   // retângulo com a cor tirada da folha (atlas.js)
     const LIGHT = ['rgba(255,255,255,0.16)', 'rgba(255,255,255,0.3)', 'rgba(255,255,255,0.46)'], DARK = 'rgba(8,52,110,0.2)', bins = [[], [], [], []];
+    /* risquinho da água pronto (f: 3 = descendo, 2 e 4 = na diagonal, outros = deitado): uma figura no lugar de três retângulos */
+    const ripples = [], still = (c) => (window.Atlas ? Atlas.still(c) : c);
+    function ripple(b, f) {
+        const v = f === 3 ? 1 : f === 2 ? 2 : f === 4 ? 3 : 0, k = b * 4 + v; if (ripples[k]) return ripples[k]; const c = mk(16, 16), g = c.getContext('2d'), x = 8, y = 8; g.fillStyle = b === 3 ? DARK : LIGHT[b];
+        if (v === 1) { g.fillRect(x, y - 6, U, 6); g.fillRect(x + U, y, U, 6); } else if (v > 1) { const d = v === 2 ? 1 : -1; g.fillRect(x - 4 * d, y - 4, U * 2, U); g.fillRect(x - d, y - 2, U * 2, U); g.fillRect(x + 2 * d, y, U * 2, U); }
+        else { g.fillRect(x - 6, y, 4, U); g.fillRect(x - 2, y - U, 4, U); g.fillRect(x + 2, y, 4, U); } return (ripples[k] = still(c));
+    }
     function surface(g, w, T, V, lv) {
         const { cols, rows, F, D, L, bodies } = w, sx = lv > 1 ? 30 : 42, sy = lv > 1 ? 20 : 28; bins.forEach((b) => { b.length = 0; });
         for (let j = floor(V.y / sy); j <= (V.y + V.h) / sy; j++) for (let i = floor(V.x / sx); i <= (V.x + V.w) / sx; i++) {
@@ -225,13 +233,19 @@
             if (depth(x - 9, y) < 1 || depth(x + 9, y) < 1 || depth(x, y - 7) < 1 || depth(x, y + 7) < 1) continue;
             bins[hash(i, j, 33) < 0.3 ? 3 : al > 0.85 ? 2 : al > 0.55 ? 1 : 0].push(q2(x), q2(y), fl ? F[c] : 0);
         }
-        for (let b = 0; b < 4; b++) { const B = bins[b]; if (!B.length) continue; g.fillStyle = b === 3 ? DARK : LIGHT[b]; for (let i = 0; i < B.length; i += 3) { const x = B[i], y = B[i + 1], f = B[i + 2]; if (f === 3) { g.fillRect(x, y - 6, U, 6); g.fillRect(x + U, y, U, 6); } else if (f === 2 || f === 4) { const d = f === 2 ? 1 : -1; g.fillRect(x - 4 * d, y - 4, U * 2, U); g.fillRect(x - d, y - 2, U * 2, U); g.fillRect(x + 2 * d, y, U * 2, U); } else { g.fillRect(x - 6, y, 4, U); g.fillRect(x - 2, y - U, 4, U); g.fillRect(x + 2, y, 4, U); } } }
+        for (let b = 0; b < 4; b++) { const B = bins[b]; for (let i = 0; i < B.length; i += 3) g.drawImage(ripple(b, B[i + 2]), B[i] - 8, B[i + 1] - 8); }
         // ondinhas chegando na margem
         const sea = w.zone === 'mar', B1 = bins[0], B2 = bins[1]; B1.length = B2.length = 0;
         for (const e of w.edge) { if (e.x < V.x - 20 || e.x > V.x + V.w + 20 || e.y < V.y - 20 || e.y > V.y + V.h + 20) continue; const u = T * (sea ? 0.24 : 0.3) + (e.x + e.y * 0.7) * 0.0035 + e.p * 0.03, p = u % 1; if (p > 0.86 || hash(e.x, e.y, floor(u)) < 0.42) continue; const k = 11 + e.p + (1 - p) * (sea ? 24 : 13), x = e.x + e.nx * k, y = e.y + e.ny * k; if (depth(x, y) < 2) continue; (p > 0.3 && p < 0.7 ? B2 : B1).push(q2(x), q2(y), abs(e.nx) > abs(e.ny) ? 1 : 0); }
-        [[B1, 'rgba(226,246,255,0.26)'], [B2, sea ? 'rgba(240,252,255,0.62)' : 'rgba(232,248,255,0.46)']].forEach(([B, col]) => { g.fillStyle = col; for (let i = 0; i < B.length; i += 3) if (B[i + 2]) g.fillRect(B[i], B[i + 1] - 6, U, 12); else g.fillRect(B[i] - 6, B[i + 1], 12, U); });
+        [[B1, 'rgba(226,246,255,0.26)'], [B2, sea ? 'rgba(240,252,255,0.62)' : 'rgba(232,248,255,0.46)']].forEach(([B, col]) => { for (let i = 0; i < B.length; i += 3) if (B[i + 2]) dot(g, col, B[i], B[i + 1] - 6, U, 12); else dot(g, col, B[i] - 6, B[i + 1], 12, U); });
     }
-    const ringPath = (g, x, y, r) => { const n = max(8, rnd(r * 1.6)); for (let i = 0; i < n; i++) { const a = i / n * TAU; g.fillRect(q2(x + cos(a) * r), q2(y + sin(a) * r * 0.45), U, U); } };
+    /* roda na água, pronta por tamanho (de meio em meio pixel) e cor */
+    const rings = new Map();
+    function ringPath(g, hue, x, y, r) {
+        const R2 = rnd(r * 2), key = R2 + hue; let c = rings.get(key);
+        if (!c) { const q = R2 / 2, n = max(8, rnd(q * 1.6)), h = (Math.ceil(q) + 5) & ~1; c = mk(h * 2 + 2, h * 2 + 2); const o = c.getContext('2d'); o.fillStyle = hue; for (let i = 0; i < n; i++) { const a = i / n * TAU; o.fillRect(q2(cos(a) * q) + h, q2(sin(a) * q * 0.45) + h, U, U); } c._h = h; if (rings.size > 300) rings.clear(); rings.set(key, still(c)); }
+        g.drawImage(c, q2(x) - c._h, q2(y) - c._h);
+    }
     function drawFish(g, x, y, col, s, a, ph) { put(g, fishSprite(col, s, dirOf(a), [0, 1, 2, 1][floor(ph) & 3]), x, y); }
     function ground(g, m, T, V) {
         if (!m || NOLIFE[m.id]) return; const w = world(m), dt = min(0.06, max(0, T - lastT)); lastT = T; if (w.bodies.length < 2) return; const lv = lvl(), Z = ZONES[w.zone], vis = (o, p) => o.x > V.x - p && o.x < V.x + V.w + p && o.y > V.y - p && o.y < V.y + V.h + p;
@@ -241,11 +255,11 @@
         for (const o of w.items) {
             if (!vis(o, 30)) continue; const bob = lv && sin(T * 1.3 + o.x * 0.05) > 0.3 ? U : 0;
             if (o.k === 'weed') put(g, weedSprite(o.s, lv ? floor(T * 2.2 + o.x * 0.03) & 3 : 0, w.zone), o.x, o.y);
-            else if (o.k === 'rock') { if (lv) { const p = (T * 0.45 + o.s * 0.21) % 1; g.fillStyle = p < 0.5 ? 'rgba(230,247,255,0.5)' : 'rgba(230,247,255,0.24)'; ringPath(g, o.x, o.y + 4, 15 + p * 7); } put(g, rockSprite(o.s, w.zone), o.x, o.y); }
+            else if (o.k === 'rock') { if (lv) { const p = (T * 0.45 + o.s * 0.21) % 1; ringPath(g, p < 0.5 ? 'rgba(230,247,255,0.5)' : 'rgba(230,247,255,0.24)', o.x, o.y + 4, 15 + p * 7); } put(g, rockSprite(o.s, w.zone), o.x, o.y); }
             else if (o.k === 'lily') put(g, lilySprite(o.r, o.s, o.fl), o.x + (o.r < 6 ? bob : 0), o.y);
             else if (o.k === 'floe') put(g, floeSprite(o.s), o.x + sin(T * 0.3 + o.y) * 4, o.y + bob); else put(g, starSprite(o.s), o.x, o.y);
         }
-        for (const q of w.rings) { const p = q.t / q.life; g.fillStyle = p < 0.4 ? 'rgba(238,250,255,0.75)' : p < 0.75 ? 'rgba(238,250,255,0.45)' : 'rgba(238,250,255,0.2)'; ringPath(g, q.x, q.y, 3 + p * q.r); }
+        for (const q of w.rings) { const p = q.t / q.life; ringPath(g, p < 0.4 ? 'rgba(238,250,255,0.75)' : p < 0.75 ? 'rgba(238,250,255,0.45)' : 'rgba(238,250,255,0.2)', q.x, q.y, 3 + p * q.r); }
         g.imageSmoothingEnabled = sm;
     }
     /* o que fica em pé (entra na fila por profundidade): taboas, sapos, peixes no ar e pingos */

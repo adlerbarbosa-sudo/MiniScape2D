@@ -243,11 +243,12 @@
             return null;
         });
     }
+    const dot = window.Atlas ? Atlas.rect : (g, c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };   // retângulo com a cor tirada da folha (atlas.js)
     const FIRE = ['#fff6c0', '#ffd23a', '#ff8a2a', '#e0401a', '#8a2010'];
     function flames(ctx, cx, by, t, s, n, hgt) {   // chamas em pixel, cada coluna com altura própria que oscila
         for (let i = -n; i <= n; i++) {
             const h = Math.max(1, rnd((hgt - abs(i) * 1.6) * (0.75 + 0.25 * sin(t * 11 + i * 2.1)) + sin(t * 7 + i) * 1));
-            for (let j = 0; j < h; j++) { const k = j / h, ci = min(4, Math.floor(k * 3 + abs(i) / n * 1.5)); if (j === h - 1 && ((i + Math.floor(t * 12)) & 1)) continue; ctx.fillStyle = FIRE[ci]; ctx.fillRect(Math.round(cx + i * s), Math.round(by - (j + 1) * s), s, s); }
+            for (let j = 0; j < h; j++) { const k = j / h, ci = min(4, Math.floor(k * 3 + abs(i) / n * 1.5)); if (j === h - 1 && ((i + Math.floor(t * 12)) & 1)) continue; dot(ctx, FIRE[ci], Math.round(cx + i * s), Math.round(by - (j + 1) * s), s, s); }
         }
     }
     /* banco em pixel: prédio de pedra com frontão, colunas e balcão. Bancos colados (mesma linha, até 140 de distância) viram um prédio só, mais largo */

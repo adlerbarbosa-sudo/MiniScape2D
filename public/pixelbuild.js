@@ -107,11 +107,11 @@
         if (style === 'smithy') forgeFire(ctx, o.x + 35 * sx, o.y + 105 * sy, t, sx);
     }
     /* luz da janela: a chama lá dentro clareia e esmaece devagar, com um halo quente em volta */
-    let _halo = null;
-    function halo() { if (_halo) return _halo; const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), r = g.createRadialGradient(16, 16, 1, 16, 16, 16); r.addColorStop(0, 'rgba(255,196,96,1)'); r.addColorStop(1, 'rgba(255,170,70,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); return (_halo = c); }
+    let _halo = null; const dot = window.Atlas ? Atlas.rect : (g, c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };   // retângulo com a cor tirada da folha (atlas.js)
+    function halo() { if (_halo) return _halo; const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), r = g.createRadialGradient(16, 16, 1, 16, 16, 16); r.addColorStop(0, 'rgba(255,196,96,1)'); r.addColorStop(1, 'rgba(255,170,70,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); return (_halo = root.Atlas ? Atlas.still(c) : c); }
     function windowLight(ctx, X, Y, r, t, seed) {
         const m = r.m, a = r.a, x = X + rnd(m.a * a[0] + m.e) * U, y = Y + rnd(m.d * a[1] + m.f) * U, w = Math.max(1, rnd(m.a * a[2])) * U, h = Math.max(1, rnd(m.d * a[3])) * U, k = Art.winLevel(a[0], a[1], t, seed);
-        ctx.fillStyle = 'rgba(48,20,16,' + (0.46 * (1 - k)).toFixed(2) + ')'; ctx.fillRect(x, y, w, h);
+        dot(ctx, 'rgba(48,20,16,' + (0.46 * (1 - k)).toFixed(2) + ')', x, y, w, h);
         const R = Math.max(w, h) * 1.25, pa = ctx.globalAlpha; ctx.globalAlpha = pa * 0.34 * k; ctx.drawImage(halo(), x + w / 2 - R, y + h / 2 - R, R * 2, R * 2); ctx.globalAlpha = pa;
     }
     /* parte móvel (bandeira, placa pendurada, sino, pás do moinho): poucos quadros em pixel art, guardados no cache */
@@ -129,13 +129,18 @@
         W.flames(ctx, Math.round(cx / U) * U, Math.round(by / U) * U, t, U, Math.max(2, Math.round(3 * k)), Math.round(6 * k));
         for (let i = 0; i < 3; i++) { const p = (t * 0.9 + i / 3) % 1; ctx.fillStyle = 'rgba(255,210,90,' + (1 - p).toFixed(2) + ')'; ctx.fillRect(Math.round((cx + Math.sin(t * 3 + i * 4) * 6 * k) / U) * U, Math.round((by - 10 * k - p * 26 * k) / U) * U, U, U); }
     }
+    /* rolinho de fumaça pronto, por tamanho e transparência (em 60 degraus) */
+    const puffs = new Map();
+    function puffCv(r, a) {
+        const key = r * 100 + a; let c = puffs.get(key); if (c) return c; c = document.createElement('canvas'); c.width = c.height = r * 2; const g = c.getContext('2d'); g.globalAlpha = a / 60;
+        g.fillStyle = '#c3c8d2'; g.fillRect(0, 2, r * 2, r * 2 - 4); g.fillRect(2, 0, r * 2 - 4, r * 2); g.fillStyle = '#f2f4f8'; g.fillRect(2, 2, r, r); puffs.set(key, root.Atlas ? Atlas.still(c) : c); return c;
+    }
     function smoke(ctx, x, y, t, seed) {   // fumaça em pixel: rolinhos que saem da chaminé, sobem com o vento, crescem e somem
         const n = 6, ga = ctx.globalAlpha;
         for (let k = 0; k < n; k++) {
             const p = ((t * 0.17 + k / n + (seed % 97) * 0.137) % 1 + 1) % 1, a = Math.min(1, p * 6) * (1 - p) * 0.72; if (a <= 0.03) continue;
             const r = rnd(2 + p * 4) * 2, cx = rnd((x + Math.sin(p * 5 + seed + k) * (2 + p * 6) + p * 16) / 2) * 2, cy = rnd((y - 3 - p * 50) / 2) * 2;
-            ctx.globalAlpha = a * ga; ctx.fillStyle = '#c3c8d2'; ctx.fillRect(cx - r, cy - r + 2, r * 2, r * 2 - 4); ctx.fillRect(cx - r + 2, cy - r, r * 2 - 4, r * 2);
-            ctx.fillStyle = '#f2f4f8'; ctx.fillRect(cx - r + 2, cy - r + 2, r, r);
+            const pre = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.drawImage(puffCv(r, rnd(a * 60)), cx - r, cy - r); ctx.imageSmoothingEnabled = pre;
         }
         ctx.globalAlpha = ga;
     }

@@ -42,7 +42,7 @@
     }
     function sprite(n, now) {   // null = o tempo deste quadro acabou; a peça aparece com a sombra antiga e a vez dela chega no próximo
         let s = sprites.get(n.key); if (s) { s.at = now; return s; } if (spent > BUILD_MS) return null;
-        const t0 = performance.now(); s = { g: patch(n), c: front(n), at: now }; spent += performance.now() - t0; sprites.set(n.key, s);
+        const t0 = performance.now(); s = { g: patch(n), c: front(n), at: now }; if (root.Atlas) for (const q of [s.g, s.c]) { const cv = q && (q.c || q); if (cv && cv.getContext) Atlas.still(cv); } spent += performance.now() - t0; sprites.set(n.key, s);
         if (sprites.size > 420) { const L = [...sprites].sort((a, b) => a[1].at - b[1].at); for (let i = 0; i < 120; i++) sprites.delete(L[i][0]); } return s;
     }
 

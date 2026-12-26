@@ -25,13 +25,13 @@
     SF.define('d_rasante', (o, F) => {
         const c = flame(o.c), L = Math.hypot(o.tx - o.x, o.ty - o.y) || 1, n = Math.ceil(L / 26); F.dust(o.x, o.y + 4, { sp: 120 }); if (!o.remote) D.sound('asa');
         for (let i = 0; i <= n; i++) { const x = o.x + (o.tx - o.x) * i / n, y = o.y + (o.ty - o.y) * i / n + 4; F.after(i * 24, () => { F.mark('burn', x, y, 17, { ms: 3600, c: c[3] }); F.fire(x, y, { n: 7, r: 9, c, s: 3.6 }); F.light(x, y, 100, c, 700, 0.6); }); }
-        F.over(2300, () => { if (rnd() < 0.5) { const k = rnd(); F.fire(o.x + (o.tx - o.x) * k, o.y + (o.ty - o.y) * k + 4, { n: 1, r: 7, c, s: 2.6 }); } });
+        F.over(2300, () => { if (rnd() < 0.5) { const k = rnd(); F.fire(o.x + (o.tx - o.x) * k, o.y + (o.ty - o.y) * k + 4, { n: 1, r: 7, c, s: 2.6 }); } }, null, 1);
     });
     /* cauda: arco grosso que dá a volta inteira */
     SF.define('d_cauda', (o, F) => {
         const c = flame(o.c), pos = at0(o), R = o.r || 90, a0 = rnd() * TAU, h = SF.mix(o.c, '#ffd9a0', 0.4), dk = SF.mix(o.c, '#1a0810', 0.5); if (!o.remote) D.sound('asa');
         F.top(380, (ctx, u) => { const p = pos(), hd = a0 + u * TAU * 1.12; for (let i = 26; i >= 0; i--) { const k = i / 26, a = hd - k * 2.1, r = R * (0.92 - k * 0.5), x = p.x + cos(a) * r, y = p.y - 6 + sin(a) * r * 0.62, w = 2 + k * 5; ctx.globalAlpha = u > 0.8 ? 0.6 : 1; const b = F.blob(Math.max(1, Math.round(w)), dk, i % 3 ? o.c : h, 0); ctx.drawImage(b, F.snap(x - b.width), F.snap(y - b.height), b.width * 2, b.height * 2); } });
-        F.over(360, (u) => { const p = pos(), a = a0 + u * TAU * 1.12, x = p.x + cos(a) * R * 0.92, y = p.y - 2 + sin(a) * R * 0.57; F.fire(x, y, { n: 2, r: 5, c, s: 2.8 }); if (rnd() < 0.6) F.part('b', x, y, { r: 2, r1: 4, vx: cos(a) * 60, vy: sin(a) * 34, dr: 3, life: 0.45, rm: F.ramp('dust'), a: 0.7, fade: 1 }); });
+        F.over(360, (u) => { const p = pos(), a = a0 + u * TAU * 1.12, x = p.x + cos(a) * R * 0.92, y = p.y - 2 + sin(a) * R * 0.57; F.fire(x, y, { n: 2, r: 5, c, s: 2.8 }); if (rnd() < 0.6) F.part('b', x, y, { r: 2, r1: 4, vx: cos(a) * 60, vy: sin(a) * 34, dr: 3, life: 0.45, rm: F.ramp('dust'), a: 0.7, fade: 1 }); }, null, 1);
         F.after(120, () => { const p = pos(); F.wave(p.x, p.y + 4, R * 1.05, 'dust', { th: 3 }); F.shakeAt(p.x, p.y, 2.5, 200); });
     });
     /* queda: salta (Draco.wrap levanta o boneco) e o chão racha */
@@ -66,13 +66,13 @@
     function orb(ctx, F, x, y, c, r, t) { const b = F.blob(r + 2, c[4], c[3], 0), i = F.blob(r, c[2], c[0], 1); for (const q of [b, i]) ctx.drawImage(q, F.snap(x - q.width), F.snap(y - q.height), q.width * 2, q.height * 2); for (let k = 0; k < 4; k++) { const a = t * 7 + k * TAU / 4; ctx.fillStyle = c[1]; ctx.fillRect(F.snap(x + cos(a) * (r * 2 + 8)), F.snap(y + sin(a) * (r * 2 + 8) * 0.6), 4, 4); } }
     SF.define('d_orbe', (o, F) => {
         const c = flame(o.c), L = Math.hypot(o.tx - o.x, o.ty - o.y), ms = o.p ? 1700 : L / 0.42, y0 = o.y - 14, P = (u) => (o.p ? (o.p.done ? null : o.p) : { x: o.x + (o.tx - o.x) * u, y: y0 + (o.ty - y0) * u }); let last = null;
-        F.top(ms, (ctx, u) => { const p = P(u); if (p) orb(ctx, F, p.x, p.y, c, 5, performance.now() / 1000); }); F.over(ms, (u, dt) => { const p = P(u); if (!p) return; last = p; F.fire(p.x, p.y + 6, { n: 2, r: 5, c, z: 6, s: 3, up: 0.3 }); if (rnd() < dt * 14) F.light(p.x, p.y, 105, c, 160, 0.6); }, () => { if (!o.p && last) SF.play('d_estouro', { x: o.tx, y: o.ty, r: 44, c: o.c }); });
+        F.top(ms, (ctx, u) => { const p = P(u); if (p) orb(ctx, F, p.x, p.y, c, 5, performance.now() / 1000); }); F.over(ms, (u, dt) => { const p = P(u); if (!p) return; last = p; F.fire(p.x, p.y + 6, { n: 2, r: 5, c, z: 6, s: 3, up: 0.3 }); if (rnd() < dt * 14) F.light(p.x, p.y, 105, c, 160, 0.6); }, () => { if (!o.p && last) SF.play('d_estouro', { x: o.tx, y: o.ty, r: 44, c: o.c }); }, 1);
     });
     SF.define('d_estouro', (o, F) => F.boom(o.x, o.y, o.r || 44, { c: flame(o.c), rock: false, shake: 2 }));
     /* dragão espectral: cabeça com chifres e corpo que serpenteia */
     SF.define('d_serpente', (o, F) => {
         const c = flame(o.c), a = Math.atan2(o.ty - o.y, o.tx - o.x), L = o.r || 360, ms = L / 0.36, hist = [], nx = -sin(a), ny = cos(a); if (!o.remote) D.sound('sopro');
-        F.over(ms + 420, (u, dt) => { const d = Math.min(L + 90, u * (ms + 420) * 0.36), w = sin(d / 26) * 15; hist.unshift([o.x + cos(a) * d + nx * w, o.y - 16 + sin(a) * d + ny * w * 0.7]); if (hist.length > 60) hist.pop(); if (d < L) { const p = hist[0]; F.fire(p[0], p[1] + 10, { n: 1, r: 8, c, s: 2.6, up: 0.5 }); if (rnd() < dt * 9) F.light(p[0], p[1], 130, c, 260, 0.6); } });
+        F.over(ms + 420, (u, dt) => { const d = Math.min(L + 90, u * (ms + 420) * 0.36), w = sin(d / 26) * 15; hist.unshift([o.x + cos(a) * d + nx * w, o.y - 16 + sin(a) * d + ny * w * 0.7]); if (hist.length > 60) hist.pop(); if (d < L) { const p = hist[0]; F.fire(p[0], p[1] + 10, { n: 1, r: 8, c, s: 2.6, up: 0.5 }); if (rnd() < dt * 9) F.light(p[0], p[1], 130, c, 260, 0.6); } }, null, 1);
         F.top(ms + 420, (ctx, u) => {
             if (!hist.length) return; ctx.globalAlpha = u > 0.8 ? Math.max(0, (1 - u) * 5) * 0.9 : 0.9; const pts = []; let i = 0, acc = 0; pts.push(hist[0]); while (pts.length < 17 && i < hist.length - 1) { const s = Math.hypot(hist[i + 1][0] - hist[i][0], hist[i + 1][1] - hist[i][1]); acc += s; if (acc >= 8) { pts.push(hist[i + 1]); acc = 0; } i++; }
             for (let k = pts.length - 1; k > 0; k--) { const r = Math.max(1, Math.round(5.5 * (1 - k / 19))), b = F.blob(r, c[4], k % 2 ? c[3] : c[2], 0), p = pts[k]; ctx.drawImage(b, F.snap(p[0] - b.width), F.snap(p[1] - b.height), b.width * 2, b.height * 2); if (k % 3 === 0) { ctx.fillStyle = c[1]; ctx.fillRect(F.snap(p[0] - 2), F.snap(p[1] - r * 2 - 4), 4, 4); } }
@@ -88,7 +88,7 @@
     });
     SF.define('d_meteoro', (o, F) => {
         const c = flame(o.c), R = o.r || 55, sx = o.tx + 110, sy = o.ty - 300, T = 480; F.floor(T, (ctx, u) => { F.pring(ctx, o.tx, o.ty, R * (1.2 - u * 0.4), c[2], 0.3 + u * 0.5, 0.5); F.pring(ctx, o.tx, o.ty, R * 0.35 * u, '#1a0c10', 0.5, 1); });
-        const P = (u) => [sx + (o.tx - sx) * u * u, sy + (o.ty - sy) * u * u]; F.over(T, (u) => { const p = P(u); F.fire(p[0] + 8, p[1] - 10, { n: 4, r: 9, c, s: 4, up: 0.2 }); F.smoke(p[0] + 14, p[1] - 18, { n: 1, r: 6, s: 3 }); });
+        const P = (u) => [sx + (o.tx - sx) * u * u, sy + (o.ty - sy) * u * u]; F.over(T, (u) => { const p = P(u); F.fire(p[0] + 8, p[1] - 10, { n: 4, r: 9, c, s: 4, up: 0.2 }); F.smoke(p[0] + 14, p[1] - 18, { n: 1, r: 6, s: 3 }); }, null, 1);
         F.top(T, (ctx, u) => { const p = P(u), b = F.blob(8, '#3a2420', '#7a5040', (u * 12 | 0) % 4), g = F.blob(10, c[3], c[2], 1); for (const q of [g, b]) ctx.drawImage(q, F.snap(p[0] - q.width), F.snap(p[1] - q.height), q.width * 2, q.height * 2); ctx.fillStyle = c[1]; ctx.fillRect(F.snap(p[0] - 8), F.snap(p[1] + 4), 6, 4); ctx.fillRect(F.snap(p[0] + 2), F.snap(p[1] - 6), 4, 4); });
         F.after(T, () => { F.boom(o.tx, o.ty, R, { c, mark: 'crater', shake: 4.5 }); if (!o.remote) D.sound('queda'); });
     });
@@ -99,7 +99,7 @@
         F.over(T, (u, dt) => {
             let n = dt * (60 + u * 160); while (n > 0) { if (rnd() < n) { const a = rnd() * TAU, d = 110 + rnd() * 50, k = 0.55 + rnd() * 0.35; F.part('p', x + cos(a) * d, y + sin(a) * d * 0.6, { vx: -cos(a) * d / k, vy: -sin(a) * d * 0.6 / k, vz: 30 + u * 60, r: rnd() < 0.4 ? 2 : 1, life: k, rm: c.slice().reverse().slice(2) }); } n--; }
             const w = 8 + u * 18; for (let i = 0; i < 1 + u * 5; i++) { const a = u * 34 + i * 1.3; F.part('b', x + cos(a) * w, y + sin(a) * w * 0.55, { vx: -sin(a) * 40, vy: cos(a) * 24, vz: 90 + u * 260, r: 2.5 + u * 3, r1: 0.5, life: 0.65, rm: c }); }
-        });
+        }, null, 1);
         F.after(T, () => { F.boom(x, y, 120, { c, rock: false, mark: 'burn', shake: 9 }); F.mark('crack', x, y, 110, { ms: 12000 }); });
     });
 

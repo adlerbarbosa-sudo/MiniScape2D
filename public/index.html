@@ -8,6 +8,7 @@
     <meta name="theme-color" content="#120c07">
     <title>MiniScape 2D</title>
     <link rel="stylesheet" href="ui.css">
+    <script src="atalhos.js"></script>
     <script src="resume.js"></script>
 </head>
 <body>
@@ -64,6 +65,7 @@
                     <div class="login-field"><label for="auth-pass">Senha</label><svg class="ic "><use href="#i-lock"/></svg><input type="password" id="auth-pass" class="login-input" placeholder="Sua senha secreta" autocomplete="current-password"></div>
                     <div id="login-msg" role="status"></div>
                     <button type="submit" class="login-btn"><svg class="ic "><use href="#i-crown"/></svg> <span>Entrar no Reino</span></button>
+                    <button type="button" class="login-forgot" onclick="Account.forgot()">Esqueci a senha</button>
                 </div>
             </form>
             <div class="login-foot">Colha, lute, construa e explore. Dentro do jogo o <b>Livro de Ofícios</b> e o <b>Guia do Aventureiro</b> explicam tudo.</div>
@@ -78,10 +80,11 @@
         
         <div id="game-container">
                         <canvas id="gameCanvas"></canvas>
+            <div id="falas" data-notr aria-hidden="true"></div>
             <div id="quest-tracker" title="Clique para abrir o Guia do Aventureiro"></div>
             <div id="hover-hint"></div>
             <div id="env-badge"></div>
-            <div id="key-hints"><b>WASD</b>/setas andar · <b>Espaço</b> agir · <b>Ctrl</b> atacar · <b>Enter</b> chat · <b>H</b> guia · <b>U</b> tela cheia · clique direito: menu</div>
+            <div id="key-hints"><b>WASD</b>/setas andar · <b>Espaço</b> agir · <b>Ctrl</b> ou <b>Tab</b> atacar · <b>Enter</b> chat · <b>H</b> guia · <b>U</b> tela cheia · clique direito: menu</div>
             <div id="chat-container">
                 <div id="chat-hint">Enter para falar</div>
                 <div id="chat-box"></div>
@@ -166,13 +169,16 @@
                 <div id="dn-preview" class="dev-hint" style="font-size:11px;opacity:.85;margin:2px 0 8px;line-height:1.35"></div><div class="dev-row"><div class="dev-form-group" style="flex:1"><label>Cor Corpo:</label><input type="color" id="dn-c1" class="dev-input" value="#e74c3c" style="padding:0; height:30px;"></div><div class="dev-form-group" style="flex:1"><label>Cor Cabeça:</label><input type="color" id="dn-c2" class="dev-input" value="#c0392b" style="padding:0; height:30px;"></div></div><div class="dev-row"><div class="dev-form-group" style="flex:1"><label>Espécie (visual):</label><input type="text" id="dn-species" class="dev-input" list="dn-species-list" placeholder="goblin, cow, dragon..."><datalist id="dn-species-list"></datalist></div><div class="dev-form-group" style="flex:1"><label>Comportamento:</label><select id="dn-behavior" class="dev-select"><option value="neutral">Neutro (revida)</option><option value="aggressive">Agressivo</option><option value="passive">Manso (foge)</option><option value="skittish">Arisco (foge ao ver)</option><option value="npc">NPC</option></select></div></div><div class="dev-row"><div class="dev-form-group" style="flex:1"><label>Largura:</label><input type="number" id="dn-w" class="dev-input" value="30"></div><div class="dev-form-group" style="flex:1"><label>Altura:</label><input type="number" id="dn-h" class="dev-input" value="30"></div><div class="dev-form-group" style="flex:1"><label>Velocidade:</label><input type="number" step="0.1" id="dn-speed" class="dev-input" value="1"></div><div class="dev-form-group" style="flex:1"><label>Alcance:</label><input type="number" id="dn-range" class="dev-input" value="90"></div></div><div class="dev-row"><div class="dev-form-group" style="flex:1"><label>Nível (0 = só o HP base):</label><input type="number" id="dn-level" class="dev-input" value="0" min="0" oninput="devNpcPreview()"></div><div class="dev-form-group" style="flex:1"><label>Mostrar nome:</label><select id="dn-showname" class="dev-select"><option value="true">Sim</option><option value="false">Não</option></select></div></div><div class="dev-row"><div class="dev-form-group" style="flex:2"><label>Cor do nome:</label><select id="dn-namemode" class="dev-select"><option value="auto">Automática (vermelho = agressivo, amarelo = neutro, verde = pacífico)</option><option value="custom">Personalizada</option></select></div><div class="dev-form-group" style="flex:1"><label>&nbsp;</label><input type="color" id="dn-namecolor" class="dev-input" value="#ffd24a" style="padding:0; height:30px;"></div></div><div class="dev-form-group"><label>Diálogo (Se for NPC):</label><input type="text" id="dn-dialog" class="dev-input"></div><div class="dev-form-group"><label>Loja (Item,Preço|...):</label><input type="text" id="dn-shop" class="dev-input"></div><div class="dev-form-group"><label>Loot Drop (Item,Chance,MaxQty|...):</label><input type="text" id="dn-loot" class="dev-input" placeholder="Bones,1,1"></div><button class="dev-save-btn" onclick="saveDevNPC()">Salvar NPC/Monstro</button></div>
             </div>
             <div id="tab-guide" class="tab-content"><div id="guide-body"></div></div>
-            <div id="tab-cfg" class="tab-content"><h3 style="margin-top:0">Menu</h3><button class="dev-save-btn" style="background:linear-gradient(#5a3f22,#33220f)" onclick="openTab('guide')">Abrir Guia do Aventureiro</button><p class="tab-note">Seu progresso é salvo automaticamente a cada poucos segundos e ao sair. Se ficar sem conexão, o jogo guarda uma cópia neste aparelho.</p><button class="dev-save-btn" style="background: #27ae60;" onclick="saveDataLogic(true)">Salvar agora</button><button class="dev-save-btn" style="background: #c0392b; margin-top: 20px;" onclick="logOut()">Sair da conta</button></div>
+            <div id="tab-cfg" class="tab-content"><h3 style="margin-top:0">Menu</h3><button class="dev-save-btn" style="background:linear-gradient(#5a3f22,#33220f)" onclick="openTab('guide')">Abrir Guia do Aventureiro</button><p class="tab-note">Seu progresso é salvo automaticamente a cada poucos segundos e ao sair. Se ficar sem conexão, o jogo guarda uma cópia neste aparelho.</p><button class="dev-save-btn" style="background: #27ae60;" onclick="saveDataLogic(true)">Salvar agora</button><button class="dev-save-btn" id="btn-pass" style="background:linear-gradient(#5a3f22,#33220f);margin-top:8px" onclick="Account.open()">Senha e recuperação</button><button class="dev-save-btn" style="background: #c0392b; margin-top: 20px;" onclick="logOut()">Sair da conta</button></div>
         </div>
     </div>
 
     <!-- SCRIPT GIGANTE E UNIFICADO DO JOGO -->
+    <script src="fps.js"></script>
+    <script src="atlas.js"></script>
     <script src="dialog.js"></script>
     <script src="devwin.js"></script>
+    <script src="account.js"></script>
     <script src="uiwin.js"></script>
     <script src="balance.js"></script>
     <script src="econ.js"></script>
@@ -304,6 +310,7 @@
     <script src="spellterrain.js"></script>
     <script src="umbragor.js"></script>
     <script src="seat.js"></script>
+    <script src="fala.js"></script>
     <script src="kingguard.js"></script>
     <script src="royaladmin.js"></script>
     <script src="sqadmin.js"></script>
@@ -408,7 +415,7 @@
         const canvas = document.getElementById('gameCanvas'); 
         // contexto 2D opaco e com latência baixa (o navegador usa a GPU sozinho quando ela existe; nada aqui a desliga)
         // contexto 2D opaco. SEM 'desynchronized' (causa tearing/piscadas em várias GPUs mobile, principalmente Android/Chrome): o quadro só vai para a tela quando está completo.
-        let ctx = null; try { ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: false }); } catch (e) { } if (!ctx) ctx = canvas.getContext('2d');
+        let ctx = null; try { ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: false }); } catch (e) { } if (!ctx) ctx = canvas.getContext('2d'); Atlas.wrap(ctx);   // figuras prontas saem de poucas folhas grandes (atlas.js)
         const osrsMenu = document.getElementById('osrs-menu'); 
         const tooltip = document.getElementById('tooltip');
 
@@ -776,16 +783,16 @@
             if(window.Chargen && !Chargen.NAME_RE.test(user)) { msg.innerText = Chargen.NAME_ERR; return; }
             msg.innerText = "";
             if(!window.Chargen) { msg.innerText = "Tela de criação indisponível. Recarregue a página."; return; }
-            let lost = '';   // nome cujo pedido saiu e ficou sem resposta: a conta pode ter sido criada mesmo assim
+            let newRec = '', lost = '';   // nome cujo pedido saiu e ficou sem resposta: a conta pode ter sido criada mesmo assim
             // painel de criação: nick, sexo, raça, classe e aparência; só depois a conta é criada
             Chargen.open({ mode: 'create', name: user, onConfirm: async (c) => {
                 try {
                     const data = await api('/register', { username: c.name, password: pass });
-                    if(data.error) return lost === c.name && data._status === 400 && /já está em uso/.test(data.error) ? 'Esse nome já existe. Se foi você, na tentativa anterior, toque em Voltar e entre com a sua senha.' : data.error;
+                    newRec = data.rec; if(data.error) return lost === c.name && data._status === 400 && /já está em uso/.test(data.error) ? 'Esse nome já existe. Se foi você, na tentativa anterior, toque em Voltar e entre com a sua senha.' : data.error;
                 } catch(e) {
                     lost = c.name; return 'Sem conexão com o jogo: não deu para criar a conta. Confira a internet e toque em Criar aventureiro de novo.';
                 }
-                window._newChar = { name: c.name, look: c.look, cls: c.cls };
+                window._newChar = { name: c.name, look: c.look, cls: c.cls }; if (window.Account) Account.fresh(newRec);
                 document.getElementById('auth-user').value = c.name; document.getElementById('auth-pass').value = pass;
                 msg.innerText = "Conta criada! Entrando...";
                 setTimeout(login, 0);
@@ -838,7 +845,7 @@
 
         function enterGame(data, user) {   // resposta de /login ou /resume
             authToken = data.token; currentUser = data.username || user; userRole = data.role || 'player'; isOfflineMode = false;
-            localStorage.setItem('miniscape_session', currentUser); if (window.Resume) Resume.entered(data); finishLoginSetup(data); if (window.VipPromo) VipPromo.apply(data);
+            localStorage.setItem('miniscape_session', currentUser); if (window.Resume) Resume.entered(data); finishLoginSetup(data); if (window.VipPromo) VipPromo.apply(data); if (window.Account) Account.entered(data);
         }
         async function logOut() { if (window.Resume) Resume.forget(); try { await saveDataNow(); if(authToken) await api('/logout', {}); } catch(e) {} localStorage.removeItem('miniscape_session'); location.reload(); }
 
@@ -859,7 +866,7 @@
             // mundos antigos: criaturas que ainda estão com o tamanho padrão 30x30 ganham o tamanho do catálogo (mantendo os pés no mesmo lugar)
             try { Object.keys(gameMaps).forEach(mk => (gameMaps[mk].entities || []).forEach(o => { const d = o && (o.type === 'enemy' || o.type === 'npc') && npcDB[o.dbKey]; if (d && d.species && d.w && o.w === 30 && o.h === 30) { o.y += 30 - d.h; o.w = d.w; o.h = d.h; } })); } catch (e) {}
             
-            if(data.itemDB) itemDB = data.itemDB; if(data.npcDB) npcDB = data.npcDB; mergeCatalog(); try { Balance.applyWorld(gameMaps, npcDB); } catch (e) { } if(data.chat) chatMessages = data.chat; lastChatVer = data.chatVer || 0;
+            if(data.itemDB) itemDB = data.itemDB; if(data.npcDB) npcDB = data.npcDB; mergeCatalog(); try { Balance.applyWorld(gameMaps, npcDB); } catch (e) { } if(data.chat) chatMessages = Fala.start(data.chat, !!data.resumed); lastChatVer = data.chatVer || 0;
             
             if(data.playerData && Object.keys(data.playerData).length > 0) {
                 try { if (!(data.playerData.balV >= Balance.VERSION)) Balance.migratePlayer(data.playerData, { tree: _treeBonus }); } catch (e) { console.error('migração de balanceamento', e); }   // contas antigas: mesmo nível, XP na tabela nova, vida/mana recalculadas (uma vez só)
@@ -986,7 +993,7 @@
                     Object.keys(otherPlayers).forEach(u => { if(!data.players[u]) delete otherPlayers[u]; });
                 }
 
-                if(data.chat) { chatMessages = data.chat; lastChatVer = data.chatVer || 0; updateChatUI(); }
+                if(data.chat) { chatMessages = Fala.take(data.chat, data.t); lastChatVer = data.chatVer || 0; updateChatUI(); }
 
                 if (isMapHost || !data.mpv) { mobPosFromHost = (!isMapHost && data.mobPos) ? data.mobPos : {}; _mpv = null; _mpHaveMap = ''; }
                 else { if (data.mobPos) mobPosFromHost = data.mobPos; else if (data.mobPosD && _mpHaveMap === data.mpm) Object.assign(mobPosFromHost, data.mobPosD); else if (_mpHaveMap !== data.mpm) mobPosFromHost = {}; _mpv = data.mpv; _mpHaveMap = data.mpm; }
@@ -1138,7 +1145,7 @@
         document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushOnHide(); });
 
         // --- CHAT ESTILO JOGO: Enter abre, Enter envia e continua digitando, Esc/clique no jogo fecha; fechado fica pequeno e translúcido ---
-        let chatOpen = false, _chatShown = 0;
+        let chatOpen = false;
         function releaseKeys() { for (const k in keys) keys[k] = false; }
         window.addEventListener('blur', releaseKeys);
         function chatOpenInput() { releaseKeys(); const c = document.getElementById('chat-container'), i = document.getElementById('chat-input'); c.classList.add('open'); chatOpen = true; i.focus(); const b = document.getElementById('chat-box'); b.scrollTop = b.scrollHeight; }
@@ -1149,14 +1156,10 @@
             input.value = ''; input.focus();   // continua aberto para a próxima frase
             try {
                 let cm = msg, pty = false, gld = false; const gm = /^\/(g|p)\s+(.+)$/i.exec(msg), gd = /^\/(gd|c)\s+(.+)$/i.exec(msg); if (gm) { cm = gm[2]; pty = true; } else if (gd) { cm = gd[2]; gld = true; }
-                const data = await api('/chat', gld ? { msg: cm, guild: true } : pty ? { msg: cm, party: true } : { msg: cm }); if (data.error) setActionText(data.error, '#e74c3c'); if(data.chat) { chatMessages = data.chat; lastChatVer = data.chatVer || 0; updateChatUI(); }
+                const data = await api('/chat', gld ? { msg: cm, guild: true } : pty ? { msg: cm, party: true } : { msg: cm }); if (data.error) setActionText(data.error, '#e74c3c'); if(data.chat) { chatMessages = Fala.take(data.chat); lastChatVer = data.chatVer || 0; updateChatUI(); }
             } catch(e) {}
         }
-        function updateChatUI() {
-            const box = document.getElementById('chat-box'); if(!box) return; box.innerHTML = '';
-            chatMessages.forEach((c, idx) => { const d = document.createElement('div'); d.className = 'chat-msg' + (idx >= _chatShown && _chatShown > 0 ? ' fresh' : ''); const sp = document.createElement('span'); sp.className = 'chat-who'; sp.style.color = /^#[0-9a-fA-F]{3,8}$/.test(c.color) ? c.color : '#ecdfb8'; sp.textContent = c.sender; d.appendChild(sp); d.appendChild(document.createTextNode(' ' + c.msg)); box.appendChild(d); });
-            _chatShown = chatMessages.length; box.scrollTop = box.scrollHeight;
-        }
+        function updateChatUI() { Fala.list(document.getElementById('chat-box'), chatMessages); }   // linhas com data e hora (fala.js)
         (function () {
             const inp = document.getElementById('chat-input'), cc = document.getElementById('chat-container');
             inp.addEventListener('keydown', function(e) { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); if (inp.value.trim()) sendChat(); else chatCloseInput(); } else if (e.key === 'Escape') { e.preventDefault(); chatCloseInput(); } });
@@ -1177,7 +1180,7 @@
             if(document.getElementById('login-overlay').style.display !== 'none') return;
             if(e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || e.target.tagName === "TEXTAREA") return;
             let k = e.key.toLowerCase(); if(['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright'].includes(k)) keys[k] = true;
-            if (e.code === 'Space') { if (!e.repeat) tryPickupOrInteract(); } if (e.key === 'Control') { tryAttack(); } 
+            if (e.code === 'Space') { if (!e.repeat) tryPickupOrInteract(); } if (e.key === 'Control' || (e.key === 'Tab' && e.defaultPrevented)) { tryAttack(); }
         });
         
         document.addEventListener('keyup', (e) => { 
@@ -1358,7 +1361,8 @@
                             </select>
                             <button class="dev-save-btn" style="width:auto; margin:0; padding:4px 8px;" data-u="${esc(u)}" onclick="changeUserRole(this.dataset.u, this.parentNode.querySelector('.role-sel'))">Salvar</button>
                             <button class="dev-save-btn" style="width:auto; margin:0; padding:4px 8px; background:#8e5a2b;" title="Ver e remover itens" data-u="${esc(u)}" onclick="if(window.DevInv) DevInv.open(this.dataset.u)">Inventário</button>
-                        </div>${window.VipPromo ? VipPromo.devRow(data.users[u]) : ''}
+                        </div>
+                        <button class="dev-save-btn" style="width:auto; margin:5px 0 0; padding:4px 8px; background:#3d5a8e;" title="Código para o jogador escolher uma senha nova" data-u="${esc(u)}" onclick="Account.give(this.dataset.u)">Código de senha</button>${window.VipPromo ? VipPromo.devRow(data.users[u]) : ''}
                     </div>`;
                 }
                 document.getElementById('dev-players-list').innerHTML = html;
@@ -2190,7 +2194,7 @@
             let y = Math.round(top - 6);
             if (isMob && o.maxHp > 0 && o.hp < o.maxHp) {   // barra de vida aparece depois de levar dano
                 const bw = Math.max(30, Math.min((o.w || 30) * 0.9, 96)), bx = cx - bw / 2;
-                ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(bx - 1.5, y - 7, bw + 3, 8); ctx.fillStyle = '#5a1616'; ctx.fillRect(bx, y - 5.5, bw, 5); o._tr = (o._tr == null || o._tr < o.hp) ? o.hp : Math.max(o.hp, o._tr - o.maxHp * 0.01); ctx.fillStyle = '#f4e3b0'; ctx.fillRect(bx, y - 5.5, bw * Math.max(0, o._tr / o.maxHp), 5); ctx.fillStyle = o.hp / o.maxHp > 0.5 ? '#4fc36a' : o.hp / o.maxHp > 0.25 ? '#e0b93a' : '#d8523c'; ctx.fillRect(bx, y - 5.5, bw * Math.max(0, o.hp / o.maxHp), 5); ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(bx, y - 5.5, bw * Math.max(0, o.hp / o.maxHp), 1.6);
+                ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(bx - 1.5, y - 7, bw + 3, 8); ctx.fillStyle = '#5a1616'; ctx.fillRect(bx, y - 5.5, bw, 5); o._tr = (o._tr == null || o._tr < o.hp) ? o.hp : Math.max(o.hp, o._tr - o.maxHp * 0.01 * Fps.k); ctx.fillStyle = '#f4e3b0'; ctx.fillRect(bx, y - 5.5, bw * Math.max(0, o._tr / o.maxHp), 5); ctx.fillStyle = o.hp / o.maxHp > 0.5 ? '#4fc36a' : o.hp / o.maxHp > 0.25 ? '#e0b93a' : '#d8523c'; ctx.fillRect(bx, y - 5.5, bw * Math.max(0, o.hp / o.maxHp), 5); ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(bx, y - 5.5, bw * Math.max(0, o.hp / o.maxHp), 1.6);
                 y -= 10;
             }
             ctx.save(); ctx.font = 'bold 11px "Trebuchet MS", Verdana, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
@@ -2237,7 +2241,7 @@
         }
 
         function draw() {
-            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.setTransform(1, 0, 0, 1, 0, 0); Atlas.tick(performance.now());
             try {
                 if (!canvas._lw) resizeCanvas(); const LW = canvas._lw || canvas.width, LH = canvas._lh || canvas.height;
                 ctx.setTransform(canvas.width / LW, 0, 0, canvas.height / LH, 0, 0);
@@ -2332,6 +2336,7 @@
                     } else if (item.type === 'fn') {
                         item.fn(ctx);
                     } else {
+                        Fala.who(ctx, item);   // quem está falando ganha o balão sobre a cabeça (fala.js)
                         let myWp = (item.isMain && player.isPerformingAction && player.actionToolItem) ? player.actionToolItem : (item.op.equipment ? item.op.equipment.weapon : null); 
                         let myEquip = { weapon: myWp, shield: item.op.equipment ? item.op.equipment.shield : null, body: item.op.equipment ? item.op.equipment.body : null, head: item.op.equipment ? item.op.equipment.head : null };
                         const _pf0 = () => { const tp = (window.Seat && Seat.pose(item)) || (item.isMain ? (window.World2 && World2.trainPose ? World2.trainPose(item.op, myEquip) : null) : (item.op.tr && window.World2 && World2.remotePose ? World2.remotePose(item.op, myEquip) : null)); if (tp && tp.skip) { if (tp.draw) tp.draw(ctx, item.px, item.py, T, item.name); return; } drawCharacter(ctx, item.px, item.py, (tp && tp.facing) || item.op.facing || {x:0, y:1}, tp && tp.anim != null ? tp.anim : (item.op.actionAnim || 0), (tp && tp.equip) || myEquip, item.name, item.isMain, { title: item.op.title || '', emote: item.op._em || null, look: item.op.look || null }); };
@@ -2358,9 +2363,9 @@
                         ctx.font = 'bold 15px Arial'; const tw = ctx.measureText(ft.text).width, x0 = ft.x - (tw + 26) / 2, a = Math.min(1, ft.life / 25);
                         ctx.globalAlpha = a; try { ctx.drawImage(Icons.canvas(ft.item), x0, ft.y - 17, 22, 22); } catch (e) {}
                         ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(20,12,4,.9)'; ctx.lineJoin = 'round'; ctx.strokeText(ft.text, x0 + 26, ft.y); ctx.fillStyle = ft.color; ctx.fillText(ft.text, x0 + 26, ft.y); ctx.globalAlpha = 1;
-                        ft.y -= 0.35; ft.life--; return;
+                        ft.y -= 0.35 * Fps.k; ft.life -= Fps.k; return;
                     }
-                    ctx.fillStyle = ft.color; ctx.font = 'bold 16px Arial'; ctx.fillText(ft.text, ft.x, ft.y); ft.y -= 0.5; ft.life--; }); for (let i = floatingTexts.length - 1; i >= 0; i--) if (floatingTexts[i].life <= 0) floatingTexts.splice(i, 1);
+                    ctx.fillStyle = ft.color; ctx.font = 'bold 16px Arial'; ctx.fillText(ft.text, ft.x, ft.y); ft.y -= 0.5 * Fps.k; ft.life -= Fps.k; }); for (let i = floatingTexts.length - 1; i >= 0; i--) if (floatingTexts[i].life <= 0) floatingTexts.splice(i, 1);
 
                 ctx.restore(); 
                 if (window.Env) Env.draw(ctx, canvas, offset, mapObj, VW, { x: player.x, y: player.y, renderX: renderPX, renderY: renderPY }, T);
@@ -2369,6 +2374,7 @@
                 if (window.Edges) Edges.drawFade(ctx, LW, LH);
                 Art.drawVeil(ctx, LW, LH, Warm.step(mapObj, VW, T));
                 Art.drawAmbient(ctx, LW, LH, mapObj, T);
+                Fala.place(canvas);
             } catch (e) { console.error("Ignorado Draw Error", e); }
         }
 
@@ -2400,7 +2406,10 @@
         /* monstros e moradores andam no passo de 60 Hz; em tela mais rápida eles davam pulinhos enquanto a câmera deslizava. Só durante o desenho,
            cada um fica no meio do caminho entre o passo anterior e o atual, igual ao jogador (renderPX). */
         let _was = new Map(), _wasMap = '';
-        function markMovers() { _was.clear(); _wasMap = currentMap; const m = gameMaps[currentMap]; if (m && m.entities) for (const o of m.entities) if (o && (o.type === 'enemy' || o.type === 'npc')) _was.set(o, [o.x, o.y]); }
+        function markMovers() {
+            _was.clear(); _wasMap = currentMap; const m = gameMaps[currentMap], mark = (o) => _was.set(o, [o.x, o.y]); if (m && m.entities) for (const o of m.entities) if (o && (o.type === 'enemy' || o.type === 'npc')) mark(o);
+            projectiles.forEach(mark); if (window.RemoteFx) RemoteFx.live().forEach(mark); if (window.SkillTree && SkillTree.api) SkillTree.api.S.pj.forEach(mark); const pf = window.Pets && Pets._P && Pets._P.fol.me; if (pf) mark(pf);   // flechas, magias e o pet também
+        }
         function drawSmooth(al) {
             const back = []; if (_wasMap === currentMap) _was.forEach((w, o) => { const dx = o.x - w[0], dy = o.y - w[1]; if ((dx || dy) && Math.hypot(dx, dy) < 40) { back.push([o, o.x, o.y]); o.x = w[0] + dx * al; o.y = w[1] + dy * al; } });
             try { glideOthers(); draw(); } finally { for (const b of back) { b[0].x = b[1]; b[0].y = b[2]; } }
@@ -2409,15 +2418,17 @@
             if (_sessionDead) return;   // sessão derrubada: o jogo para (quadro final fica congelado atrás do aviso)
             requestAnimationFrame(gameLoop);
             if (!timestamp) timestamp = performance.now();
+            if (Fps.skip(timestamp)) return;   // limite de quadros escolhido em Gráficos
             if (!_lastTs) _lastTs = timestamp;
             let dt = timestamp - _lastTs; _lastTs = timestamp;
             if (dt > 250) dt = frameDelay;   // aba ficou em segundo plano: não "recupera" o tempo perdido
-            _acc += dt; let n = 0;
+            Fps.frame(timestamp, dt); _acc += dt; let n = 0;
             if (window.Resume && Resume.frozen()) _acc = 0; while (_acc >= frameDelay && n < 4) { prevPX = player.x; prevPY = player.y; markMovers(); try { update(); } catch(e){ logErr(e); } _acc -= frameDelay; n++; }
             if (n >= 4) _acc = 0;
+            if (Fps.measuring()) return;   // painel de Gráficos aberto: menos de meio segundo sem desenhar, para medir só o navegador (fps.js)
             const al = Math.min(1, _acc / frameDelay);
             if (Math.hypot(player.x - prevPX, player.y - prevPY) > 40) { renderPX = player.x; renderPY = player.y; } else { renderPX = prevPX + (player.x - prevPX) * al; renderPY = prevPY + (player.y - prevPY) * al; }
-            try { drawSmooth(al); } catch(e){ logErr(e); } if ((_mmT = (_mmT + 1) % 3) === 0) try { drawMinimap(); } catch(e){ logErr(e); }   // minimapa: 20 vezes por segundo bastam
+            try { drawSmooth(al); } catch(e){ logErr(e); } Atlas.end(); if ((_mmT += dt) >= 49) try { _mmT = _mmT > 99 ? 0 : _mmT - 49; drawMinimap(); } catch(e){ logErr(e); }   // minimapa: 20 vezes por segundo bastam
         }
     </script>
     <script src="mapline.js"></script>

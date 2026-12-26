@@ -357,7 +357,8 @@
         return { h, sy };
     }
     const overAt = (x, y, pad) => under(x, y, pad || 8).h;
-    const liftStep = (cur, to) => { cur = cur || 0; return Math.abs(to - cur) < 0.3 ? to : cur + (to - cur) * 0.12; };   // sobe e desce suave
+    const ease = (a, k) => (k === 1 ? a : 1 - Math.pow(1 - a, k));   // aproximação por quadro de 60 Hz, corrigida para k quadros
+    const liftStep = (cur, to, k) => { cur = cur || 0; return Math.abs(to - cur) < 0.3 ? to : cur + (to - cur) * ease(0.12, k); };   // sobe e desce suave
     // profundidade de quem voa: por cima de tudo o que está sobrevoando
     const topOf = (x, y, base, pad) => Math.max(base, under(x, y, pad).sy);
     function land() { try { if (!flying() && typeof ensurePlayerFree === 'function') ensurePlayerFree(); } catch (e) { } }   // pousou em cima de uma árvore ou pedra: vai para o chão livre mais perto
@@ -393,7 +394,7 @@
         const m = gameMaps[currentMap]; if (!m) return;
         if (F.map !== currentMap) { F.lox = ox; F.loy = oy; teleport(F, ox, oy, fly); return; }
         const odx = ox - F.lox, ody = oy - F.loy; F.lox = ox; F.loy = oy; const osp = hyp(odx, ody) / dt;
-        if (osp > 0.15 && osp < 40) { const k = 1 / (osp * dt); F.hx += (odx * k - F.hx) * 0.1; F.hy += (ody * k - F.hy) * 0.1; const hl = hyp(F.hx, F.hy) || 1; F.hx /= hl; F.hy /= hl; F.idle = 0; } else F.idle += dt;
+        if (osp > 0.15 && osp < 40) { const k = 1 / (osp * dt); const h = ease(0.1, dt); F.hx += (odx * k - F.hx) * h; F.hy += (ody * k - F.hy) * h; const hl = hyp(F.hx, F.hy) || 1; F.hx /= hl; F.hy /= hl; F.idle = 0; } else F.idle += dt;
         const t = performance.now() / 1000, dOwner = hyp(ox - F.x, oy - F.y);
         if (dOwner > 330 || (dOwner > 210 && (F.far += dt) > 70)) { teleport(F, ox, oy, fly); return; } if (dOwner <= 210) F.far = 0;
         let tx, ty, arrive = 7;
@@ -422,16 +423,16 @@
                     const a0 = Math.atan2(my, mx);
                     for (const da of [0.7, -0.7, 1.3, -1.3, 1.9, -1.9]) { const a = a0 + da, nx = F.x + Math.cos(a) * sp0, ny = F.y + Math.sin(a) * sp0; if (!blocked(nx, ny, fly)) { F.x = nx; F.y = ny; F.vx = Math.cos(a) * sp0 / dt; F.vy = Math.sin(a) * sp0 / dt; moved = true; break; } }
                 }
-                if (!moved) { F.vx *= 0.5; F.vy *= 0.5; }
+                if (!moved) { const h = Math.pow(0.5, dt); F.vx *= h; F.vy *= h; }
             }
         }
         if (blocked(F.x, F.y, fly)) { F.stuck += dt * 2; if (F.stuck > 40) { teleport(F, ox, oy, fly); return; } }   // preso dentro de um sólido
         if (dist > 26 && (!moved || blockedNow)) F.stuck += dt; else F.stuck = Math.max(0, F.stuck - dt * 2);
         if (F.stuck > 120) { if (goal) { F.stuck = 0; F.giveUp = true; } else { teleport(F, ox, oy, fly); return; } }
-        const sp1 = hyp(F.vx, F.vy); F.mv += ((sp1 > 0.2 ? 1 : 0) - F.mv) * Math.min(1, 0.2 * dt); gait(F, sp1); F.ph += sp1 * strideOf('pet', F.pid, F.plv, F.run) * dt; F.lift = liftStep(F.lift, fly && !F.sleep ? overAt(F.x, F.y) : 0);
+        const sp1 = hyp(F.vx, F.vy); F.mv += ((sp1 > 0.2 ? 1 : 0) - F.mv) * Math.min(1, 0.2 * dt); gait(F, sp1); F.ph += sp1 * strideOf('pet', F.pid, F.plv, F.run) * dt; F.lift = liftStep(F.lift, fly && !F.sleep ? overAt(F.x, F.y) : 0, dt);
         // direção para onde olha: movimento; parado, olha para o dono
         let lx = F.vx, ly = F.vy; if (sp1 < 0.25) { lx = ox - F.x; ly = oy - F.y; }
-        if (hyp(lx, ly) > 0.01) { F.fx += (lx / hyp(lx, ly) - F.fx) * 0.15; F.fy += (ly / hyp(lx, ly) - F.fy) * 0.15; }
+        if (hyp(lx, ly) > 0.01) { const h = ease(0.15, dt); F.fx += (lx / hyp(lx, ly) - F.fx) * h; F.fy += (ly / hyp(lx, ly) - F.fy) * h; }
         const ax = Math.abs(F.fx), ay = Math.abs(F.fy);
         if (F.view === 'side') { if (ay > ax * 1.25) F.view = F.fy > 0 ? 'front' : 'back'; } else { if (ax > ay * 1.25) F.view = 'side'; else F.view = F.fy > 0 ? 'front' : 'back'; }
         if (F.view === 'side' && Math.abs(F.fx) > 0.2) F.flip = F.fx > 0 ? 1 : -1;
@@ -551,7 +552,7 @@
                     if (!inView(VW, ox, oy, 120)) { delete P.fol['o:' + u]; continue; } if (++n > 40) break;
                     let Fo = P.fol['o:' + u]; const now = performance.now();
                     if (!Fo) { Fo = P.fol['o:' + u] = newFol(ox, oy); Fo.map = currentMap; const s = freeSpot(ox, oy, 0, 1, !!PETS[inf.pet.id][3]); Fo.x = s.x; Fo.y = s.y; }
-                    const dt = clamp((now - Fo.last) / 16.667, 0.2, 4); Fo.last = now; solids();
+                    const dt = clamp((now - Fo.last) / 16.667, 0.02, 4); Fo.last = now; solids();
                     const osp = hyp(ox - Fo.lox, oy - Fo.loy) / dt;
                     Fo.pid = inf.pet.id; Fo.plv = inf.pet.l; stepFol(Fo, ox, oy, !!PETS[inf.pet.id][3], dt, null, osp);
                     if (Fo.idle > 540) Fo.sleep = true; else if (Fo.idle < 20) Fo.sleep = false;
@@ -582,7 +583,7 @@
         st.run = item.isMain ? !!(window.Stats && Stats.running) : !!(P.others[key] && P.others[key].rn); const onP = mid.charAt(0) === '@', mk = onP ? mid.slice(1) : mid, stage = onP ? MAXLVL : item.isMain ? mStage(mLvl(mid)) : ((P.others[item.name] && P.others[item.name].ms) | 0);
         viewOf(st, px, py, facing, item.op.actionAnim || 0, now, item.isMain, onP ? 'pet' : 'mount', mk, stage);
         const pxOn = !!(window.PX && PX.on && PX.on()), gy = py + 8, sky = !onP && hasSky(mk) ? skyStep(st, mk, item, px, py) : (st.sky = null), fly = sky ? !!sky.up : onP ? !!PETS[mk][3] : !!MOUNTS[mid][3], T0 = T + (item.isMain ? 0 : key.length);
-        flapStep(st, mk, st.mv > 0.3, st.run); st.lift = liftStep(st.lift, fly ? overAt(px, py, 24) : 0); const up = Math.round(st.lift / 2) * 2;   // por cima de uma árvore ou pedra: ganha altura
+        flapStep(st, mk, st.mv > 0.3, st.run); st.lift = liftStep(st.lift, fly ? overAt(px, py, 24) : 0, Fps.k); const up = Math.round(st.lift / 2) * 2;   // por cima de uma árvore ou pedra: ganha altura
         /* a própria montaria encaixa no pixel da tela, com o cavaleiro junto (como o boneco a pé em pixelhook.js): arredondada pelo mundo, tremia 1 px andando */
         const cam = item.isMain && pxOn && Art.camPos, X = cam ? Math.round(px) : px, GY = cam ? Math.round(gy) : gy;
         const draw = () => { if (!cam) return paint(); ctx.save(); ctx.translate(Math.round(px + cam.x) - cam.x - X, Math.round(gy + cam.y) - cam.y - GY); try { paint(); } finally { ctx.restore(); } };

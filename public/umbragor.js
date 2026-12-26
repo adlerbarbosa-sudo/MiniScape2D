@@ -95,7 +95,7 @@
         }
         if (c.k === 'breath') {
             if (once(c, 'g', 0.06, u)) {   // puxa o ar: as brasas em volta correm para a boca e o peito acende
-                F.F.over(c.ms * 0.36, () => { const m = mouth(o, s, 'breath', 0.3); for (let k = 0; k < 2; k++) { const a = R() * 6.283, d = 80 + R() * 90, l = 0.42; F.F.part(R() < 0.5 ? 's' : 'p', m.x + cos(a) * d, b.y, { z: b.y - m.y + sin(a) * d * 0.7, vx: -cos(a) * d / l, vz: -sin(a) * d * 0.7 / l, len: 0.05, r: 2, life: l, rm: FIRE }); } });
+                F.F.over(c.ms * 0.36, () => { const m = mouth(o, s, 'breath', 0.3); for (let k = 0; k < 2; k++) { const a = R() * 6.283, d = 80 + R() * 90, l = 0.42; F.F.part(R() < 0.5 ? 's' : 'p', m.x + cos(a) * d, b.y, { z: b.y - m.y + sin(a) * d * 0.7, vx: -cos(a) * d / l, vz: -sin(a) * d * 0.7 / l, len: 0.05, r: 2, life: l, rm: FIRE }); } }, null, 1);
                 F.F.after(c.ms * 0.16, () => F.F.light(b.x + s.face * 50, b.y - 170, 220, 'fire', c.ms * 0.8, 1));
             }
             if (once(c, 'i', 0.49, u)) { const m = mouth(o, s, 'breath', 0.6), z = b.y - m.y - 10; F.F.flash(m.x + s.face * 14, m.y, 34, 'fire'); jet(m.x, b.y - 10, c.a, 370, z, c.ms * 0.37); F.shakeAt(b.x, b.y, 5, c.ms * 0.4); snd('fire'); }
@@ -136,13 +136,13 @@
                 if (R() < 0.25) F.F.part('p', x, y, { z, vx: cos(q) * sp * 1.1, vy: sin(q) * sp * 1.1, vz: -z * 0.6 + R() * 50, g: 60, r: 2, life: 0.7, rm: FIRE, flick: 1 });
             }
             if (u > 0.2 && R() < 0.5) { const q = a + (R() - 0.5) * 0.7, d = r * (0.45 + R() * 0.55); F.F.fire(x + cos(q) * d, y + sin(q) * d, { n: 3, r: 14, s: 4, up: 1.6 }); }
-        });
+        }, null, 1);
         for (let i = 0; i < 9; i++) F.F.after(200 + i * 100, () => { const q = a + (R() - 0.5) * 0.7, d = r * (0.35 + R() * 0.65); F.F.mark('burn', x + cos(q) * d, y + sin(q) * d, 22 + R() * 22, { ms: 5200 }); });
         F.F.after(ms, () => F.F.smoke(x + cos(a) * r * 0.65, y + sin(a) * r * 0.65, { n: 9, r: r * 0.3, s: 6 }));
     }
     /* brasa do sol: cai do alto deixando rastro e estoura no chão */
     function meteor(h) {
-        const ms = 520, dx = 90; F.F.after(Math.max(0, h.t0 + h.delay - ms - now()), () => { F.F.light(h.x, h.y, 150, 'fire', ms + 200, 0.8); F.F.over(ms, (u) => { const v = 1 - u, X = h.x + dx * v, z = 470 * v; F.F.part('b', X, h.y, { z, r: 7, r1: 2, life: 0.09, rm: ['#fffbe0', '#ffe680'] }); F.F.part('b', X + 4, h.y, { z: z + 10, vx: 20, vz: 40, r: 6, r1: 0.5, life: 0.34, rm: FIRE }); if (R() < 0.6) F.F.part('p', X, h.y, { z, vx: (R() - 0.5) * 70, vz: 40 * R(), g: 60, r: 2, life: 0.6, rm: FIRE, flick: 1 }); }); });
+        const ms = 520, dx = 90; F.F.after(Math.max(0, h.t0 + h.delay - ms - now()), () => { F.F.light(h.x, h.y, 150, 'fire', ms + 200, 0.8); F.F.over(ms, (u) => { const v = 1 - u, X = h.x + dx * v, z = 470 * v; F.F.part('b', X, h.y, { z, r: 7, r1: 2, life: 0.09, rm: ['#fffbe0', '#ffe680'] }); F.F.part('b', X + 4, h.y, { z: z + 10, vx: 20, vz: 40, r: 6, r1: 0.5, life: 0.34, rm: FIRE }); if (R() < 0.6) F.F.part('p', X, h.y, { z, vx: (R() - 0.5) * 70, vz: 40 * R(), g: 60, r: 2, life: 0.6, rm: FIRE, flick: 1 }); }, null, 1); });
     }
     const mouth = (o, s, mode, f) => { const r = P.frame(mode, f, raging(o), DEF.c1), b = feet(o); return { x: b.x + s.face * r.mx * U, y: b.y + r.my * U }; };
 
@@ -153,7 +153,7 @@
             if (h.cone) { let q = ((Math.atan2(dy, dx) - h.a + Math.PI * 5) % (Math.PI * 2)) - Math.PI; on = d < h.r + 5 && (Math.abs(q) < h.w || d < 30); } else on = d < h.r + 5 && d > h.r0 - 4;
             if (!h.done) { h.done = 1; h.tk = t; if (h.crack) { F.F.mark('crack', h.x, h.y, 34, { ms: 6500 }); F.F.rock(h.x, h.y, { n: 4, sp: 90 }); F.F.fire(h.x, h.y, { n: 4, r: 14, c: FIRE }); } if (h.fall) { F.F.boom(h.x, h.y, 54, { shake: 4 }); F.F.wave(h.x, h.y, 74, 'spark', { th: 2, ms: 300 }); } if (on) hurt(o, h.f); }
             else if (h.dur && on && t - h.tk > (h.every || 500)) { h.tk = t; hurt(o, h.f); }
-            if (h.dur && !h.cone && h.done && R() < 0.22) { const q = R() * 6.283, e = Math.sqrt(R()) * h.r * 0.8; F.F.fire(h.x + cos(q) * e, h.y + sin(q) * e, { n: 2, r: 5, s: 3, up: 1.2 }); }
+            if (h.dur && !h.cone && h.done && R() < 0.22 * Fps.k) { const q = R() * 6.283, e = Math.sqrt(R()) * h.r * 0.8; F.F.fire(h.x + cos(q) * e, h.y + sin(q) * e, { n: 2, r: 5, s: 3, up: 1.2 }); }
             if (a > h.delay + (h.dur || 330)) s.haz.splice(i, 1);
         }
     }
@@ -174,7 +174,7 @@
         } else if (tgt && near && player.stats.hp > 0) {
             const n = Math.floor(t / SLOT); if (n > s.slot) { s.slot = n; if (s.rage || n % 2 === 0) { const L = s.rage ? ['slam', 'breath', 'flap', 'rain'] : ['slam', 'breath', 'flap'], seed = idn(o) ^ n; let k = Math.floor(hash(seed) * L.length); if (L[k] === s.last) k = (k + 1) % L.length; s.last = L[k]; begin(o, s, L[k], seed); } }
         }
-        if (s.rage && near && R() < 0.3) F.F.ember(b.x + s.face * (R() * 90 - 50), b.y, { n: 1, sp: 26, z: 60 + R() * 130, up: 1, g: -20, life: 1.3 });   // com raiva, solta brasa pelas placas
+        if (s.rage && near && R() < 0.3 * Fps.k) F.F.ember(b.x + s.face * (R() * 90 - 50), b.y, { n: 1, sp: 26, z: 60 + R() * 130, up: 1, g: -20, life: 1.3 });   // com raiva, solta brasa pelas placas
     }
 
     /* ---------- desenho ---------- */

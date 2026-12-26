@@ -14,19 +14,19 @@
         list.push({ x, y, text, dmg: true, kind, age: 0, life: kind === 'crit' ? 78 : 56, vx: (Math.random() - 0.5) * 0.7, k });
     }
     function drawDmg(ctx, ft) {
-        const age = ft.age++, k = ft.k, big = ft.kind === 'crit' || ft.kind === 'big';
+        const age = ft.age, k = ft.k, big = ft.kind === 'crit' || ft.kind === 'big';
         const rise = age < 16 ? age * 1.5 : 24 + (age - 16) * 0.28, pop = age < 9 ? 1 + (9 - age) * (big ? 0.1 : 0.06) : 1, a = Math.min(1, ft.life / 18);
-        const sh = big && age < 12 ? (Math.random() - 0.5) * 2.2 : 0;
+        if (big && ft.sa !== (age | 0)) { ft.sa = age | 0; ft.sh = (Math.random() - 0.5) * 2.2; } const sh = big && age < 12 ? ft.sh : 0;
         ctx.save(); ctx.globalAlpha = a; ctx.translate(ft.x + ft.vx * age + sh, ft.y - rise); ctx.scale(pop, pop);
         ctx.font = 'bold ' + k.size + 'px "Trebuchet MS", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 4.5; ctx.strokeStyle = k.line; ctx.strokeText(ft.text, 0, 0);
         if (big) { ctx.strokeStyle = 'rgba(255,138,0,0.35)'; ctx.lineWidth = 8; ctx.strokeText(ft.text, 0, 0); }   // brilho do golpe forte (sem shadowBlur, que é lento)
-        ctx.fillStyle = k.fill; ctx.fillText(ft.text, 0, 0); ctx.restore(); ft.life--;
+        ctx.fillStyle = k.fill; ctx.fillText(ft.text, 0, 0); ctx.restore(); ft.age += Fps.k; ft.life -= Fps.k;
     }
     // morte: o bicho encolhe, escurece e some (em vez de sumir de uma vez)
     function ghost(o) { try { const c = Object.assign({}, o); c.active = true; ghosts.push({ o: c, age: 0 }); if (ghosts.length > 30) ghosts.shift(); } catch (e) {} }
     function drawGhosts(ctx, drawFn) {
         for (let i = ghosts.length - 1; i >= 0; i--) {
-            const g = ghosts[i], t = g.age++, N = 26; if (t >= N) { ghosts.splice(i, 1); continue; }
+            const g = ghosts[i], t = g.age, N = 26; g.age += Fps.k; if (t >= N) { ghosts.splice(i, 1); continue; }
             const o = g.o, cx = o.x + (o.w || 30) / 2, fy = o.y + (o.h || 30), p = t / N;
             ctx.save(); ctx.globalAlpha = 1 - p * p; ctx.translate(cx, fy); ctx.scale(1 + p * 0.25, 1 - p * 0.55); ctx.translate(-cx, -fy);
             try { drawFn(ctx, o); if (t < 4) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.6; drawFn(ctx, o); } } catch (e) { ghosts.splice(i, 1); }   // clarão do golpe final (sem ctx.filter, que tira o canvas da GPU)

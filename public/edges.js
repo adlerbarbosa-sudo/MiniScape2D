@@ -213,7 +213,7 @@
         if (player.y <= 15) { player.y = 15; player.destY = Math.max(15, player.destY); } else if (player.y >= H - 15) { player.y = H - 15; player.destY = Math.min(H - 15, player.destY); }
         return true;
     }
-    function drawFade(ctx, cw, ch) { if (fade <= 0) return; ctx.save(); ctx.fillStyle = 'rgba(8,6,4,' + (0.9 * fade / FADE_FR).toFixed(3) + ')'; ctx.fillRect(0, 0, cw, ch); ctx.restore(); fade--; }
+    function drawFade(ctx, cw, ch) { if (fade <= 0) return; ctx.save(); ctx.fillStyle = 'rgba(8,6,4,' + (0.9 * fade / FADE_FR).toFixed(3) + ')'; ctx.fillRect(0, 0, cw, ch); ctx.restore(); fade -= Fps.k; }
 
     /* ============================ MIGRAÇÃO ============================ */
     const mark = () => { try { if (window.Content && Content.mark) Content.mark(); } catch (e) { } };
