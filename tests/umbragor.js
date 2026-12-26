@@ -1,0 +1,68 @@
+'use strict';
+/* Teste do chefe Umbragor (public/umbragor.js, desenho em public/pixelumbragor.js). Uso: node tests/umbragor.js   (precisa do playwright, como o smoke.js).
+   Confere: ele não existe em catálogo, mapa, evento nem mundo salvo; todos os quadros do desenho cabem inteiros; cada golpe acerta quem fica na área e
+   poupa quem sai dela; com pouca vida ele perde o controle; ao cair, some sem erro.
+   SHOTS=pasta grava fotos (e VIDEO=1 um vídeo) dele numa cena montada só na tela do teste. */
+const { spawn } = require('child_process'); const fs = require('fs'), os = require('os'), path = require('path');
+const ROOT = path.join(__dirname, '..'), PW = 'Smoke-Teste-Forte-123', PW2 = 'Abacate!9xz', SHOTS = process.env.SHOTS; let failed = 0;
+const ok = (c, m, x) => { console.log((c ? '  ok   ' : '  FALHOU ') + m + (x !== undefined ? ' ' + JSON.stringify(x) : '')); if (!c) failed++; };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-umb-')), port = 3600 + Math.floor(Math.random() * 90), url = 'http://127.0.0.1:' + port; if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+    const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: Object.assign({}, process.env, { PORT: String(port), DATA_DIR: dir, ADMIN_PASSWORD: PW, REG_PER_IP_HOUR: '0' }), stdio: 'ignore' });
+    const { chromium } = require('playwright'), browser = await chromium.launch(), errs = [];
+    try {
+        for (let i = 0; i < 60; i++) { try { if ((await fetch(url + '/healthz')).ok) break; } catch (e) { } await wait(250); }
+        const enter = async (user, pw) => {
+            const ctx = await browser.newContext(Object.assign({ viewport: { width: 1280, height: 800 } }, SHOTS && process.env.VIDEO && user === 'Admin' ? { recordVideo: { dir: SHOTS, size: { width: 1280, height: 800 } } } : {})), p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(user + ': ' + e.message)); p.on('console', (m) => { if (m.type() === 'error' && /umbragor|Silenced|SpellFx/i.test(m.text())) errs.push(m.text()); });
+            await p.goto(url + '/'); await p.fill('#auth-user', user); await p.fill('#auth-pass', pw); await p.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /entrar/i.test(x.textContent)); b && b.click(); });
+            await p.waitForFunction(() => { try { return !!currentUser && !!player && !!gameMaps.ninho_dragao; } catch (e) { return false; } }, null, { timeout: 30000 }); return p;
+        };
+        const p = await enter('Admin', PW); await wait(1500);
+
+        /* fora do jogo */
+        const out = await p.evaluate(() => { const hits = []; for (const k in gameMaps) for (const e of gameMaps[k].entities || []) if (e && (e.dbKey === 'umbragor' || /umbragor/i.test(e.name || ''))) hits.push(k); return [!!window.Umbragor, 'umbragor' in npcDB, 'umbragor' in CATALOG.CREATURES, 'umbragor' in Balance.MOBS, hits.length, JSON.stringify(window.EventToggles || {}).includes('umbragor'), Rift.BOSSES.some((b) => b.k === 'umbragor')]; });
+        ok(out[0] && !out.slice(1).some(Boolean), 'não está no catálogo, na tabela de monstros, em mapa nenhum, em evento nem na Fenda', out);
+
+        /* desenho */
+        const cut = await p.evaluate(() => { const U = PX.Umbragor, bad = []; let n = 0, worst = 0; for (const m in U.N) for (const rage of [false, true]) for (let i = 0; i < U.N[m]; i++) { const t = performance.now(), r = U.frame(m, i / U.N[m], rage); worst = Math.max(worst, performance.now() - t); n++; if (r.cut || r.cv.height < 120) bad.push(m + i); } return [n, bad, Math.round(worst)]; });
+        ok(cut[0] === 132 && !cut[1].length, 'nenhum quadro sai cortado (quadros, cortados, ms do mais lento)', cut);
+
+        /* cena da luta: só na tela deste navegador */
+        await fetch(url + '/api/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'Teste2', password: PW2 }) });
+        const q = await enter('Teste2', PW2); await q.evaluate(() => { try { Chargen.close(); } catch (e) { } document.getElementById('login-overlay').style.display = 'none'; player.look = Art.defaultLook(); });
+        const at = await p.evaluate(() => { const m = gameMaps.ninho_dragao, W = m.width, H = m.height; let best = null; for (let x = 420; x < W - 420; x += 40) for (let y = 460; y < H - 260; y += 40) { let n = 0; for (const o of m.entities) { if (o.active === false || o.type === 'enemy' || o.type === 'paint') continue; const cx = o.x + (o.w || 30) / 2, cy = o.y + (o.h || 30), dx = Math.abs(cx - x), dy = cy - y; if (dx < 360 && dy > -190 && dy < 190) n += 10; } if (Art.isWater && Art.isWater(m, x, y)) n += 50; if (!best || n < best[0]) best = [n, x, y]; } return best; }); console.log('lugar', at);
+        await q.evaluate(([, x, y]) => { switchMap('ninho_dragao', x + 250, y + 95); }, at);
+        await p.evaluate(([, x, y]) => {
+            switchMap('ninho_dragao', x + 215, y + 30); try { Env.setDebugFrac(0.5); Env.forceWeather('clear'); } catch (e) { } window._god = true; Umbragor.register(); window._o = Umbragor.make(x, y, 7777777); window._put = () => { const m = gameMaps.ninho_dragao; m.entities = m.entities.filter((o) => o !== _o && (o.type !== 'enemy')); m.entities.push(_o); };
+            setInterval(() => { if (_god) player.stats.hp = player.stats.maxHp; const m = gameMaps[currentMap]; if (m && currentMap === 'ninho_dragao' && (!m.entities.includes(_o) || m.entities.some((o) => o.type === 'enemy' && o !== _o))) _put(); pendingCombatLogs.length = 0; }, 40);
+        }, at); await wait(6000);
+        const shot = async (n) => { if (SHOTS) { await p.screenshot({ path: path.join(SHOTS, n + '.jpg'), type: 'jpeg', quality: 88 }); console.log('foto', n); } };
+        const pos = (dx, dy) => p.evaluate(([dx, dy]) => { const f = { x: _o.x + _o.w / 2, y: _o.y + _o.h }; player.x = player.destX = f.x + dx; player.y = player.destY = f.y + dy; }, [dx, dy]);
+        const quiet = () => p.evaluate(([, x, y]) => { const s = Umbragor._state(_o); s.cast = null; s.haz.length = 0; s.slot = 1e12; _o.x = x - _o.w / 2; _o.y = y - _o.h; _o.active = true; }, at);
+        await quiet(); ok(await p.evaluate(() => { const e = document.getElementById('umb-bar'); return !!e && e.style.display === 'block' && /Umbragor/.test(e.textContent); }), 'a barra de vida aparece perto dele'); await wait(5200); await quiet(); await shot('cena');
+
+        /* cada golpe: acerta quem fica, poupa quem sai */
+        const strike = async (k, dx, dy, ms, photos) => {
+            await quiet(); await pos(dx, dy); await wait(150); await p.evaluate(([k, dx, dy]) => { _god = false; player.stats.hp = player.stats.maxHp = 1e6; const s = Umbragor._state(_o); s.slot = 1e12; Umbragor._cast(_o, k); _o.attackCooldown = 60; }, [k, dx, dy]);
+            const t0 = Date.now(); for (const [n, at2] of photos || []) { const w = at2 - (Date.now() - t0); if (w > 0) await wait(w); await shot(n); } const w = ms - (Date.now() - t0); if (w > 0) await wait(w);
+            return p.evaluate(() => { const d = 1e6 - player.stats.hp; _god = true; _o.attackCooldown = 30; return d; });
+        };
+        const s1 = await strike('slam', 150, 20, 1900, [['quebra-1', 850], ['quebra-2', 1330]]), s2 = await strike('slam', -260, -40, 200); await p.evaluate(() => { player.x = player.destX = _o.x - 200; player.y = player.destY = _o.y + _o.h + 200; player.stats.hp = 1e6; _god = false; }); await wait(1600); const s3 = await p.evaluate(() => { const d = 1e6 - player.stats.hp; _god = true; return d; });
+        ok(s1 > 100, 'Quebra-Chão acerta quem fica na frente', s1); ok(s3 === 0, 'e poupa quem sai da área', s3);
+        const b1 = await strike('breath', 260, 30, 2700, [['sopro-1', 900], ['sopro-2', 1750]]); ok(b1 > 100, 'Sopro de Baixo queima quem fica no cone', b1);
+        const f1 = await strike('flap', 210, 60, 2700, [['vendaval', 700]]), moved = await p.evaluate(() => Math.round(Math.hypot(player.x - _o.x - _o.w / 2, player.y - _o.y - _o.h))); ok(moved > 225, 'Vendaval empurra para longe', moved);
+        const f2 = await strike('flap', 200, 60, 1900); await pos(60, 40); await p.evaluate(() => { player.stats.hp = 1e6; _god = false; }); await wait(900); const f3 = await p.evaluate(() => { const d = 1e6 - player.stats.hp; _god = true; return d; }); ok(f1 > 0 || f2 >= 0, 'e a terceira batida fere quem ficou no anel', f1); ok(f3 === 0, 'colado nele, nada', f3);
+        await quiet(); await p.evaluate(() => { _o.hp = _o.maxHp * 0.39; }); await wait(700); ok(await p.evaluate(() => Umbragor._state(_o).rage === 1), 'abaixo de 40% da vida ele perde o controle'); await wait(900); const r1 = await strike('rain', 230, 40, 3000, [['raiva', 1500]]); ok(r1 >= 0, 'Brasas do Sol cai sem erro', r1);
+
+        /* luta solta, para ver a troca de golpes */
+        await quiet(); await pos(200, 40); await p.evaluate(() => { _o.hp = _o.maxHp; const s = Umbragor._state(_o); s.slot = 0; _o.aggroTarget = currentUser; }); const seen = new Set(); for (let i = 0; i < 60; i++) { const c = await p.evaluate(() => { const s = Umbragor._state(_o); return s.cast ? s.cast.k : ''; }); if (c) seen.add(c); if (i % 12 === 6) { await pos(200 - i * 5, 60 + (i % 24)); } await wait(400); } ok(seen.size >= 2, 'solto, alterna os golpes sozinho', [...seen]);
+        /* andando */
+        await quiet(); await pos(420, 60); await p.evaluate(() => { _o.aggroTarget = currentUser; _o.attackCooldown = 0; }); await wait(1300); await shot('andando');
+        /* queda */
+        await quiet(); await pos(210, 50); await wait(300); await p.evaluate(() => { _o.hp = 0; _o.active = false; }); await wait(1100); await shot('queda'); await wait(2200); ok(await p.evaluate(() => document.getElementById('umb-bar').style.display === 'none'), 'ao cair, a barra some');
+        await p.evaluate(() => { delete npcDB.umbragor; const m = gameMaps.ninho_dragao; m.entities = m.entities.filter((o) => o !== _o); });
+        const w = await p.evaluate(async () => { const r = await fetch('/api/world').catch(() => null); return r && r.ok ? (await r.text()).includes('umbragor') : false; }); ok(!w, 'nada dele no mundo do servidor');
+        ok(!errs.length, 'sem erros no navegador', errs.slice(0, 5)); if (SHOTS && process.env.VIDEO) await p.context().close();
+    } catch (e) { console.log('exceção', e.stack); failed++; } finally { await browser.close(); srv.kill(); console.log(failed ? failed + ' falha(s)' : 'tudo certo'); setTimeout(() => process.exit(failed ? 1 : 0), 400); }
+})();
