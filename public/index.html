@@ -1051,10 +1051,12 @@
         function lockMsg(until) { const m = Math.max(1, Math.ceil((until - Date.now()) / 60000)); return 'Seu progresso está temporariamente em pausa por atividade suspeita (volta em ' + m + ' min).'; }
         function noteSaveLock(until) { until = Number(until) || 0; if (until <= Date.now()) return; const first = !(_saveLockUntil > Date.now()); _saveLockUntil = until; _saveWhy = 'LOCKED'; warnOnce('lock', lockMsg(until), '#e67e22', first ? 1000 : 90000); }
         window.saveStatus = () => ({ why: _saveWhy, lockUntil: _saveLockUntil, msg: _saveWhy === 'LOCKED' ? lockMsg(_saveLockUntil) : '' });
-        async function resyncFromServer() {   // depois de "adjusted": aplica o estado do servidor só nos campos que ele costuma corrigir (mochila, banco, equipamento, perícias, Mímicos); o resto do jogo fica como está
+        const bagSig = () => JSON.stringify([player.inventory, player.bank, player.chest, player.equipment, player.mkt, player.escrow, player.mailDone, player.tradeDone]);   // onde estão os itens da pessoa agora
+        async function resyncFromServer(sent) {   // depois de "adjusted": aplica o estado do servidor só nos campos que ele costuma corrigir (mochila, banco, equipamento, perícias, Mímicos); o resto do jogo fica como está
             if (Date.now() - _resyncT < 15000 || _sessionDead) return; _resyncT = Date.now();
             try {
                 const r = await api('/me'); if (!r || !r.ok || !r.playerData || typeof r.playerData !== 'object') return; const sp = r.playerData;
+                if (bagSig() !== sent) { _resyncT = 0; saveDataLogic(); return; }   // a pessoa mexeu nos itens depois do save corrigido: esta mochila já é antiga; grava a de agora e confere de novo
                 if (Array.isArray(sp.inventory)) player.inventory = sp.inventory; if (Array.isArray(sp.bank)) player.bank = sp.bank; if (Array.isArray(sp.chest)) player.chest = sp.chest; if (sp.equipment && typeof sp.equipment === 'object') player.equipment = Object.assign({ head: null, body: null, weapon: null, shield: null, ammo: null, amulet: null, ring: null }, sp.equipment);
                 if (sp.stats && sp.stats.skills) { Object.keys(sp.stats.skills).forEach((k) => { if (player.stats.skills[k]) Object.assign(player.stats.skills[k], sp.stats.skills[k]); else player.stats.skills[k] = sp.stats.skills[k]; }); if (Number.isFinite(sp.stats.maxHp)) { player.stats.maxHp = sp.stats.maxHp; player.stats.hp = Math.min(player.stats.hp, sp.stats.maxHp); } }
                 if (sp.mimic && typeof sp.mimic === 'object') player.mimic = sp.mimic;
@@ -1106,7 +1108,7 @@
             try {
                 const body = { playerData: pd, seq: nextSaveSeq() }; if (final) body.final = 1; if (sendWorld) { body.worldData = tempMaps; body.itemDB = itemDB; body.npcDB = window.Fendas ? Fendas.cleanDB(Object.assign({}, npcDB)) : npcDB; }
                 if (userRole === 'admin' && !window._itemNamesSent) { body.itemNames = Object.keys(itemDB); window._itemNamesSent = true; }   // o servidor aprende os nomes do catálogo completo (lista de itens válidos)
-                Pace.saved(); const data = await api('/save', body);
+                Pace.saved(); const sent = bagSig(), data = await api('/save', body);
                 if (data.code === 'session_replaced') return false;
                 if (data.code === 'IREV') { if (sendWorld) worldDirty = true; adminInvResync(); return false; }   // save com o inventário de antes da mudança do admin: recarrega e salva de novo
                 if (data._status === 423 || data.code === 'LOCKED') { if (sendWorld) worldDirty = true; noteSaveLock(data.until || (Date.now() + (data.retryAfter || 60) * 1000)); return false; }
@@ -1114,7 +1116,7 @@
                 if (data.error) { if (sendWorld) worldDirty = true; _saveWhy = data.code || 'ERR'; if (data.code === 'INVALID' || (data._status >= 400 && data._status < 500)) { warnOnce('inv', 'Não foi possível salvar o seu progresso: ' + data.error, '#e74c3c', 60000); return false; } throw new Error(data.error); }
                 if (sendWorld && data.mapVersion) currentMapVersion = data.mapVersion;
                 _saveFails = 0; _saveWhy = ''; _saveLockUntil = 0; _rateStreak = 0; if(manual) setActionText("Progresso salvo online!", "#3498db"); if (window.VipPromo) VipPromo.apply(data);
-                if (data.warn === 'ADJUSTED' || (Array.isArray(data.adjusted) && data.adjusted.length)) { warnOnce('adj', 'Alguns valores do seu personagem foram corrigidos.', '#f1c40f', 20000); resyncFromServer(); }
+                if (data.warn === 'ADJUSTED' || (Array.isArray(data.adjusted) && data.adjusted.length)) { warnOnce('adj', 'Alguns valores do seu personagem foram corrigidos.', '#f1c40f', 20000); resyncFromServer(sent); }
                 if (Array.isArray(data.warnings) && data.warnings.length) { window.lastWorldWarnings = data.warnings; console.warn('[mundo] avisos do servidor:', data.warnings); warnOnce('wwarn', 'Mundo salvo com ' + data.warnings.length + ' aviso(s): ' + String(data.warnings[0]).slice(0, 90) + (data.warnings.length > 1 ? ' (+' + (data.warnings.length - 1) + ', veja o console)' : ''), '#f1c40f', 8000); try { if (typeof showWorldWarnings === 'function') showWorldWarnings(data.warnings); } catch (e) { } }
                 return true;
             } catch (e) { if (sendWorldNow) worldDirty = true; _saveWhy = 'NET'; if (++_saveFails === 3) setActionText("Sem conexão. Tentando salvar de novo...", "#e74c3c"); if(manual) setActionText("Não foi possível salvar agora.", "#e74c3c"); return false; }
