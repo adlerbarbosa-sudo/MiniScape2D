@@ -20,7 +20,7 @@
         desc: 'Foi o primeiro dragão. Mil anos cavando no escuro fizeram dele outra coisa.',
         story: [
             'Antes dos reis, o céu tinha dono, e o dono era Umbragor, o primeiro dragão. Ele quis engolir o sol para que nenhuma luz fosse maior que a dele. Queimou por dentro, caiu, e a terra se fechou por cima. O buraco da queda é o Abismo.',
-            'Mil anos depois, Solaris prendeu um pedaço do sol numa torre. A luz desceu pela rachadura e acordou o que dormia embaixo. Ele não voava mais. Então cavou. Foi cavando que as mãos cresceram.',
+            'Muito tempo depois, Solaris prendeu um pedaço do sol numa torre. A luz desceu pela rachadura e acordou o que dormia embaixo. Ele não voava mais. Então cavou. Foi cavando que as mãos cresceram.',
             'Os sacerdotes desceram com grilhões de ouro e perderam a cidade para prendê-lo. Apagaram o próprio sol, e as seis brasas viraram a tranca. Quem segurava a porta esquecia tudo, menos um nome, e esse ninguém tinha coragem de escrever.',
             'Aldric ouviu as garras do outro lado, todas as noites. Vaelor achou que mandaria nele. Hoje seis povos seguram a porta juntos, e ela aguenta. Mas de vez em quando, no silêncio, ainda dá para ouvir alguém cavando.'
         ],
