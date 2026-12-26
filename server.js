@@ -730,8 +730,21 @@ function healWorld(w) {
     if (n) console.log('[mundo] ' + n + ' monstro(s) salvo(s) como mortos foram revividos (o respawn agora é do servidor).');
     return w;
 }
+/* fogueiras do mundo salvo: ficam só as fixas do mapa, uma por lugar. As acesas por jogadores duram segundos e vivem em groundDrops, nunca no mundo salvo. Devolve quantas mudaram.
+   old: mundo guardado antes deste conserto. Fogueira acesa começa em 1000 de vida; uma com bem mais que isso é cópia de uma fixa, e volta a ser fixa se a original sumiu. */
+const litFire = (o) => o.type === 'fire' && typeof o.life === 'number' && o.life < 1e5, spotOf = (o) => Math.round(o.x) + '|' + Math.round(o.y);
+function tidyFires(w, old) {
+    let n = 0;
+    for (const mk of Object.keys(w || {})) {
+        const m = w[mk]; if (!m || typeof m !== 'object' || !Array.isArray(m.entities)) continue; const seen = new Set();
+        const keep = m.entities.filter((o) => { if (!o || o.type !== 'fire') return true; if (old && litFire(o) && o.life > 1200) { o.life = 2e9; o.w = o.h = 34; n++; } if (litFire(o) || seen.has(spotOf(o))) { n++; return false; } seen.add(spotOf(o)); for (const k of ['sid', 'sh', 'np', '_ack']) delete o[k]; return true; });
+        if (keep.length !== m.entities.length) m.entities = keep;
+    }
+    return n;
+}
+const mapFireAt = (map, d) => { const m = db.worldData && hasOwn(db.worldData, map) ? db.worldData[map] : null; return !!m && Array.isArray(m.entities) && m.entities.some((o) => o && o.type === 'fire' && !litFire(o) && spotOf(o) === spotOf(d)); };
 function cleanWorld(w) {
-    healWorld(w);
+    healWorld(w); tidyFires(w);
     for (const mk of Object.keys(w)) {
         const m = w[mk]; if (!m || typeof m !== 'object' || !Array.isArray(m.entities)) continue;
         m.entities = m.entities.filter(o => {
@@ -839,7 +852,7 @@ function restoreWorld(file, what, who) {
     lastWorldBak = 0; backupWorld(db.worldData, 'antes de ' + who + ' voltar a cópia ' + file);
     ids.forEach((k) => { next[k] = w[k]; if (now[k] && ((now[k].c9 || 0) > (w[k].c9 || 0) || now[k].c9x) && !(w[k].c9 >= 2)) next[k].c9x = 1; if (now[k] && (now[k].c10 || now[k].c10x) && !w[k].c10) next[k].c10x = 1; if (now[k] && now[k].c12 && !w[k].c12) next[k].c12 = 1; });
     if (what === 'cidades') Object.keys(next).forEach((k) => { if (set.has(k) || !hasOwn(w, k)) return; ((next[k] && next[k].entities) || []).forEach((o) => { if (!o || !set.has(o.destMap)) return; const p = (w[k].entities || []).find((q) => q && q.id === o.id && q.destMap === o.destMap); if (p) { o.destX = p.destX; o.destY = p.destY; } }); });
-    db.worldData = next; worldStr = JSON.stringify(next); db.mapVersion = Math.max(Date.now(), db.mapVersion + 1); persistNow(); sec.slog('WORLD-RESTORE', who, '', file + ' (' + what + '): ' + ids.length + ' mapa(s)', true); return { ok: true, maps: ids.length };
+    tidyFires(next, true); db.worldData = next; worldStr = JSON.stringify(next); db.mapVersion = Math.max(Date.now(), db.mapVersion + 1); persistNow(); sec.slog('WORLD-RESTORE', who, '', file + ' (' + what + '): ' + ids.length + ' mapa(s)', true); return { ok: true, maps: ids.length };
 }
 let lastWorldBak = 0;
 function backupWorld(old, why) {   // antes de substituir o mundo, guarda o anterior (no máx. 1 a cada 5 min, últimos 20)
@@ -993,7 +1006,7 @@ function pubDrops(user, map, list) {
     let mine = 0; for (const k in m) if (m[k].by === user) mine++;
     for (const d of list.slice(0, 6)) {
         if (!d || typeof d.s !== 'string' || !/^[a-z0-9]{6,14}$/.test(d.s) || m[d.s] || mine >= 40 || resume.wasTaken(d.s)) continue;
-        if (d.k === 'fire') { m[d.s] = { k: 'fire', item: 'fire', qty: 1, x: coord(d.x, 0), y: coord(d.y, 0), by: user, exp: now + Math.max(5, Math.min(300, num(d.ttl, 60))) * 1000 }; mine++; continue; }
+        if (d.k === 'fire') { if (mapFireAt(map, d)) continue; m[d.s] = { k: 'fire', item: 'fire', qty: 1, x: coord(d.x, 0), y: coord(d.y, 0), by: user, exp: now + Math.max(5, Math.min(300, num(d.ttl, 60))) * 1000 }; mine++; continue; }
         if (typeof d.item !== 'string' || !(sec.knownItem(d.item) || (db.itemDB && hasOwn(db.itemDB, d.item)))) continue;
         const q = Math.floor(num(d.qty, 1)); if (!(q >= 1)) continue;
         m[d.s] = { item: d.item, qty: Math.min(q, 100000), x: coord(d.x, 0), y: coord(d.y, 0), by: user, exp: now + Math.max(5, Math.min(300, num(d.ttl, 60))) * 1000 }; mine++;
@@ -1387,7 +1400,7 @@ app.post('/api/restore', auth, adminOnly, userLimit('restore', 4, 60000), (req, 
     const restored = normalizeDB(dbData); restored.sessions = db.sessions; restored.chat = db.chat; restored.toggles.fundador = db.toggles.fundador;
     if (!hasOwn(restored.users, req.user)) restored.users[req.user] = db.users[req.user];   // quem restaura não perde o acesso
     restored.users[req.user].role = 'admin';
-    db = restored; try { balanceMigrate(); } catch (e) { console.error('[balanceamento] restauração:', e.message); } social.rebind(db); extras.rebind(db); rent.rebind(); for (const m of Object.keys(serverMobs)) delete serverMobs[m]; hydrateDeaths(); worldStr = db.worldData ? JSON.stringify(db.worldData) : ''; dbStr = JSON.stringify([db.itemDB, db.npcDB]);
+    tidyFires(restored.worldData, true); db = restored; try { balanceMigrate(); } catch (e) { console.error('[balanceamento] restauração:', e.message); } social.rebind(db); extras.rebind(db); rent.rebind(); for (const m of Object.keys(serverMobs)) delete serverMobs[m]; hydrateDeaths(); worldStr = db.worldData ? JSON.stringify(db.worldData) : ''; dbStr = JSON.stringify([db.itemDB, db.npcDB]);
     db.mapVersion = Math.max(Date.now(), db.mapVersion + 1); db.chatVer++; markDirty(); flushDB();
     res.json({ success: true, mapVersion: db.mapVersion });
 });
@@ -1411,13 +1424,15 @@ const PORT = process.env.PORT || 3000, HOST = process.env.HOST || undefined;   /
     resume.add('mobs', () => { const o = {}; for (const m of Object.keys(serverMobs)) for (const id of Object.keys(serverMobs[m])) { const s = serverMobs[m][id]; if (!s.isDead && s.hp < s.maxHp) (o[m] || (o[m] = {}))[id] = [s.hp, s.maxHp, s.h]; } return o; },
         (d) => each(d, (m, ids) => { if (okMap(m)) each(ids, (id, v) => { if (!ID_RE.test(id) || !Array.isArray(v) || !(v[0] > 0) || (serverMobs[m] && serverMobs[m][id])) return; const mx = sec.expectedMaxHp(m, id) || v[1]; if (!(mx > 0)) return; const s = { hp: Math.min(v[0], mx), maxHp: mx, aggro: null, isDead: false, deadTime: 0 }; if (Number.isFinite(v[2])) s.h = v[2]; (serverMobs[m] || (serverMobs[m] = Object.create(null)))[id] = s; }); }));
     resume.add('pos', () => mobPos, (d) => each(d, (m, ids) => { if (!okMap(m)) return; const o = Object.create(null); each(ids, (id, v) => { const p = ID_RE.test(id) && cleanMP(v); if (p) o[id] = p; }); mobPos[m] = o; }));
-    resume.add('drops', (clean) => (clean ? groundDrops : undefined), (d, off) => each(d, (m, l) => { if (okMap(m)) each(l, (s, v) => { if (U.SID_RE.test(s) && U.isObj(v) && typeof v.by === 'string' && Number.isFinite(v.exp) && (v.k === 'fire' || (sec.knownItem(v.item) && v.qty >= 1)) && !resume.wasTaken(s)) dropsOf(m)[s] = { k: v.k === 'fire' ? 'fire' : undefined, item: v.item, qty: v.qty, x: coord(v.x, 0), y: coord(v.y, 0), by: v.by, exp: v.exp + off }; }); }));   // sem aviso (queda): quem largou publica de novo (drops.js)
+    resume.add('drops', (clean) => (clean ? groundDrops : undefined), (d, off) => each(d, (m, l) => { if (okMap(m)) each(l, (s, v) => { if (U.SID_RE.test(s) && U.isObj(v) && typeof v.by === 'string' && Number.isFinite(v.exp) && (v.k === 'fire' || (sec.knownItem(v.item) && v.qty >= 1)) && !resume.wasTaken(s) && !(v.k === 'fire' && mapFireAt(m, v))) dropsOf(m)[s] = { k: v.k === 'fire' ? 'fire' : undefined, item: v.item, qty: v.qty, x: coord(v.x, 0), y: coord(v.y, 0), by: v.by, exp: v.exp + off }; }); }));   // sem aviso (queda): quem largou publica de novo (drops.js)
     resume.add('dep', () => depleted, (d, off) => each(d, (m, l) => { if (okMap(m)) each(l, (id, v) => { if (ID_RE.test(id) && U.isObj(v) && Number.isFinite(v.exp)) (depleted[m] || (depleted[m] = Object.create(null)))[id] = { exp: v.exp + off, by: String(v.by || '') }; }); }));
     resume.add('party', () => social.partyDump(), (d) => social.partyLoad(d));
     resume.add('rift', () => eng.riftDump(), (d, off) => eng.riftLoad(d, off));
     resume.add('idle', () => idle.dump(Date.now()), (d) => idle.load(d, Date.now()));
     resume.add('royal', () => 1, (d, off) => royal.pause(off));
 }
+/* fogueiras repetidas que ficaram guardadas no mundo: saem uma vez, com uma cópia do mundo de antes em backups/ */
+try { const old = worldStr, n = tidyFires(db.worldData, true); if (n) { lastWorldBak = 0; backupWorld(JSON.parse(old), 'antes de tirar fogueiras repetidas'); db.worldData = Object.assign({}, db.worldData); worldStr = JSON.stringify(db.worldData); db.mapVersion = Math.max(Date.now(), (db.mapVersion || 0) + 1); markDirty(); console.log('[mundo] ' + n + ' fogueira(s) repetida(s) saíram do mundo salvo.'); } } catch (e) { console.error('[mundo] fogueiras:', e.message); }
 hydrateDeaths(); resume.load();
 const rentTick = () => { try { rent.tick(); } catch (e) { console.error('[aluguel]', e); } }; rentTick(); setInterval(rentTick, +process.env.RENT_TICK_MS || 60000).unref();
 const vipTick = () => { try { vip.tick(); } catch (e) { console.error('[vip]', e); } }; vipTick(); setInterval(vipTick, +process.env.VIP_TICK_MS || 60000).unref();
