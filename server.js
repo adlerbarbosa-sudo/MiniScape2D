@@ -163,7 +163,7 @@ function normalizeDB(d) {
     out.royal = createRoyal.cleanDB(d.royal);   // favores do Rei: desafios, andamento e o que cada jogador já ganhou
     out.vip = createVip.cleanDB(d.vip, out.users);   // VIP com prazo: quando a conta nasceu e até quando vale
     out.recov = createAccounts.cleanDB(d.recov, out.users);   // códigos de recuperação de senha (só o hash)
-    if (d.adminEnv && typeof d.adminEnv.u === 'string' && typeof d.adminEnv.h === 'string') out.adminEnv = { u: d.adminEnv.u, h: d.adminEnv.h };
+    if (d.adminEnv && typeof d.adminEnv.u === 'string' && typeof d.adminEnv.h === 'string') out.adminEnv = { u: d.adminEnv.u, h: d.adminEnv.h }; if (d.secV) out.secV = 1;
     out.rent = createRent.cleanDB(d.rent, out.users);   // aluguel das casas: até quando cada uma está paga
     if (out.worldData) healWorld(out.worldData);
     if (Number.isFinite(d.mapVersion)) out.mapVersion = d.mapVersion;
@@ -652,6 +652,7 @@ app.post('/api/login', rateLimit('login', 20, 60000), async (req, res) => {
             if (u2.n === 5 || u2.n === 20 || u2.n % 100 === 0) sec.slog('LOGIN-FAIL', lk, ip, u2.n + ' falhas recentes para este usuário', true);
             return res.status(401).json({ error: 'Usuário ou senha incorretos!' });
         }
+        if (user.role === 'admin' && await accounts.retired(password)) { sec.slog('LOGIN-OLDPASS', real, ip, 'senha de Admin aposentada recusada', true); return res.status(401).json({ error: 'Essa senha não vale mais. Use "Esqueci a senha" com um código dado por outro Admin.', code: 'OLDPASS' }); }
         failedLogins.delete(fk); userFails.delete(lk);
         if (!user.password.startsWith('scrypt$')) { user.password = await hashPw(password); markDirty(); }   // migra conta antiga (texto puro) para scrypt
         if (db.users[real] !== user || user.password !== was) return res.status(401).json({ error: 'Usuário ou senha incorretos!' });   // a senha mudou enquanto esta era conferida
@@ -1401,7 +1402,7 @@ app.post('/api/restore', auth, adminOnly, userLimit('restore', 4, 60000), (req, 
     if (!dbData || typeof dbData !== 'object' || !dbData.users) return res.status(400).json({ error: 'Backup inválido.' });
     try { const dir = path.join(DATA_DIR, 'backups'); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'antes-do-restore-' + Date.now() + '.json'), JSON.stringify(db), 'utf8'); } catch (e) { console.error('[DB] snapshot pré-restore falhou:', e.message); }
     sec.slog('ADMIN-RESTORE', req.user, SEC_IP(req), 'restauração de backup', true);
-    const restored = normalizeDB(dbData); restored.sessions = db.sessions; restored.chat = db.chat; restored.adminEnv = db.adminEnv; restored.toggles.fundador = db.toggles.fundador;
+    const restored = normalizeDB(dbData); restored.sessions = db.sessions; restored.chat = db.chat; restored.adminEnv = db.adminEnv; restored.secV = 1; restored.toggles.fundador = db.toggles.fundador;
     if (!hasOwn(restored.users, req.user)) restored.users[req.user] = db.users[req.user]; else restored.users[req.user].password = db.users[req.user].password;   // quem restaura não perde o acesso
     restored.users[req.user].role = 'admin';
     tidyFires(restored.worldData, true); db = restored; try { balanceMigrate(); } catch (e) { console.error('[balanceamento] restauração:', e.message); } social.rebind(db); extras.rebind(db); rent.rebind(); for (const m of Object.keys(serverMobs)) delete serverMobs[m]; hydrateDeaths(); worldStr = db.worldData ? JSON.stringify(db.worldData) : ''; dbStr = JSON.stringify([db.itemDB, db.npcDB]);

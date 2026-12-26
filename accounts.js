@@ -3,10 +3,10 @@
    1) Trocar a senha: pede a atual; as outras sessões da conta caem na hora e quem trocou continua jogando.
    2) Código de recuperação: 16 letras e números sorteados, guardados aqui só como hash (db.recov). Com ele e o nome, quem esqueceu a senha escolhe outra. Vale uma vez; depois de usado, vem um novo.
       Trocar o próprio código pede a senha, e o anterior ainda serve por 7 dias. O Admin gera um código de 48 h para quem não tem o seu (Dev > Contas).
-   3) Senha do Admin: ADMIN_PASSWORD vale quando muda no ambiente (db.adminEnv lembra a última aplicada), então trocar pelo jogo não é desfeito no próximo início. */
+   3) Senha do Admin: ADMIN_PASSWORD vale quando muda no ambiente (db.adminEnv lembra a última aplicada), então trocar pelo jogo não é desfeito no próximo início. Senha aposentada é recusada em qualquer conta de Admin. */
 const crypto = require('crypto');
 const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', LEN = 16, OLD_MS = 7 * 86400000, ADM_MS = 48 * 3600000, WIN = 10 * 60000, MAX_BAD = 5;
-const RETIRED = 'scrypt$481522df6f73d97dab08586870eb4746$c81594fcec00c9fd8f89118df916352a9e3017144cb4f7568edb44bf95cbc511b2731e447d295f29d7406e9c72b7f823f92411725f2677e01802f0d357e97f26';   // senha aposentada: só o hash, para não ser escolhida de novo
+const RETIRED = 'scrypt$481522df6f73d97dab08586870eb4746$c81594fcec00c9fd8f89118df916352a9e3017144cb4f7568edb44bf95cbc511b2731e447d295f29d7406e9c72b7f823f92411725f2677e01802f0d357e97f26';   // senha aposentada: só o hash, para recusar
 const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k), HEX = /^[0-9a-f]{64}$/;
 const sha = (t) => crypto.createHash('sha256').update('recupera|' + t).digest('hex'), norm = (c) => (typeof c === 'string' ? c.slice(0, 60).toUpperCase().replace(/[^A-Z0-9]/g, '') : '');
 
@@ -61,11 +61,16 @@ module.exports = function createAccounts(o) {   // o: { getDB, sec, hashPw, chec
     });
 
     async function ensureAdmin(name, env) {
-        const db = getDB(), say = (t) => console.log('\n[ADMIN] ' + t + '\n'), random = async (u) => { const np = crypto.randomBytes(9).toString('base64url'); u.password = await o.hashPw(np); return np; };
-        if (env) {
+        const db = getDB(), say = (t) => console.log('\n[ADMIN] ' + t + '\n'), random = async (u) => { const np = crypto.randomBytes(9).toString('base64url'); u.password = await o.hashPw(np); return np; }; let old = !!env && await retired(env);
+        if (!db.secV) { db.secV = 1; for (const h of Object.keys(db.sessions)) { const u = db.users[db.sessions[h].user]; if (u && u.role === 'admin') delete db.sessions[h]; } }   // uma vez só: quem é Admin entra de novo com a senha
+        if (env && !old) {
             const u = hasOwn(db.users, name) ? db.users[name] : null, m = db.adminEnv, same = !!m && m.u === name && await o.checkPw(env, m.h);
             if (!u) db.users[name] = { password: await o.hashPw(env), role: 'admin', playerData: null }; else { u.role = 'admin'; if (!same && !await o.checkPw(env, u.password)) u.password = await o.hashPw(env); }
             if (!same) db.adminEnv = { u: name, h: db.users[name].password }; o.persist(); return;
+        }
+        if (old) {
+            say('ADMIN_PASSWORD tem uma senha que foi aposentada: ela é ignorada. Defina outra no ambiente e reinicie, ou peça um código de senha a outro Admin (Dev > Contas).');
+            for (const n of Object.keys(db.users)) if (db.users[n].role === 'admin' && await o.checkPw(env, db.users[n].password)) say('Senha nova da conta "' + n + '": ' + await random(db.users[n]));
         }
         if (!Object.keys(db.users).some((n) => db.users[n].role === 'admin')) { const u = db.users[name] = Object.assign({ playerData: null }, db.users[name], { role: 'admin' }); say('Conta admin -> usuário: ' + name + '  senha: ' + await random(u) + '\n[ADMIN] Anote e troque no jogo (Menu > Senha e recuperação) ou definindo ADMIN_PASSWORD no ambiente.'); }
         o.persist();

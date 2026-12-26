@@ -57,6 +57,8 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 
 `npm run test:ground` (`tests/ground.js`, aceita `chao` ou `senha` para rodar só uma parte) confere os itens no chão (com dois jogadores, por todos os jeitos de pegar, no computador e no celular, a soma nunca muda) e que nenhuma senha fica escrita no aparelho.
 
+`npm run test:market` (`tests/market.js`, aceita `conta`, `anuncio`, `publicar`, `devolver`, `compra`, `comprar`, `venda`, `troca`, `trocar`, `atualizar`, `banco` ou `acerto` para rodar só uma parte) confere o mercado, o correio e a troca com a internet falhando em cada passo: somando mochilas, bancos, chão, anúncios e correio, nada some e nada aparece.
+
 `npm run test:idle` (`tests/idle.js`) confere os jogadores parados (`idlekick.js`, `public/idle.js`): aviso com contagem, qualquer tecla ou clique cancela, quem segue parado salva e cai mesmo com o personagem agindo sozinho, e dono, convidado e Admin não caem.
 
 `npm run test:rent` (`tests/rent.js`) confere o aluguel das casas: casa sem prazo ou em dia nunca é apagada, vencida fecha com tudo guardado, só some 15 dias depois, e aba antiga não a traz de volta. `STORAGE=sqlite` testa o outro banco.
