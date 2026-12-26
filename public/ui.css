@@ -779,3 +779,8 @@ html.hf.touch #m-map { top: calc(max(6px, env(safe-area-inset-top)) + 54px); } h
 #netfps { position: absolute; right: 8px; bottom: 5px; z-index: 94; display: flex; gap: 7px; pointer-events: none; font: 700 10px/1.15 PixelifySans, Arial, sans-serif; font-variant-numeric: tabular-nums; text-shadow: 0 1px 0 #000, 0 0 3px #000, 0 0 3px #000; opacity: .85; white-space: nowrap; }
 html.touch #netfps { right: auto; bottom: auto; left: calc(max(8px, env(safe-area-inset-left)) + 138px); top: max(6px, env(safe-area-inset-top)); flex-direction: column; gap: 2px; }
 html.touch body.m-drawer #netfps { display: none !important; }
+/* Menu > Gráficos: taxa do navegador, taxa do jogo e o que conferir quando ela fica em 60 (qol.js, fps.js) */
+#fps-box { margin: 8px 0; padding: 7px 9px; border: 1px solid rgba(122, 85, 24, .45); border-radius: 6px; background: rgba(255, 250, 230, .45); font-family: var(--sans); font-size: .78rem; color: #33251a; }
+#fps-box .fps-r { display: flex; justify-content: space-between; gap: 10px; line-height: 1.6; } #fps-box .fps-r b { font-variant-numeric: tabular-nums; }
+#fps-bar { display: block; width: 0; height: 3px; border-radius: 2px; background: #b07a1a; }
+#fps-slow, #fps-tip { display: none; margin-top: 5px; line-height: 1.4; } #fps-tip summary { cursor: pointer; color: #8a3b12; font-weight: 700; } #fps-tip ol { margin: 6px 0 0; padding-left: 18px; } #fps-tip li { margin: 0 0 5px; font-size: .76rem; }
