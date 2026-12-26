@@ -22,7 +22,7 @@
     /* a cena vem depois do formulário: primeiro dá para digitar, depois o castelo aparece */
     const n = ov.dataset.cena; let scene = null;
     const add = (f) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'login/' + f + '.js'; s.async = false; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
-    function begin() { if (ov.style.display === 'none') return; Promise.all(['motor', 'pecas', 'mapa', 'cena' + n].map(add)).then(() => { if (ov.style.display === 'none') return; scene = LoginKit.start($('login-scene'), LoginKit.scenes[n]); ov.classList.add('viva'); window._loginScene = scene; }).catch((e) => console.error('[entrada]', e)); }
+    function begin() { if (ov.style.display === 'none') return; Promise.all(['motor', 'pecas', 'mapa', 'dragoes', 'cena' + n].map(add)).then(() => { if (ov.style.display === 'none') return; scene = LoginKit.start($('login-scene'), LoginKit.scenes[n]); ov.classList.add('viva'); window._loginScene = scene; }).catch((e) => console.error('[entrada]', e)); }
     if (root.classList.contains('voltando')) setTimeout(begin, 1500); else setTimeout(begin, 0);   // voltando sozinho de uma atualização (resume.js): o jogo tem a vez
     window.LoginTela = { send, show, tab: () => tab }; show('entrar');
 })();

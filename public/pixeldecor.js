@@ -238,7 +238,7 @@
         else for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) b.set(x, y, s.get(Math.floor((x + 0.5 - X) / kx) + M, Math.floor((y + 0.5 - base) / ky) + sb + M));   // peça esticada no editor
         const c = document.createElement('canvas'), im = b.outline().image(); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true });
         const ft = d.foot && d.foot[2] < 0.5 ? d.foot : [0, 0, 1, 1];   // mastro: a sombra fica no pé, e não no meio da bandeira
-        if (!FLAT[kind]) shade(im.data, w, h, X + ow * (ft[0] + ft[2]) / 4 + 1, base, ow * (ft[2] - ft[0]) / 4 * (SLIM[kind] || 1) + 2); g.putImageData(im, 0, 0); return c;
+        if (!FLAT[kind]) shade(im.data, w, h, X + ow * (ft[0] + ft[2]) / 4 + 1, base, ow * (ft[2] - ft[0]) / 4 * (SLIM[kind] || 1) + 2); g.putImageData(im, 0, 0); return root.Atlas ? Atlas.still(c) : c;
     }
     /* peças que seguem com o desenho convertido também ganham a sombra; muros, bocas de caverna e o que fica na água, não */
     const NOSHADE = new Set(['wall_h', 'wall_v', 'fence_h', 'fence_v', 'castle_wall', 'castle_top', 'tomb', 'minegate', 'cavemouth', 'ruinarch', 'craterrim', 'boat', 'lava', 'reeds', 'bunting', 'clothesline', 'well', 'noticeboard', 'fountain']);

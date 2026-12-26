@@ -91,7 +91,7 @@
        para o jogo inteiro até a placa terminar tudo o que estava na fila */
     Buf.prototype.canvas = function () {
         const cv = Object.assign(document.createElement('canvas'), { width: this.w, height: this.h });
-        cv.getContext('2d', { willReadFrequently: true }).putImageData(this.image(), 0, 0); return cv;
+        cv.getContext('2d', { willReadFrequently: true }).putImageData(this.image(), 0, 0); return root.Atlas ? Atlas.still(cv) : cv;
     };
     PX.Buf = Buf;
     const M = s => s.split('\n').map(r => r.replace(/^\s*\|/, '').replace(/\|\s*$/, '')).filter(r => r.length);   // mapa entre barras: |....|

@@ -95,7 +95,7 @@
         if (watch.length) { const m = cur(), E = (m && m.entities) || []; for (let i = watch.length - 1; i >= 0; i--) { const q = watch[i]; if (t > q.until) { watch.splice(i, 1); continue; } const e = q.e || (q.e = E.find((o) => o && o.id === q.id)); if (!e) { watch.splice(i, 1); continue; } if (e.active === false) { watch.splice(i, 1); felled(e, q.x, q.y, q.el); } } }   // magia de outro jogador: a árvore cai quando chega o aviso de esgotada
         for (const [id, g] of grow) { if (!g.t0) { if (g.e.active !== false) { g.t0 = t; const w = g.e.w || 30; dust(g.e.x + w / 2, g.e.y + (g.e.h || 30) - 3, w * 0.3, 3); } } else if (t - g.t0 > 900) grow.delete(id); }
         for (const [id, b] of broken) if (t - b.t0 > LIFE + 400) broken.delete(id);
-        for (let i = bits.length - 1; i >= 0; i--) { const p = bits[i]; p.l -= k; if (p.l <= 0) { bits.splice(i, 1); continue; } p.x += p.vx * k; p.y += p.vy * k; p.z += p.vz * k; if (p.soft) p.vz *= 0.97; else { p.vz -= 0.19 * k; if (p.z <= 0) { p.z = 0; if (p.vz < -1.1) p.vz *= -0.38; else { p.vz = 0; p.vx *= 0.7; p.vy *= 0.7; } } } }
+        for (let i = bits.length - 1; i >= 0; i--) { const p = bits[i]; p.l -= k; if (p.l <= 0) { bits.splice(i, 1); continue; } p.x += p.vx * k; p.y += p.vy * k; p.z += p.vz * k; if (p.soft) p.vz *= Math.pow(0.97, k); else { p.vz -= 0.19 * k; if (p.z <= 0) { p.z = 0; if (p.vz < -1.1) p.vz *= -0.38; else { const h = Math.pow(0.7, k); p.vz = 0; p.vx *= h; p.vy *= h; } } } }
         for (let i = marks.length - 1; i >= 0; i--) { const q = marks[i]; if (t - q.t0 > q.life + q.fade) marks.splice(i, 1); }
     }
 

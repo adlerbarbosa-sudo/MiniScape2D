@@ -331,6 +331,8 @@ html.voltando .login-wrap { visibility: hidden; }   /* voltando sozinho (resume.
 .login-tabs button[aria-selected=true] { color: #ffe27a; background: #5a3a1e; box-shadow: inset 0 4px 0 #e8c469, -4px 0 0 #1b1109, 4px 0 0 #1b1109, 0 -4px 0 #1b1109, 0 6px 0 #5a3a1e; }
 .login-tabs button:focus-visible, .login-btn:focus-visible { outline: 3px solid #fff3d0; outline-offset: 2px; }
 .login-lead { margin: 0 0 10px; min-height: 2.5em; display: flex; align-items: center; font: 400 .95rem/1.25 'PixelifySans', var(--sans); color: #f0dcb0; text-shadow: 0 2px 0 #1b1109; }
+.login-forgot { display: block; margin: 12px auto -12px; min-height: 36px; padding: 4px 12px; border: 0; background: none; cursor: pointer; font: 400 .95rem 'PixelifySans', var(--sans); color: #ffd75a; text-decoration: underline; text-underline-offset: 4px; text-shadow: 0 2px 0 #1b1109; }
+.login-forgot:hover { color: #fff3d0; } .login-forgot:focus-visible { outline: 3px solid #fff3d0; } .login-box[data-tab=criar] .login-forgot, html.teclado #login-overlay .login-forgot { display: none; }
 #login-msg { min-height: 20px; line-height: 20px; margin: 0 0 6px; color: #ffb4a4; text-shadow: 0 1px 0 #1b1109; }
 .login-foot { max-width: 348px; padding: 7px 12px 9px; font-size: .8rem; line-height: 1.35; color: #f0e2bd; background: rgba(20, 12, 6, .78); }
 #login-overlay[data-cena="1"] .login-wrap { left: auto; right: clamp(8px, 6.5vw, 130px); }
@@ -777,3 +779,8 @@ html.hf.touch #m-map { top: calc(max(6px, env(safe-area-inset-top)) + 54px); } h
 #netfps { position: absolute; right: 8px; bottom: 5px; z-index: 94; display: flex; gap: 7px; pointer-events: none; font: 700 10px/1.15 PixelifySans, Arial, sans-serif; font-variant-numeric: tabular-nums; text-shadow: 0 1px 0 #000, 0 0 3px #000, 0 0 3px #000; opacity: .85; white-space: nowrap; }
 html.touch #netfps { right: auto; bottom: auto; left: calc(max(8px, env(safe-area-inset-left)) + 138px); top: max(6px, env(safe-area-inset-top)); flex-direction: column; gap: 2px; }
 html.touch body.m-drawer #netfps { display: none !important; }
+/* Menu > Gráficos: taxa do navegador, taxa do jogo e o que conferir quando ela fica em 60 (qol.js, fps.js) */
+#fps-box { margin: 8px 0; padding: 7px 9px; border: 1px solid rgba(122, 85, 24, .45); border-radius: 6px; background: rgba(255, 250, 230, .45); font-family: var(--sans); font-size: .78rem; color: #33251a; }
+#fps-box .fps-r { display: flex; justify-content: space-between; gap: 10px; line-height: 1.6; } #fps-box .fps-r b { font-variant-numeric: tabular-nums; }
+#fps-bar { display: block; width: 0; height: 3px; border-radius: 2px; background: #b07a1a; }
+#fps-slow, #fps-tip { display: none; margin-top: 5px; line-height: 1.4; } #fps-tip summary { cursor: pointer; color: #8a3b12; font-weight: 700; } #fps-tip ol { margin: 6px 0 0; padding-left: 18px; } #fps-tip li { margin: 0 0 5px; font-size: .76rem; }

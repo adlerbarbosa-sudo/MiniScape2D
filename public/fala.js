@@ -76,7 +76,7 @@
                 const ox = x - (L.x - L.w / 2), oy = t + L.h - base, c = -oy + Math.abs(ox) * 0.25 + (wall.some(hit) ? 400 : 0) + (oy > 0 ? oy * 2 : 0) + (L.new ? 0 : 0.35 * Math.hypot(ox - L.tx, oy - L.ty)); if (!best || c < best.c) best = { c, x, t, ox, oy };
             }
             if (!best || (L !== me && (n >= most || -best.oy > H * 0.4))) { show(L, false); L.new = true; continue; } n++;   // multidão: o que não cabe fica só no chat
-            done.push({ l: best.x, r: best.x + L.w, t: best.t, b: best.t + L.h }); L.tx = best.ox; L.ty = best.oy; const e = L.new ? 1 : 0.22; L.ox += (best.ox - L.ox) * e; L.oy += (best.oy - L.oy) * e; L.new = false;
+            done.push({ l: best.x, r: best.x + L.w, t: best.t, b: best.t + L.h }); L.tx = best.ox; L.ty = best.oy; const e = L.new ? 1 : 1 - Math.pow(0.78, window.Fps ? Fps.k : 1); L.ox += (best.ox - L.ox) * e; L.oy += (best.oy - L.oy) * e; L.new = false;
             const far = -best.oy > (L.far ? 8 : 18); if (far !== L.far) { L.far = far; L.el.classList.toggle('far', far); L.w = 0; }
             L.el.style.transform = 'translate(' + (L.x + L.ox).toFixed(1) + 'px,' + (base + L.oy).toFixed(1) + 'px) translate(-50%,-100%)';
             const lim = Math.max(0, (L.lw || 40) / 2 - 16), tail = Math.round(Math.max(-lim, Math.min(lim, -L.ox))); if (tail !== L.tail) { L.tail = tail; L.el.style.setProperty('--bico', tail + 'px'); } show(L, true);
