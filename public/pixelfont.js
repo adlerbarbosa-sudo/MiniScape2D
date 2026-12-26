@@ -1,4 +1,4 @@
-/* Fonte em pixel (Pixelify Sans, licença OFL em fonts/PixelifySans-OFL.txt) para todo texto desenhado no canvas quando o modo Pixel art está ligado.
+/* Fonte em pixel (Pixelify Sans, licença OFL em fonts/PixelifySans-OFL.txt) para todo texto desenhado no canvas.
    Troca só a família e ajusta o tamanho (a fonte pixel é mais miúda); itálico vira normal, que em pixel fica feio. No modo Clássico nada muda. */
 (function (root) {
     'use strict';
@@ -27,7 +27,7 @@
         configurable: true, enumerable: d.enumerable, get: d.get,
         set(v) { let f = ready && root.PX && root.PX.on && root.PX.on() ? remap(v) : v; const k = this.canvas && this.canvas._fk; if (k > 1 && String(v).indexOf(FAM) < 0) f = bigger(f, k); d.set.call(this, f); }
     });
-    // menus e janelas (HTML) também em pixel: classe px-ui no <html> segue o modo Pixel art (estilos em ui.css)
+    // menus e janelas (HTML) também em pixel: classe px-ui no <html> (estilos em ui.css)
     function syncUi() { try { const on = !!(root.PX && root.PX.on && root.PX.on()); document.documentElement.classList.toggle('px-ui', on); } catch (e) { } }
     syncUi(); setInterval(syncUi, 1000);
     root.PXFont = { remap, ready: () => ready, syncUi };

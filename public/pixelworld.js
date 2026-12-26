@@ -3,7 +3,6 @@
    pedras/minérios e estações (fornalha, bigorna, banco, fogueira).
    Mesmo tamanho, posição e área de clique do desenho antigo: só troca o desenho.
    Copa das árvores separada do tronco para balançar com o vento (mais forte com chuva/tempestade).
-   Liga/desliga junto com o resto do pixel art (PX.on()).
    ============================================================ */
 (function (root) {
     'use strict';

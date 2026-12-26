@@ -117,7 +117,7 @@ function emptyDB() {
         users: Object.create(null), worldData: null, itemDB: null, npcDB: null,
         chat: [], chatVer: 1,
         mapVersion: Date.now(), sessions: Object.create(null),
-        mobDeaths: Object.create(null), specialQuests: Object.create(null), specialClaims: Object.create(null), specialProg: Object.create(null), draco: Object.create(null), engage: createEngageSrv.cleanDB(null), royal: createRoyal.cleanDB(null), rent: Object.create(null), vip: Object.create(null), toggles: { fenda: false, especiais: true, pixel: true, colosso: false }
+        mobDeaths: Object.create(null), specialQuests: Object.create(null), specialClaims: Object.create(null), specialProg: Object.create(null), draco: Object.create(null), engage: createEngageSrv.cleanDB(null), royal: createRoyal.cleanDB(null), rent: Object.create(null), vip: Object.create(null), toggles: { fenda: false, especiais: true, colosso: false }
     };
 }
 function normalizeDB(d) {
@@ -151,7 +151,7 @@ function normalizeDB(d) {
     if (d.specialQuests && typeof d.specialQuests === 'object') for (const id of Object.keys(d.specialQuests)) { const q = cleanSQ(d.specialQuests[id], id); if (q) out.specialQuests[id] = q; }
     if (d.specialClaims && typeof d.specialClaims === 'object') for (const id of Object.keys(d.specialClaims)) { const c = d.specialClaims[id]; if (out.specialQuests[id] && c && typeof c === 'object' && !Array.isArray(c)) { const o = Object.create(null); for (const u of Object.keys(c)) if (Number.isFinite(c[u])) o[u] = c[u]; out.specialClaims[id] = o; } }
     if (d.specialProg && typeof d.specialProg === 'object') for (const id of Object.keys(d.specialProg)) { const c = d.specialProg[id]; if (out.specialQuests[id] && c && typeof c === 'object' && !Array.isArray(c)) { const o = Object.create(null); for (const u of Object.keys(c)) if (Number.isFinite(c[u]) && c[u] >= 0) o[u] = Math.min(1e6, Math.floor(c[u])); out.specialProg[id] = o; } }
-    out.toggles = { fenda: !!(d.toggles && d.toggles.fenda === true), especiais: !(d.toggles && d.toggles.especiais === false), pixel: !(d.toggles && d.toggles.pixel === false) };   // eventos ligados/desligados pelo admin (painel Dev > Eventos)
+    out.toggles = { fenda: !!(d.toggles && d.toggles.fenda === true), especiais: !(d.toggles && d.toggles.especiais === false) };   // eventos ligados/desligados pelo admin (painel Dev > Eventos)
     { const c = PETD.cleanCfg(d.toggles && d.toggles.pets); if (Object.keys(c).length) out.toggles.pets = c; }   // bônus dos pets trocados na aba Dev > Pets
     if (d.toggles && Number.isSafeInteger(d.toggles.fundador) && d.toggles.fundador > 0) out.toggles.fundador = d.toggles.fundador;   // até quando o Pacote Fundador é vendido
     { const at = cleanSpot(d.toggles && d.toggles.fendaEm); if (at) out.toggles.fendaEm = at; }   // onde o admin deixou a Fenda Instável
@@ -163,7 +163,7 @@ function normalizeDB(d) {
     out.royal = createRoyal.cleanDB(d.royal);   // favores do Rei: desafios, andamento e o que cada jogador já ganhou
     out.vip = createVip.cleanDB(d.vip, out.users);   // VIP com prazo: quando a conta nasceu e até quando vale
     out.recov = createAccounts.cleanDB(d.recov, out.users);   // códigos de recuperação de senha (só o hash)
-    if (d.adminEnv && typeof d.adminEnv.u === 'string' && typeof d.adminEnv.h === 'string') out.adminEnv = { u: d.adminEnv.u, h: d.adminEnv.h };
+    if (d.adminEnv && typeof d.adminEnv.u === 'string' && typeof d.adminEnv.h === 'string') out.adminEnv = { u: d.adminEnv.u, h: d.adminEnv.h }; if (d.secV) out.secV = 1;
     out.rent = createRent.cleanDB(d.rent, out.users);   // aluguel das casas: até quando cada uma está paga
     if (out.worldData) healWorld(out.worldData);
     if (Number.isFinite(d.mapVersion)) out.mapVersion = d.mapVersion;
@@ -652,6 +652,7 @@ app.post('/api/login', rateLimit('login', 20, 60000), async (req, res) => {
             if (u2.n === 5 || u2.n === 20 || u2.n % 100 === 0) sec.slog('LOGIN-FAIL', lk, ip, u2.n + ' falhas recentes para este usuário', true);
             return res.status(401).json({ error: 'Usuário ou senha incorretos!' });
         }
+        if (user.role === 'admin' && await accounts.retired(password)) { sec.slog('LOGIN-OLDPASS', real, ip, 'senha de Admin aposentada recusada', true); return res.status(401).json({ error: 'Essa senha não vale mais. Use "Esqueci a senha" com um código dado por outro Admin.', code: 'OLDPASS' }); }
         failedLogins.delete(fk); userFails.delete(lk);
         if (!user.password.startsWith('scrypt$')) { user.password = await hashPw(password); markDirty(); }   // migra conta antiga (texto puro) para scrypt
         if (db.users[real] !== user || user.password !== was) return res.status(401).json({ error: 'Usuário ou senha incorretos!' });   // a senha mudou enquanto esta era conferida
@@ -1353,8 +1354,8 @@ app.get('/api/admin/worldbackups/cities', auth, adminOnly, userLimit('wbakc', 6,
 app.post('/api/admin/worldbackups', auth, adminOnly, userLimit('wbakr', 6, 60000), (req, res) => { const b = req.body || {}; res.json(restoreWorld(b.file, b.what, req.user)); });
 app.get('/api/admin/events', auth, adminOnly, userLimit('evadm', 60, 60000), (req, res) => res.json({ ok: true, toggles: db.toggles }));
 app.post('/api/admin/events', auth, adminOnly, userLimit('evadm', 60, 60000), (req, res) => {
-    const b = req.body || {}; if (!['fenda', 'especiais', 'pixel', 'colosso'].includes(b.k)) return res.json({ ok: false, error: 'Evento desconhecido.' });
-    db.toggles = db.toggles || { fenda: false, especiais: true, pixel: true };
+    const b = req.body || {}; if (!['fenda', 'especiais', 'colosso'].includes(b.k)) return res.json({ ok: false, error: 'Evento desconhecido.' });
+    db.toggles = db.toggles || { fenda: false, especiais: true };
     if (b.at !== undefined) { const at = b.k === 'fenda' || b.k === 'colosso' ? cleanSpot(b.at) : null; if (!at || !db.worldData || !hasOwn(db.worldData, at.m)) return res.json({ ok: false, error: 'Lugar inválido.' }); db.toggles[b.k + 'Em'] = at; }
     if (b.k === 'colosso') {
         if (b.on === true && !db.toggles.colossoEm) return res.json({ ok: false, error: 'Escolha um lugar no mapa primeiro.' });
@@ -1401,7 +1402,7 @@ app.post('/api/restore', auth, adminOnly, userLimit('restore', 4, 60000), (req, 
     if (!dbData || typeof dbData !== 'object' || !dbData.users) return res.status(400).json({ error: 'Backup inválido.' });
     try { const dir = path.join(DATA_DIR, 'backups'); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'antes-do-restore-' + Date.now() + '.json'), JSON.stringify(db), 'utf8'); } catch (e) { console.error('[DB] snapshot pré-restore falhou:', e.message); }
     sec.slog('ADMIN-RESTORE', req.user, SEC_IP(req), 'restauração de backup', true);
-    const restored = normalizeDB(dbData); restored.sessions = db.sessions; restored.chat = db.chat; restored.adminEnv = db.adminEnv; restored.toggles.fundador = db.toggles.fundador;
+    const restored = normalizeDB(dbData); restored.sessions = db.sessions; restored.chat = db.chat; restored.adminEnv = db.adminEnv; restored.secV = 1; restored.toggles.fundador = db.toggles.fundador;
     if (!hasOwn(restored.users, req.user)) restored.users[req.user] = db.users[req.user]; else restored.users[req.user].password = db.users[req.user].password;   // quem restaura não perde o acesso
     restored.users[req.user].role = 'admin';
     tidyFires(restored.worldData, true); db = restored; try { balanceMigrate(); } catch (e) { console.error('[balanceamento] restauração:', e.message); } social.rebind(db); extras.rebind(db); rent.rebind(); for (const m of Object.keys(serverMobs)) delete serverMobs[m]; hydrateDeaths(); worldStr = db.worldData ? JSON.stringify(db.worldData) : ''; dbStr = JSON.stringify([db.itemDB, db.npcDB]);
