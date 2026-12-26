@@ -756,6 +756,16 @@
             if (window.Resume) Resume.start().catch((e) => { console.error('[volta]', e); });   // o jogo estava aberto nesta aba: entra sozinho
         });
 
+        /* nenhuma senha fica escrita no aparelho. Versões antigas guardavam a senha de quem criava a conta sem internet: ela é apagada ao abrir o jogo.
+           Quem tem progresso salvo só neste aparelho (miniscape_save_v58_<nome>) não perde nada: fica guardado o nome, e ele entra nesse progresso quando o jogo está sem conexão, como antes. */
+        function localHeroes() { try { const l = JSON.parse(localStorage.getItem('miniscape_local') || '[]'); return Array.isArray(l) ? l.filter((n) => typeof n === 'string') : []; } catch (e) { return []; } }
+        (function dropOldPasswords() {
+            try {
+                const raw = localStorage.getItem('miniscape_users'); if (raw === null) return; let names = []; try { const o = JSON.parse(raw); if (o && typeof o === 'object') names = Object.keys(o); } catch (e) { }
+                localStorage.removeItem('miniscape_users'); const keep = localHeroes().concat(names.filter((n) => localStorage.getItem('miniscape_save_v58_' + n) !== null)); if (keep.length) localStorage.setItem('miniscape_local', JSON.stringify([...new Set(keep)]));
+            } catch (e) { }
+        })();
+
         async function register() {
             const user = document.getElementById('auth-user').value.trim();
             const pass = document.getElementById('auth-pass').value.trim();
@@ -765,15 +775,14 @@
             if(window.Chargen && !Chargen.NAME_RE.test(user)) { msg.innerText = Chargen.NAME_ERR; return; }
             msg.innerText = "";
             if(!window.Chargen) { msg.innerText = "Tela de criação indisponível. Recarregue a página."; return; }
+            let lost = '';   // nome cujo pedido saiu e ficou sem resposta: a conta pode ter sido criada mesmo assim
             // painel de criação: nick, sexo, raça, classe e aparência; só depois a conta é criada
             Chargen.open({ mode: 'create', name: user, onConfirm: async (c) => {
                 try {
                     const data = await api('/register', { username: c.name, password: pass });
-                    if(data.error) return data.error;
+                    if(data.error) return lost === c.name && data._status === 400 && /já está em uso/.test(data.error) ? 'Esse nome já existe. Se foi você, na tentativa anterior, toque em Voltar e entre com a sua senha.' : data.error;
                 } catch(e) {
-                    let users = JSON.parse(localStorage.getItem('miniscape_users') || '{}');
-                    if(users[c.name]) return "Esse nome já está em uso neste aparelho.";
-                    users[c.name] = pass; localStorage.setItem('miniscape_users', JSON.stringify(users));
+                    lost = c.name; return 'Sem conexão com o jogo: não deu para criar a conta. Confira a internet e toque em Criar aventureiro de novo.';
                 }
                 window._newChar = { name: c.name, look: c.look, cls: c.cls };
                 document.getElementById('auth-user').value = c.name; document.getElementById('auth-pass').value = pass;
@@ -817,8 +826,7 @@
                 }
                 throw new Error('offline');
             } catch(e) {
-                let users = JSON.parse(localStorage.getItem('miniscape_users') || '{}');
-                if (users[user] && users[user] === pass) {
+                if (localHeroes().includes(user)) {   // progresso que só existe neste aparelho
                     currentUser = user; userRole = 'player'; isOfflineMode = true;
                     localStorage.setItem('miniscape_session', user);
                     let sv = {}; try { sv = JSON.parse((localStorage.getItem('miniscape_save_v58_' + user) || localStorage.getItem('miniscape_save_v58')) || '{}'); } catch(er) {}
@@ -1526,9 +1534,9 @@
             if(player.isPerformingAction) { player.isPerformingAction = false; return; }
             let curM = gameMaps[currentMap]; if(!curM) return;
             let cur = curM.entities || []; 
-            let cItem = null; let minDItem = 35;
-            for(let o of cur) { if(o && o.active && o.type === 'ground_item') { let d = Math.hypot(player.x - (o.x+10), player.y - (o.y+10)); if(d < minDItem) { minDItem = d; cItem = o; } } }
-            if(cItem) { if(addInvItem(cItem.item, cItem.qty)) { cItem.active = false; addPickupText(cItem.item, cItem.qty); updateUI(); saveDataLogic(); } else setActionText("Mochila cheia!", "#e74c3c"); return; }
+            let cItem = null, busy = false; let minDItem = 35;
+            for(let o of cur) { if(o && o.active && o.type === 'ground_item') { let d = Math.hypot(player.x - (o.x+10), player.y - (o.y+10)); if (o._taking) { if (d < 35) busy = true; } else if(d < minDItem) { minDItem = d; cItem = o; } } }
+            if(cItem) { DropSync.pick(cItem); return; } if (busy) return;   // busy: esperando o servidor confirmar o item de perto
 
             const cObj = nearestUsable(cur) || (window.Fishing && Fishing.nearWater()) || null;
             if(cObj) {
@@ -1627,10 +1635,7 @@
             const wp = player.equipment ? player.equipment.weapon : null; 
             if (!tObj || !tObj.type || !tObj.active) return;
 
-            if (tObj.type === 'ground_item') { if (Math.hypot(player.x - (tObj.x + 10), player.y - (tObj.y + 10)) < 60) {
-                const _pick = () => { if (addInvItem(tObj.item, tObj.qty)) { tObj.active = false; onGroundTaken(tObj); addPickupText(tObj.item, tObj.qty); updateUI(); saveDataLogic(); } else setActionText('Mochila cheia!', '#e74c3c'); };
-                if (tObj.sid && window.DropSync && !isOfflineMode) { if (tObj._taking) return; if (!invSpaceFor(tObj.item, tObj.qty)) { setActionText('Mochila cheia!', '#e74c3c'); return; } tObj._taking = true; DropSync.take(tObj).then((ok) => { tObj._taking = false; if (ok) _pick(); else setActionText('Alguém pegou antes de você.', '#bdc3c7'); }); }
-                else _pick(); } return; }
+            if (tObj.type === 'ground_item') { if (Math.hypot(player.x - (tObj.x + 10), player.y - (tObj.y + 10)) < 60) { DropSync.pick(tObj); } return; }
             if (tObj.type === 'npc') { openShop(npcDB[tObj.dbKey]); return; }
             if (tObj.type === 'bank') { if (window.Bank) Bank.open(); return; }
             if (tObj.type === 'portal') { switchMap(tObj.destMap, tObj.destX, tObj.destY); return; }

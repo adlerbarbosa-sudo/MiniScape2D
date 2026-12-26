@@ -680,7 +680,7 @@ app.post('/api/resume', rateLimit('resume', 240, 60000), async (req, res) => {
         const f = resume.find(b.code); if (!f.s) return no(f); const user = f.s.user;   // confere de novo: um login com senha pode ter passado na frente
         vip.tick(); const ns = newSession(user, ip, f); vip.hello(user);
         const pd = db.users[user].playerData, mk = pd && typeof pd.currentMap === 'string' ? pd.currentMap : '', mob = mk && hasOwn(mobPos, mk) && !mapsLive(mk) ? mobPos[mk] : undefined;
-        sendEntry(res, user, ns, b.wtag, { resumed: 1, mine: dropsOwn(user), mobs: mob });
+        sendEntry(res, user, ns, b.wtag, { resumed: 1, playerData: backItems(pd), mine: dropsOwn(user), mobs: mob });
     });
 });
 
@@ -972,11 +972,20 @@ function houseMapAllowed(user, map) {
 /* itens no chão compartilhados: o cliente que gera o drop o publica (sync.drops) e todos no mesmo mapa o veem; quem pega confirma em /api/drop (primeiro a chegar leva). Só memória (somem com o tempo). */
 const groundDrops = Object.create(null);   // mapa -> sid -> { item, qty, x, y, by, exp }
 function dropsOf(map) { return groundDrops[map] || (groundDrops[map] = Object.create(null)); }
-function takeDrop(user, s) {
-    const a = activePlayers[user]; if (!a || typeof s !== 'string' || !/^[a-z0-9]{6,14}$/.test(s)) return { ok: false };
-    const d = groundDrops[a.map] && groundDrops[a.map][s]; if (!d || d.exp < Date.now()) return { ok: false };
-    if (Math.hypot(d.x - a.x, d.y - a.y) > 420) return { ok: false };   // longe demais do item
-    delete groundDrops[a.map][s]; resume.noteTaken(s); return { ok: true };
+const dropMap = (s, map) => (groundDrops[map] && groundDrops[map][s] ? map : Object.keys(groundDrops).find((k) => groundDrops[k][s]));   // em que mapa a marca está
+/* cada marca (sid) é entregue uma vez só, a uma pessoa só. gone: acabou (alguém pegou, ou sumiu com o tempo).
+   own: quem largou pega de volta algo que não está (ou não está mais) publicado: a marca é queimada, e ninguém mais consegue publicar nem pegar o mesmo item */
+function takeDrop(user, s, own) {
+    const a = activePlayers[user]; if (!a || typeof s !== 'string' || !/^[a-z0-9]{6,14}$/.test(s)) return { ok: false }; if (resume.wasTaken(s)) return { ok: false, gone: 1 };
+    const map = dropMap(s, a.map), d = map && groundDrops[map][s];
+    if (!d || (d.by !== user && (map !== a.map || d.exp < Date.now())) || d.k === 'fire') { if (d || !own) return { ok: false, gone: 1 }; resume.noteTaken(s); return { ok: true }; }
+    if (map === a.map && Math.hypot(d.x - a.x, d.y - a.y) > 420) return { ok: false, far: 1 };   // longe demais do item
+    delete groundDrops[map][s]; resume.noteTaken(s); return { ok: true };
+}
+/* itens no chão guardados no save da pessoa (act.gi) que ela traz de volta ao recarregar: só os que ninguém pegou e que não estão publicados. Fora de casa, só enquanto o servidor ainda lembra o que foi pego */
+function backItems(pd) {
+    const act = pd && pd.act, gi = act && act.gi; if (!Array.isArray(gi) || act.m === 'casa') return pd; const old = Date.now() - act.t > 10 * 60000;
+    const keep = gi.filter((g) => !g.s || !(old || resume.wasTaken(g.s) || dropMap(g.s, act.m))); return keep.length === gi.length ? pd : Object.assign({}, pd, { act: Object.assign({}, act, { gi: keep }) });
 }
 function pubDrops(user, map, list) {
     if (!Array.isArray(list) || /^casa_/.test(map)) return; const m = dropsOf(map), now = Date.now();
@@ -1147,7 +1156,7 @@ setInterval(() => { const n = Date.now(); idle.sweep(n); for (const k of Object.
 app.post('/api/sync', auth, (req, res) => { if (!syncAllowed(req.user, SEC_IP(req))) return res.status(429).json({ error: 'Muitas ações seguidas. Aguarde um instante.', code: 'RATE' }); res.json(doSync(req.user, req.body, SEC_IP(req))); });
 app.post('/api/social', auth, userLimit('social', 120, 60000), (req, res) => { const r = social.act(req.user, req.body); if (r && !r.error && req.body && typeof req.body.a === 'string' && req.body.a.startsWith('trade_')) persistNow(); res.json(Object.assign({}, r, { social: social.view(req.user) })); });
 
-app.post('/api/drop', auth, userLimit('drop', 120, 60000), (req, res) => { const b = req.body || {}; res.json(b.a === 'take' ? takeDrop(req.user, b.s) : { ok: false }); });
+app.post('/api/drop', auth, userLimit('drop', 300, 60000), (req, res) => { const b = req.body || {}; res.json(b.a === 'take' ? takeDrop(req.user, b.s, b.own === 1) : { ok: false }); });
 app.post('/api/house', auth, userLimit('house', 60, 60000), (req, res) => { res.json(extras.house(req.user, req.body)); });
 app.post('/api/market', auth, userLimit('market', 90, 60000), (req, res) => { const r = extras.market(req.user, req.body); if (r && r.ok && req.body && req.body.a !== 'browse' && req.body.a !== 'mail') persistNow(); res.json(r); });
 app.post('/api/rank', auth, userLimit('rank', 30, 60000), (req, res) => { res.json(extras.ranking(req.user, req.body || {})); });
