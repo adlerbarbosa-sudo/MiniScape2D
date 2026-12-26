@@ -126,8 +126,9 @@
         const w = root.Wildlife && !DIE ? Wildlife.pose(o, a, sp) : null;   // pastando, ciscando, bebendo (wildlife.js)
         const view = a.view || 'side';
         const s = ow / D.w, g = mobGait(a, D, s * U * (D.big || 1)), act = mobAct(o, a, now, tx, ty);
-        const r = PX.Mob.frame(sp, { view, w: g, run: a.run, act, c1: (def && def.c1) || '#8e44ad', c2: (def && def.c2) || '#f1c27d', v: kind ? kind.v : '', t: now + a.seed, gz: w ? w.gz : 0 });
-        const fly = (D.fly || 0) * s * (1 + sin(now * 2 + a.seed) * 0.12);
+        const r = D.own ? D.fly(o, a, { view, g, act, now, dead: !!DIE, c1: (def && def.c1) || '#8e44ad', c2: (def && def.c2) || '#f1c27d' })   // dragões (dragonkin.js): andam, correm, pulam, voam e pousam
+            : PX.Mob.frame(sp, { view, w: g, run: a.run, act, c1: (def && def.c1) || '#8e44ad', c2: (def && def.c2) || '#f1c27d', v: kind ? kind.v : '', t: now + a.seed, gz: w ? w.gz : 0 });
+        const fly = D.own ? r.z * s : (D.fly || 0) * s * (1 + sin(now * 2 + a.seed) * 0.12);
         if (shadowsOn()) { const sw = Math.max(8, (D.shw || r.cv.width) * U * s * (r.scale || 1) * 0.3); ctx.fillStyle = 'rgba(0,0,0,0.26)'; ctx.beginPath(); ctx.ellipse(fx, fy - 1, D.hum ? 10 * s * (r.scale || 1) : sw, (D.hum ? 3 : 3.4) * s, 0, 0, TAU); ctx.fill(); }
         const side = r.view === 'side';   // o avanço do golpe já está desenhado no sprite (corpo inteiro), por isso não se desloca a figura aqui
         blit(ctx, r, fx, fy - fly, s * (r.scale || 1), side ? a.face < 0 : false, a.hurt);
@@ -144,6 +145,7 @@
             add('front', 0, 0); add('side', 0, 0); return { key: 'n|' + sp + '|' + ((def && def.c1) || '') + ((def && def.c2) || '') + (o.sit ? 's' : ''), now: 1, list: out };
         }
         if (!PX.Mob.has(sp)) return null; const D = PX.Mob.SP[sp], c1 = (def && def.c1) || '#8e44ad', c2 = (def && def.c2) || '#f1c27d', v = kind ? kind.v : '', view = (o._a && o._a.view) || 'side', views = D.sideOnly ? ['side'] : [view].concat(['side', 'front', 'back'].filter((q) => q !== view));
+        if (D.own) return Object.assign(D.sprites(view, c1, c2), { key: 'm|' + sp + '|' + c1 + c2 });
         const beat = D.flap ? [D.flap * 12, 12] : FLAPS[sp] || null, add = (q, w, t) => out.push(() => PX.Mob.frame(sp, { view: q, w, run: false, act: 0, c1, c2, v, t }));
         const still = (q) => { const b = beat || D.flick || [1, 1]; for (let i = 0; i < b[1]; i++) add(q, -1, (i + 0.5) / b[0]); };
         still(views[0]); if (!beat && !(o._a && o._a.view)) views.slice(1).forEach(still); const now = out.length;   // ainda não apareceu: não se sabe para que lado vai olhar

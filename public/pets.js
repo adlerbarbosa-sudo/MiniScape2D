@@ -514,7 +514,7 @@
     function drawFollower(ctx, F, id, key, T, lvl) {
         const sleep = !!F.sleep && F.mv < 0.1, flash = F.tp > 0;
         if (flash) { ctx.save(); ctx.globalAlpha = 0.55 + 0.45 * (1 - F.tp / 18); }
-        flapStep(F, id, F.mv > 0.3, F.run);
+        flapStep(F, id, F.mv > 0.3, F.run); if (window.PX) PX.owner = F;   // de quem é o bicho desenhado agora: dragonmount.js guarda nele se está no chão ou voando
         const up = PETS[id][3] ? Math.round((F.lift || 0) / 2) * 2 : 0, px = !!(window.PX && PX.on && PX.on() && PX.Pet), art = D.petArt(lvl), big = px ? PX.Pet.kOf(id, art) : 1;
         PetArt.pet(ctx, id, F.x, F.y - (px ? 0 : up), { lvl: art, lift: up, run: F.run, wp: F.wp, view: sleep ? 'side' : F.view, flip: F.flip, t: T + (key.length * 0.7), ph: F.ph, mv: F.mv, sleep: sleep, scale: px ? 1 : 1.08 + (lvl >= MAXLVL ? 0.06 : 0) });
         if (flash) ctx.restore();
@@ -554,6 +554,7 @@
         return inf && inf.mount && MOUNTS[inf.mount] ? inf.mount : null;
     }
     function viewOf(st, px, py, facing, anim, now, main, kind, id, lv) {
+        if (window.PX) PX.owner = st;   // idem, para a montaria
         const n = Art.steps(st), moving = Art.walkStep(st, px, py, n, main, strideOf(kind, id, lv, false), strideOf(kind, id, lv, true), st.run); if (moving || anim > 0) st.still = now;
         const wv = facing.y < 0 ? 'back' : facing.y > 0 ? 'front' : 'side', wf = facing.x < 0 ? -1 : facing.x > 0 ? 1 : st.face;   // igual ao Art.drawPlayer: parado continua voltado para onde andou (cavalo e cavaleiro iguais)
         if (!st.view) st.view = wv; else if (!n) { /* mesmo passo do jogo: nada muda */ } else if (wv !== st.view) { if (++st.vc >= 4) { st.view = wv; st.vc = 0; } } else st.vc = 0;
