@@ -94,6 +94,9 @@
         'werewolf': 'lobisomem:wolf',
         'yeti': 'yeti:troll',
         'icegiant': 'frost_giant:troll gigante_gelo_menor:troll',
+        // dragões (dragonkin.js)
+        'dk_ancestral': 'dragon_boss:dragon', 'dk_jovem': 'drake:dragon', 'dk_kharzul': 'black_dragon:dragon', 'dk_ignaros': 'dragao_cinzas:dragon',
+        'dk_filhote': 'whelp_base:whelp', 'dk_vulcanico': 'fire_whelp:whelp', 'dk_magma': 'filhote_magma:whelp', 'dk_serpe': 'serpe_gelo:whelp', 'dk_serpea': 'serpe_ancestral:whelp',
         // golens, trolls e ogros (pixelgolem.js)
         'golem': 'golem_base:golem', 'golem:sand': 'sand_golem:golem golem_rubro:golem', 'golem:arcane': 'arcane_golem:golem', 'golem:lava': 'lava_golem:golem', 'golem:basalt': 'golem_basalto:golem',
         'golem:obsidian': 'golem_obsidiana:golem', 'golem:jade': 'guardiao_jade:golem', 'golem:solar': 'guardiao_solar:golem',
@@ -132,7 +135,7 @@
     root.Art.creatureTop = function (o, def) {
         const t = PX.on() && of(o.dbKey, def); if (!t) return old.apply(this, arguments);
         const D = PX.Mob.SP[t.sp], s = (o.w || 30) / D.w;
-        return o.y + (o.h || 30) - top(t, (def && def.c1) || '#8e44ad', (def && def.c2) || '#f1c27d') * U * s - (D.fly || 0) * s;
+        return o.y + (o.h || 30) - top(t, (def && def.c1) || '#8e44ad', (def && def.c2) || '#f1c27d') * U * s - (D.own ? (o._a && o._a.pl && o._a.pl.z || 0) * PX.DKin.KIN[D.own].z * U : D.fly || 0) * s;   // dragão no ar: nome e vida sobem com ele
     };
     PX.Kinds = { of, baseKey, LOOKS, T };
 })(window);
