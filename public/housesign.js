@@ -6,7 +6,7 @@
     'use strict';
     const Q = 2, ROPE = 11, BH = 20, PAD = 4, MAXW = 116;   // Q = pixels da imagem por unidade do mundo
     // [meio da porta, topo da porta] em cada construção, nas medidas de catalog.js
-    const DOOR = { cottage: [52, 57], townhouse: [56, 88], tavern: [80, 77], stone_house: [56, 65], longhouse: [75, 55], cabin: [31, 49], barn: [74, 69], smithy: [105, 67], church: [75, 127], manor: [92, 107], watchtower: [38, 113], wizard_tower: [43, 153], windmill: [55, 123], castle: [130, 125], tent: [42, 28], market: [44, 24] };
+    const DOOR = { cottage: [52, 57], townhouse: [56, 88], tavern: [80, 77], stone_house: [56, 65], longhouse: [75, 55], cabin: [31, 49], barn: [74, 69], smithy: [105, 67], church: [75, 127], manor: [92, 107], watchtower: [38, 113], wizard_tower: [43, 153], windmill: [55, 123], castle: [130, 125], guildhall: [120, 154], advhall: [64, 98], tent: [42, 28], market: [44, 24] };
     const signs = new Map();
     function make(nick, px) {
         const c = document.createElement('canvas'), g = c.getContext('2d'); let fs = 13, tw;

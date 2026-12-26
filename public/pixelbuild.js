@@ -104,6 +104,7 @@
             else if (r.k === 'smoke') smoke(ctx, X + (r.m.a * r.a[0] + r.m.e) * U, Y + (r.m.d * r.a[1] + r.m.f) * U, t, seed + i);
             else if (r.k === 'live') movingPart(ctx, X, Y, r, base + '|' + i, t + seed * 0.37);
         });
+        if (root.GuildArt) GuildArt.hang(ctx, Object.assign({}, o, { w: ow, h: oh, style }), t);   // estandarte: o neutro do castelo da guilda ou o da guilda dona da base (guildart.js)
         if (style === 'smithy') forgeFire(ctx, o.x + 35 * sx, o.y + 105 * sy, t, sx);
     }
     /* luz da janela: a chama lá dentro clareia e esmaece devagar, com um halo quente em volta */
