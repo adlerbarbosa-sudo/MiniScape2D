@@ -66,7 +66,7 @@
             else { const nb = y + 1 < h && id2[i + w] >= 0 ? i + w : y && id2[i - w] >= 0 ? i - w : x && id2[i - 1] >= 0 ? i - 1 : x + 1 < w && id2[i + 1] >= 0 ? i + 1 : -1; if (nb >= 0) q = mix(pal[id2[nb]].k[1], 20, 10, 22, 0.78); }
             if (q) { d[i * 4] = q[0]; d[i * 4 + 1] = q[1]; d[i * 4 + 2] = q[2]; d[i * 4 + 3] = 255; }
         }
-        o.putImageData(im, 0, 0); return c;
+        o.putImageData(im, 0, 0); return root.Atlas ? Atlas.still(c) : c;
     }
     function crisp(W, H, draw, tile) { const j = job(W, H, draw, tile); let r; do r = j.next(); while (!r.done); return r.value; }
     crisp.SS = SS; crisp.job = job; PX.crisp = crisp;

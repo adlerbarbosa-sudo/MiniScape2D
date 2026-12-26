@@ -168,6 +168,7 @@
 
     <!-- SCRIPT GIGANTE E UNIFICADO DO JOGO -->
     <script src="fps.js"></script>
+    <script src="atlas.js"></script>
     <script src="dialog.js"></script>
     <script src="uiwin.js"></script>
     <script src="balance.js"></script>
@@ -404,7 +405,7 @@
         const canvas = document.getElementById('gameCanvas'); 
         // contexto 2D opaco e com latência baixa (o navegador usa a GPU sozinho quando ela existe; nada aqui a desliga)
         // contexto 2D opaco. SEM 'desynchronized' (causa tearing/piscadas em várias GPUs mobile, principalmente Android/Chrome): o quadro só vai para a tela quando está completo.
-        let ctx = null; try { ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: false }); } catch (e) { } if (!ctx) ctx = canvas.getContext('2d');
+        let ctx = null; try { ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: false }); } catch (e) { } if (!ctx) ctx = canvas.getContext('2d'); Atlas.wrap(ctx);   // figuras prontas saem de poucas folhas grandes (atlas.js)
         const osrsMenu = document.getElementById('osrs-menu'); 
         const tooltip = document.getElementById('tooltip');
 
@@ -2228,7 +2229,7 @@
         }
 
         function draw() {
-            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.setTransform(1, 0, 0, 1, 0, 0); Atlas.tick(performance.now());
             try {
                 if (!canvas._lw) resizeCanvas(); const LW = canvas._lw || canvas.width, LH = canvas._lh || canvas.height;
                 ctx.setTransform(canvas.width / LW, 0, 0, canvas.height / LH, 0, 0);
@@ -2413,7 +2414,7 @@
             if (Fps.measuring()) return;   // painel de Gráficos aberto: menos de meio segundo sem desenhar, para medir só o navegador (fps.js)
             const al = Math.min(1, _acc / frameDelay);
             if (Math.hypot(player.x - prevPX, player.y - prevPY) > 40) { renderPX = player.x; renderPY = player.y; } else { renderPX = prevPX + (player.x - prevPX) * al; renderPY = prevPY + (player.y - prevPY) * al; }
-            try { drawSmooth(al); } catch(e){ logErr(e); } if ((_mmT += dt) >= 49) try { _mmT = _mmT > 99 ? 0 : _mmT - 49; drawMinimap(); } catch(e){ logErr(e); }   // minimapa: 20 vezes por segundo bastam
+            try { drawSmooth(al); } catch(e){ logErr(e); } Atlas.end(); if ((_mmT += dt) >= 49) try { _mmT = _mmT > 99 ? 0 : _mmT - 49; drawMinimap(); } catch(e){ logErr(e); }   // minimapa: 20 vezes por segundo bastam
         }
     </script>
     <script src="mapline.js"></script>

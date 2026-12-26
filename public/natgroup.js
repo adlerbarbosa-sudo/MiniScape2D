@@ -168,7 +168,7 @@
         const pile = isCrate(o); if (pile) S.forEach((q, k) => { q.up = (info.get(R[k]) || {}).up | 0; }); const key = pile ? 'c' + w + '|' + S.map((q) => [q.x, q.y, rnd(q.w), q.seed, q.up].join()).join(';') : S.map((q) => [q.x, q.y, rnd(q.w), q.seed, q.type, q.kind, q.col].join()).join(';') + '|' + (o.active === false ? 1 : 0), sp = sprites(key, () => { const b = pile ? buildPile(S, w, hh) : buildRow(S, w, hh, o.active === false); return { c: solid(b.canvas()), glint: b.glint }; });
         return { sp, x: x0, y: y0 - dy * U, a: i ? floor((S[i - 1].x + S[i].x) / 2 + 0.5) : 0, b: i < S.length - 1 ? floor((S[i].x + S[i + 1].x) / 2 + 0.5) + 1 : w, h: hh, i, fy, n: S.length };
     }
-    const solid = (cv) => { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; c.getContext('2d').drawImage(cv, 0, 0); return c; };
+    const solid = (cv) => { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; c.getContext('2d').drawImage(cv, 0, 0); return root.Atlas ? Atlas.still(c) : c; };
     const oldRock = Art.drawRock;
     Art.drawRock = function (ctx, o, t) { if (!PX.on()) return oldRock.apply(this, arguments); drawRow(ctx, o, t); };
     function crate(ctx, o, t) { if (!PX.on()) return false; drawRow(ctx, o, t); return true; }

@@ -54,13 +54,14 @@
             const l = g.getExtension('WEBGL_lose_context'); if (l) l.loseContext(); return n;
         } catch (e) { return ''; }
     }
+    let _gpu = null; const gpu = () => (_gpu === null ? (_gpu = gpuName()) : _gpu), soft = () => !gpu() || /swiftshader|llvmpipe|software|basic render/i.test(gpu()); Quality.soft = soft;   // soft: sem placa de vídeo
     function gpuInfo(el) {
         let name = null;
         const show = () => {
-            const off = !name || /swiftshader|llvmpipe|software|basic render/i.test(name), short = (/ANGLE \([^,]*, ([^,(]*)/.exec(name) || [])[1] || name;
+            const off = soft(), short = (/ANGLE \([^,]*, ([^,(]*)/.exec(name) || [])[1] || name;
             el.textContent = off ? 'O navegador não está usando a placa de vídeo: o jogo pode ficar pesado e não passa de 60 quadros. Ligue a "aceleração gráfica" nas configurações do navegador (parte Sistema) e reinicie ele.' : 'Placa de vídeo em uso: ' + short.trim() + '.'; el.style.color = off ? '#e74c3c' : '';
         };
-        setInterval(() => { if (name !== null || !el.offsetParent) return; name = gpuName(); show(); }, 1000);
+        setInterval(() => { if (name !== null || !el.offsetParent) return; name = gpu(); show(); }, 1000);
     }
 
     /* ---------- barra rápida ---------- */

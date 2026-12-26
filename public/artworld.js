@@ -852,7 +852,9 @@
         }
     }
 
-    let _vig = null, _vigKey = '', _motes = [];
+    let _vig = null, _vigKey = '', _motes = [], _ffg = null;
+    const dot = root.Atlas ? Atlas.rect : (g, c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+    function fireflyGlow() { if (_ffg) return _ffg; const c = document.createElement('canvas'); c.width = c.height = 56; glow(c.getContext('2d'), 28, 28, 28, '#d8ff7a', 1); return (_ffg = root.Atlas ? Atlas.still(c) : c); }   // brilho do vaga-lume, pintado uma vez só
     function drawAmbient(ctx, W, H, m, t) {
         const key = W + 'x' + H; if (!_vig || _vigKey !== key) { _vig = ctx.createRadialGradient(W / 2, H / 2, min(W, H) * 0.35, W / 2, H / 2, max(W, H) * 0.75); _vig.addColorStop(0, 'rgba(0,0,0,0)'); _vig.addColorStop(1, 'rgba(0,0,10,0.42)'); _vigKey = key; }
         ctx.fillStyle = _vig; ctx.fillRect(0, 0, W, H);
@@ -861,8 +863,8 @@
         if (_motes.length < 26) for (let i = _motes.length; i < 26; i++) _motes.push({ x: Math.random(), y: Math.random(), s: 0.3 + Math.random(), p: Math.random() * 6 });
         for (const q of _motes) { q.y -= (dark ? 0.0016 : forest ? 0.0004 : -0.0004) * q.s * Fps.k; q.x += sin(t * 0.6 + q.p) * 0.0006 * Fps.k; if (q.y < -0.02) q.y = 1.02; if (q.y > 1.02) q.y = -0.02; const x = q.x * W, y = q.y * H;
             if (dark) { ctx.fillStyle = 'rgba(255,' + (90 + q.s * 60) + ',40,' + (0.5 * (0.5 + 0.5 * sin(t * 3 + q.p))) + ')'; ctx.fillRect(x, y, 2, 2); }
-            else if (forest) { const a = 0.3 + 0.7 * max(0, sin(t * 1.6 + q.p * 3)); glow(ctx, x, y, 7, '#d8ff7a', 0.6 * a); ctx.fillStyle = 'rgba(255,255,200,' + a + ')'; ctx.fillRect(x - 1, y - 1, 2, 2); }
-            else { ctx.fillStyle = 'rgba(255,255,230,0.35)'; ctx.fillRect(x, y, 1.6, 1.6); } }
+            else if (forest) { const a = 0.3 + 0.7 * max(0, sin(t * 1.6 + q.p * 3)); ctx.globalAlpha = 0.6 * a; ctx.drawImage(fireflyGlow(), x - 7, y - 7, 14, 14); ctx.globalAlpha = a; dot(ctx, '#ffffc8', x - 1, y - 1, 2, 2); ctx.globalAlpha = 1; }
+            else dot(ctx, 'rgba(255,255,230,0.35)', x, y, 1.6, 1.6); }
         if (dark) { ctx.fillStyle = 'rgba(40,0,60,0.14)'; ctx.fillRect(0, 0, W, H); }
     }
 

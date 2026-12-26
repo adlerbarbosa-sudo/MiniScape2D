@@ -52,7 +52,8 @@
     "test:touchitems": "node tests/touchitems.js",
     "test:rooted": "node tests/rooted.js",
     "test:resume": "node tests/resume.js",
-    "test:fps": "node tests/fps.js"
+    "test:fps": "node tests/fps.js",
+    "test:atlas": "node tests/atlas.js"
   },
   "keywords": [],
   "author": "",
