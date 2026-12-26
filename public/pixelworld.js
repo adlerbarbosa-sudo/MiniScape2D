@@ -301,10 +301,12 @@
         const c = _kit.get(o); if (c && c.x === o.x && c.y === o.y && c.es === es && c.n === es.length) return c.h;
         const cx = o.x + (o.w || 40) / 2, cy = o.y + (o.h || 40); let h = null;
         for (const e of es) if (e && e.type === 'house' && e.style === 'smithy' && e.active !== false) { const k = (e.w || 138) / 138; if (cx >= e.x + 14 * k && cx <= e.x + 82 * k && cy >= e.y + e.h - 6 && cy <= e.y + e.h + 26) { h = e; break; } }
+            else if (o.type === 'furnace' && e && e.kind === 'great_forge' && e.active !== false && cx > e.x && cx < e.x + e.w && cy > e.y + e.h * 0.5 && cy < e.y + e.h + 26) { h = e; break; }   // a forja grande da loja (forgeart.js) já é a fornalha
         _kit.set(o, { x: o.x, y: o.y, es, n: es.length, h }); return h;
     }
     function drawStation(ctx, o, t) {
         if (o && (o.type === 'furnace' || o.type === 'anvil') && kitOf(o)) {
+            if (kitOf(o).kind === 'great_forge') { const x = o.x + (o.w || 60) / 2, y = o.y + (o.h || 76) - 26, R = 190, g = ctx.createRadialGradient(x, y, 8, x, y, R); g.addColorStop(0, 'rgba(255,140,50,' + (0.34 + sin(t * 8) * 0.03 + sin(t * 13.7) * 0.03).toFixed(3) + ')'); g.addColorStop(0.45, 'rgba(255,110,40,0.13)'); g.addColorStop(1, 'rgba(255,100,40,0)'); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(x - R, y - R, R * 2, R * 2); ctx.restore(); }   // o clarão da forja no chão e na parede
             if (typeof isDevBuildMode !== 'undefined' && isDevBuildMode) { ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = o.type === 'furnace' ? 'rgba(255,140,60,.9)' : 'rgba(200,210,220,.9)'; ctx.lineWidth = 1.5; ctx.strokeRect(o.x, o.y, o.w || 40, o.h || 40); ctx.restore(); }
             return;
         }

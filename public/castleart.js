@@ -292,12 +292,14 @@
         '#c98f7a': { v: 'paint_parquet_rose', n: 'Parquê Rosado', ic: '🟧', k: 'parquet' },
         '#6f9fb0': { v: 'paint_mosaic', n: 'Mosaico Azul', ic: '🔷', k: 'mosaic' },
         '#474352': { v: 'paint_slab_dark', n: 'Laje Escura', ic: '⬛', k: 'slab' },
+        '#050507': { v: 'paint_void', n: 'Escuro (fora da casa)', ic: '⬛', k: 'void' },
         '#2c2230': { v: 'paint_rug_black', n: 'Tapete Negro', ic: '⬛', k: 'rug', trim: 1 }
     };
     const pats = {};
     function floorPattern(ctx, col) {   // textura de 40x40 pixels de arte (80 px do mundo)
         if (pats[col]) return pats[col]; const N = 40, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), k = FLOORS[col].k, px = (x, y, w, h, f) => { g.fillStyle = shade(col, f); g.fillRect(x, y, w, h); }; px(0, 0, N, N, 0);
-        if (k === 'marble') { for (let r = 0; r < 2; r++) for (let q = 0; q < 2; q++) { const x = q * 20, y = r * 20, f = (r + q) % 2 ? -0.11 : 0.06; px(x, y, 20, 20, f); px(x, y, 20, 1, f + 0.12); px(x, y, 1, 20, f + 0.12); px(x, y + 19, 20, 1, f - 0.16); px(x + 19, y, 1, 20, f - 0.16); for (let i = 0; i < 7; i++) px(x + 3 + i * 2, y + 5 + Math.floor(hash(r * 3 + q * 7 + i) * 3) + i, 2, 1, f - 0.06); } }
+        if (k === 'void') { /* liso */ }
+        else if (k === 'marble') { for (let r = 0; r < 2; r++) for (let q = 0; q < 2; q++) { const x = q * 20, y = r * 20, f = (r + q) % 2 ? -0.11 : 0.06; px(x, y, 20, 20, f); px(x, y, 20, 1, f + 0.12); px(x, y, 1, 20, f + 0.12); px(x, y + 19, 20, 1, f - 0.16); px(x + 19, y, 1, 20, f - 0.16); for (let i = 0; i < 7; i++) px(x + 3 + i * 2, y + 5 + Math.floor(hash(r * 3 + q * 7 + i) * 3) + i, 2, 1, f - 0.06); } }
         else if (k === 'wood') { for (let r = 0; r < 5; r++) { const f = (hash(r + 3) - 0.5) * 0.14; px(0, r * 8, N, 8, f); px(0, r * 8, N, 1, f + 0.1); px(0, r * 8 + 7, N, 1, -0.32); const j = Math.floor(hash(r * 7 + 1) * 36); px(j, r * 8, 1, 7, -0.3); for (let i = 0; i < 6; i++) px(Math.floor(hash(r * 11 + i) * 34), r * 8 + 2 + i % 4, 4, 1, f - 0.09); } }
         else if (k === 'slab') { px(0, 0, N, N, -0.3); for (let r = 0; r < 4; r++) for (let q = -1; q < 2; q++) { const x = q * 20 + (r % 2) * 10, f = (hash(r * 5 + (q + 1) % 2 + 2) - 0.5) * 0.12; g.save(); g.beginPath(); g.rect(0, 0, N, N); g.clip(); [x, x + N].forEach((X) => { px(X, r * 10, 19, 9, f); px(X, r * 10, 19, 1, f + 0.12); px(X, r * 10 + 8, 19, 1, f - 0.1); }); g.restore(); } }
         else if (k === 'royal') {   // placas grandes de mármore com filete e losango dourado nos cantos
