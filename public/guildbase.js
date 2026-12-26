@@ -28,7 +28,7 @@
     const furn = (K, k, cx, b, r) => { const f = World2.FURN[k], o = World2.furnEntity({ k, x: Math.round(cx - f.w / 2), y: Math.round(b - f.h), r: r || 0 }, 0); o.id = K.nid(); delete o.hi; K.E.push(o); return o; };
     const npc = (K, key, x, b, o) => { const e = Object.assign({ id: K.nid(), type: 'npc', dbKey: key, name: NPCS[key].name, x: x - 15, y: b - 48, w: 30, h: 48, active: true }, o); K.E.push(e); return e; };
     const out = (K, m, name) => K.E.push({ id: K.nid(), type: 'portal', look: 'exit', gout: 1, name, x: m.cx - 60, y: m.H - 140, w: 120, h: 116, active: true, destMap: 'lumbridge', destX: 1000, destY: 800 });
-    const world = (m, K, color) => ({ id: m.id, name: m.name, width: m.W, height: m.H, color, gridX: null, gridY: null, env: 'castle', indoor: 1, inner: 1, gb1: VER, spawn: { x: m.cx, y: m.H - 190 }, entities: K.G.concat(K.E) });
+    const world = (m, K, color) => ({ id: m.id, name: m.name, width: m.W, height: m.H, color, gridX: null, gridY: null, env: 'castle', indoor: 1, inner: 'Guildas', gb1: VER, spawn: { x: m.cx, y: m.H - 190 }, entities: K.G.concat(K.E) });
     /* Base: salão da recepção no meio, sala do tesouro ao norte; a oeste o pátio de treino e a taverna, a leste o campo de tiro e a sala de estudos com os banhos */
     function base(n0) {
         const K = V.kit(n0), { d, floor, wallV, wallH, topH, side, say: info } = K, { W, H, cx } = IN, X = (k) => [cx - k, cx + k], L = 560, R = 1216, T = 470, M = 780;
@@ -37,7 +37,7 @@
         wallH(24, L, 0); wallH(L + 24, R, 0, 10); wallH(R + 24, W - 24, 0); wallH(24, L, M, 8); wallH(L + 24, R, T, 0, [[cx, 140, 1]]); wallH(R + 24, W - 24, M, 7);
         wallV(0, 0, H); wallV(W - 24, 0, H); [L, R].forEach((x, i) => { wallV(x, 0, 560); wallV(x, 720, 1160); wallV(x, 1320, H); side(x, 550, 730, i ? 4 : 1); side(x, 1150, 1330, i ? 2 : 1); }); topH(0, cx - 60, H - 24); topH(cx + 60, W, H - 24);
         /* recepção */
-        Object.assign(d('guild_desk', cx, 850, 0, 1.3), { name: 'Balcão da Recepção', gfn: 'recep' }); npc(K, 'npc_recep_1', cx, 768, { gfn: 'recep', rec: 1 });
+        Object.assign(d('guild_desk', cx, 850, 0, 1.15), { name: 'Balcão da Recepção', gfn: 'recep' }); npc(K, 'npc_recep_1', cx, 724, { gfn: 'recep', rec: 1 });
         Object.assign(d('quest_board', 700, T + 96, 0, 1.15), { gfn: 'recep' }); Object.assign(d('honor_board', 1100, T + 96, 0, 1.15), { gfn: 'honor' }); X(116).forEach((x) => d('guild_banner', x, T + 92)); X(72).forEach((x) => d('wall_sconce', x, T + 78));
         X(258).forEach((x) => { d('castle_column', x, 860); d('castle_column', x, 1120); d('castle_column', x, 1380); d('candelabra', x, 990); d('candelabra', x, 1250); }); X(250).forEach((x) => d('indoor_plant', x, 690, 2)); X(170).forEach((x) => d('bookcase', x, 680));
         X(170).forEach((x, i) => { d('royal_sofa', x, 1060, 3); d('tea_table', x, 1130); d('armor_stand', x + (i ? 40 : -40), 1510, 2); }); Object.assign(d('don_box', 1120, 780), { gfn: 'don' }); d('royal_vase', 660, 780, 3);
@@ -57,7 +57,7 @@
     function hall(n0) {
         const K = V.kit(n0), { d, floor, wallV, wallH, topH } = K, { W, H, cx } = AD, X = (k) => [cx - k, cx + k];
         floor('parquet', 0, 0, W, H); floor('rug_blue', cx - 70, 470, 140, H - 470); floor('rug_red', 90, 520, 330, 300); floor('rug_green', 780, 520, 330, 300); wallH(24, W - 24, 0, 8); wallV(0, 0, H); wallV(W - 24, 0, H); topH(0, cx - 60, H - 24); topH(cx + 60, W, H - 24);
-        Object.assign(d('guild_desk', cx, 420, 0, 1.4), { name: 'Registro de Guildas', gfn: 'adv' }); npc(K, 'npc_gerente', cx, 334, { gfn: 'adv' }); Object.assign(d('quest_board', cx, 92, 0, 1.15), { name: 'Quadro de Avisos', gfn: 'adv' }); X(130).forEach((x) => d('tapestry', x, 100, 2)); X(210).forEach((x) => d('wall_sconce', x, 80)); X(300).forEach((x) => d('trophy_head', x, 66)); X(440).forEach((x) => d('dragon_mural', x, 86, 1, 0.55));
+        Object.assign(d('guild_desk', cx, 420, 0, 1.15), { name: 'Registro de Guildas', gfn: 'adv' }); npc(K, 'npc_gerente', cx, 294, { gfn: 'adv' }); Object.assign(d('quest_board', cx, 92, 0, 1.15), { name: 'Quadro de Avisos', gfn: 'adv' }); X(130).forEach((x) => d('tapestry', x, 100, 2)); X(210).forEach((x) => d('wall_sconce', x, 80)); X(300).forEach((x) => d('trophy_head', x, 66)); X(440).forEach((x) => d('dragon_mural', x, 86, 1, 0.55));
         X(200).forEach((x) => d('bookcase', x, 190)); X(290).forEach((x) => d('armor_stand', x, 190, 2)); X(400).forEach((x) => d('weapon_rack', x, 200)); X(530).forEach((x) => d('indoor_plant', x, 210, 1)); X(300).forEach((x) => { d('castle_column', x, 400); d('castle_column', x, 900); });
         [170, 345, 860, 1035].forEach((x) => { [-34, 34].forEach((k) => { d('royal_chair', x + k, 575, 0); d('royal_chair', x + k, 730, 2); }); d('tavtable', x, 668, 0, 1.3); }); [70, 1130].forEach((x) => { d('candelabra', x, 480); d('candelabra', x, 860); }); d('fireplace', 140, 400); d('wine_rack', 1080, 395); d('kitchen_counter', 960, 380, 1);
         d('barrel', 80, 950); d('barrel', 120, 955); d('crates', 170, 955); d('royal_sofa', 330, 940, 3); d('royal_sofa', 870, 940, 3); d('globe', 1010, 950); d('bookcase', 1110, 950); X(120).forEach((x) => d('candelabra', x, 560));
@@ -113,7 +113,7 @@
     let tab = 'recep', G = null, data = {}, sending = false;
     const isOpen = () => !!$('gb-box') && $('custom-modal-overlay').style.display !== 'none';
     async function open(t) {
-        if (t === 'adv') return hallWin(); tab = t || tab; if (inBase() && here) { const r = await call('info'); if (!r.ok) return say(r); G = r.g; if (!G || G.k !== here.k) return note(userRole === 'admin' ? 'Você está vendo esta base como Admin. Só os membros usam a recepção e o baú.' : 'Isto é só para os membros desta guilda.', '#f1c40f'); }
+        if (t === 'adv') return hallWin(); if (inBase() && !here) return note('Entre pela porta da base de uma guilda para usar.', '#f1c40f'); tab = t || tab; if (inBase() && here) { const r = await call('info'); if (!r.ok) return say(r); G = r.g; if (!G || G.k !== here.k) return note(userRole === 'admin' ? 'Você está vendo esta base como Admin. Só os membros usam a recepção e o baú.' : 'Isto é só para os membros desta guilda.', '#f1c40f'); }
         data = {}; await load(); draw();
     }
     async function load() { const a = tab === 'recep' ? 'missions' : tab === 'chest' ? 'chest' : null; if (a) { const r = await call(a); data[tab] = r; if (!r.ok) say(r); } else { const r = await call('info'); if (r.ok) G = r.g; } }
@@ -210,7 +210,7 @@
         openModal('<h3 style="margin-top:0">Entrada da Base da Guilda</h3><p>Carregando as guildas...</p>'); const r = await call('all'); if (!r.ok) { closeModal(); return say(r); }
         openModal(`<h3 style="margin-top:0">Entrada da Base da Guilda</h3><p style="font-size:.82rem;opacity:.85;margin:0 0 8px">Escolha de qual guilda é esta base. Só os membros entram, e o estandarte da construção passa a ser o dela.</p><label>Guilda:</label><select id="gd-k" class="dev-select" style="margin-bottom:8px"><option value="">Nenhuma (fechada)</option>${r.list.map((g) => `<option value="${g.k}"${o.gk === g.k ? ' selected' : ''}>${g.ask ? '★ ' : ''}${esc(g.name)} (líder: ${esc(g.leader)}, nível ${g.lvl})${g.at && o.gk !== g.k ? ' · já tem base' : ''}</option>`).join('')}</select><div style="display:flex;gap:12px;align-items:center"><canvas id="gd-cv" width="132" height="168" style="width:88px;height:112px"></canvas><small style="opacity:.8">★ = pediu uma base.</small></div><div style="text-align:right"><button class="dev-btn" id="gd-ok" style="background:#2a5a3a;color:#fff;border-radius:6px;padding:6px 16px">Salvar</button></div>`);
         const s = $('gd-k'), pick = () => r.list.find((g) => g.k === s.value); wave($('gd-cv'), () => GF.clean((pick() || {}).b) || GF.NEUTRAL);
-        $('gd-ok').onclick = async () => { const g = pick(); live(); if (g) { o.gk = g.k; o.guild = g.name; o.name = 'Base da guilda ' + g.name; flags[g.k] = { name: g.name, b: GF.clean(g.b) || GF.NEUTRAL }; } else { delete o.gk; o.guild = ''; o.name = 'Base de guilda'; } closeModal(); try { await saveDataLogic(true, true); } catch (e) { } note(g ? 'Base da guilda ' + g.name + ' aberta.' : 'Base sem guilda.', '#2ecc71'); };
+        $('gd-ok').onclick = async () => { const g = pick(); live(); if (g) { o.gk = g.k; o.guild = g.name; o.name = 'Base da guilda ' + g.name; flags[g.k] = { name: g.name, b: GF.clean(g.b) || GF.NEUTRAL }; } else { o.gk = ''; o.guild = ''; o.name = 'Base de guilda'; } closeModal(); try { await saveDataLogic(true, true); } catch (e) { } note(g ? 'Base da guilda ' + g.name + ' aberta.' : 'Base sem guilda.', '#2ecc71'); };
     }
     async function adminList() {
         const box = $('dev-guilds'); if (!box) return; const r = await call('all'); if (!r.ok) { box.innerHTML = ''; return; } const n = r.list.filter((g) => g.ask).length;
