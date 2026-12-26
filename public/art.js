@@ -1937,6 +1937,7 @@
         let ty = ny - 4;
         if (extra.title) { ctx.font = 'italic 10px Georgia, serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ty = ny - 13 * (ctx.canvas._fk || 1); const tt = '‹' + extra.title + '›'; ctx.strokeText(tt, px, ty); ctx.fillStyle = '#e8c469'; ctx.fillText(tt, px, ty); ctx.textAlign = 'start'; ty -= 6; }
         if (extra.emote && root.Emotes) root.Emotes.draw(ctx, px, ty - 4, extra.emote);
+        if (root.Fala) root.Fala.mark(ctx, name, px, ty - (extra.emote && extra.emote.until > Date.now() ? 44 : 8));   // ponto do balão de fala: acima do nome, do título e do emote
         if (extra.sit) ctx.restore();
         return { view: view, flip: flip, mv: p.mv, ph: p.ph, D: D };
     }

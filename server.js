@@ -19,6 +19,7 @@ const path = require('path');
 const crypto = require('crypto');
 const util = require('util');
 const createSocial = require('./social');
+const createChat = require('./chatsrv');        // conversa: hora de cada linha, quem lê o quê e entrada com o chat limpo (chatsrv.js + public/fala.js)
 const createExtras = require('./extras');
 const wsServer = require('./wsserver');
 const { createCrowd } = require('./crowdsrv');
@@ -34,6 +35,7 @@ const createVip = require('./vippromo');           // VIP com prazo e promoção
 const createRent = require('./houserent');         // aluguel das casas de jogadores (houserent.js + public/houserent.js)
 const createRoyal = require('./royalfavor');      // favores do Rei: provas, relíquias e acesso ao porão (royalfavor.js + public/royalfavor.js)
 
+const createAccounts = require('./accounts');     // trocar e recuperar senha, senha do Admin (accounts.js + public/account.js)
 const createResume = require('./resumesrv');      // fechar salvando todos, código de volta e o que só existia na memória (resumesrv.js + public/resume.js)
 
 const idle = require('./idlekick')(process.env);     // quem fica parado no mundo é avisado e desconectado (idlekick.js + public/idle.js)
@@ -69,9 +71,9 @@ app.use('/api', (req, res, next) => {
 });
 /* fechando para atualizar: ninguém novo entra; depois do último save, nada mais é aceito (o navegador espera e volta sozinho) */
 const CLOSING_MSG = 'O jogo está sendo atualizado. Tente de novo em instantes.';
-app.use('/api', (req, res, next) => { if (!resume.closing || (!resume.shut && !/^\/(login|register|resume)$/.test(req.path))) return next(); res.set('Connection', 'close').status(503).json({ error: CLOSING_MSG, code: 'CLOSING' }); });
+app.use('/api', (req, res, next) => { if (!resume.closing || (!resume.shut && !/^\/(login|register|resume|recover)$/.test(req.path))) return next(); res.set('Connection', 'close').status(503).json({ error: CLOSING_MSG, code: 'CLOSING' }); });
 /* limites de corpo por rota: leves aceitam pouco; save exige login antes de ler corpo grande; restauração só admin */
-app.use(['/api/login', '/api/register', '/api/resume'], express.json({ limit: '4kb' }));
+app.use(['/api/login', '/api/register', '/api/resume', '/api/password', '/api/recovery', '/api/recover', '/api/admin/recovery'], express.json({ limit: '4kb' }));
 app.use(['/api/chat', '/api/rank', '/api/logout'], express.json({ limit: '4kb' }));
 app.use(['/api/house', '/api/market', '/api/social'], express.json({ limit: '16kb' }));
 app.use('/api/sync', express.json({ limit: '64kb' }));
@@ -113,7 +115,7 @@ function cleanSpot(a) { return a && typeof a === 'object' && typeof a.m === 'str
 function emptyDB() {
     return {
         users: Object.create(null), worldData: null, itemDB: null, npcDB: null,
-        chat: [{ sender: 'Sistema', msg: 'O reino está aberto. Boa aventura!', color: '#2ecc71' }], chatVer: 1,
+        chat: [], chatVer: 1,
         mapVersion: Date.now(), sessions: Object.create(null),
         mobDeaths: Object.create(null), specialQuests: Object.create(null), specialClaims: Object.create(null), specialProg: Object.create(null), draco: Object.create(null), engage: createEngageSrv.cleanDB(null), royal: createRoyal.cleanDB(null), rent: Object.create(null), vip: Object.create(null), toggles: { fenda: false, especiais: true, pixel: true, colosso: false }
     };
@@ -135,7 +137,7 @@ function normalizeDB(d) {
     if (d.worldData && typeof d.worldData === 'object') out.worldData = d.worldData;
     if (d.itemDB && typeof d.itemDB === 'object') { out.itemDB = d.itemDB; delete out.itemDB['Caixa Mímica']; }   // Caixa Mímica foi removida (Mímicos só por presente do admin)
     if (d.npcDB && typeof d.npcDB === 'object') out.npcDB = d.npcDB;
-    if (Array.isArray(d.chat)) out.chat = d.chat.slice(-50).filter(c => c && typeof c.msg === 'string').map(c => Object.assign({ sender: String(c.sender || '?').slice(0, 40), msg: c.msg.slice(0, 200), color: /^#[0-9a-f]{3,8}$/i.test(c.color) ? c.color : '#ecf0f1' }, ...['to', 'party', 'guild'].filter(k => typeof c[k] === 'string').map(k => ({ [k]: c[k].slice(0, 40) }))));   // to/party/guild: linha particular continua particular depois de reiniciar
+    out.chat = createChat.clean(d.chat);
     out.trades = Object.create(null);
     if (d.trades && typeof d.trades === 'object') for (const id of Object.keys(d.trades)) { const t = d.trades[id]; if (t && typeof t === 'object' && typeof t.a === 'string' && typeof t.b === 'string' && t.offer && t.ok && t.applied) out.trades[id] = t; }
     out.market = createExtras.cleanMarket(d.market);   // mercado/correio validados e sem protótipo (extras.js)
@@ -160,11 +162,13 @@ function normalizeDB(d) {
     out.engage = createEngageSrv.cleanDB(d.engage);   // estado de engajamento por conta (diária, missões, Códice, placar)
     out.royal = createRoyal.cleanDB(d.royal);   // favores do Rei: desafios, andamento e o que cada jogador já ganhou
     out.vip = createVip.cleanDB(d.vip, out.users);   // VIP com prazo: quando a conta nasceu e até quando vale
+    out.recov = createAccounts.cleanDB(d.recov, out.users);   // códigos de recuperação de senha (só o hash)
+    if (d.adminEnv && typeof d.adminEnv.u === 'string' && typeof d.adminEnv.h === 'string') out.adminEnv = { u: d.adminEnv.u, h: d.adminEnv.h };
     out.rent = createRent.cleanDB(d.rent, out.users);   // aluguel das casas: até quando cada uma está paga
     if (out.worldData) healWorld(out.worldData);
     if (Number.isFinite(d.mapVersion)) out.mapVersion = d.mapVersion;
     if (d.sessions && typeof d.sessions === 'object') {
-        for (const h of Object.keys(d.sessions)) { const s = d.sessions[h]; if (s && typeof s.user === 'string' && Number.isFinite(s.exp) && s.exp > Date.now() && /^[0-9a-f]{64}$/.test(h)) out.sessions[h] = { user: s.user, exp: s.exp, sid: Number.isFinite(s.sid) ? s.sid : 0, rep: s.rep ? 1 : 0 }; if (s.rs) out.sessions[h].rs = 1;
+        for (const h of Object.keys(d.sessions)) { const s = d.sessions[h]; if (s && typeof s.user === 'string' && Number.isFinite(s.exp) && s.exp > Date.now() && /^[0-9a-f]{64}$/.test(h)) out.sessions[h] = { user: s.user, exp: s.exp, sid: Number.isFinite(s.sid) ? s.sid : 0, rep: s.rep ? 1 : 0 }; if (!out.sessions[h]) continue; if (s.rs) out.sessions[h].rs = 1; if (Number.isFinite(s.cs)) out.sessions[h].cs = s.cs;
             if (/^[0-9a-f]{64}$/.test(s.rh) && Number.isFinite(s.rx) && /^[0-9a-f]{16}$/.test(s.pf)) { const o = out.sessions[h]; o.rh = s.rh; o.rx = s.rx; o.pf = s.pf; if (/^[0-9a-f]{64}$/.test(s.ph) && Number.isFinite(s.pt)) { o.ph = s.ph; o.pt = s.pt; } } }   // código de volta (resumesrv.js)
     }
     return out;
@@ -198,16 +202,26 @@ function loadJsonDB() {
     }
 }
 /* STORAGE=sqlite grava em SQLite (node:sqlite, Node 22.5+); o padrão continua sendo database.json. Na 1ª vez, o JSON existente é importado (o arquivo original é mantido). */
+/* Trava do banco antigo: quando o jogo passou a gravar em SQLite, o database.json ficou parado no tempo. Se o SQLite foi gravado por último e não dá para usá-lo, o servidor NÃO inicia:
+   subir com o JSON velho faria todo mundo voltar no tempo. As datas são lidas antes de abrir qualquer arquivo. Com o JSON mais novo (o jogo está mesmo em JSON), nada muda. */
+const SQL_FILE = path.join(DATA_DIR, 'database.sqlite'), lastWrite = (l) => { let t = 0; for (const f of l) try { const s = fs.statSync(f); if (s.size > 0) t = Math.max(t, s.mtimeMs); } catch (e) { } return t; };
+const copiesOf = (ext) => { try { const d = path.join(DATA_DIR, 'backups'); return fs.readdirSync(d).filter((f) => f.startsWith('database-') && f.endsWith(ext)).map((f) => path.join(d, f)); } catch (e) { return []; } };
+const jsonAt = lastWrite([DB_FILE, DB_FILE + '.tmp', DB_FILE + '.bak', ...copiesOf('.json')]), sqlCopyAt = lastWrite(copiesOf('.sqlite')), sqlAt = Math.max(sqlCopyAt, lastWrite([SQL_FILE, SQL_FILE + '-wal']));
+function refuseOld(why, at) {
+    if (!(at > jsonAt)) return; const last = copiesOf('.sqlite').sort().pop();
+    console.error('[DB] ' + why + '\n[DB] NÃO vou iniciar com o banco antigo (database.json): todo mundo voltaria no tempo. Nada foi apagado nem alterado em ' + DATA_DIR + '.\n[DB] Para voltar: resolva o motivo acima' + (last ? ', ou pare o jogo, guarde database.sqlite (e -wal/-shm) em outro nome, copie ' + last + ' como database.sqlite e inicie de novo' : '') + '.'); process.exit(1);
+}
 let sql = null;
 if ((process.env.STORAGE || '').toLowerCase() === 'sqlite') {
-    try { fs.mkdirSync(DATA_DIR, { recursive: true }); sql = require('./sqlitestore').open(path.join(DATA_DIR, 'database.sqlite')); }
-    catch (e) { console.error('[DB] SQLite indisponível (' + e.message + '). Usando database.json.'); sql = null; }
-}
+    try { fs.mkdirSync(DATA_DIR, { recursive: true }); sql = require('./sqlitestore').open(SQL_FILE); }
+    catch (e) { refuseOld('database.sqlite não abriu: ' + e.message, sqlAt); console.error('[DB] SQLite indisponível (' + e.message + '). Usando database.json.'); sql = null; }
+} else refuseOld('o jogo já grava em database.sqlite, mas STORAGE=sqlite não está definido.', sqlAt);
 function loadDB() {
     if (!sql) return loadJsonDB();
     let d = null;
     try { d = sql.load(); } catch (e) { console.error('[DB] SQLite ilegível:', e.message, '— NÃO vou iniciar vazio para não apagar suas contas.'); process.exit(1); }
     if (d) return normalizeDB(d);
+    refuseOld('database.sqlite está vazio ou sumiu, mas há cópias dele em backups/.', sqlCopyAt);
     const migrated = loadJsonDB();   // banco SQL vazio: importa o JSON (ou começa do zero se não houver)
     try { sql.save(migrated); console.log('[DB] SQLite inicializado com ' + Object.keys(migrated.users).length + ' conta(s).'); } catch (e) { console.error('[DB] falha ao inicializar o SQLite:', e.message); process.exit(1); }
     return migrated;
@@ -374,34 +388,7 @@ async function checkPw(pw, stored) {
 const DUMMY_HASH = 'scrypt$' + '00'.repeat(16) + '$' + '00'.repeat(64);
 
 /* ---------------- ADMIN INICIAL ---------------- */
-const LEAKED_PASSWORDS = ['Adleradm'];   // senha que estava publicada no GitHub
-async function ensureAdmin() {
-    const adminName = (process.env.ADMIN_USER || 'Admin').trim();
-    const envPass = process.env.ADMIN_PASSWORD;
-    if (envPass) {
-        const u = db.users[adminName];
-        if (!u) db.users[adminName] = { password: await hashPw(envPass), role: 'admin', playerData: null };
-        else if (!(await checkPw(envPass, u.password)) || u.role !== 'admin') { u.password = await hashPw(envPass); u.role = 'admin'; }
-        markDirty(); return;
-    }
-    let rotated = false;
-    for (const name of Object.keys(db.users)) {
-        const u = db.users[name];
-        if (u.role !== 'admin') continue;
-        for (const leaked of LEAKED_PASSWORDS) {
-            if (await checkPw(leaked, u.password)) {
-                const np = crypto.randomBytes(9).toString('base64url'); u.password = await hashPw(np); rotated = true; markDirty();
-                console.log(`\n[ADMIN] A senha antiga da conta "${name}" era pública. Nova senha: ${np}\n[ADMIN] Defina ADMIN_PASSWORD no ambiente para fixar sua própria senha.\n`);
-            }
-        }
-    }
-    const hasAdmin = Object.keys(db.users).some(n => db.users[n].role === 'admin');
-    if (!hasAdmin) {
-        const np = crypto.randomBytes(9).toString('base64url');
-        db.users[adminName] = { password: await hashPw(np), role: 'admin', playerData: null }; markDirty();
-        console.log(`\n[ADMIN] Conta admin criada -> usuário: ${adminName}  senha: ${np}\n[ADMIN] Anote e troque definindo ADMIN_PASSWORD no ambiente.\n`);
-    }
-}
+const ensureAdmin = () => accounts.ensureAdmin((process.env.ADMIN_USER || 'Admin').trim(), process.env.ADMIN_PASSWORD);   // accounts.js
 
 /* ---------------- SESSÕES ---------------- */
 const SESSION_MS = 30 * 24 * 3600 * 1000, MAX_TOMBS = 10, TOMB_MS = 7 * 24 * 3600 * 1000;   // 30 dias, renovável a cada uso; tokens "derrubados" guardados por conta (para avisar o cliente antigo)
@@ -417,7 +404,7 @@ function newSession(user, ip, from) {
     for (const h of mine) { const t = db.sessions[h]; if (!t.rep) { t.rep = 1; t.repAt = now; } t.exp = Math.min(t.exp, now + TOMB_MS); }   // o túmulo só serve para avisar o cliente antigo: some em 7 dias
     const tombs = mine.sort((a, b) => (db.sessions[b].sid | 0) - (db.sessions[a].sid | 0));
     for (const h of tombs.slice(MAX_TOMBS)) delete db.sessions[h];
-    const sid = Math.max(maxSid, oldSid) + 1, ns = db.sessions[sha(token)] = { user, exp: now + SESSION_MS, sid, rep: 0 }, code = resume.issue(ns, user); if (from) { ns.rs = 1; ns.ph = from.h; ns.pt = now; }
+    const sid = Math.max(maxSid, oldSid) + 1, ns = db.sessions[sha(token)] = { user, exp: now + SESSION_MS, sid, rep: 0 }, code = resume.issue(ns, user); if (from) { ns.rs = 1; ns.ph = from.h; ns.pt = now; } chat.start(user, ns, from && from.s);
     const wasOnline = !!activePlayers[user] && now - activePlayers[user].lastSeen < 15000;
     if (hadLive || from) {
         if (hadLive) sec.slog('session_replaced', user, ip, 'sid ' + (sid - 1) + ' -> ' + sid + (wasOnline ? ' (estava online)' : ''));
@@ -428,6 +415,13 @@ function newSession(user, ip, from) {
     }
     if (!from) idle.forget(user); markDirty(); if (hadLive || from) persistNow();   // o último save válido da sessão antiga já está em db.users: grava antes de seguir
     return { token, sid, back: code, replaced: hadLive && wasOnline };
+}
+/* senha trocada ou recuperada: as outras sessões da conta (todas, sem keep) viram túmulo e o código de volta delas morre */
+function kickUser(user, keep) {
+    const now = Date.now(); for (const h of Object.keys(db.sessions)) { const s = db.sessions[h]; if (s.user !== user || h === keep) continue; s.rep = 1; s.repAt = now; s.exp = Math.min(s.exp, now + TOMB_MS); for (const k of ['rh', 'rx', 'pf', 'ph', 'pt']) delete s[k]; }
+    failedLogins.forEach((e, k) => { if (k.endsWith('|' + user.toLowerCase())) failedLogins.delete(k); }); userFails.delete(user.toLowerCase()); if (keep) return;
+    delete activePlayers[user]; try { social.dropUser(user, 'senha trocada'); } catch (e) { console.error('[senha]', e); }
+    const set = wsByUser[user]; if (set) for (const c of [...set]) { try { c.send(JSON.stringify({ t: 'replaced' })); c.close(1008); } catch (e) { } } delete wsByUser[user];
 }
 const REPLACED_MSG = 'Sua conta foi conectada em outro lugar. Você foi desconectado.';
 function auth(req, res, next) {
@@ -501,28 +495,28 @@ function wildView(map, now) { const w = wild[map], b = {}; if (w) for (const k o
 const hostByMap = Object.create(null);       // map -> username do host
 const lastChat = Object.create(null);        // user -> timestamp
 const social = createSocial({ db, activePlayers, markDirty });
+const chat = createChat({ getDB: () => db, markDirty, visible: (u, c) => social.chatVisible(u, c) });   // conversa, hora de cada linha e de onde cada um começa a ler (chatsrv.js)
 const crowd = createCrowd({ activePlayers });   // jogadores do mapa enviados aos poucos (crowdsrv.js)
 const extras = createExtras({ db, activePlayers, markDirty, knownItem: (n) => sec.knownItem(n), stackable: (n) => sec.stackable(n), whyShut: (owner, user) => rent.whyShut(owner, user), onGuest: (owner, guest) => tellGuest(owner, guest) });
 const vip = createVip({ getDB: () => db, sec, markDirty, persist: () => persistNow(), findUser: (n) => extras.findUser(n), house: (u, days, admin, ip) => rent.include(u, days * 24 * 3600000, admin, ip),
-    say: (msg, color) => { db.chat.push({ sender: 'Sistema', msg, color }); while (db.chat.length > 50) db.chat.shift(); db.chatVer++; markDirty(); } });
+    say: (msg, color) => { chat.push({ sender: 'Sistema', msg, color }); } });
 if (!db.toggles.fundador) { db.toggles.fundador = Date.now() + 30 * 24 * 3600000; markDirty(); }   // Pacote Fundador: à venda por 30 dias a partir da primeira vez que esta versão sobe
 const rent = createRent({ getDB: () => db, dataDir: DATA_DIR, sec, findUser: (n) => extras.findUser(n), touch: (n) => touchUser(n), markDirty, persist: () => persistNow(), isAdmin: (u) => hasOwn(db.users, u) && db.users[u].role === 'admin',
     setWorld: (w) => { db.worldData = Object.assign({}, w); worldStr = JSON.stringify(db.worldData); db.mapVersion = Math.max(Date.now(), db.mapVersion + 1); markDirty(); } });   // objeto novo: SQLite e o cache do mundo comparam por referência
 const sq = createSQ({ getDB: () => db, extras, sec, markDirty, giftLog: (o) => giftLog(o) });   // missões especiais do admin (specialquests.js)
 const royal = createRoyal({ getDB: () => db, extras, sec, sq, markDirty, activePlayers, giftLog: (o) => giftLog(o), persist: () => persistNow(), isAdmin: (u) => hasOwn(db.users, u) && db.users[u].role === 'admin', respawnMs: (boss) => (boss ? BOSS_RESPAWN_MS : MOB_RESPAWN_MS),
-    herald: (msg) => { db.chat.push({ sender: 'Arauto Real', msg: String(msg).slice(0, 200), color: '#ffd24a' }); while (db.chat.length > 50) db.chat.shift(); db.chatVer++; markDirty(); } });
+    herald: (msg) => { chat.push({ sender: 'Arauto Real', msg: String(msg).slice(0, 200), color: '#ffd24a' }); } });
 try { const RY = require('./public/royalitems').ITEMS; if (db.itemDB && typeof db.itemDB === 'object') { let ch = false; for (const k of Object.keys(RY)) if (!hasOwn(db.itemDB, k)) { db.itemDB[k] = RY[k]; ch = true; } if (ch) { dbStr = JSON.stringify([db.itemDB, db.npcDB]); markDirty(); } } } catch (e) { console.error('[relíquias]', e.message); }
 eng = createEngageSrv({ getDB: () => db, extras, sec, markDirty, activePlayers });
 try { const RI = require('./public/riftitems.js'); if (db.itemDB && typeof db.itemDB === 'object') { let ch = false; for (const k of Object.keys(RI)) if (!hasOwn(db.itemDB, k)) { db.itemDB[k] = RI[k]; ch = true; } if (ch) { dbStr = JSON.stringify([db.itemDB, db.npcDB]); markDirty(); } } } catch (e) { console.error('[rift-items]', e); }   // itens das Fendas entram no catálogo do servidor (o correio só entrega itens conhecidos)
-/* aviso no chat, só para quem foi convidado para uma casa. Tirar e pôr o mesmo nome não repete o aviso por 10 minutos (o chat guarda só 50 linhas) */
+/* aviso no chat, só para quem foi convidado para uma casa. Tirar e pôr o mesmo nome não repete o aviso por 10 minutos */
 const guestTold = new Map();
 function tellGuest(owner, guest) {
     const k = owner + '|' + guest, now = Date.now(); if (now - (guestTold.get(k) || 0) < 600000) return; if (guestTold.size > 2000) guestTold.clear(); guestTold.set(k, now);
     const w = db.worldData || {}, l = owner.toLowerCase(), mk = Object.keys(w).find(m => w[m] && Array.isArray(w[m].entities) && w[m].entities.some(o => o && o.type === 'house_door' && typeof o.owner === 'string' && o.owner.trim().toLowerCase() === l));
-    db.chat.push({ sender: 'Casas', msg: owner + ' convidou você para visitar a casa. Para entrar, clique na porta com o nome ' + owner + (mk ? ' em ' + String(w[mk].name || mk).trim() : '') + '.', color: '#e0b84a', to: guest });
-    while (db.chat.length > 50) db.chat.shift(); db.chatVer++; markDirty();
+    chat.push({ sender: 'Casas', msg: owner + ' convidou você para visitar a casa. Para entrar, clique na porta com o nome ' + owner + (mk ? ' em ' + String(w[mk].name || mk).trim() : '') + '.', color: '#e0b84a', to: guest });
 }
-function chatFor(user) { return db.chat.filter(c => (!c.to || c.to === user) && social.chatVisible(user, c)).map(c => { if (!c.party && !c.guild && !c.to) return c; const { sender, msg, color } = c; return { sender, msg, color }; }); }
+const chatFor = (user) => chat.view(user);
 
 /* ---------- respawn autoritativo dos monstros e chefes ----------
    O servidor guarda o instante de cada morte (db.mobDeaths, persistido) e revive por relógio próprio: não depende de ter alguém no mapa, de ser o host nem de o admin estar online.
@@ -597,6 +591,9 @@ function electHost(map) {
     return null;
 }
 
+const accounts = createAccounts({ getDB: () => db, sec, hashPw, checkPw, findUser: (n) => extras.findUser(n), persist: () => persistNow(), resume, kick: kickUser, live: (req) => db.sessions[req.tokenKey] === req.sess && !req.sess.rep,
+    slot: async (fn) => { if (hashing >= 12) return undefined; hashing++; try { return await fn(); } finally { hashing--; } } });
+
 /* ---------------- ROTAS ---------------- */
 app.get('/healthz', (req, res) => { res.set('Cache-Control', 'no-store'); const o = { ok: true, players: Object.keys(activePlayers).length, boot: resume.BOOT, ver: CLIENT_VER, n: resume.expected() }; if (resume.closing) o.closing = 1; res.json(o); });
 
@@ -608,7 +605,7 @@ app.post('/api/register', rateLimit('reg', 10, 60000), async (req, res) => {
     if (RESERVED.has(username.toLowerCase()) || NAME_BLOCK.has(username.toLowerCase())) return res.status(400).json({ error: 'Nome não permitido.' });
     if (!NAME_RE.test(username)) return res.status(400).json({ error: 'Nome inválido (2 a 20 letras, números, espaço, _ . -).' });
     if (password.length > 100) return res.status(400).json({ error: 'A senha deve ter de 6 a 100 caracteres.' });
-    const weak = sec.weakPassword(password, username); if (weak) return res.status(400).json({ error: weak });
+    const weak = await accounts.refuse(password, username); if (weak) return res.status(400).json({ error: weak });
     if (Object.keys(db.users).some(n => n.toLowerCase() === username.toLowerCase() || houseKeyOf(n) === houseKeyOf(username))) return res.status(400).json({ error: 'Esse nome já está em uso (ou é parecido demais com outro). Escolha outro.' });   // casa_<nome> precisa ser única
     if (Object.keys(db.users).length >= 5000) return res.status(400).json({ error: 'O reino está lotado no momento. Tente mais tarde.' });
     if (REG_PER_IP_HOUR > 0) {
@@ -620,7 +617,7 @@ app.post('/api/register', rateLimit('reg', 10, 60000), async (req, res) => {
     if (Object.keys(db.users).some(n => n.toLowerCase() === username.toLowerCase() || houseKeyOf(n) === houseKeyOf(username))) return res.status(400).json({ error: 'Esse nome já está em uso (ou é parecido demais com outro). Escolha outro.' });   // rechecagem: outro pedido pode ter criado o nome durante o hash
     db.users[username] = { password: pwHash, role: 'player', playerData: null }; vip.born(username);   // nunca cria admin por aqui
     if (REG_PER_IP_HOUR > 0) { const arr = regByIp.get(ip) || []; arr.push(Date.now()); regByIp.set(ip, arr); }
-    markDirty(); flushDB(); res.json({ success: true });   // conta nova é gravada na hora
+    const rec = accounts.first(username); markDirty(); flushDB(); res.json({ success: true, rec });   // rec: código de recuperação, mostrado uma vez. Conta nova é gravada na hora
 });
 
 const userLocks = new Map();   // usuário -> fim da fila de logins em andamento
@@ -646,7 +643,7 @@ app.post('/api/login', rateLimit('login', 20, 60000), async (req, res) => {
         const real = hasOwn(db.users, username) ? username : Object.keys(db.users).find(n => n.toLowerCase() === lk);
         const user = real ? db.users[real] : null;
         if (hashing >= 12) return res.status(429).json({ error: 'O reino está movimentado. Tente de novo em instantes.' });
-        hashing++; let okPw = false;
+        hashing++; let okPw = false, was = user ? user.password : '';
         try { if (!user) await checkPw(password, DUMMY_HASH); okPw = !!user && await checkPw(password, user.password); } finally { hashing--; }   // sem usuário: gasta o mesmo tempo (não revela se existe)
         if (!okPw) {
             const e = failedLogins.get(fk) || { n: 0, until: 0 }; e.n++; e.until = Date.now() + 5 * 60000; failedLogins.set(fk, e);
@@ -657,6 +654,7 @@ app.post('/api/login', rateLimit('login', 20, 60000), async (req, res) => {
         }
         failedLogins.delete(fk); userFails.delete(lk);
         if (!user.password.startsWith('scrypt$')) { user.password = await hashPw(password); markDirty(); }   // migra conta antiga (texto puro) para scrypt
+        if (db.users[real] !== user || user.password !== was) return res.status(401).json({ error: 'Usuário ou senha incorretos!' });   // a senha mudou enquanto esta era conferida
         vip.tick();
         const ns = newSession(real, ip); vip.hello(real);
         sendEntry(res, real, ns, lb.wtag);
@@ -665,7 +663,7 @@ app.post('/api/login', rateLimit('login', 20, 60000), async (req, res) => {
 /* o que o navegador recebe ao entrar, com senha ou pelo código de volta */
 function sendEntry(res, real, ns, wtag, extra) {
     const user = db.users[real], wp = worldPack();
-    const base = Object.assign({ success: true, token: ns.token, sid: ns.sid, back: ns.back, boot: resume.BOOT, replaced: ns.replaced, username: real, role: user.role, vip: vip.info(real), playerData: user.playerData, chat: chatFor(real), chatVer: db.chatVer, mapVersion: db.mapVersion, wtag: wp.tag }, extra);
+    const base = Object.assign({ success: true, token: ns.token, sid: ns.sid, back: ns.back, boot: resume.BOOT, replaced: ns.replaced, username: real, role: user.role, rec: accounts.has(real), vip: vip.info(real), playerData: user.playerData, chat: chatFor(real), chatVer: db.chatVer, mapVersion: db.mapVersion, wtag: wp.tag }, extra);
     if (typeof wtag === 'string' && wtag === wp.tag) { base.cached = true; return res.json(base); }   // o navegador já tem este mundo guardado: não manda 2,5 MB de novo
     res.type('application/json').send(JSON.stringify(base).slice(0, -1) + ',' + wp.str.slice(1));
 }
@@ -685,6 +683,13 @@ app.post('/api/resume', rateLimit('resume', 240, 60000), async (req, res) => {
 });
 
 app.post('/api/logout', auth, (req, res) => { delete db.sessions[req.tokenKey]; delete activePlayers[req.user]; try { social.dropUser(req.user, 'jogador saiu'); } catch (e) { console.error('[logout]', e); } const set = wsByUser[req.user]; if (set) for (const c of [...set]) { try { c.close(1000); } catch (e) { } } delete wsByUser[req.user]; markDirty(); res.json({ success: true }); });
+
+/* senha: trocar, criar o próprio código, usar o código e, só o Admin, dar um código a um jogador (accounts.js) */
+const passReply = (fn) => async (req, res) => { const r = await fn(req, SEC_IP(req)); if (r.ok) res.json(r); else res.status(r.status).json({ error: r.error, code: r.code }); };
+app.post('/api/password', auth, userLimit('pass', 10, 60000), passReply((q, ip) => accounts.change(q, ip)));
+app.post('/api/recovery', auth, userLimit('pass', 10, 60000), passReply((q, ip) => accounts.mine(q, ip)));
+app.post('/api/admin/recovery', auth, adminOnly, typedPassword, userLimit('pass', 10, 60000), passReply((q, ip) => accounts.forPlayer(q, ip)));
+app.post('/api/recover', rateLimit('recover', 10, 60000), passReply((q, ip) => accounts.recover(q, ip)));
 
 /* diário de pesca e bônus temporários: só estruturas pequenas e válidas (qualquer outra coisa é descartada) */
 function cleanFishData(pd) {
@@ -961,7 +966,7 @@ const invRev = (u) => (u && u.playerData && typeof u.playerData === 'object' && 
 function savedLook(user) { const u = hasOwn(db.users, user) ? db.users[user] : null; return u && u.playerData && typeof u.playerData === 'object' ? cleanLook(u.playerData.look) : null; }
 /* raça draconiana. O porão é liberado pelos favores do rei (royalfavor.js, instância "royal"); sem esse módulo, só o admin alcança o altar */
 const draco = createDraco({ getDB: () => db, sec, invRev, persistNow, playerAt: (user) => (hasOwn(activePlayers, user) ? activePlayers[user] : null), hasVault: (user) => { try { return typeof royal !== 'undefined' && !!royal.hasVault(user); } catch (e) { return false; } },
-    say: (msg, color) => { db.chat.push({ sender: 'Sistema', msg, color }); if (db.chat.length > 50) db.chat.shift(); db.chatVer++; } });
+    say: (msg, color) => { chat.push({ sender: 'Sistema', msg, color }); } });
 const dracoReply = (res, r) => (r.ok ? res.json(r) : res.status(r.status).json({ error: r.error }));
 app.post('/api/ascend', auth, userLimit('ascend', 6, 60000), (req, res) => { if (sec.lockedUntil(req.user)) return res.status(423).json({ error: 'Seu progresso está em pausa por alguns minutos. Tente mais tarde.' }); dracoReply(res, draco.ascend(req.user, req.role, req.body, SEC_IP(req))); });
 app.post('/api/ascend/undo', auth, adminOnly, userLimit('ascend', 6, 60000), (req, res) => dracoReply(res, draco.undo(req.user, SEC_IP(req))));
@@ -1190,8 +1195,7 @@ app.post('/api/chat', auth, (req, res) => {
         if (cb.guild && !gid) return res.json({ error: 'Você não está em uma guilda.', chat: chatFor(req.user), chatVer: db.chatVer });
         const pid = cb.party ? social.partyOf(req.user) : null;
         if (cb.party && !pid) return res.json({ error: 'Você não está em um grupo.', chat: chatFor(req.user), chatVer: db.chatVer });
-        db.chat.push(gid ? { sender: '[Guilda] ' + req.user, msg, color: '#6ec6ff', guild: gid } : pid ? { sender: '[Grupo] ' + req.user, msg, color: '#7bd67b', party: pid } : { sender: prefix + req.user, msg, color }); if (db.chat.length > 50) db.chat.shift();
-        db.chatVer++; markDirty();
+        chat.push(Object.assign({ u: req.user, msg }, gid ? { sender: '[Guilda] ' + req.user, color: '#6ec6ff', guild: gid } : pid ? { sender: '[Grupo] ' + req.user, color: '#7bd67b', party: pid } : { sender: prefix + req.user, color }));
     }
     res.json({ chat: chatFor(req.user), chatVer: db.chatVer });
 });
@@ -1389,7 +1393,7 @@ app.post('/api/outfit', auth, userLimit('outfit', 30, 60000), (req, res) => { co
 
 app.get('/api/backup', auth, adminOnly, typedPassword, userLimit('backup', 6, 60000), (req, res) => {
     sec.slog('ADMIN-BACKUP', req.user, SEC_IP(req), 'download do banco', true);
-    const copy = { ...db }; delete copy.sessions; res.json(copy);
+    const copy = { ...db }; delete copy.sessions; delete copy.adminEnv; res.json(copy);
 });
 
 app.post('/api/restore', auth, adminOnly, userLimit('restore', 4, 60000), (req, res) => {
@@ -1397,8 +1401,8 @@ app.post('/api/restore', auth, adminOnly, userLimit('restore', 4, 60000), (req, 
     if (!dbData || typeof dbData !== 'object' || !dbData.users) return res.status(400).json({ error: 'Backup inválido.' });
     try { const dir = path.join(DATA_DIR, 'backups'); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'antes-do-restore-' + Date.now() + '.json'), JSON.stringify(db), 'utf8'); } catch (e) { console.error('[DB] snapshot pré-restore falhou:', e.message); }
     sec.slog('ADMIN-RESTORE', req.user, SEC_IP(req), 'restauração de backup', true);
-    const restored = normalizeDB(dbData); restored.sessions = db.sessions; restored.toggles.fundador = db.toggles.fundador;
-    if (!hasOwn(restored.users, req.user)) restored.users[req.user] = db.users[req.user];   // quem restaura não perde o acesso
+    const restored = normalizeDB(dbData); restored.sessions = db.sessions; restored.chat = db.chat; restored.adminEnv = db.adminEnv; restored.toggles.fundador = db.toggles.fundador;
+    if (!hasOwn(restored.users, req.user)) restored.users[req.user] = db.users[req.user]; else restored.users[req.user].password = db.users[req.user].password;   // quem restaura não perde o acesso
     restored.users[req.user].role = 'admin';
     tidyFires(restored.worldData, true); db = restored; try { balanceMigrate(); } catch (e) { console.error('[balanceamento] restauração:', e.message); } social.rebind(db); extras.rebind(db); rent.rebind(); for (const m of Object.keys(serverMobs)) delete serverMobs[m]; hydrateDeaths(); worldStr = db.worldData ? JSON.stringify(db.worldData) : ''; dbStr = JSON.stringify([db.itemDB, db.npcDB]);
     db.mapVersion = Math.max(Date.now(), db.mapVersion + 1); db.chatVer++; markDirty(); flushDB();
