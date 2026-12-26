@@ -23,7 +23,6 @@
     const write = (o) => { try { if (o) sessionStorage.setItem(KEY, JSON.stringify(o)); else sessionStorage.removeItem(KEY); } catch (e) { } };
     function alive(q) { if (!code) return; code.a = now(); code.q = q || 0; write(code); }
     function forget() { code = null; write(null); }
-    { const o = read(); if (o && now() - (o.a || 0) < AWAY) document.documentElement.classList.add('voltando'); }   // não mostra a tela de senha por um instante
     setInterval(() => { if (code && playing()) alive(0); }, 10000);
     /* aba duplicada leva uma cópia do código: quem já está jogando responde, e a cópia pede a senha como sempre */
     let chan = null; try { chan = new BroadcastChannel(KEY); chan.onmessage = (e) => { const m = e.data || {}; if (m.ask && code && m.ask === code.i && playing()) chan.postMessage({ here: m.ask }); }; } catch (e) { }
@@ -35,11 +34,12 @@
         if (!cover) {
             cover = document.createElement('div'); cover.id = 'volta'; cover.setAttribute('role', 'alertdialog'); cover.setAttribute('aria-live', 'polite'); cover.style.cssText = 'position:fixed;inset:0;z-index:99998;display:flex;align-items:center;justify-content:center;background:rgba(10,6,2,.62)';
             cover.innerHTML = '<style>#volta .vb{box-sizing:border-box;width:min(400px,calc(100vw - 32px));padding:22px 24px;text-align:center;background:#2a1c0d;border:3px solid #c9a24a;border-radius:10px;color:#f0e2bd;font-family:serif;box-shadow:0 8px 40px #000}#volta h3{margin:0 0 10px;color:#f1c40f;font-size:1.25rem}#volta p{margin:0;line-height:1.45}#volta .vd{display:flex;justify-content:center;gap:8px;margin:16px 0 2px}#volta .vd i{width:10px;height:10px;background:#c9a24a;border-radius:2px;animation:vd 1.2s infinite}#volta .vd i:nth-child(2){animation-delay:.2s}#volta .vd i:nth-child(3){animation-delay:.4s}@keyframes vd{0%,60%,100%{opacity:.25;transform:none}30%{opacity:1;transform:translateY(-5px)}}@media(prefers-reduced-motion:reduce){#volta .vd i{animation:none}}#volta button{margin-top:14px;min-height:40px;padding:8px 20px;font:700 .95rem serif;color:#f0e2bd;background:linear-gradient(#5a3d1e,#3a2410);border:2px solid #c9a24a;border-radius:8px;cursor:pointer}</style><div class="vb"><h3></h3><p></p><div class="vd"><i></i><i></i><i></i></div><button type="button" hidden></button></div>';
-            document.body.appendChild(cover);
+            (document.body || document.documentElement).appendChild(cover);
         }
         cover.querySelector('h3').textContent = title; cover.querySelector('p').textContent = text; const b = cover.querySelector('button'); b.hidden = !btn; if (btn) { b.textContent = btn[0]; b.onclick = btn[1]; }
     }
     function hide() { if (cover) { cover.remove(); cover = null; } }
+    { const o = read(); if (o && now() - (o.a || 0) < AWAY) { document.documentElement.classList.add('voltando'); show('Voltando ao jogo', 'Entrando no mesmo lugar em que você estava.'); } }   // desde o primeiro instante da página: nem a tela de senha nem um vazio
     let bar = null, barT = 0;
     function note(head, text, bad) {   // faixa curta no alto, some sozinha
         clearTimeout(barT); if (bar) bar.remove(); bar = document.createElement('div'); bar.id = 'volta-nota'; bar.setAttribute('role', 'status');
@@ -61,7 +61,7 @@
         return null;
     }
     function capture() {
-        const m = gameMaps[currentMap], a = { t: now(), m: currentMap }, d = doing(); if (d) a.a = d; if (focusTarget && focusTarget.id != null) a.f = focusTarget.id;
+        const m = gameMaps[currentMap], a = { t: now(), m: currentMap }, d = doing(); if (d) a.a = d; if (focusTarget && focusTarget.id != null) a.f = focusTarget.id; if (window._qMoved) a.q = 1;   // diário: "Ande pela vila" já feito
         try { if (Pets.isMounted()) a.mt = 'mount'; else if (Pets.isPetMounted()) a.mt = 'pet'; } catch (e) { }
         try { if (World2.decorOpen()) a.ui = 'decor'; else if (window.Bank && Bank.isOpen()) a.ui = Bank.where() === 'chest' ? 'chest' : 'bank'; } catch (e) { }
         if (m && m.entities) {
@@ -103,6 +103,7 @@
         else if (same && !(touched > t0)) { player.x = player.destX = pos.x; player.y = player.destY = pos.y; if (!a || !a.a || (a.a.k !== 'train' && a.a.k !== 'seat')) { try { ensurePlayerFree(); } catch (e) { } } }
         try { if (m && data.mobs) (m.entities || []).forEach((o) => { const p = o && o.type === 'enemy' && data.mobs[o.id]; if (p) { if (o.homeX === undefined) { o.homeX = o.x; o.homeY = o.y; } o.x = p.x; o.y = p.y; } }); } catch (e) { }
         try { DropSync.adopt(data.mine); } catch (e) { }
+        if (a && a.q) window._qMoved = true;
         let why = ''; const act = a && a.a, off = a ? Math.max(0, Math.min(10 * 60000, now() - a.t)) : 0;
         if (a && same) {
             (a.gi || []).forEach((g) => { if (itemDB[g.i]) m.entities.push({ id: newEntId(), type: 'ground_item', item: g.i, qty: g.q, x: g.x, y: g.y, w: 20, h: 20, active: true, np: 1, life: g.l }); });

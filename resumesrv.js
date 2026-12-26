@@ -22,7 +22,7 @@ function cleanAct(a, knownItem) {
     if (typeof a.m === 'string' && MAP_RE.test(a.m)) out.m = a.m;
     if (isObj(a.a) && hasOwn(ACT, a.a.k)) out.a = Object.assign({ k: a.a.k }, pick(a.a, ACT[a.a.k]));
     if (a.f !== undefined) { const f = FIELD.i(a.f); if (f) out.f = f; }
-    if (a.mt === 'mount' || a.mt === 'pet') out.mt = a.mt; if (a.ui === 'bank' || a.ui === 'chest' || a.ui === 'decor') out.ui = a.ui;
+    if (a.q) out.q = 1; if (a.mt === 'mount' || a.mt === 'pet') out.mt = a.mt; if (a.ui === 'bank' || a.ui === 'chest' || a.ui === 'decor') out.ui = a.ui;
     if (Array.isArray(a.fire)) { out.fire = a.fire.slice(0, 5).filter(isObj).map((f) => pick(f, { x: 'n', y: 'n', l: 'n' })).filter((f) => f.x !== undefined && f.y !== undefined && f.l > 0).map((f) => ({ x: f.x, y: f.y, l: Math.min(18000, f.l) })); }
     if (Array.isArray(a.gi)) { out.gi = a.gi.slice(0, 30).filter((g) => isObj(g) && typeof g.i === 'string' && g.i.length <= 40 && knownItem(g.i) && Number.isInteger(g.q) && g.q >= 1 && g.q <= 2147483647).map((g) => Object.assign({ i: g.i, q: g.q }, pick(g, { x: 'n', y: 'n', l: 'n' }))); }
     if (Array.isArray(a.bf)) { out.bf = a.bf.slice(0, 12).filter(isObj).map((b) => { const o = Object.assign(pick(b, { id: 'w', left: 'n', max: 'n', dmg: 'n', name: 's', ic: 'w' }), {}); if (HEX.test(b.col)) o.col = b.col; if (isObj(b.st)) { o.st = {}; for (const k of Object.keys(b.st).slice(0, 8)) if (/^[a-zA-Z]{1,12}$/.test(k) && Number.isFinite(b.st[k])) o.st[k] = b.st[k]; } return o; }).filter((b) => b.id && b.left > 0 && b.left <= 40000); }
