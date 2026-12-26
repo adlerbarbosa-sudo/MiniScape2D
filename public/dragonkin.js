@@ -98,12 +98,12 @@
         const edge = (a, b, n) => { const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, c = [mx + (W[0] - mx) * sag * 2, my + (W[1] - my) * sag * 2], L = []; for (let i = 1; i < 12; i++) { const q = quad(a, c, b, i / 12); if (o.torn) { const j = (((i * 7 + n * 5) % 4) - 1.4) * o.torn; q[0] += (q[0] - W[0]) * 0.035 * j; q[1] += (q[1] - W[1]) * 0.035 * j; } L.push(q); } return L; };
         const nn = T.length;
         {   // couro entre o último dedo e o corpo
-            const F0 = fing[nn - 1], a = F0[N], L0 = hyp(a[0] - W[0], a[1] - W[1]) || 1; this.poly(F0.concat(edge(a, o.H, 9), [o.H, o.S, o.E]), z - 0.2, o.m, (x, y) => { const d = hyp(x - W[0], y - W[1]) / L0, e = hyp(x - o.S[0], y - o.S[1]) / L0; if (o.torn && d > 0.5 && hole(x + 90, y + 90, 1, o.torn)) return null; return 1.9 + clamp(d, 0, 1.2) * 1.5 - (e < 0.35 ? 0.8 : 0) + 0.5 * sin(x * 0.5 + y * 0.32); }, { id, dark: dk });
+            const F0 = fing[nn - 1], a = F0[N], L0 = hyp(a[0] - W[0], a[1] - W[1]) || 1; this.poly(F0.concat(edge(a, o.H, 9), [o.H, o.S, o.E]), z - 0.2, o.m, (x, y) => { const d = hyp(x - W[0], y - W[1]) / L0, e = hyp(x - o.S[0], y - o.S[1]) / L0; if (o.torn && !o.whole && d > 0.5 && hole(x + 90, y + 90, 1, o.torn)) return null; return 1.9 + clamp(d, 0, 1.2) * 1.5 - (e < 0.35 ? 0.8 : 0) + 0.5 * sin(x * 0.5 + y * 0.32); }, { id, dark: dk });
         }
         for (let i = nn - 2; i >= 0; i--) {   // corpo -> ponta: cada gomo da frente cobre o de trás
             const F0 = fing[i], F1 = fing[i + 1], n = i + 1, a = F0[N], b = F1[N], L0 = hyp(a[0] - W[0], a[1] - W[1]) || 1, A0 = Math.atan2(a[1] - W[1], a[0] - W[0]); let dA = ((Math.atan2(b[1] - W[1], b[0] - W[0]) - A0 + PI * 3) % TAU) - PI; if (abs(dA) < 0.01) dA = 0.01;
             this.poly(F0.concat(edge(a, b, n), F1.slice().reverse()), z - 0.01 * n, o.m, (x, y) => {
-                const d = hyp(x - W[0], y - W[1]) / L0, u = clamp((((Math.atan2(y - W[1], x - W[0]) - A0 + PI * 3) % TAU) - PI) / dA, 0, 1); if (o.torn && d > 0.38 && hole(x + 90 + n * 13, y + 90 + n * 7, n + 2, o.torn)) return null;
+                const d = hyp(x - W[0], y - W[1]) / L0, u = clamp((((Math.atan2(y - W[1], x - W[0]) - A0 + PI * 3) % TAU) - PI) / dA, 0, 1); if (o.torn && !o.whole && d > 0.38 && hole(x + 90 + n * 13, y + 90 + n * 7, n + 2, o.torn)) return null;
                 let t = 3.1 + 1.5 * sin(u * PI * 0.9 + 0.1) + (d - 0.55) * 1.6 - u * 0.5; if (d > 0.45 && abs(u - 0.5) < 0.042 / d && ((x + y) | 0) % 5) t -= 0.7; if (u * d * L0 * abs(dA) < 1.6) t -= 1.3; return t;   // bojo de cada gomo, mais claro perto da borda; nervura fina no meio
             }, { id, dark: dk });
         }
@@ -115,7 +115,7 @@
 
     /* ---------- acabamento: contorno entre peças, sombra da peça de cima, contorno de fora ---------- */
     const FLAT = { lava: 1, soul: 1, fire: 1, eye: 1, breath: 1 };
-    SP.finish = function (MATS) {
+    SP.finish = function (MATS, bare) {   // bare: sem o contorno de fora (a peça de cenário ganha o dela em pixeldecor.js)
         const W = this.w, H = this.h, n = W * H, z = this.z, p = this.p, m = this.m, t = this.t, nm = this.names.length, LUT = new Uint32Array(nm * 8), OUT = new Uint32Array(nm * 8), LEN = new Uint8Array(nm), FL = new Uint8Array(nm);
         for (let i = 1; i < nm; i++) { const R = MATS[this.names[i]] || MATS.main; LEN[i] = R.length - 1; FL[i] = FLAT[this.names[i]] || 0; for (let j = 0; j < 8; j++) { const c = R[min(j, R.length - 1)]; LUT[i * 8 + j] = ink(c); OUT[i * 8 + j] = ink(outline(c)); } }
         let x0 = W, y0 = H, x1 = -1, y1 = -1; for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) if (m[i]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; }
@@ -133,7 +133,7 @@
             }
             ix[k] = mt * 8 + (ol ? 0 : clamp(flo(v), 0, LEN[mt])); out[k] = LUT[ix[k]];
         }
-        for (let y = 0, k = 0; y < h; y++) for (let x = 0; x < w; x++, k++) { if (ix[k]) continue; const c = (y + 1 < h && ix[k + w]) || (y && ix[k - w]) || (x && ix[k - 1]) || (x + 1 < w && ix[k + 1]); if (c) out[k] = OUT[c]; }
+        if (!bare) for (let y = 0, k = 0; y < h; y++) for (let x = 0; x < w; x++, k++) { if (ix[k]) continue; const c = (y + 1 < h && ix[k + w]) || (y && ix[k - w]) || (x && ix[k - 1]) || (x + 1 < w && ix[k + 1]); if (c) out[k] = OUT[c]; }
         for (let k = 0; k < D.length; k += 3) { const x = D[k] + this.ox - x0, y = D[k + 1] + this.oy - y0; if (x >= 0 && y >= 0 && x < w && y < h) out[y * w + x] = ink(D[k + 2]); }
         if (pool.length < 4) pool.push(this.b); this.b = this.z = this.t = this.m = this.p = null; return { w, h, px: out, fx: this.ox - x0, fy: this.oy - y0, cut: x0 === 0 || y0 === 0 || x1 === W - 1 || y1 === H - 1 };   // fx, fy = pé do bicho dentro do recorte
     };

@@ -79,6 +79,7 @@
     const OX = ['h...............h', 'hH.............Hh', 'gHH...LLLB...HHH.', '.gHHHLLBBBSHHHH..', '..gHHLBBBBSTHH...', '.....LddBddT.....', '.....LddBddT.....', '......BBBST......', '......LBBST......', '......BdBdT......', '......SBSTT......', '.......SST.......'];
     /* crânio de dragão de frente: chifres para trás, órbitas acesas, focinho com narinas e presas */
     function dragonSkull(b, cx, y, k, eye) {
+        if (PX.DragonArt) return PX.DragonArt.gate(b, cx, y, k, eye);   // no estilo dos dragões novos (dragondecor.js)
         const S = (v) => v * k, X = (l) => l.map((v, i) => (i % 2 ? y + S(v) : cx + S(v))), P = BONE, face = (x, yy, u) => P[u < 0.3 ? 4 : u < 0.62 ? 3 : u < 0.86 ? 2 : 1], HORN = ['#2a1c1c', '#5a4238', '#8c6c54', '#c4a27c'];
         [-1, 1].forEach((d) => { shape(b, X([d * 7, 3, d * 13, 1, d * 19, -5, d * 21, -14, d * 25, -5, d * 22, 3, d * 15, 9, d * 8, 10]), (x, yy, u) => HORN[(x + yy) % 4 === 0 ? 1 : (d < 0 ? u : u + 0.25) < 0.45 ? 3 : u < 0.8 ? 2 : 1], HORN[0]); shape(b, X([d * 8, 10, d * 14, 11, d * 17, 15, d * 11, 15, d * 8, 16]), HORN[2], HORN[0]); });
         shape(b, X([-6, 0, 0, -3, 6, 0, 10, 5, 10, 12, 7, 16, 6, 23, 3, 26, -3, 26, -6, 23, -7, 16, -10, 12, -10, 5]), face, P[0]);
