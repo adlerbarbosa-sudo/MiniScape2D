@@ -1959,7 +1959,7 @@
        e no máximo PMAX px, para não virar um monte de blocos.
        PFIT: unidades do mundo acima dos pés (up) e para cada lado (half) que precisam caber: sem chapéu, com elmo (e o halo), com chapéu de mago, com asas. */
     const PMAX = 5, ART_U = 2;   // ART_U: unidades do mundo por pixel do sprite (PX)
-    const PFIT = { bare: { up: 54, half: 26 }, helm: { up: 62, half: 26 }, hat: { up: 74, half: 26 }, wings: { up: 74, half: 40 } };
+    const PFIT = { bare: { up: 60, half: 26 }, helm: { up: 68, half: 26 }, hat: { up: 80, half: 26 }, wings: { up: 80, half: 40 } };
     function fitCanvas(c) {   // resolução interna = tamanho na tela x densidade do aparelho (senão o navegador estica e borra)
         const k = Math.max(1, Math.min(4, root.devicePixelRatio || 1)), w = Math.round(c.clientWidth * k), h = Math.round(c.clientHeight * k);
         if (w > 0 && h > 0 && (c.width !== w || c.height !== h)) { c.width = w; c.height = h; }
@@ -1978,7 +1978,7 @@
 
     root.Art = root.Art || {};
     function creatureTop(o, def) {   // y (mundo) do topo do desenho da criatura, para colocar nome/barra de vida
-        const sp = speciesOf(o.dbKey, def), S0 = S[sp], ow = o.w || 30, oh = o.h || 30; if (NPCLOOK[sp]) return o.y + oh - Math.max(oh, 46) * 1.02;
+        const sp = speciesOf(o.dbKey, def), S0 = S[sp], ow = o.w || 30, oh = o.h || 30; if (NPCLOOK[sp]) return o.y + oh - Math.max(oh, 46) * 1.02 - 7;
         if (!S0) return o.y; const sc = ow / S0.w; return o.y + oh - (S0.h * (S0.bounds ? 1.12 : 1) + (S0.fly || 0)) * sc * 0.95;
     }
     Object.assign(root.Art, { steps, nextTick, walkStep, pstate: (k) => _pst[k] || null, creatureTop, hash, hex, shade, alpha, mix, ell, poly, rrect, limb, limb2, lg, rg, glow, tri, paint, OUT, PI, TAU, S, NPCLOOK, human, hat, prop, speciesOf, stepState, drawCreature, drawPlayer, drawLook, drawPortrait, defaultLook, cleanLook, dimsOf, PAL, SKIN, HAIR_NAMES });

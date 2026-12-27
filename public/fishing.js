@@ -363,7 +363,7 @@
         if (view === 'side') { const a = -0.25 + sw * 1.7; hx = 1 + 2 * Math.cos(a) - 12 * Math.sin(a); hy = -29 + 2 * Math.sin(a) + 12 * Math.cos(a); rot = 0.72 + a * 0.45 + sw * 0.7; }
         else if (view === 'back') { hx = -(D.sh + 2.4) - sw * 1.2; hy = -14.6 - sw * 3.6; rot = 0.34 + sw * 0.5; sg = -1; }
         else { hx = D.sh + 2.4 + sw * 1.2; hy = -14.6 - sw * 3.6; rot = 0.3 + sw * 1.7; }
-        hx *= D.sx; hy *= D.sy; const tx = sg * len * Math.sin(rot), ty = -len * Math.cos(rot);
+        hx *= D.sx; hy *= D.sy; if (window.PX && PX.on && PX.on() && PX.Hum.grow) hy -= PX.Hum.grow({ race: L.race }) * 2; const tx = sg * len * Math.sin(rot), ty = -len * Math.cos(rot);
         return { x: player.x + (view === 'side' ? flip : 1) * (hx + tx), y: player.y + 8 + hy + ty };
     }
     const baseWait = () => { const b = activeBait(); let w = 4.2 + rnd() * 4.2; w -= Math.min(2, lvl() * 0.05); w *= b ? 1 - b.tier * 0.07 : 1.5; w *= 1 - Math.min(0.5, buffV('fspd') / 100); return Math.max(1.6, w) * cfg.wait; };
