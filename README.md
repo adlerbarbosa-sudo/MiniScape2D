@@ -79,7 +79,7 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 
 `npm run test:housesign` (`tests/housesign.js`) confere a plaquinha com o nick do dono (`public/housesign.js`): aparece em cima da porta quando o Admin define o dono, balança de leve, não recebe clique e não pesa.
 
-`npm run test:guild` (`tests/guild.js`, aceita `contas` para rodar só as regras, sem navegador) confere a base da guilda: estandarte, quem entra, baú com pedido repetido, resposta perdida e servidor derrubado, doação, missões pagas uma vez e quem sai.
+`npm run test:guild` (`tests/guild.js`, aceita `contas` para rodar só as regras, sem navegador) confere a base da guilda: estandarte, quem entra, baú com pedido repetido, resposta perdida e servidor derrubado, doação, treino da guilda separado do da casa, missões pagas uma vez e quem sai.
 
 `npm run test:house` (`tests/house.js`, aceita `editor`, `treino` ou `visita` para rodar só uma parte) confere o interior das casas e o editor com mouse e dedo de verdade nas duas câmeras: o fantasma fica debaixo do cursor e gira no lugar, clicar pega a peça que se vê, cancelar e guardar não perdem nada, a cama barra o jogador nos 4 lados, os treinos não são interrompidos, a saída leva para a rua e recarregar dentro da casa de outro continua nela.
 
@@ -824,5 +824,6 @@ Botão **Jornada** (ou tecla `L`; a `N` é dos Mímicos): recompensa diária com
 - **Entrada da Base (Dev > Colocar > Estações):** `house_door` com `gb: 1` e `gk` = chave da guilda. Posta em cima de qualquer construção, pendura o estandarte dela ali. Sem `gk`, a base está fechada.
 - **Mapas de dentro:** `base_guilda` e `aventureiros` (`inner: 'Guildas'`), criados uma vez no login do Admin (`public/guildbase.js`) e depois editáveis. No servidor cada guilda tem a sua sala, `guilda_<chave>`; só membro ou Admin fica nela.
 - **Servidor (`guildbase.js`, rota `/api/guild`):** baú e doação seguem a conta do mercado: o item sai da mochila, o pendente é gravado (`player.mkt.gild`) e só então vale, uma vez por `nonce`. Retirada e pagamento de missão chegam pelo correio do mercado. Valores das missões em `RANKS` e `pay`; taxa da doação em `COINS_PER_XP`.
+- **Treino da guilda:** separado das perícias e do treino da casa. O XP fica no servidor, em `g.tr[usuário][móvel]`; cada sessão (`TR` em `guildbase.js`: 10 XP a cada 8 s) é conferida pelo relógio do servidor. O nível n pede 100 x n de XP e, ao ser alcançado, dá 5 x n de XP à guilda. O líder abre, fecha e põe um treino em foco (`g.tc`, rende o dobro) no Menu da guilda (`#gb-hud`). Poses e efeitos em `public/world2.js`; luvas de boxe em `public/pixelhum.js` (`o.box`).
 - **Capa:** `PX.Outfit.flag` (`public/outfits.js`) monta a capa com as cores do estandarte; o servidor só carimba `gc` em quem é membro de guilda com base.
 - **Dev > Casas > Guildas:** pedidos de base e o botão de apagar desenho e descrição.
