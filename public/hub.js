@@ -178,14 +178,13 @@
         if (!mkData) return h + '<i>Carregando...</i>';
         if (sub === 'buy') {
             h += `<input class="hub-in" id="mk-q" placeholder="Buscar item..." value="${esc(mkQ)}" style="margin-bottom:4px">`;
-            h += mkData.listings.length ? mkData.listings.map((l) => `<div class="hub-row">${ic(l.item, 30)}<div class="g"><b>${esc(l.item)}</b> ×${fn(l.qty)}<small>${l.qty > 1 ? fn(Math.round(l.price / l.qty * 100) / 100) + ' cada · ' : ''}vendedor: ${esc(l.seller)}</small></div><button class="hb go" data-buy="${esc(l.id)}" data-price="${l.price}" data-lq="${l.qty}" ${l.seller === currentUser || coins() < (l.qty > 1 && window.Qty ? (Qty.mktCost(l.price, l.qty, 1) || l.price) : l.price) ? 'disabled' : ''}>${l.qty > 1 && window.Qty ? 'Comprar…' : fn(l.price)} ${l.seller === currentUser ? '(seu)' : ''}</button></div>`).join('') : '<i>Nenhum anúncio.</i>';
+            h += mkData.listings.length ? mkData.listings.map((l) => `<div class="hub-row">${ic(l.item, 30)}<div class="g"><b>${esc(l.item)}</b>${l.il || l.rd ? ItemLv.badge(l.item, l) : ' ×' + fn(l.qty)}${ItemLv.has(l.item) ? '<small>' + ItemLv.gives(l.item, l) + '</small>' : ''}<small>${l.qty > 1 ? fn(Math.round(l.price / l.qty * 100) / 100) + ' cada · ' : ''}vendedor: ${esc(l.seller)}</small></div><button class="hb go" data-buy="${esc(l.id)}" data-price="${l.price}" data-lq="${l.qty}" ${l.seller === currentUser || coins() < (l.qty > 1 && window.Qty ? (Qty.mktCost(l.price, l.qty, 1) || l.price) : l.price) ? 'disabled' : ''}>${l.qty > 1 && window.Qty ? 'Comprar…' : fn(l.price)} ${l.seller === currentUser ? '(seu)' : ''}</button></div>`).join('') : '<i>Nenhum anúncio.</i>';
         } else if (sub === 'sell') {
-            const inv = {}; player.inventory.forEach((i) => { if (i.name !== 'Coins' && Net.tradable(i.name)) inv[i.name] = (inv[i.name] || 0) + (i.qty || 1); });
-            const names = Object.keys(inv); if (sellSel && !inv[sellSel.name]) sellSel = null;
-            h += `<div style="font-size:.76rem;margin-bottom:4px">Escolha o item. Taxa de 5% sobre o preço. Anúncios duram 3 dias (depois o item volta pelo correio).</div><div class="hub-grid" style="margin-bottom:6px">${names.map((n) => `<div class="hub-cell ${sellSel && sellSel.name === n ? 'on' : ''}" data-sel="${esc(n)}">${ic(n, 26)}<br>${esc(n)}<br><small>×${fn(inv[n])}</small></div>`).join('') || '<i>Mochila sem itens vendáveis.</i>'}</div>`;
-            if (sellSel) { const mx = inv[sellSel.name]; h += `<div class="hub-row"><div class="g"><b>${esc(sellSel.name)}</b><div style="display:flex;gap:6px;margin-top:4px"><label style="flex:1">Quantidade (máx ${fn(mx)})<input class="hub-in" id="mk-qty" type="number" min="1" max="${mx}" value="${Math.min(sellSel.qty || 1, mx)}"></label><label style="flex:1">Preço total<input class="hub-in" id="mk-price" type="number" min="1" max="2147483647" value="${sellSel.price || ''}"></label></div><small id="mk-net"></small></div><button class="hb go" data-list="1">Anunciar</button></div>`; }
+            const inv = Net.units(); delete inv.Coins; const keys = Object.keys(inv); if (sellSel && !inv[sellSel.key]) sellSel = null;
+            h += `<div style="font-size:.76rem;margin-bottom:4px">Escolha o item. Taxa de 5% sobre o preço. Anúncios duram 3 dias (depois o item volta pelo correio).</div><div class="hub-grid" style="margin-bottom:6px">${keys.map((k) => { const u = inv[k]; return `<div class="hub-cell ${sellSel && sellSel.key === k ? 'on' : ''}" data-sel="${esc(k)}">${ic(u.name, 26)}<br>${esc(u.name)}<br>${u.t ? ItemLv.badge(u.name, u.t) : `<small>×${fn(u.qty)}</small>`}</div>`; }).join('') || '<i>Mochila sem itens vendáveis.</i>'}</div>`;
+            if (sellSel) { const su = inv[sellSel.key], mx = su.qty; h += `<div class="hub-row"><div class="g"><b>${esc(su.name)}</b>${ItemLv.badge(su.name, su.t)}<div style="display:flex;gap:6px;margin-top:4px"><label style="flex:1">Quantidade (máx ${fn(mx)})<input class="hub-in" id="mk-qty" type="number" min="1" max="${mx}" value="${Math.min(sellSel.qty || 1, mx)}"></label><label style="flex:1">Preço total<input class="hub-in" id="mk-price" type="number" min="1" max="2147483647" value="${sellSel.price || ''}"></label></div><small id="mk-net"></small></div><button class="hb go" data-list="1">Anunciar</button></div>`; }
         } else {
-            h += mkData.mine.length ? mkData.mine.map((l) => `<div class="hub-row">${ic(l.item, 30)}<div class="g"><b>${esc(l.item)}</b> ×${fn(l.qty)}<small>${fn(l.price)} moedas · expira em ${fmtMs(l.exp - Date.now())}</small></div><button class="hb" data-cancel="${esc(l.id)}">Retirar</button></div>`).join('') : '<i>Você não tem anúncios.</i>';
+            h += mkData.mine.length ? mkData.mine.map((l) => `<div class="hub-row">${ic(l.item, 30)}<div class="g"><b>${esc(l.item)}</b>${l.il || l.rd ? ItemLv.badge(l.item, l) : ' ×' + fn(l.qty)}<small>${fn(l.price)} moedas · expira em ${fmtMs(l.exp - Date.now())}</small></div><button class="hb" data-cancel="${esc(l.id)}">Retirar</button></div>`).join('') : '<i>Você não tem anúncios.</i>';
         }
         return h;
     }
@@ -194,7 +193,7 @@
     function saveFailText(tail) { const st = window.saveStatus ? saveStatus() : {}; return (st.why === 'LOCKED' ? st.msg + ' ' : st.why === 'RATE' ? 'Salvando rápido demais, tente de novo em instantes. ' : 'Sem conexão. Tente novamente em instantes. ') + tail; }
     /* chamada de 2ª fase (criar/comprar): se o servidor ainda não viu o pendente salvo ("Salvamento pendente"), salva de novo e repete UMA vez */
     async function guildOp(k, item, qty) {   // k: 'in' guarda no baú da guilda, 'don' doa moedas. true = a guilda recebeu
-        if (mkBusy || opOf(player.mkt)) { note('Aguarde a operação anterior terminar.', '#e74c3c'); return false; } if (getInvCount(item) < qty || (item !== 'Coins' && !Net.tradable(item))) { note('Você não tem esse item.', '#e74c3c'); return false; }
+        if (mkBusy || opOf(player.mkt)) { note('Aguarde a operação anterior terminar.', '#e74c3c'); return false; } if ((item === 'Coins' ? getInvCount(item) : Net.have(item)) < qty) { note('Você não tem esse item.', '#e74c3c'); return false; }
         mkBusy = true; try { const op = { k, item, qty, nonce: nonce() }; takeOut(item, qty, op); if (!(await saveConfirmed())) { undo(op); note(saveFailText('Nada saiu da sua mochila.'), '#e74c3c'); return false; } return (await finishPending()) === true; } finally { mkBusy = false; }
     }
     async function mkPending(body, path) {
@@ -209,24 +208,24 @@
     let mkBusy = false, taken = null;
     const opOf = (m) => (m ? m.create || m.buy || m.gild || null : null);
     function takeOut(name, q, op) {
-        const had = player.inventory.map((i) => [i, i.qty]); removeInvItem(name, q); const l = [];
+        const had = player.inventory.map((i) => [i, i.qty]); if (op.iid) ItemLv.takeOut(op.iid); else removeInvItem(name, q); const l = [];
         for (const [i, n] of had) { if (player.inventory.indexOf(i) < 0) l.push(i); else if (i.qty !== n) l.push(Object.assign({}, i, { qty: n - i.qty })); }
         taken = { nonce: op.nonce, l }; player.mkt = op.k ? { gild: op } : name === 'Coins' ? { buy: op } : { create: op }; updateUI();
     }
     /* devolve UMA vez, e só se esta operação ainda é a pendente (false = já foi resolvida de outro jeito) */
     function undo(op) {
         const c = opOf(player.mkt); if (!c || c.nonce !== op.nonce) return false; const buy = !!player.mkt.buy, name = buy ? 'Coins' : op.item, q = buy ? op.price : op.qty, b = itemDB[name]; player.mkt = null;
-        const l = taken && taken.nonce === op.nonce ? taken.l : !b ? [] : b.stackable ? [Object.assign({}, b, { qty: q })] : Array.from({ length: Math.min(q, 1000) }, () => Object.assign({}, b)); taken = null; let bank = false;
+        const l = taken && taken.nonce === op.nonce ? taken.l : !b ? [] : b.stackable ? [Object.assign({}, b, { qty: q })] : Array.from({ length: Math.min(q, 1000) }, () => (op.iid ? ItemLv.setPiece(Object.assign({}, b), op.il, op.rd, op.iid) : Object.assign({}, b))); taken = null; let bank = false;
         const put = (to, max, o) => { const s = o.stackable && to.find((i) => i.name === o.name && !i.ench && !i.enchanted && (i.qty || 1) + o.qty <= STACK_MAX); if (s) s.qty = (s.qty || 1) + o.qty; else if (to.length < max) to.push(o); else return false; return true; };
-        for (const o of l) { if (put(player.inventory, INV_SLOTS, o)) continue; if (put(player.bank, window.Bank ? Bank.cap() : 120, o)) bank = true; else dropAt(o.name, o.qty || 1); }   // a mochila encheu nesse meio tempo: vai para o banco
+        for (const o of l) { if (put(player.inventory, INV_SLOTS, o)) continue; if (put(player.bank, window.Bank ? Bank.cap() : 120, o)) bank = true; else dropAt(o.name, o.qty || 1, ItemLv.stampOf(o)); }   // a mochila encheu nesse meio tempo: vai para o banco
         if (bank) setTimeout(() => note('Mochila cheia: ' + itemLabel(name) + ' foi para o seu banco.', '#f1c40f'), 3200); updateUI(); saveDataLogic(); return true;
     }
     async function doList() {
-        if (mkBusy) return; const q = Math.floor(Number(($('mk-qty') || {}).value)), pr = Math.floor(Number(($('mk-price') || {}).value)), name = sellSel && sellSel.name;
-        if (!name || !(q >= 1) || !(pr >= 1) || pr > 2147483647) return note('Confira quantidade e preço.', '#e74c3c'); if (!Net.tradable(name) || getInvCount(name) < q) return note('Você não tem esse item.', '#e74c3c');
+        if (mkBusy) return; const q = Math.floor(Number(($('mk-qty') || {}).value)), pr = Math.floor(Number(($('mk-price') || {}).value)), key = sellSel && sellSel.key, u = key && Net.units()[key], name = u && u.name;
+        if (key && !u) return note('Você não tem esse item.', '#e74c3c'); if (!name || !(q >= 1) || !(pr >= 1) || pr > 2147483647) return note('Confira quantidade e preço.', '#e74c3c'); if (u.qty < q) return note('Você não tem esse item.', '#e74c3c');
         if (opOf(player.mkt)) return note('Aguarde a operação anterior terminar.', '#e74c3c');
         mkBusy = true; try {
-            const op = { item: name, qty: q, price: pr, nonce: nonce() }; takeOut(name, q, op);
+            const op = Object.assign({ item: name, qty: q, price: pr, nonce: nonce() }, u.t); takeOut(name, q, op);
             if (!(await saveConfirmed())) { undo(op); return note(saveFailText('Nada foi anunciado.'), '#e74c3c'); }
             await finishPending(); sellSel = null; await loadMarket();
         } finally { mkBusy = false; }
@@ -253,7 +252,7 @@
             await finishPending(); await loadMarket(); await claimMail();
         } finally { mkBusy = false; }
     }
-    function dropAt(item, qty) { try { gameMaps[currentMap].entities.push({ id: newEntId(), type: 'ground_item', item, qty, x: player.x, y: player.y, w: 20, h: 20, active: true, np: 1, life: 9000 }); } catch (e) { } }
+    function dropAt(item, qty, t) { try { gameMaps[currentMap].entities.push({ id: newEntId(), type: 'ground_item', item, qty, x: player.x, y: player.y, w: 20, h: 20, active: true, np: 1, life: 9000, ...t }); } catch (e) { } }
     let fin = Promise.resolve();
     function finishPending() { return (fin = fin.catch(() => { }).then(finishOne)); }   // uma por vez, em fila
     async function finishOne() {   // conclui (ou devolve) uma operação pendente; é seguro repetir
@@ -283,7 +282,7 @@
             for (const e of r.mail) {
                 if (done.has(e.id)) { ack.push(e.id); continue; }
                 if (!itemDB[e.item]) continue;
-                if (!(window.Mimic && Mimic.takeMail && Mimic.takeMail(e.item)) && !addInvItem(e.item, e.qty)) continue;   // sem espaço: tenta de novo depois (Mímico repetido vira XP em Mimic.takeMail)
+                if (!(window.Mimic && Mimic.takeMail && Mimic.takeMail(e.item)) && !ItemLv.give(e.item, e.qty, e)) continue;   // sem espaço: tenta de novo depois (Mímico repetido vira XP em Mimic.takeMail)
                 player.mailDone.push(e.id); ack.push(e.id); got.push(e); changed = true;
             }
             if (player.mailDone.length > 200) player.mailDone.splice(0, player.mailDone.length - 200);
@@ -419,7 +418,7 @@
         if (d.buy && +d.lq > 1 && window.Qty) return askBuy(d.buy);
         if (d.buy) { if (window.ItemSel && !ItemSel.arm('mk:' + d.buy)) { const old = t.textContent; t.textContent = 'Confirmar?'; note('Toque de novo em Confirmar para comprar (' + d.price + ' moedas).', '#f1c40f'); setTimeout(() => { if (t.isConnected && t.textContent === 'Confirmar?') t.textContent = old; }, 4000); return; } return doBuy(d.buy, +d.price); }
         if (d.cancel) return (async () => { const r = await mkCall({ a: 'cancel', id: d.cancel }); note(r.ok ? 'Anúncio retirado. O item volta pelo correio.' : (r.error || 'Erro'), r.ok ? '#2ecc71' : '#e74c3c'); await loadMarket(); await claimMail(); })();
-        if (d.sel) { sellSel = { name: d.sel }; return render(); }
+        if (d.sel) { sellSel = { key: d.sel }; return render(); }
         if (d.list) return doList();
         if (d.map) { mapSel = d.map; document.querySelectorAll('#wm-world .wm-tile').forEach((n) => n.classList.toggle('sel', n.dataset.map === mapSel)); const inf = $('wm-info'); if (inf) inf.innerHTML = mapInfo(mapSel); return; }
         if (d.wv) { mapView = d.wv; return render(); }

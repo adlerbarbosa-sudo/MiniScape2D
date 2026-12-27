@@ -5,6 +5,8 @@
    derruba a conta, nunca apaga nada. Admin é isento. SECURITY_STRICT=0 desliga as correções (continua só registrando no log). */
 const fs = require('fs');
 const path = require('path');
+const { PIECES: MIMIC_PIECES } = require('./mimicnames');
+const { okDrop } = require('./itemlevelsrv.js');   // marca de nível e raridade de uma peça
 
 const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const MAXQ = 2147483647;
@@ -275,11 +277,11 @@ module.exports = function createSecurity(opts) {
             pd.inventory = cleanList(pd.inventory, 120, ctx); pd.bank = cleanList(pd.bank, 220, ctx); pd.chest = cleanList(pd.chest, 70, ctx); pd.equipment = cleanEquip(pd.equipment, ctx);
             if (pd.escrow !== undefined && pd.escrow !== null) {
                 const e = pd.escrow; if (!e || typeof e !== 'object' || !Array.isArray(e.items) || typeof e.id !== 'string') pd.escrow = null;
-                else pd.escrow = { id: e.id.slice(0, 60), items: e.items.slice(0, 8).filter(x => Array.isArray(x) && typeof x[0] === 'string' && ITEM_RE.test(x[0]) && Number.isInteger(x[1]) && x[1] >= 1 && x[1] <= MAXQ).map(x => [x[0], x[1]]) };
+                else pd.escrow = { id: e.id.slice(0, 60), items: e.items.slice(0, 8).filter(x => Array.isArray(x) && typeof x[0] === 'string' && ITEM_RE.test(x[0]) && Number.isInteger(x[1]) && x[1] >= 1 && x[1] <= MAXQ).map(x => { const g = x[1] === 1 ? okDrop(x[0], { iid: x[2], il: x[3], rd: x[4] }) : {}; return g.iid ? [x[0], 1, g.iid, g.il || 0, g.rd || 0] : [x[0], x[1]]; }) };
             }
             if (pd.mkt !== undefined && pd.mkt !== null) {
                 const m = pd.mkt, ok = m && typeof m === 'object' && !Array.isArray(m); const o = {};
-                if (ok && m.create && typeof m.create === 'object' && typeof m.create.item === 'string' && ITEM_RE.test(m.create.item) && Number.isInteger(m.create.qty) && m.create.qty >= 1 && m.create.qty <= MAXQ && Number.isInteger(m.create.price) && m.create.price >= 1 && m.create.price <= MAXQ) o.create = { item: m.create.item, qty: m.create.qty, price: m.create.price, nonce: String(m.create.nonce || '').slice(0, 40) };
+                if (ok && m.create && typeof m.create === 'object' && typeof m.create.item === 'string' && ITEM_RE.test(m.create.item) && Number.isInteger(m.create.qty) && m.create.qty >= 1 && m.create.qty <= MAXQ && Number.isInteger(m.create.price) && m.create.price >= 1 && m.create.price <= MAXQ) o.create = { item: m.create.item, qty: m.create.qty, price: m.create.price, nonce: String(m.create.nonce || '').slice(0, 40) }; if (o.create && o.create.qty === 1) { const g = okDrop(o.create.item, m.create); if (g.iid) o.create.iid = g.iid; if (g.il) o.create.il = g.il; if (g.rd) o.create.rd = g.rd; }
                 if (ok && m.buy && typeof m.buy === 'object' && typeof m.buy.id === 'string' && Number.isInteger(m.buy.price) && m.buy.price >= 1 && m.buy.price <= MAXQ) { o.buy = { id: m.buy.id.slice(0, 80), price: m.buy.price, nonce: String(m.buy.nonce || '').slice(0, 40) }; if (Number.isInteger(m.buy.qty) && m.buy.qty >= 1 && m.buy.qty <= MAXQ) o.buy.qty = m.buy.qty; }
                 if (ok && m.gild && typeof m.gild === 'object' && (m.gild.k === 'in' || m.gild.k === 'don') && typeof m.gild.item === 'string' && ITEM_RE.test(m.gild.item) && Number.isInteger(m.gild.qty) && m.gild.qty >= 1 && m.gild.qty <= MAXQ) o.gild = { k: m.gild.k, item: m.gild.item, qty: m.gild.qty, nonce: String(m.gild.nonce || '').slice(0, 40) };   // baú e doação da guilda (guildbase.js)
                 pd.mkt = (o.create || o.buy || o.gild) ? o : null;
@@ -459,8 +461,12 @@ module.exports = function createSecurity(opts) {
         return L;
     }
     // teto de UM golpe e de dano por segundo (Balance.hitCap / dmgPerSecCap: melhor arma do nível x habilidade x crítico x bônus, com folga); admin é isento no chamador
-    const hitCap = (user) => BAL.hitCap(topCombat(user));
-    const dmgPerSec = (user) => BAL.dmgPerSecCap(topCombat(user));
+    const topMimic = (user) => {   // nível do Mímico mais alto que está equipado no save (0 = nenhum)
+        const u = getDB().users, pd = u && hasOwn(u, user) && u[user].playerData, eq = pd && pd.equipment, lv = pd && pd.mimic; let m = 0; if (!eq || !lv || typeof lv !== 'object') return 0;
+        for (const s of SLOTS) { const it = eq[s]; if (it && MIMIC_PIECES.has(it.name) && hasOwn(lv, it.name) && lv[it.name]) m = Math.max(m, num(lv[it.name].lvl, 0, 50, 0)); } return m;
+    };
+    const hitCap = (user) => BAL.hitCap(topCombat(user), topMimic(user));
+    const dmgPerSec = (user) => BAL.dmgPerSecCap(topCombat(user), topMimic(user));
     const dmgRate = new Map();
     function dmgOk(user, now) {   // no máximo 20 relatórios de dano por segundo
         let r = dmgRate.get(user); if (!r || now - r.t > 1000) { r = { t: now, n: 0 }; dmgRate.set(user, r); } return ++r.n <= 20;

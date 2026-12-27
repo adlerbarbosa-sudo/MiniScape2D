@@ -46,7 +46,7 @@
         keep.forEach((a) => { next.push(a); taken.push(a[0]); });
         while (next.length < n) { const a = rollAffix(it, taken); if (!a) break; next.push(a); taken.push(a[0]); }
         next.forEach((a) => { it[a[0]] = (Number(it[a[0]]) || 0) + a[1]; }); it.aff = next; it.rar = next.length; it.pt = next.length >= 3 ? 0 : Math.min(30, (it.pt | 0) + 1);
-        return { ok: true, rar: it.rar, msg: RAR[it.rar] ? RAR[it.rar].n + '!' : '' };
+        return { ok: true, rar: it.rar, msg: own(it) ? 'Reforjada: ' + nAtr(next.length) + '!' : RAR[it.rar] ? RAR[it.rar].n + '!' : '' };
     }
 
     /* ---------- peças candidatas ---------- */
@@ -58,7 +58,8 @@
     }
     const resolve = (src) => { const [w, k] = String(src).split(':'); return w === 'eq' ? player.equipment[k] : player.inventory[+k]; };
     const affTxt = (a) => { const d = AFF[a[0]]; return d ? '<span style="color:#cdb8f5">' + esc(d[0]) + '</span> ' + d[4] + ' +' + a[1] + d[5] : ''; };
-    const nameHtml = (it) => '<b style="color:' + (RAR[rarOf(it)] ? RAR[rarOf(it)].c : '#e6d8ff') + '">' + esc(it.name) + '</b>' + (rarOf(it) ? ' <small style="color:' + RAR[rarOf(it)].c + '">' + RAR[rarOf(it)].n + '</small>' : '') + (it.ench ? ' <small>+' + it.ench + '</small>' : '');
+    const own = (it) => !!(window.ItemLv && ItemLv.has(it)), nAtr = (n) => n + (n === 1 ? ' atributo' : ' atributos');   // own: a peça tem raridade própria (itemlevel.js), então a reforja só mostra quantos atributos ela ganhou, sem um segundo nome de raridade
+    const nameHtml = (it) => own(it) ? '<b style="color:' + ItemLv.RAR[ItemLv.rdOf(it)].c + '">' + esc(it.name) + '</b>' + (rarOf(it) ? ' <small>' + nAtr(affOf(it).length) + '</small>' : '') + (it.ench ? ' <small>+' + it.ench + '</small>' : '') : '<b style="color:' + (RAR[rarOf(it)] ? RAR[rarOf(it)].c : '#e6d8ff') + '">' + esc(it.name) + '</b>' + (rarOf(it) ? ' <small style="color:' + RAR[rarOf(it)].c + '">' + RAR[rarOf(it)].n + '</small>' : '') + (it.ench ? ' <small>+' + it.ench + '</small>' : '');
 
     /* ---------- UI (aba do painel das Fendas) ---------- */
     const S = { sel: null, locks: [], msg: '' };
@@ -94,8 +95,8 @@
         const w = function (item) {
             orig.apply(this, arguments);
             try {
-                if (!item || !rarOf(item)) return; const tip = document.getElementById('tooltip'), ti = tip && tip.querySelector('.tt-title'); if (!ti) return; const r = RAR[rarOf(item)];
-                ti.style.color = r.c; ti.insertAdjacentHTML('beforeend', ' <small style="font-weight:400">· ' + r.n + '</small>');
+                if (!item || !rarOf(item)) return; const tip = document.getElementById('tooltip'), ti = tip && tip.querySelector('.tt-title'); if (!ti) return; const r = own(item) ? { c: '#5a3f8a' } : RAR[rarOf(item)];
+                if (own(item)) tip.insertAdjacentHTML('beforeend', '<div class="tt-stat" style="color:' + r.c + ';margin-top:4px">Reforja</div>'); else { ti.style.color = r.c; ti.insertAdjacentHTML('beforeend', ' <small style="font-weight:400">· ' + r.n + '</small>'); }
                 tip.insertAdjacentHTML('beforeend', '<div class="tt-stat" style="color:' + r.c + ';margin-top:4px">' + affOf(item).map((a) => (AFF[a[0]] ? AFF[a[0]][0] + ' (' + AFF[a[0]][4] + ' +' + a[1] + AFF[a[0]][5] + ')' : '')).join('<br>') + '</div>');
             } catch (e) { }
         }; w._rf = true; window.showTooltip = w;

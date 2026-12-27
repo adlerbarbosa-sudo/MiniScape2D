@@ -4,6 +4,7 @@
    2) Código de volta: quem estava com o jogo aberto entra de novo sem digitar a senha. É aleatório, vale uma vez, fica aqui só como hash dentro da sessão da conta
       e morre com ela: sair, ser desconectado, entrar em outro lugar ou trocar a senha cancela. Serve só em /api/resume.
    3) live.json: o que existia apenas na memória (vida e lugar dos monstros, itens no chão, recursos esgotados, grupos, corridas da Fenda, relógio de quem está parado). */
+const { okDrop } = require('./itemlevelsrv.js'), stampOf = (g) => { const t = g.q === 1 ? okDrop(g.i, g) : {}; if (!t.iid) return {}; for (const k of ['il', 'rd']) if (!t[k]) delete t[k]; return t; };
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const CODE_MS = 12 * 3600000, CODE_STEP = 30 * 60000, REPLAY_MS = 2 * 60000;   // validade contada do último sinal de vida; renovada no máx. a cada 30 min; REPLAY: a resposta se perdeu no caminho
 const LIVE_MAX_MS = 10 * 60000, LIVE_EVERY = 15000, KEEP_MS = 90000;            // KEEP: tempo que mapas e grupos esperam os jogadores voltarem depois de o servidor subir
@@ -24,7 +25,7 @@ function cleanAct(a, knownItem) {
     if (a.f !== undefined) { const f = FIELD.i(a.f); if (f) out.f = f; }
     if (a.q) out.q = 1; if (a.mt === 'mount' || a.mt === 'pet') out.mt = a.mt; if (a.ui === 'bank' || a.ui === 'chest' || a.ui === 'decor') out.ui = a.ui;
     if (Array.isArray(a.fire)) { out.fire = a.fire.slice(0, 5).filter(isObj).map((f) => pick(f, { x: 'n', y: 'n', l: 'n' })).filter((f) => f.x !== undefined && f.y !== undefined && f.l > 0).map((f) => ({ x: f.x, y: f.y, l: Math.min(18000, f.l) })); }
-    if (Array.isArray(a.gi)) { out.gi = a.gi.slice(0, 30).filter((g) => isObj(g) && typeof g.i === 'string' && g.i.length <= 40 && knownItem(g.i) && Number.isInteger(g.q) && g.q >= 1 && g.q <= 2147483647).map((g) => Object.assign({ i: g.i, q: g.q }, pick(g, { x: 'n', y: 'n', l: 'n' }), typeof g.s === 'string' && SID_RE.test(g.s) ? { s: g.s } : {})); }
+    if (Array.isArray(a.gi)) { out.gi = a.gi.slice(0, 30).filter((g) => isObj(g) && typeof g.i === 'string' && g.i.length <= 40 && knownItem(g.i) && Number.isInteger(g.q) && g.q >= 1 && g.q <= 2147483647).map((g) => Object.assign({ i: g.i, q: g.q }, pick(g, { x: 'n', y: 'n', l: 'n' }), typeof g.s === 'string' && SID_RE.test(g.s) ? { s: g.s } : {}, stampOf(g))); }
     if (Array.isArray(a.bf)) { out.bf = a.bf.slice(0, 12).filter(isObj).map((b) => { const o = Object.assign(pick(b, { id: 'w', left: 'n', max: 'n', dmg: 'n', name: 's', ic: 'w' }), {}); if (HEX.test(b.col)) o.col = b.col; if (isObj(b.st)) { o.st = {}; for (const k of Object.keys(b.st).slice(0, 8)) if (/^[a-zA-Z]{1,12}$/.test(k) && Number.isFinite(b.st[k])) o.st[k] = b.st[k]; } return o; }).filter((b) => b.id && b.left > 0 && b.left <= 40000); }
     if (isObj(a.br)) { const b = pick(a.br, { hp: 'n', max: 'n', left: 'n' }); if (b.hp > 0 && b.max >= b.hp && b.left > 0) { if (HEX.test(a.br.col)) b.col = a.br.col; out.br = b; } }
     return out;

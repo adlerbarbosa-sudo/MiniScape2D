@@ -129,10 +129,10 @@
         if (!win || !open || typeof player === 'undefined' || !player) return;
         if (sel && L().indexOf(sel) < 0) sel = null;
         const si = sel ? L().indexOf(sel) : -1;
-        const sig = search + '#' + si + '#' + L().map((x) => x.name + '*' + (x.qty || 1) + (x.ench ? 'e' + x.ench : '')).join('|');
+        const sig = search + '#' + si + '#' + L().map((x) => x.name + '*' + (x.qty || 1) + (x.ench ? 'e' + x.ench : '') + (x.il ? 'n' + x.il : '') + (x.rd ? 'd' + x.rd : '')).join('|');
         if (!force && sig === lastSig) return; lastSig = sig;
         const g = $('bank-grid'), sc = g.scrollTop; let h = '';
-        const cell = (it, i) => { let ic = ''; try { ic = Icons.html(it.name); } catch (e) { } return `<div class="item-slot${i === si ? ' isel-on' : ''}" data-i="${i}">${ic}${stk(it) && qtyOf(it) > 1 ? `<span class="item-qty">${window.fmtQty ? fmtQty(qtyOf(it)) : qtyOf(it)}</span>` : ''}</div>`; };
+        const cell = (it, i) => { let ic = ''; try { ic = Icons.html(it.name); } catch (e) { } return `<div class="item-slot${i === si ? ' isel-on' : ''}" data-i="${i}">${ic}${stk(it) && qtyOf(it) > 1 ? `<span class="item-qty">${window.fmtQty ? fmtQty(qtyOf(it)) : qtyOf(it)}</span>` : ''}${window.ItemLv ? ItemLv.tag(it) : ''}</div>`; };
         if (search) { L().forEach((it, i) => { if (String(it.name).toLowerCase().includes(search)) h += cell(it, i); }); if (!h) h = '<div class="bk-empty">Nada encontrado.</div>'; }
         else { const n = Math.max(cap(), L().length); for (let i = 0; i < n; i++) h += L()[i] ? cell(L()[i], i) : '<div class="item-slot"></div>'; }
         g.innerHTML = h; g.scrollTop = sc;

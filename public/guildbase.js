@@ -127,7 +127,7 @@
             return `<div class="gb-row ${m.done || full ? 'ok' : ''}"><span class="gb-rk" style="background:${RK[m.rank]}">${m.rank}</span><div class="g"><b>${m.boss ? 'Caçada ao chefe' : 'Contrato: ' + esc(mobName(m))}</b><small>Derrote ${m.need} ${m.boss ? 'chefes de qualquer lugar' : '× ' + esc(mobName(m))}</small><small>${fn(m.coins)} moedas · +${m.xp} XP da guilda${m.items.length ? ' · ' + m.items.map((i) => i[1] + '× ' + esc(root.itemLabel ? itemLabel(i[0]) : i[0])).join(', ') : ''}</small>${m.on && !m.done ? bar(m.p, m.need) + `<small>${m.p}/${m.need}</small>` : ''}</div>${act}</div>`;
         }).join('') + '<div style="font-size:.72rem;opacity:.7;margin-top:6px">O quadro muda à meia-noite. O pagamento cresce com o nível da guilda.</div>';
     }
-    const bag = () => { const inv = {}; player.inventory.forEach((i) => { if (i.name !== 'Coins' && Net.tradable(i.name)) inv[i.name] = (inv[i.name] || 0) + (i.qty || 1); }); return inv; };
+    const bag = () => { const inv = {}, U = Net.units(); Object.keys(U).forEach((k) => { if (k !== 'Coins' && !U[k].t) inv[k] = U[k].qty; }); return inv; };   // o baú guarda só peça comum: nível e raridade não entram
     const LOGT = { in: 'guardou', out: 'retirou', don: 'doou', mis: 'entregou missão de posto' };
     function chestHtml() {
         const c = data.chest; if (!c || !c.ok) return '<i>Carregando...</i>'; const inv = bag(), cell = (n, q, at) => `<button class="gb-cell" ${at} title="${esc(root.itemLabel ? itemLabel(n) : n)}">${ic(n, 34)}${q > 1 ? `<b>${fn(q)}</b>` : ''}</button>`;
