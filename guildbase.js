@@ -130,6 +130,11 @@ function createGuildBase(ctx) {
         const g = mine(user), e = g && g.p && g.p[user]; if (!e || e.d !== today() || !g.q || g.q.d !== e.d) return; let ch = false;
         for (const m of g.q.l) if (hasOwn(e.a, m.id) && !e.c[m.id] && e.a[m.id] < m.need && (m.sp ? m.sp === sp : ctx.isBoss(sp))) { e.a[m.id]++; ch = true; } if (ch) markDirty();
     }
+    /* aceitas hoje e ainda não entregues, para o menu de missões fora da base (public/missoes.js). s muda a cada progresso: o sync só manda quando o cliente ainda não tem */
+    function active(user) {
+        const none = { s: '', l: [] }, g = mine(user), e = g && g.p && g.p[user]; if (!e || !g.q || e.d !== today() || g.q.d !== e.d) return none;
+        const l = g.q.l.filter((m) => hasOwn(e.a, m.id) && !e.c[m.id]).map((m) => ({ id: m.id, rank: RANKS[m.r].r, sp: m.sp, nm: m.nm, boss: m.boss, need: m.need, p: e.a[m.id] })); return l.length ? { s: g.k + e.d + l.map((m) => m.id + ':' + m.p).join(), k: g.k, l } : none;
+    }
     function accept(user, g, id) { const m = board(g).l.find((x) => x.id === id), p = prog(g, user); if (!m) return err('Essa missão não está mais no quadro.'); if (p.c[id]) return err('Você já fez essa missão hoje.'); if (hasOwn(p.a, id)) return { ok: true }; if (dayN(user) + Object.keys(p.a).filter((k) => !p.c[k]).length >= PER_DAY) return err('São ' + PER_DAY + ' missões por dia. Entregue ou largue uma para pegar outra.'); p.a[id] = 0; markDirty(); return { ok: true }; }
     function claim(user, g, id) {
         const m = board(g).l.find((x) => x.id === id), p = prog(g, user); if (!m || !hasOwn(p.a, id)) return err('Você não pegou essa missão.'); if (p.c[id]) return err('Essa recompensa já foi entregue.'); if (p.a[id] < m.need) return err('Ainda falta: ' + p.a[id] + ' de ' + m.need + '.');
@@ -175,6 +180,6 @@ function createGuildBase(ctx) {
     /* criar guilda: depois que a Casa dos Aventureiros existe no mundo, é lá dentro */
     const createBlock = (user) => (doors().hall && !(activePlayers[user] && activePlayers[user].map === HALL) ? 'Para criar uma guilda, vá à Casa dos Aventureiros.' : '');
     const gained = (g, user, x) => add(g, 'gxp', user, x);
-    return { act, allowed, roomOf, ver, cape, guard, onKill, leaveBlock, left, createBlock, gained, rebind: () => { keys = null; door = { w: null, m: nul(), hall: false }; pubAt = 0; }, _t: { board, byKey, doors } };
+    return { act, allowed, roomOf, ver, cape, guard, onKill, leaveBlock, left, createBlock, gained, active, rebind: () => { keys = null; door = { w: null, m: nul(), hall: false }; pubAt = 0; }, _t: { board, byKey, doors } };
 }
 module.exports = createGuildBase; Object.assign(createGuildBase, { cleanGuild, cleanDB, RANKS, TOP, pay, COINS_PER_XP, PER_DAY, SLOTS, INNER, HALL });
