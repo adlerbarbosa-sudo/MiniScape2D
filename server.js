@@ -1442,7 +1442,7 @@ hydrateDeaths(); resume.load();
 const rentTick = () => { try { rent.tick(); } catch (e) { console.error('[aluguel]', e); } }; rentTick(); setInterval(rentTick, +process.env.RENT_TICK_MS || 60000).unref();
 const vipTick = () => { try { vip.tick(); } catch (e) { console.error('[vip]', e); } }; vipTick(); setInterval(vipTick, +process.env.VIP_TICK_MS || 60000).unref();
 ensureAdmin().then(() => {
-    const onUp = () => console.log(`MiniScape rodando na porta ${PORT}${HOST ? ' (' + HOST + ')' : ''} (dados em ${sql ? path.join(DATA_DIR, "database.sqlite") : DB_FILE})`);
+    const onUp = () => console.log(`Dragonmoor rodando na porta ${PORT}${HOST ? ' (' + HOST + ')' : ''} (dados em ${sql ? path.join(DATA_DIR, "database.sqlite") : DB_FILE})`);
     srv = HOST ? app.listen(PORT, HOST, onUp) : app.listen(PORT, onUp);
     srv.on('error', (e) => { console.error('[http] não consegui abrir a porta ' + PORT + ':', e.message); process.exit(1); });   // ex.: EADDRINUSE: sai (o supervisor tenta de novo) em vez de ficar "vivo" sem atender
     srv.on('clientError', (e, sock) => { try { if (sock.writable) sock.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); else sock.destroy(); } catch (_) { } });
