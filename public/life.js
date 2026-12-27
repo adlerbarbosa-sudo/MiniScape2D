@@ -266,7 +266,7 @@
         const oa = window.addXP; if (typeof oa === 'function') window.addXP = function (s) { const r = oa.apply(this, arguments); try { if (SK[s]) dProg('skill', s); } catch (e) { } return r; };
         const od = window.applyDamage; if (typeof od === 'function') window.applyDamage = function (t, dmg) {
             const was = t && t.type === 'enemy' && t.active !== false && t.hp > 0; const r = od.apply(this, arguments);
-            try { if (t && t.wb && dmg > 0) t._dealt = (t._dealt || 0) + dmg; if (was && t.hp <= 0 && !t.wb) { cnt('kills'); dProg('kill', t.dbKey); } } catch (e) { } return r;
+            try { if (t && t.wb && dmg > 0) t._dealt = (t._dealt || 0) + dmg; if (was && t.hp <= 0 && (!t.wb || t.iv)) { cnt('kills'); dProg('kill', t.dbKey); } } catch (e) { } return r;
         };
         const orr = window.respawnAtVillage; if (typeof orr === 'function') window.respawnAtVillage = function () { const r = orr.apply(this, arguments); try { cnt('deaths'); } catch (e) { } return r; };
         // kill por dbKey: o "kill" genérico já conta; para a missão "mob" usamos a mesma chamada acima (arg = dbKey)

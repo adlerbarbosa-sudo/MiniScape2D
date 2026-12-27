@@ -154,7 +154,7 @@
         banner('O Rei oferece um favor', e.name + '. Procure-o no salão do trono.'); sound('quest');
     }
     function ceremony(title, text, item) {
-        const o = document.createElement('div'); o.id = 'royal-fest'; o.innerHTML = '<canvas></canvas><div class="rf-fest"><i class="rf-rays"></i>' + (item ? Icons.html(item, 160) : '<span class="rf-crown">♛</span>') + '<h2>' + esc(title) + '</h2><p>' + esc(text) + '</p><button class="hb go">Continuar</button></div>';
+        const o = document.createElement('div'); o.id = 'royal-fest'; o.innerHTML = '<canvas></canvas><div class="rf-fest"><i class="rf-rays"></i>' + (item && item.html ? item.html : item ? Icons.html(item, 160) : '<span class="rf-crown">♛</span>') + '<h2>' + esc(title) + '</h2><p>' + esc(text) + '</p><button class="hb go">Continuar</button></div>';
         const old = $('royal-fest'); if (old) old.remove(); document.body.appendChild(o); sound('quest');
         const c = o.querySelector('canvas'), W = c.width = Math.min(900, innerWidth), H = c.height = Math.round(W * innerHeight / innerWidth), g = c.getContext('2d'), P = [], COL = ['#ffd24a', '#fff3b8', '#e0384a', '#c58bff', '#ffffff']; let t0 = performance.now(), last = t0;
         const burst = (n, x, y, v) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, s = v * (0.3 + Math.random() * 0.7); P.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - v * 0.4, l: 1.2 + Math.random() * 1.6, t: 0, c: COL[i % COL.length], s: 2 + (i % 3), r: Math.random() * 6 }); } };

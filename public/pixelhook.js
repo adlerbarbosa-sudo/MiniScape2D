@@ -178,7 +178,7 @@
         return fb;
     }
     function helmKind(it) {
-        const n = String((it && it.name) || '').toLowerCase(); if (it && (it.hat === 'wizard' || it.hat === 'hood')) return it.hat;
+        const n = String((it && it.name) || '').toLowerCase(); if (n === 'elmo da horda') return 'horda'; if (it && (it.hat === 'wizard' || it.hat === 'hood')) return it.hat;
         if (/crown|tiara|circlet|^coroa/.test(n)) return 'crown'; const t = tier(it); return t >= 7 ? 'horned' : t === 6 ? 'skull' : t === 5 ? 'winged' : t >= 3 ? 'visor' : 'open';
     }
     function personOpts(view, frame, anim, equip, L) {
@@ -194,6 +194,7 @@
             wpn: wp ? PX.wkind(wp) : null, wpnCol: wp ? (wp.tool === 'magic' ? (wp.col && HEX6.test(wp.col) ? wp.col : '#6ec8ff') : (wp.tool === 'ranged' && wp.mfm && !wp.msk ? null : gcol(wp, wp.tool === 'ranged' ? '#7a4e2a' : '#b9c2cc'))) : null, wpnForm: wp && typeof wp.mfm === 'string' ? wp.mfm : '',
             shield: sh ? (sh.book || (root.ROYAL && ROYAL.ITEMS[sh.name] || {}).book ? 'book' : root.ROYAL && ROYAL.ITEMS[sh.name] || tier(sh) >= 2 ? 'heater' : 'round') : null, shieldCol: sh ? gcol(sh, '#9aa3ad') : null
         };
+        if (body && body.name === 'Capa da Horda' && !L.of && PX.Outfit) PX.Outfit.apply(o, 'horda');   // capa da invasão, por cima da cota
         return L.of && PX.Outfit ? PX.Outfit.apply(o, L.of) : o;
     }
     /* traje por cima da armadura: as formas dos Mímicos das peças cobertas não aparecem */
