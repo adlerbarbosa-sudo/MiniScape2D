@@ -6,7 +6,9 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="theme-color" content="#120c07">
-    <title>MiniScape 2D</title>
+    <title>Dragonmoor: As Terras do Dragão</title>
+    <meta name="application-name" content="Dragonmoor">
+    <meta name="apple-mobile-web-app-title" content="Dragonmoor">
     <link rel="stylesheet" href="ui.css">
     <script src="atalhos.js"></script>
     <script src="resume.js"></script>
@@ -53,7 +55,7 @@
     <div id="login-overlay" data-cena="1">
         <canvas id="login-scene" aria-hidden="true"></canvas>
         <div class="login-wrap">
-            <div class="login-logo"><h1>MiniScape<span>2D</span></h1></div>
+            <div class="login-logo"><h1><picture><source media="(max-height: 560px), (max-height: 740px) and (max-aspect-ratio: 21/20)" srcset="login/marca-baixa.png" width="796" height="208"><img src="login/marca.png" width="796" height="524" alt="Dragonmoor: As Terras do Dragão" draggable="false"></picture></h1></div>
             <form class="login-box" onsubmit="event.preventDefault(); LoginTela.send();" autocomplete="on" data-tab="entrar">
                 <div class="login-tabs" role="tablist" aria-label="Conta">
                     <button type="button" role="tab" id="tab-conta" aria-controls="login-panel" aria-selected="true" data-tab="entrar">Já tenho conta</button>
@@ -213,6 +215,7 @@
     <script src="towns.js"></script>
     <script src="royalitems.js"></script>
     <script src="royalfavor.js"></script>
+    <script src="innerworlds.js"></script>
     <script src="hub.js"></script>
     <script src="engage.js"></script>
     <script src="engage_ui.js"></script>
@@ -234,13 +237,17 @@
     <script src="artworld.js"></script>
     <script src="townart.js"></script>
     <script src="castleart.js"></script>
+    <script src="forgeart.js"></script>
     <script src="riftart.js"></script>
     <script src="fendas.js"></script>
     <script src="spellfx.js"></script>
     <script src="draconic.js"></script>
     <script src="vaultart.js"></script>
+    <script src="guildflag.js"></script>
+    <script src="guildart.js"></script>
     <script src="vault.js"></script>
     <script src="castles.js"></script>
+    <script src="smithshop.js"></script>
     <script src="lore.js"></script>
     <script src="windowview.js"></script>
     <script src="biomes.js"></script>
@@ -274,6 +281,7 @@
     <script src="dragonkin.js"></script>
     <script src="pixelumbragor.js"></script>
     <script src="pixelpet.js"></script>
+    <script src="npclook.js"></script>
     <script src="pixelhook.js"></script>
     <script src="pixelworld.js"></script>
     <script src="pixeldecor.js"></script>
@@ -299,7 +307,9 @@
     <script src="dragonmount.js"></script>
     <script src="tiltfurn.js"></script>
     <script src="houserent.js"></script>
+    <script src="guildbase.js"></script>
     <script src="vippromo.js"></script>
+    <script src="scenery.js"></script>
     <script src="warm.js"></script>
     <script src="groundwork.js"></script>
     <script src="skillnodes.js"></script>
@@ -329,7 +339,7 @@
         let chatMessages = [];
         let otherPlayers = {}; 
         /* nome do mapa no servidor: cada casa é um mapa próprio (casa_<dono>), embora aqui todas usem o mapa 'casa'. É com ele que se compara otherPlayers[u].map */
-        function netMap() { return (currentMap === 'casa' && window.World2 && World2.houseKey && World2.houseKey()) || currentMap; }
+        function netMap() { return (currentMap === 'casa' && window.World2 && World2.houseKey && World2.houseKey()) || (window.GuildBase && GuildBase.key()) || currentMap; }
         let currentMapVersion = 0; 
         let isSyncing = false; 
         /* --- interpolação de rede: mostramos os outros jogadores/monstros um pouco no passado, deslizando entre dois pacotes reais (sem "teleporte") ---
@@ -917,7 +927,7 @@
             if (!(window.Resume && Resume.forcing()) && !Pace.due({ map: netMap(), acted: !!(window.Idle && Idle.acted), hits: pendingCombatLogs.length > 0, tp: !!window._tpPending, me: Math.round(player.x) + ',' + Math.round(player.y) + ',' + player.facing.x + ',' + player.facing.y + ',' + (player.actionAnim > 0) })) return;   // nada novo em volta: espera um pouco mais (pace.js)
             isSyncing = true;
             try {
-                let payload = { rz: 1, x: player.x, y: player.y, map: netMap(), facing: player.facing, actionAnim: player.actionAnim, combatLogs: pendingCombatLogs, chatVer: lastChatVer, title: player.title || '' }; if (window.Life) { const _em = Life.pendingEmote(); if (_em) payload.emote = _em; }
+                let payload = { gc: window.GuildBase ? GuildBase.cape() : 0, rz: 1, x: player.x, y: player.y, map: netMap(), facing: player.facing, actionAnim: player.actionAnim, combatLogs: pendingCombatLogs, chatVer: lastChatVer, title: player.title || '' }; if (window.Life) { const _em = Life.pendingEmote(); if (_em) payload.emote = _em; }
                 if (window.DropSync) { const dc = DropSync.collect(); if (dc.drops.length) payload.drops = dc.drops; if (dc.drel.length) payload.drel = dc.drel; if (dc.dep.length) payload.dep = dc.dep; }
                 try { payload.au = (window.SkillTree && SkillTree.aura && SkillTree.aura()) || null; } catch (e) { }
                 if (window.RemoteFx) { const fxo = RemoteFx.take(); if (fxo.length) payload.fx = fxo; }
@@ -962,6 +972,7 @@
                 try { if (window.Net) Net.onSync(data); } catch (e) { console.error(e); }
                 try { if (window.VipPromo) VipPromo.stamp(); } catch (e) { console.error(e); }   // traje e brasão no próprio boneco
                 try { if (window.HouseRent) HouseRent.onSync(data); } catch (e) { console.error(e); }   // aluguel da casa
+                try { if (window.GuildBase) GuildBase.onSync(data); } catch (e) { console.error(e); }   // estandartes e base da guilda
                 try { if (window.RoyalFavor) RoyalFavor.onSync(data); } catch (e) { console.error(e); }   // favores do Rei
 
                 if (window.DropSync && data.drops) { DropSync.onSync(data.drops, data.dmine); DropSync.onDep(data.dep); }
@@ -975,7 +986,7 @@
                             otherPlayers[u] = Object.assign({}, data.players[u]); otherPlayers[u].displayX = data.players[u].x; otherPlayers[u].displayY = data.players[u].y; netPush(otherPlayers[u], data.players[u].x, data.players[u].y, age);
                         } else {
                             netPush(otherPlayers[u], data.players[u].x, data.players[u].y, age); otherPlayers[u].x = data.players[u].x; otherPlayers[u].y = data.players[u].y; otherPlayers[u].map = data.players[u].map;
-                            otherPlayers[u].facing = data.players[u].facing; otherPlayers[u].tr = data.players[u].tr || null; otherPlayers[u].st = data.players[u].st || 0; otherPlayers[u].actionAnim = data.players[u].actionAnim; otherPlayers[u].equipment = data.players[u].equipment; if (data.players[u].look) otherPlayers[u].look = data.players[u].look;
+                            otherPlayers[u].facing = data.players[u].facing; otherPlayers[u].tr = data.players[u].tr || null; otherPlayers[u].st = data.players[u].st || 0; otherPlayers[u].gc = data.players[u].gc; otherPlayers[u].actionAnim = data.players[u].actionAnim; otherPlayers[u].equipment = data.players[u].equipment; if (data.players[u].look) otherPlayers[u].look = data.players[u].look;
                         }
                     });
                     Object.keys(otherPlayers).forEach(u => { if(!data.players[u]) delete otherPlayers[u]; });
@@ -1182,6 +1193,7 @@
             let mapObj = gameMaps[currentMap]; if (!mapObj) return { x: 0, y: 0 };
             let mapW = mapObj.width || 800; let mapH = mapObj.height || 600;
             const CW = canvas._lw || canvas.width, CH = canvas._lh || canvas.height; const _cx = renderPX || player.x, _cy = renderPY || player.y; let camX = (CW / 2) - _cx; let camY = (CH / 2) - _cy;
+            if (window.Tilt && Tilt.on() && currentMap !== 'casa' && !mapObj.isHome && !isNaN(camX) && !isNaN(camY)) return Tilt.lock(_cx, _cy, mapW, mapH, CW, CH, Scenery.on(mapObj));
             if (mapW > CW) { if (camX > 0) camX = 0; if (camX < CW - mapW) camX = CW - mapW; } else { camX = (CW - mapW) / 2; }
             if (mapH > CH) { if (camY > 0) camY = 0; if (camY < CH - mapH) camY = CH - mapH; } else { camY = (CH - mapH) / 2; }
             return { x: isNaN(camX) ? 0 : camX, y: isNaN(camY) ? 0 : camY };
@@ -1360,7 +1372,7 @@
         }
 
         async function changeUserRole(tUser, selEl) { let nRole = selEl ? selEl.value : ''; try { let r = await api('/users/role', { targetUser: tUser, newRole: nRole }); if(r.error) { setActionText(r.error, '#e74c3c'); return; } setActionText(`Cargo de ${tUser} alterado!`); loadDevPlayers(); } catch(e) {} }
-        async function downloadServerBackup() { try { let data = await api('/backup'); if(data.error) { setActionText(data.error, '#e74c3c'); return; } delete data._status; let dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(data)); let dlAnchorElem = document.createElement('a'); dlAnchorElem.setAttribute("href", dataStr); dlAnchorElem.setAttribute("download", "miniscape_backup.json"); dlAnchorElem.click(); setActionText("Backup baixado!", "#3498db"); } catch(e) { setActionText("Erro no backup.", "#e74c3c"); } }
+        async function downloadServerBackup() { try { let data = await api('/backup'); if(data.error) { setActionText(data.error, '#e74c3c'); return; } delete data._status; let dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(data)); let dlAnchorElem = document.createElement('a'); dlAnchorElem.setAttribute("href", dataStr); dlAnchorElem.setAttribute("download", "dragonmoor_backup.json"); dlAnchorElem.click(); setActionText("Backup baixado!", "#3498db"); } catch(e) { setActionText("Erro no backup.", "#e74c3c"); } }
         async function restoreServerBackup() { let code = document.getElementById('db-restore-code').value.trim(); if(!code) return; try { let parsed = JSON.parse(code); let data = await api('/restore', { dbData: parsed }); if(data.error) { setActionText(data.error, '#e74c3c'); return; } if(data.success) { setActionText("DB Restaurado com Sucesso!"); setTimeout(()=>location.reload(), 1500); } } catch(e) { setActionText("JSON inválido.", "#e74c3c"); } }
 
         /* Injetor de Expansão: pacotes de conteúdo (packs.js). "dry" = só pré-visualiza; sem dry aplica, salva no servidor (que valida de novo) e permite desfazer. */
@@ -1408,7 +1420,7 @@
             else if (val.startsWith('e_') && npcDB[val.substring(2)]) { const n = npcDB[val.substring(2)]; w = n.w || 30; h = n.h || 30; }
             else if (val === 'tree' || val.startsWith('tree_')) { w = TREE_W; h = TREE_H; } else if (val === 'house') { w = Math.round(104 * SCALE_BUILD); h = Math.round(96 * SCALE_BUILD); } else if (val.startsWith('rock_')) { w = 38; h = 38; } else if (val === 'farm_plot') { w = 56; h = 46; } else if (val === 'cauldron') { w = 44; h = 44; } else if (val === 'enchant_table') { w = 54; h = 46; }
             else if (val === 'furnace') { w = 48; h = 72; } else if (val === 'anvil') { w = 46; h = 39; } else if (val === 'bank') { w = 80; h = 48; } else if (val === 'fishing_spot') { w = 46; h = 46; }
-            else if (val.startsWith('paint_')) { w = 40; h = 40; } else if (val === 'portal') { w = 60; h = 60; } else if (val === 'house_door') { w = 44; h = 44; } else if (val.startsWith('i_')) { w = 20; h = 20; }
+            else if (val.startsWith('paint_')) { w = 40; h = 40; } else if (val === 'portal') { w = 60; h = 60; } else if (val === 'house_door' || val === 'adv_door') { w = 44; h = 44; } else if (val === 'guild_door') { w = 60; h = 60; } else if (val.startsWith('i_')) { w = 20; h = 20; }
             return w ? { w, h } : null;
         }
         function setDevObj(val, el) { selectedDevEntity = val; if (window.MapEdit) MapEdit.selected(); { const _pw = document.getElementById('spawn-w'), _ph = document.getElementById('spawn-h'), _gr = String(val).startsWith('paint_'); if (_pw && _ph) { _pw.step = _ph.step = _gr ? 40 : 1; _pw.min = _ph.min = _gr ? 40 : 0; _pw.title = _ph.title = _gr ? 'Chão: múltiplos de 40 (grade). Arraste o mouse para pintar várias.' : ''; } } { const d = devDefaultSize(val); if (d) { const a = document.getElementById('spawn-w'), b = document.getElementById('spawn-h'); if (a) a.value = d.w; if (b) b.value = d.h; } } document.querySelectorAll('.dev-ent-item').forEach(e => e.classList.remove('selected')); el.classList.add('selected'); }
@@ -1418,7 +1430,7 @@
             let cont = document.getElementById('dev-entity-list'); if(!cont) return; let html = ''; 
             let list = [ 
                 { cat: '🌲 Ambiente', items: [ { v: 'tree', n: 'Árvore (sorteia pelo mapa)', ic: '🌲' }, { v: 'tree_normal', n: 'Árvore comum (nv 1)', ic: '🌳' }, { v: 'tree_oak', n: 'Carvalho (nv 15)', ic: '🌳' }, { v: 'tree_willow', n: 'Salgueiro (nv 30)', ic: '🌿' }, { v: 'tree_maple', n: 'Bordo (nv 45)', ic: '🍁' }, { v: 'tree_yew', n: 'Teixo (nv 60)', ic: '🌲' }, { v: 'tree_magic', n: 'Árvore Mágica (nv 75)', ic: '🔮' }, { v: 'tree_palm', n: 'Palmeira (nv 1)', ic: '🌴' }, { v: 'tree_pine', n: 'Pinheiro (nv 1)', ic: '🌲' }, { v: 'tree_birch', n: 'Bétula (nv 1)', ic: '🌳' }, { v: 'tree_dead', n: 'Árvore seca (nv 1)', ic: '🪵' }, { v: 'tree_cherry', n: 'Cerejeira (nv 15)', ic: '🌸' }, { v: 'fishing_spot', n: 'Lagos', ic: '🐟' }, { v: 'rock_copper', n: 'Minério (Copper)', ic: '🪨' }, { v: 'rock_coal', n: 'Carvão', ic: '⚫' }, { v: 'rock_mithril', n: 'Mithril', ic: '🔷' }, { v: 'farm_plot', n: 'Canteiro', ic: '🌱' }, { v: 'cauldron', n: 'Caldeirão', ic: '🧪' }, { v: 'enchant_table', n: 'Mesa de Encantamento', ic: '✨' }, { v: 'rock_tin', n: 'Minério (Tin)', ic: '🪨' }, { v: 'rock_iron', n: 'Minério (Iron)', ic: '🪨' } ]}, 
-                { cat: '🏠 Estações', items: [ { v: 'furnace', n: 'Fornalha', ic: '♨️' }, { v: 'anvil', n: 'Bigorna', ic: '🔨' }, { v: 'bank', n: 'Bank', ic: '🏦' }, { v: 'house_door', n: 'Porta de Casa (dono)', ic: '🚪' }, { v: 'portal', n: 'Portal', ic: '🚪' }, { v: 'rift_gate', n: 'Fenda Instável (evento)', ic: '🔮' }, { v: 'house', n: 'Casa (Sapê)', ic: '🏠' } ]}, 
+                { cat: '🏠 Estações', items: [ { v: 'furnace', n: 'Fornalha', ic: '♨️' }, { v: 'anvil', n: 'Bigorna', ic: '🔨' }, { v: 'bank', n: 'Bank', ic: '🏦' }, { v: 'house_door', n: 'Porta de Casa (dono)', ic: '🚪' }, { v: 'guild_door', n: 'Entrada da Base da Guilda', ic: '🛡️' }, { v: 'adv_door', n: 'Entrada da Casa dos Aventureiros', ic: '⚔️' }, { v: 'portal', n: 'Portal', ic: '🚪' }, { v: 'rift_gate', n: 'Fenda Instável (evento)', ic: '🔮' }, { v: 'house', n: 'Casa (Sapê)', ic: '🏠' } ]}, 
                 { cat: '🏰 Construções Medievais', items: Object.keys((window.CATALOG && CATALOG.BUILDINGS) || {}).map(k => ({ v: 'b_'+k, n: CATALOG.BUILDINGS[k].name, ic: '🏰' })) }, 
                 { cat: '🪑 Decoração', items: Object.keys((window.CATALOG && CATALOG.DECOR) || {}).map(k => ({ v: 'd_'+k, n: CATALOG.DECOR[k].name, ic: '🪑' })) }, 
                 { cat: '🎨 Chão e Pintura', items: [ { v: 'paint_dirt', n: 'Estrada de Terra', ic: '🟫' }, { v: 'paint_stone', n: 'Piso de Pedra', ic: '⬜' }, { v: 'paint_grass', n: 'Grama Escura', ic: '🟩' }, { v: 'paint_water', n: 'Água', ic: '🟦' }, { v: 'paint_none', n: 'Tirar o piso (volta o terreno do mapa)', ic: '🧹' }, { v: 'paint_custom', n: 'Cor livre (escolha abaixo)', ic: '🎨' } ].concat(((window.MapEdit && MapEdit.FLOORS) || []).map(f => ({ v: 'paint_' + f[0], n: f[1], ic: f[2] }))).concat(Object.values((window.Art && Art.FLOORS) || {})) }, 
@@ -1493,9 +1505,9 @@
 
         /* ---- em que o jogador está mexendo ----
            A parede da casa (type 'house') não faz nada sozinha e fica por cima da porta: ela nunca pode ganhar da porta, venha antes ou depois dela na lista do mapa. */
-        const usable = (o) => !!o && o.active && !!o.type && (!['ground_item', 'paint', 'decor', 'house_wall'].includes(o.type) || (o.type === 'decor' && ((!!window.Draco && Draco.isAltar(o)) || (!!window.Ninfas && Ninfas.is(o)) || (!!window.Seat && Seat.is(o)))));
+        const usable = (o) => !!o && o.active && !!o.type && (!['ground_item', 'paint', 'decor', 'house_wall'].includes(o.type) || (o.type === 'decor' && ((!!window.Draco && Draco.isAltar(o)) || (!!window.Ninfas && Ninfas.is(o)) || (!!window.Seat && Seat.is(o)) || !!o.gfn)));
         const isDoor = (o) => o.type === 'house_door' || o.type === 'portal';
-        function doorOf(h, cur) { return cur.find((d) => d && d.active && d.type === 'house_door' && d.x + (d.w || 44) / 2 > h.x && d.x + (d.w || 44) / 2 < h.x + h.w && d.y + (d.h || 44) > h.y + h.h * 0.5 && d.y < h.y + h.h + 20); }
+        function doorOf(h, cur) { return cur.find((d) => d && d.active && (d.type === 'house_door' || d.look === 'shop') && d.x + (d.w || 44) / 2 > h.x && d.x + (d.w || 44) / 2 < h.x + h.w && d.y + (d.h || 44) > h.y + h.h * 0.5 && d.y < h.y + h.h + 20); }
         function nearestUsable(cur) {   // espaço / botão Agir: o que está mais perto dos pés
             let best = null, bd = Infinity;
             for (const o of cur) {
@@ -1653,7 +1665,7 @@
                     } else if (!(window.Stats && Stats.saves())) Object.keys(spell.req).forEach(rk => removeInvItem(rk, spell.req[rk]));
                     rg = playerRange('magic', wp, spell); d = Balance.rollDmg(rg); sT = 'magic';
                     const _tx = tObj.x + (tObj.w||30)/2, _ty = tObj.y + (tObj.h||30)/2, _el = window.SpellCast && SpellCast.elOfSpell(spell);
-                    projectiles.push({ x: player.x, y: player.y, target: tObj, tx: _tx, ty: _ty, dmg: d, speed: 6, type: 'magic', color: spell.color, el: _el }); if (window.SpellFx) SpellFx.play('cast', { x: player.x, y: player.y, tx: _tx, ty: _ty, c: spell.color, el: _el }); try { Sfx.play('magic'); } catch (e) { } if (window.RemoteFx) RemoteFx.out('magic', spell.color, player.x, player.y, _tx, _ty);
+                    projectiles.push({ x: player.x, y: player.y, target: tObj, tx: _tx, ty: _ty, dmg: d, speed: 6, type: 'magic', color: spell.color, el: _el, dg: window.Draco ? Draco.launch(null, _tx, _ty) : null }); if (window.SpellFx) SpellFx.play('cast', { x: player.x, y: player.y, tx: _tx, ty: _ty, c: spell.color, el: _el }); try { Sfx.play('magic'); } catch (e) { } if (window.RemoteFx) RemoteFx.out('magic', spell.color, player.x, player.y, _tx, _ty, projectiles[projectiles.length - 1].dg ? 1 : 0);
                     updateUI(); return;
                 } 
                 else if (wp && wp.tool === 'ranged') {
@@ -1661,7 +1673,7 @@
                     if(ammo && ammo.qty >= 1) {
                         if (!(window.Stats && Stats.saves())) ammo.qty--; if(ammo.qty <= 0) { if(player.equipment) player.equipment.ammo = null; }
                         rg = playerRange('ranged', wp); d = Balance.rollDmg(rg); sT = 'ranged';
-                        projectiles.push({ x: player.x, y: player.y, target: tObj, tx: tObj.x + (tObj.w||30)/2, ty: tObj.y + (tObj.h||30)/2, dmg: d, speed: 8, type: 'ranged' }); try { Sfx.play('bow'); } catch (e) { } if (window.RemoteFx) RemoteFx.out('ranged', '#795548', player.x, player.y, tObj.x + (tObj.w||30)/2, tObj.y + (tObj.h||30)/2);
+                        projectiles.push({ x: player.x, y: player.y, target: tObj, tx: tObj.x + (tObj.w||30)/2, ty: tObj.y + (tObj.h||30)/2, dmg: d, speed: 8, type: 'ranged', dg: window.Draco ? Draco.launch(null, tObj.x + (tObj.w||30)/2, tObj.y + (tObj.h||30)/2) : null }); try { Sfx.play('bow'); } catch (e) { } if (window.RemoteFx) RemoteFx.out('ranged', '#795548', player.x, player.y, tObj.x + (tObj.w||30)/2, tObj.y + (tObj.h||30)/2, projectiles[projectiles.length - 1].dg ? 1 : 0);
                         updateUI(); return;
                     } else { setActionText("Sem flechas equipadas!", "#e74c3c"); return; }
                 } else { rg = playerRange('melee', wp); d = Balance.rollDmg(rg); }
@@ -1744,8 +1756,8 @@
                             if(cObj.type === 'farm_plot') addMenuOption(`Plantar / Colher`, () => setPendingAction(cObj));
                             if(cObj.type === 'cauldron') addMenuOption(`Preparar poções`, () => setPendingAction(cObj));
                             if(cObj.type === 'enchant_table') addMenuOption(`Encantar equipamento`, () => setPendingAction(cObj));
-                            if(cObj.type === 'house_door') addMenuOption(`Entrar em casa`, () => setPendingAction(cObj));
-                            if(cObj.type === 'house_door' && userRole === 'admin' && window.World2) addMenuOption(`Definir dono da casa (Dev)`, () => World2.editDoor(cObj));
+                            if(cObj.type === 'house_door') addMenuOption(cObj.gb ? 'Entrar na base' : cObj.adv ? 'Entrar' : `Entrar em casa`, () => setPendingAction(cObj));
+                            if(cObj.type === 'house_door' && !cObj.adv && userRole === 'admin' && window.World2) addMenuOption(cObj.gb ? 'Escolher a guilda (Dev)' : `Definir dono da casa (Dev)`, () => World2.editDoor(cObj));
                             if(cObj.type === 'furniture' && cObj.fk !== 'chair') addMenuOption(cObj.fk === 'bed' ? `Descansar` : cObj.fk === 'chest' ? `Abrir baú` : (window.World2 && World2.TRAIN && World2.TRAIN[cObj.fk] ? `Treinar` : `Examinar`), () => setPendingAction(cObj));
                             if(cObj.type === 'fire') addMenuOption(`Cozinhar`, () => setPendingAction(cObj));
                             if(cObj.type === 'bank') addMenuOption(`Usar Banco`, () => setPendingAction(cObj));
@@ -2251,8 +2263,10 @@
                 let cur = mapObj.entities || [];
                 const _ghs = isDevBuildMode && window.MapEdit ? MapEdit.ghosts() : [];
                 if (window.NatGroup) NatGroup.frame(mapObj, _ghs);   // minérios e flores vizinhos se juntam (natgroup.js)
+                Scenery.frame(mapObj, VW);   // além da borda: o mapa vizinho como cenário (scenery.js)
                 // chão + pintura ficam num cache (refeito só quando o mapa muda); enquanto o admin edita, a pintura é desenhada ao vivo
                 const _ground = (g) => {
+                Scenery.ground(g, VW);
                 if (currentMap === 'fenda' && window.Fendas && Fendas.drawFloor(g, VW, T, mapObj)) { /* ilhas no vazio (riftart.js) */ }
                 else if (Art.drawGround(g, mapObj, T, VW)) Art.drawWaterAnim(g, T, VW);
                 else {
@@ -2274,7 +2288,7 @@
                 if (currentMap === 'fenda' && window.Fendas) Fendas.drawGround(g, VW, T);   // golpes no chão e marca das criaturas da Fenda
                 };
                 if (TL) Tilt.ground(ctx, _ground); else _ground(ctx);   // a sala da casa é desenhada ao vivo (fogo, luz) por cima do cache do chão
-                const HR = currentMap === 'casa'; if (HR) { HouseRoom.begin(canvas, offset, LW, LH); HouseRoom.back(ctx, T); }   // paredes da casa em pé (houseroom.js)
+                const HR = currentMap === 'casa' || !!(window.GuildBase && GuildBase.inBase()); if (HR) { HouseRoom.begin(canvas, offset, LW, LH); if (currentMap === 'casa') HouseRoom.back(ctx, T); }   // paredes da casa em pé (houseroom.js)
 
                 // DESENHA ITENS NO CHÃO
                 cur.forEach(o => { 
@@ -2287,7 +2301,7 @@
                 let renderQueue = []; const TW = TL && window.TiltWalls; const _houses = houses(cur); const _flyNow = isFlying(), _mx = renderPX || player.x, _my = renderPY || player.y; let _mSort = _my + FEET_DY; if (_flyNow) _mSort = Pets.topOf(_mx, _my, _mSort, 52);   // voando: por cima da árvore, pedra ou cerca, nunca por baixo
                 cur.forEach(o => {
                     if (!o || !o.type || o.type === 'ground_item' || o.type === 'paint' || FarmGround.is(o)) return;
-                    if (!inView(o, (o.type === 'enemy' || o.type === 'npc') ? 120 : o.type === 'house_door' ? 170 : 60)) return;   // porta: a plaquinha fica acima dela
+                    if (!inView(o, (o.type === 'enemy' || o.type === 'npc') ? 120 : o.type === 'house_door' ? 170 : 60) || (TL && !Tilt.sees(o, (o.type === 'enemy' || o.type === 'npc') ? 120 : o.type === 'house_door' ? 170 : 90, o.type === 'house' || o.type === 'bank' || o.type === 'furnace' || o.type === 'decor' ? 260 : 0))) return;   // porta: a plaquinha fica acima dela
                     if (!o.active && !(o.type === 'tree' || (typeof o.type === 'string' && o.type.startsWith('rock')))) return;   // árvore/rocha esgotada ficam como toco/pedra vazia
                     let sy = sortYOf(o, _houses);
                     if (_flyNow && (o.type === 'enemy' || o.type === 'npc') && Math.abs(o.x + (o.w || 30) / 2 - _mx) < (o.w || 30) / 2 + 30 && Math.abs(o.y + (o.h || 30) - _my) < 40 && flyOver(o)) _mSort = Math.max(_mSort, sy + 0.5);   // sobrevoando um monstro: quem voa aparece por cima
@@ -2315,6 +2329,7 @@
                 if (window.SpellFx) SpellFx.queue(renderQueue);   // peças em pé das magias
                 if (TW) renderQueue.forEach((q) => { if (q.type === 'player') q.sortY = TW.beside(q.px, q.py + FEET_DY, q.sortY); });
                 if (window.Seat) Seat.sort(renderQueue);
+                Scenery.queue(renderQueue);
                 renderQueue.sort((a, b) => a.sortY - b.sortY);
                 
                 if (!_veil || Warm.rehearse()) renderQueue.forEach(item => {   // cortina fechada: só o ensaio, um quadro inteiro antes de abrir (warm.js)
@@ -2362,7 +2377,7 @@
                 if (currentMap === 'fenda' && window.Fendas) Fendas.drawTop(ctx, LW, LH, offset);
                 if (window.MapEdit && isDevBuildMode) { ctx.save(); ctx.translate(offset.x, offset.y); MapEdit.drawOverlay(ctx); ctx.restore(); }   // contorno e aviso do editor por cima da noite
                 if (window.Edges) Edges.drawFade(ctx, LW, LH);
-                Art.drawVeil(ctx, LW, LH, Warm.step(mapObj, VW, T));
+                const _late = Warm.step(mapObj, VW, T); Art.drawVeil(ctx, LW, LH, _late); if (!_late) Scenery.step(Art.veiled() ? 14 : 2.5 * Math.max(0.2, Math.min(1, Fps.k)));
                 Art.drawAmbient(ctx, LW, LH, mapObj, T);
                 Fala.place(canvas);
             } catch (e) { console.error("Ignorado Draw Error", e); }

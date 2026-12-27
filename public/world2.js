@@ -284,13 +284,13 @@
     }
 
     /* ---------- treino em casa ---------- */
-    let tr = null;
+    let tr = null; const gym = () => currentMap === 'casa' || currentMap === 'base_guilda', gymMap = () => gameMaps[currentMap] || {};   // onde há móvel de treino: casa e base da guilda
     const today = () => new Date().toISOString().slice(0, 10);
     /* ---- poses de treino: o personagem vai para o lugar certo de cada móvel ---- */
     function poseSpot(t) {
         const r = (t.rot | 0) & 3, D = [[0, 1], [1, 0], [0, -1], [-1, 0]][r], dx = D[0], dy = D[1];   // lado para onde o móvel está virado (0 = para baixo)
-        const cx = t.x + t.w / 2, cy = t.y + t.h / 2, mw = (gameMaps.casa && gameMaps.casa.width) || 900, bTop = t.y + t.h * (1 - (t.bf || 1)), bBot = t.y + t.h;   // bTop/bBot: topo e pé da BASE (o desenho do móvel alto sobe além dela)
-        const clamp = (x, y) => [Math.max(HB.x0 + 20, Math.min(HB.x1 - 20, x)), Math.max(HB.y0 + 24, Math.min(HB.y1 - 14, y))];
+        const cx = t.x + t.w / 2, cy = t.y + t.h / 2, mw = currentMap === 'casa' ? gymMap().width || 900 : 0, box = currentMap === 'casa' ? HB : { x0: 24, y0: 104, x1: (gymMap().width || 900) - 24, y1: (gymMap().height || 640) - 24 }, bTop = t.y + t.h * (1 - (t.bf || 1)), bBot = t.y + t.h;   // bTop/bBot: topo e pé da BASE (o desenho do móvel alto sobe além dela)
+        const clamp = (x, y) => [Math.max(box.x0 + 20, Math.min(box.x1 - 20, x)), Math.max(box.y0 + 24, Math.min(box.y1 - 14, y))];
         let px = player.x, py = player.y; tr.back = { x: player.x, y: player.y }; tr.rot = r; tr.face = { x: -dx, y: -dy };
         if (t.fk === 'hottub') { px = cx; py = t.y + t.h / 2 + 12; tr.back = { x: cx, y: t.y + t.h + 30 }; tr.face = { x: 0, y: 1 }; }
         else if (t.fk === 'library') { [px, py] = clamp(cx + dx * (t.w / 2 + 34), dy > 0 ? bBot + 40 : dy < 0 ? bTop - 30 : cy + 12); tr.face = { x: 0, y: 1 }; }   // senta do lado em que a estante está virada
@@ -306,7 +306,7 @@
     const BOW = { tool: 'ranged', name: 'Shortbow' };
     /* chamado pelo desenho do personagem principal: devolve null (normal), {skip:true} (desenhado no overlay) ou ajustes de pose */
     function trainPose(op, eq) {
-        if (!tr || !tr.on || currentMap !== 'casa') return null; const k = tr.fk;
+        if (!tr || !tr.on || !gym()) return null; const k = tr.fk;
         if (k === 'hottub') return { skip: true };   // a banheira desenha quem está dentro (housefurn.js)
         if (k === 'library') return { skip: true, draw: (c, x, y, T) => HouseFurn.reader(c, x, y, op, currentUser, true, T) };
         const body = eq && eq.body, head = eq && eq.head;
@@ -316,7 +316,7 @@
         return null;
     }
     /* outros jogadores treinando (estado vem do sync): mesma pose do treino, só visual */
-    function trainState() { if (!tr || !tr.on || currentMap !== 'casa') return null; return { k: tr.fk, fx: Math.sign(tr.face ? tr.face.x : 0), fy: Math.sign(tr.face ? tr.face.y : 1) }; }
+    function trainState() { if (!tr || !tr.on || !gym()) return null; return { k: tr.fk, fx: Math.sign(tr.face ? tr.face.x : 0), fy: Math.sign(tr.face ? tr.face.y : 1) }; }
     function remotePose(op, eq) {
         const t = op && op.tr; if (!t) return null; if (t.k === 'hottub') return { skip: true }; if (t.k === 'library') return { skip: true, draw: (c, x, y, T, name) => HouseFurn.reader(c, x, y, op, name, false, T) }; if (!BEAT[t.k]) return null;
         const b = BEAT[t.k]; let anim = 0; if (b) { const el = (performance.now() % b[0]); anim = el < b[1] ? 15 * (1 - el / b[1]) : 0; }
@@ -339,7 +339,7 @@
     }
     /* efeitos do treino, por cima da cena. O ctx está em pé na linha dos pés do jogador; seen() traz para esse plano um ponto que está mais ao fundo */
     function trainOverlay(ctx, T) {
-        if (!tr || !tr.on || currentMap !== 'casa') return; const now = performance.now(), k = tr.fk, b = BEAT[k], ent = tr.ent, px = player.x, py = player.y, r = ent.rot & 3, sh = HouseFurn.shape(ent);
+        if (!tr || !tr.on || !gym()) return; const now = performance.now(), k = tr.fk, b = BEAT[k], ent = tr.ent, px = player.x, py = player.y, r = ent.rot & 3, sh = HouseFurn.shape(ent);
         const seen = (x, y, z) => HouseRoom.toPlane(x, y, z, py);
         if (b) { const c = Math.floor((now - tr.t0b) / b[0]); if (c !== tr.cyc) { tr.cyc = c; tr.cycT = now; if (k === 'punchbag') tr.swingT = now + 110; else if (k === 'dummy') tr.shakeT = now + 130; else { const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * 17; tr.arrows.push({ t0: now + 160, x0: player.x + tr.face.x * 9, y0: player.y - 14 + tr.face.y * 4, u: Math.cos(a) * d, z: 46 + Math.sin(a) * d }); } } }
         const star = (x, y, dt, n, col) => { const q = dt / 260; if (dt < 0 || q > 1) return; ctx.globalAlpha = 1 - q; for (let i = 0; i < n; i++) { const a = i * 6.283 / n + 0.3, d = 5 + q * 16; ctx.fillStyle = i % 2 ? '#fff' : col; ctx.fillRect(Math.round(x + Math.cos(a) * d - 2), Math.round(y + Math.sin(a) * d * 0.8 - 2), 4 - q * 2, 4 - q * 2); } ctx.globalAlpha = 1; };
@@ -373,7 +373,7 @@
     }
     function trainTick() {
         if (!tr || !tr.on) return; const T = TRAIN[tr.fk]; if (window.Resume && Resume.frozen()) { tr.t0 += 250; return; }   // servidor fora do ar: a sessão espera junto
-        if (currentMap !== 'casa') { stopTrain(); return; }
+        if (!gym()) { stopTrain(); return; }
         if (Math.hypot(player.x - tr.x, player.y - tr.y) > 30 || player.stats.hp < tr.hp || ed.on) { stopTrain(); return; }
         if (performance.now() - tr.t0 < trainSecs() * 1000) return;
         const fk = tr.fk, sk = player.stats.skills[T.skill]; if (!sk) { stopTrain(); return; }
@@ -383,20 +383,20 @@
         setActionText(T.icon + ' +' + xp + ' XP de ' + Labels.skill(T.skill, sk.name) + '  (total ' + tr.xp + ')', '#2ecc71'); try { updateUI(); saveSoon(); } catch (e) { }
     }
     /* ---- voltar ao treino depois de uma atualização (resume.js): o móvel, o total da série e quanto já tinha passado da sessão ---- */
-    const trainInfo = () => (tr && tr.on && currentMap === 'casa' ? { fk: tr.fk, id: tr.id, n: tr.n, xp: tr.xp, el: Math.round(performance.now() - tr.t0) } : null);
-    function trainFind(i) { const l = ((gameMaps.casa && gameMaps.casa.entities) || []).filter((o) => o && o.hf && o.fk === i.fk && o.active !== false); return l.find((o) => o.id === i.id) || l.sort((a, b) => Math.hypot(a.x + a.w / 2 - player.x, a.y + a.h / 2 - player.y) - Math.hypot(b.x + b.w / 2 - player.x, b.y + b.h / 2 - player.y))[0] || null; }   // o dono mudou a sala: vale o móvel igual mais perto
+    const trainInfo = () => (tr && tr.on && gym() ? { fk: tr.fk, id: tr.id, n: tr.n, xp: tr.xp, el: Math.round(performance.now() - tr.t0) } : null);
+    function trainFind(i) { const l = (gymMap().entities || []).filter((o) => o && o.hf && o.fk === i.fk && o.active !== false); return l.find((o) => o.id === i.id) || l.sort((a, b) => Math.hypot(a.x + a.w / 2 - player.x, a.y + a.h / 2 - player.y) - Math.hypot(b.x + b.w / 2 - player.x, b.y + b.h / 2 - player.y))[0] || null; }   // o dono mudou a sala: vale o móvel igual mais perto
     function trainAgain(i) {
-        if (currentMap !== 'casa' || !i || !TRAIN[i.fk]) return false; const t = trainFind(i); if (!t) return false; if (tr && tr.on) return true;
+        if (!gym() || !i || !TRAIN[i.fk]) return false; const t = trainFind(i); if (!t) return false; if (tr && tr.on) return true;
         startTrain(t); if (!tr) return false; tr.n = Math.max(0, i.n | 0); tr.xp = Math.max(0, +i.xp || 0); tr.t0 = performance.now() - Math.max(0, Math.min(+i.el || 0, trainSecs() * 1000 - 300)); return true;
     }
     /* a sala já está pronta? (na casa de outro, os móveis chegam do servidor um instante depois) */
-    const roomReady = () => currentMap === 'casa' && (isMine() || !!(hctx && hctx.items.length));
+    const roomReady = () => currentMap === 'base_guilda' || currentMap === 'casa' && (isMine() || !!(hctx && hctx.items.length));
     /* ---- Dev: XP de cada móvel de treino ---- */
     function ensureDevTab() {
         try { if (userRole !== 'admin') return; } catch (e) { return; }
         const bar = document.querySelector('#tab-dev .dev-sub-tabs'); if (!bar || document.getElementById('dev-train')) return;
-        const btn = document.createElement('button'); btn.className = 'dev-sub-btn'; btn.id = 'btn-dev-casas'; btn.textContent = 'Casas'; btn.onclick = function () { openDevSub('dev-casas', btn); renderDevTrain(); if (window.HouseRent) HouseRent.load(); }; bar.appendChild(btn);
-        const box = document.createElement('div'); box.id = 'dev-casas'; box.className = 'dev-sub-content'; box.innerHTML = '<div id="dev-rent"></div><h4 style="color:#ffd24a;margin:14px 0 2px">Treinos</h4><div id="dev-train"></div>'; bar.parentNode.appendChild(box);   // tudo o que é de casa fica nesta seção
+        const btn = document.createElement('button'); btn.className = 'dev-sub-btn'; btn.id = 'btn-dev-casas'; btn.textContent = 'Casas'; btn.onclick = function () { openDevSub('dev-casas', btn); renderDevTrain(); if (window.HouseRent) HouseRent.load(); if (window.GuildBase) GuildBase.adminList(); }; bar.appendChild(btn);
+        const box = document.createElement('div'); box.id = 'dev-casas'; box.className = 'dev-sub-content'; box.innerHTML = '<div id="dev-rent"></div><div id="dev-guilds"></div><h4 style="color:#ffd24a;margin:14px 0 2px">Treinos</h4><div id="dev-train"></div>'; bar.parentNode.appendChild(box);   // tudo o que é de casa fica nesta seção
         if (window.HouseRent) HouseRent.init(document.getElementById('dev-rent'));
     }
     function renderDevTrain() {
@@ -420,7 +420,8 @@
         } catch (e) { setActionText('Sem conexão. Tente novamente em instantes.', '#e74c3c'); }
         renderPanel();
     }
-    function editDoor(o) {   // Dev: define/troca o dono de uma porta de casa (salva ao digitar, ao teclar Enter ou ao clicar em Salvar)
+    function editDoor(o) {
+        if (o.adv) return; if (o.gb) { if (window.GuildBase) GuildBase.editDoor(o); return; }   // Dev: define/troca o dono de uma porta de casa (salva ao digitar, ao teclar Enter ou ao clicar em Salvar)
         const cur = esc(o.owner || ''), mapId = currentMap, live = () => { const m = gameMaps[mapId], n = m && (m.entities || []).find((e) => e && e.type === 'house_door' && e.id === o.id); return (o = n || o); };   // o mundo pode ser recarregado com a janela aberta: edita sempre a porta que está valendo
         openModal('<h3 style="margin-top:0">Porta de Casa</h3><p style="font-size:.8rem;opacity:.85;margin:0 0 6px">Informe o nome do usuário que mora aqui (o mesmo do login; maiúsculas não importam). Só o dono decora e convida.</p><label>Dono (nome do usuário):</label><input type="text" id="hd-owner" class="dev-input" maxlength="40" value="' + cur + '" style="margin-bottom:8px"><div id="hd-msg" style="font-size:.75rem;min-height:1em;color:#f1c40f"></div><div style="text-align:right"><button class="dev-btn" id="hd-ok" style="background:#2a5a3a;color:#fff;border-radius:6px;padding:4px 14px">Salvar</button></div>');
         const inp = $('hd-owner'), ok = $('hd-ok'), msg = $('hd-msg');
@@ -548,8 +549,8 @@
             let dev = false; try { dev = !!isDevBuildMode; } catch (e) {}
             const near = Math.hypot(player.x - (x + w / 2), player.y - (y + h / 2)) < 90;
             if (dev) { ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = '#f1c40f'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h); ctx.restore(); }
-            if (!o.owner && (dev || near)) {
-                const txt = '\u{1F3E0} Porta sem dono';
+            if (!o.owner && !o.adv && !o.gk && (dev || near)) {
+                const txt = o.gb ? 'Base sem guilda' : '\u{1F3E0} Porta sem dono';
                 ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; const tw = ctx.measureText(txt).width + 12;
                 ctx.fillStyle = 'rgba(20,12,6,.78)'; ctx.fillRect(x + w / 2 - tw / 2, y - 22, tw, 16);
                 ctx.fillStyle = '#f1c40f'; ctx.fillText(txt, x + w / 2, y - 10); ctx.textAlign = 'left';

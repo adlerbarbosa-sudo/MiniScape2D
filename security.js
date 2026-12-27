@@ -195,7 +195,7 @@ module.exports = function createSecurity(opts) {
         for (const it of (pd.chest || [])) each(it);   // baú da casa
         if (pd.equipment) for (const s of Object.keys(pd.equipment)) each(pd.equipment[s]);
         if (pd.escrow && Array.isArray(pd.escrow.items)) for (const e of pd.escrow.items) if (Array.isArray(e) && typeof e[0] === 'string' && typeof e[1] === 'number') add(e[0], e[1], true);
-        if (pd.mkt) { if (pd.mkt.create && typeof pd.mkt.create.item === 'string' && typeof pd.mkt.create.qty === 'number') add(pd.mkt.create.item, pd.mkt.create.qty, true); if (pd.mkt.buy && typeof pd.mkt.buy.price === 'number') add('Coins', pd.mkt.buy.price, true); }
+        if (pd.mkt) { if (pd.mkt.create && typeof pd.mkt.create.item === 'string' && typeof pd.mkt.create.qty === 'number') add(pd.mkt.create.item, pd.mkt.create.qty, true); if (pd.mkt.buy && typeof pd.mkt.buy.price === 'number') add('Coins', pd.mkt.buy.price, true); if (pd.mkt.gild && typeof pd.mkt.gild.item === 'string' && typeof pd.mkt.gild.qty === 'number') add(pd.mkt.gild.item, pd.mkt.gild.qty, true); }
         return { t, ns };
     }
     function trim(pd, name, excess) {   // tira "excess" unidades de "name" (mochila, depois banco, depois baú da casa, depois equipamento)
@@ -280,11 +280,13 @@ module.exports = function createSecurity(opts) {
                 const m = pd.mkt, ok = m && typeof m === 'object' && !Array.isArray(m); const o = {};
                 if (ok && m.create && typeof m.create === 'object' && typeof m.create.item === 'string' && ITEM_RE.test(m.create.item) && Number.isInteger(m.create.qty) && m.create.qty >= 1 && m.create.qty <= MAXQ && Number.isInteger(m.create.price) && m.create.price >= 1 && m.create.price <= MAXQ) o.create = { item: m.create.item, qty: m.create.qty, price: m.create.price, nonce: String(m.create.nonce || '').slice(0, 40) };
                 if (ok && m.buy && typeof m.buy === 'object' && typeof m.buy.id === 'string' && Number.isInteger(m.buy.price) && m.buy.price >= 1 && m.buy.price <= MAXQ) { o.buy = { id: m.buy.id.slice(0, 80), price: m.buy.price, nonce: String(m.buy.nonce || '').slice(0, 40) }; if (Number.isInteger(m.buy.qty) && m.buy.qty >= 1 && m.buy.qty <= MAXQ) o.buy.qty = m.buy.qty; }
-                pd.mkt = (o.create || o.buy) ? o : null;
+                if (ok && m.gild && typeof m.gild === 'object' && (m.gild.k === 'in' || m.gild.k === 'don') && typeof m.gild.item === 'string' && ITEM_RE.test(m.gild.item) && Number.isInteger(m.gild.qty) && m.gild.qty >= 1 && m.gild.qty <= MAXQ) o.gild = { k: m.gild.k, item: m.gild.item, qty: m.gild.qty, nonce: String(m.gild.nonce || '').slice(0, 40) };   // baú e doação da guilda (guildbase.js)
+                pd.mkt = (o.create || o.buy || o.gild) ? o : null;
             }
             if (typeof pd.x !== 'number') delete pd.x; if (typeof pd.y !== 'number') delete pd.y;
             if (pd.currentMap !== undefined && (typeof pd.currentMap !== 'string' || !MAP_RE.test(pd.currentMap))) { pd.currentMap = prev && typeof prev.currentMap === 'string' ? prev.currentMap : 'lumbridge'; n++; }
             if (typeof pd.currentMap === 'string' && !/^casa_/.test(pd.currentMap) && db.worldData && !hasOwn(db.worldData, pd.currentMap) && hasOwn(db.worldData, 'lumbridge')) { pd.currentMap = 'lumbridge'; if (typeof pd.x === 'number') { /* posição vale para o mapa antigo */ } }
+            if (pd.gat !== undefined) { const q = pd.gat; if (q && typeof q === 'object' && typeof q.m === 'string' && MAP_RE.test(q.m) && Number.isFinite(q.x) && Number.isFinite(q.y)) { pd.gat = { m: q.m, x: Math.round(q.x), y: Math.round(q.y) }; if (typeof q.k === 'string' && /^[a-z0-9]{6}$/.test(q.k)) pd.gat.k = q.k; } else delete pd.gat; }   // por onde entrou na base da guilda ou na Casa dos Aventureiros
             const sz = mapSize(pd.currentMap);
             const W = sz ? sz[0] : 20000, H = sz ? sz[1] : 20000;
             if (typeof pd.x === 'number') pd.x = Math.max(0, Math.min(W, pd.x)); if (typeof pd.y === 'number') pd.y = Math.max(0, Math.min(H, pd.y));
@@ -484,7 +486,7 @@ module.exports = function createSecurity(opts) {
     setInterval(() => { const n = Date.now(); for (const [u, s] of chatState) if (n - s.last > 300000) chatState.delete(u); }, 300000).unref();
 
     /* ---------------- senhas ---------------- */
-    const TRIVIAL = new Set(['123456', '1234567', '12345678', '123456789', '1234567890', 'password', 'senha', 'senha123', 'qwerty', 'qwerty123', 'abc123', 'abcdef', '111111', '000000', '123123', 'iloveyou', 'admin', 'admin123', 'minecraft', 'miniscape', 'runescape', 'teste123', 'password1', 'letmein']);
+    const TRIVIAL = new Set(['123456', '1234567', '12345678', '123456789', '1234567890', 'password', 'senha', 'senha123', 'qwerty', 'qwerty123', 'abc123', 'abcdef', '111111', '000000', '123123', 'iloveyou', 'admin', 'admin123', 'minecraft', 'miniscape', 'dragonmoor', 'runescape', 'teste123', 'password1', 'letmein']);
     function weakPassword(pw, user) {
         if (pw.length < 6) return 'A senha deve ter de 6 a 100 caracteres.';
         const l = pw.toLowerCase(); if (TRIVIAL.has(l) || /^(.)\1+$/.test(pw) || l === String(user || '').toLowerCase()) return 'Essa senha é fácil demais. Escolha outra.';

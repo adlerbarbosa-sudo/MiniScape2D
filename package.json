@@ -1,7 +1,7 @@
 {
   "name": "miniscape-server",
   "version": "1.1.0",
-  "description": "MiniScape 2D - MMO 2D estilo RuneScape (servidor Node + cliente canvas)",
+  "description": "Dragonmoor - MMO 2D estilo RuneScape (servidor Node + cliente canvas)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
@@ -13,6 +13,7 @@
     "test:doors": "node tests/doors.js",
     "test:maps": "node tests/maps.js",
     "test:castle": "node tests/castle.js",
+    "test:smithshop": "node tests/smithshop.js",
     "test:window": "node tests/window.js",
     "test:housesign": "node tests/housesign.js",
     "test:chest": "node tests/chest.js",
@@ -60,7 +61,8 @@
     "test:atalhos": "node tests/atalhos.js",
     "test:fps": "node tests/fps.js",
     "test:atlas": "node tests/atlas.js",
-    "test:market": "node tests/market.js"
+    "test:market": "node tests/market.js",
+    "test:guild": "node tests/guild.js"
   },
   "keywords": [],
   "author": "",

@@ -27,6 +27,7 @@
         @media(max-height:460px){.wm-hint{display:none}}
         #wm-world{position:relative}.wm-lines{position:absolute;left:0;top:0;pointer-events:none}.wm-lines line{stroke:rgba(232,196,105,.32);stroke-width:2;stroke-dasharray:5 4}
         .wm-tile{position:absolute!important;min-height:0!important;margin:0}.wm-tile img{width:100%;height:100%;object-fit:cover;display:block;-webkit-user-drag:none}.wm-tile span{line-height:1.1;max-height:2.3em;overflow:hidden;display:block;padding:1px 3px 2px!important}
+        .wm-inner{flex:1 1 auto;min-height:110px;overflow:auto;padding:2px}.wm-inner h4{margin:8px 0 4px;color:#e8c469;font-size:.8rem}.wm-ig{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.wm-ig img{width:100%;display:block;aspect-ratio:3/2}
         .wm-you{position:absolute;right:3px;top:3px;width:9px;height:9px;border-radius:50%;background:#ffe27a;box-shadow:0 0 0 2px #0008,0 0 8px #ffe27a}.wm-bar{display:flex;gap:6px;align-items:center;margin-bottom:5px}.wm-bar .hb{min-width:38px;min-height:30px}
         #wb-hud{position:absolute;left:50%;transform:translateX(-50%);top:3px;z-index:84;max-width:92%;white-space:nowrap;padding:1px 10px;border-radius:999px;background:rgba(20,10,4,.72);border:1px solid #ff9d3a;color:#ffd9a8;font:.64rem sans-serif;line-height:1.5;text-align:center;pointer-events:none;display:none}#wb-hud.soon{border-color:#c9a24a;color:#f0e2bd}
         #wb-hud .wb-bar{position:relative;display:inline-block;vertical-align:middle;margin-left:6px;height:14px;width:120px;border-radius:7px;background:#3a1208;overflow:hidden}#wb-hud .wb-bar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(#ff9d3a,#c4531a)}#wb-hud .wb-bar span{position:absolute;left:0;right:0;top:0;text-align:center;font:700 .56rem/14px sans-serif;color:#fff;text-shadow:0 1px 2px #000,0 0 3px #000}#wb-hud .wb-dead{display:inline;margin-left:6px;color:#7bd68f;font-weight:700}
@@ -166,7 +167,7 @@
 
     /* ---------- mercado ---------- */
     let mailN = 0;
-    async function mkCall(b) { try { const r = await api('/market', b); if (r && r._status === 404) { noMarket = true; return { error: 'O Mercado está indisponível no momento.', _net: true }; } return r; } catch (e) { return { error: 'Sem conexão.', _net: true }; } }
+    async function mkCall(b, path) { try { const r = await api(path || '/market', b); if (r && r._status === 404 && !path) { noMarket = true; return { error: 'O Mercado está indisponível no momento.', _net: true }; } return r; } catch (e) { return { error: 'Sem conexão.', _net: true }; } }
     async function loadMarket() { if (!online()) return; const r = await mkCall({ a: 'browse', q: mkQ }); if (r && r.ok) { mkData = r; mailN = r.mail | 0; if (open && tab === 'market') render(true); } }
     const coins = () => getInvCount('Coins'), fn = (n) => (window.fmtNum ? fmtNum(n) : String(n));
     function marketHtml() {
@@ -192,21 +193,25 @@
     async function saveConfirmed() { try { return (await saveDataNow(false, { wait: true })) === true; } catch (e) { return false; } }
     function saveFailText(tail) { const st = window.saveStatus ? saveStatus() : {}; return (st.why === 'LOCKED' ? st.msg + ' ' : st.why === 'RATE' ? 'Salvando rápido demais, tente de novo em instantes. ' : 'Sem conexão. Tente novamente em instantes. ') + tail; }
     /* chamada de 2ª fase (criar/comprar): se o servidor ainda não viu o pendente salvo ("Salvamento pendente"), salva de novo e repete UMA vez */
-    async function mkPending(body) {
-        let r = await mkCall(body);
+    async function guildOp(k, item, qty) {   // k: 'in' guarda no baú da guilda, 'don' doa moedas. true = a guilda recebeu
+        if (mkBusy || opOf(player.mkt)) { note('Aguarde a operação anterior terminar.', '#e74c3c'); return false; } if (getInvCount(item) < qty || (item !== 'Coins' && !Net.tradable(item))) { note('Você não tem esse item.', '#e74c3c'); return false; }
+        mkBusy = true; try { const op = { k, item, qty, nonce: nonce() }; takeOut(item, qty, op); if (!(await saveConfirmed())) { undo(op); note(saveFailText('Nada saiu da sua mochila.'), '#e74c3c'); return false; } return (await finishPending()) === true; } finally { mkBusy = false; }
+    }
+    async function mkPending(body, path) {
+        let r = await mkCall(body, path);
         if (r && !r._net && typeof r.error === 'string' && (r.code === 'PENDING' || /^(Salvamento pendente|Guardando o seu progresso)/.test(r.error))) {
             if (!(await saveConfirmed())) return { error: 'Guardando o seu progresso. Tente de novo em instantes.', _wait: true };
-            r = await mkCall(body);
+            r = await mkCall(body, path);
         }
         return r;
     }
     /* o que sai da mochila para o mercado: guarda as próprias peças (raridade e tudo) e, se não der certo, devolve só elas. O resto da mochila segue como está: a pessoa continua jogando enquanto o servidor responde */
     let mkBusy = false, taken = null;
-    const opOf = (m) => (m ? m.create || m.buy || null : null);
+    const opOf = (m) => (m ? m.create || m.buy || m.gild || null : null);
     function takeOut(name, q, op) {
         const had = player.inventory.map((i) => [i, i.qty]); removeInvItem(name, q); const l = [];
         for (const [i, n] of had) { if (player.inventory.indexOf(i) < 0) l.push(i); else if (i.qty !== n) l.push(Object.assign({}, i, { qty: n - i.qty })); }
-        taken = { nonce: op.nonce, l }; player.mkt = name === 'Coins' ? { buy: op } : { create: op }; updateUI();
+        taken = { nonce: op.nonce, l }; player.mkt = op.k ? { gild: op } : name === 'Coins' ? { buy: op } : { create: op }; updateUI();
     }
     /* devolve UMA vez, e só se esta operação ainda é a pendente (false = já foi resolvida de outro jeito) */
     function undo(op) {
@@ -219,7 +224,7 @@
     async function doList() {
         if (mkBusy) return; const q = Math.floor(Number(($('mk-qty') || {}).value)), pr = Math.floor(Number(($('mk-price') || {}).value)), name = sellSel && sellSel.name;
         if (!name || !(q >= 1) || !(pr >= 1) || pr > 2147483647) return note('Confira quantidade e preço.', '#e74c3c'); if (!Net.tradable(name) || getInvCount(name) < q) return note('Você não tem esse item.', '#e74c3c');
-        if (player.mkt && (player.mkt.create || player.mkt.buy)) return note('Aguarde a operação anterior terminar.', '#e74c3c');
+        if (opOf(player.mkt)) return note('Aguarde a operação anterior terminar.', '#e74c3c');
         mkBusy = true; try {
             const op = { item: name, qty: q, price: pr, nonce: nonce() }; takeOut(name, q, op);
             if (!(await saveConfirmed())) { undo(op); return note(saveFailText('Nada foi anunciado.'), '#e74c3c'); }
@@ -241,7 +246,7 @@
             sub: (q) => (l.qty > 1 ? fn(Math.round(Qty.mktCost(l.price, l.qty, q) / q * 100) / 100) + ' cada · ' : '') + 'estoque ' + fn(l.qty) + ' · vendedor: ' + l.seller, onOk: async (q) => { await doBuy(l.id, Qty.mktCost(l.price, l.qty, q), q); openHub('market'); }, onCancel: () => openHub('market') });
     }
     async function doBuy(id, price, qty) {
-        if (mkBusy) return; if (coins() < price) return note('Moedas insuficientes.', '#e74c3c'); if (player.mkt && (player.mkt.create || player.mkt.buy)) return note('Aguarde a operação anterior terminar.', '#e74c3c');
+        if (mkBusy) return; if (coins() < price) return note('Moedas insuficientes.', '#e74c3c'); if (opOf(player.mkt)) return note('Aguarde a operação anterior terminar.', '#e74c3c');
         mkBusy = true; try {
             const op = qty ? { id, price, qty, nonce: nonce() } : { id, price, nonce: nonce() }; takeOut('Coins', price, op);
             if (!(await saveConfirmed())) { undo(op); return note(saveFailText('Nada foi comprado.'), '#e74c3c'); }
@@ -263,6 +268,11 @@
             if (r && r._wait) return;
             if (r && r.ok) { done(); note('Compra feita! ' + (r.qty > 1 ? 'Os ' + r.qty + ' itens chegam' : 'O item chega') + ' pelo correio.', '#2ecc71'); sfxp('pickup'); await saveConfirmed(); }
             else if (r && !r._net && r._status < 500 && r._status !== 429 && r._status !== 401) { if (!undo(op)) return; note(r.error || 'Compra recusada. Moedas devolvidas.', '#e74c3c'); await saveConfirmed(); }
+        } else if (p.gild) {   // baú e doação da guilda (guildbase.js): a mesma conta do mercado
+            const G = p.gild, r = await mkPending({ a: G.k === 'don' ? 'don' : 'put', item: G.item, qty: G.qty, nonce: G.nonce }, '/guild');
+            if (r && r._wait) return;
+            if (r && r.ok) { done(); sfxp('pickup'); await saveConfirmed(); return true; }
+            else if (r && !r._net && r._status < 500 && r._status !== 429 && r._status !== 401) { if (!undo(op)) return; note(r.error || 'Não deu certo. Tudo voltou para você.', '#e74c3c'); await saveConfirmed(); }
         }
     }
     const sfxp = (n) => { try { Sfx.play(n); } catch (e) { } };
@@ -287,21 +297,25 @@
     let claiming = false;
 
     /* ---------- mapa-múndi ---------- */
+    /* mundos internos (innerworlds.js): fora do mapa-múndi; quem está dentro de um aparece no lugar da porta dele. A aba deles é só do Admin */
+    const isAdm = () => typeof userRole !== 'undefined' && userRole === 'admin', isInner = (id) => !!window.Inner && Inner.is(id), hereId = () => (window.Inner && isInner(currentMap) ? Inner.outside(currentMap) : null) || currentMap;
+    let mapView = 'world', innerSel = '';
     function thumb(id) {
+        const C0 = (window.CATALOG || {}).DECOR || {};
         const m = gameMaps[id], c = document.createElement('canvas'); c.width = 150; c.height = 100; const g = c.getContext('2d'); const W = m.width || 800, H = m.height || 600, s = Math.min(150 / W, 100 / H); c.style.aspectRatio = '3/2';
-        const nm = ((m.name || id) + '').toLowerCase(); g.fillStyle = window.Maps2 && Maps2.MAPS[id] && /^#[0-9a-f]{6}$/i.test(m.color || '') ? m.color : /covil|caverna|cave|catacumba|mina|mine|masmorra|dragão|dragon/.test(nm) ? '#2c2a30' : /casa|home/.test(nm) ? '#6b5236' : '#4b7a38'; g.fillRect(0, 0, 150, 100);
+        const nm = ((m.name || id) + '').toLowerCase(); const inn = isInner(id) || m.indoor; g.fillStyle = inn ? '#17120e' : window.Maps2 && Maps2.MAPS[id] && /^#[0-9a-f]{6}$/i.test(m.color || '') ? m.color : /covil|caverna|cave|catacumba|mina|mine|masmorra|dragão|dragon/.test(nm) ? '#2c2a30' : /casa|home/.test(nm) ? '#6b5236' : '#4b7a38'; g.fillRect(0, 0, 150, 100);
         g.save(); g.translate((150 - W * s) / 2, (100 - H * s) / 2); g.scale(s, s);
         (m.entities || []).forEach((o) => { if (!o || o.active === false) return; const t = o.type, w = o.w || 30, h = o.h || 30;
-            if (t === 'paint') { g.fillStyle = 'rgba(190,170,130,.55)'; g.fillRect(o.x, o.y, w, h); } else if (t === 'house') { g.fillStyle = '#8a4a2c'; g.fillRect(o.x, o.y, w, h); } else if (t === 'tree') { g.fillStyle = '#2f5a25'; g.fillRect(o.x, o.y, w, h * 0.8); }
+            if (inn && (t === 'paint' || t === 'decor' || t === 'furniture')) { g.fillStyle = t === 'paint' ? o.color || '#6b5236' : t === 'furniture' ? '#8a5a30' : /^castle_(wall|top)/.test(o.kind) ? '#cfc5b4' : /door/.test(o.kind) ? '#6a3f20' : (C0[o.kind] || {}).wall ? 'rgba(0,0,0,0)' : '#7a5232'; g.fillRect(o.x, o.y, w, h); } else if (t === 'paint') { g.fillStyle = 'rgba(190,170,130,.55)'; g.fillRect(o.x, o.y, w, h); } else if (t === 'house') { g.fillStyle = '#8a4a2c'; g.fillRect(o.x, o.y, w, h); } else if (t === 'tree') { g.fillStyle = '#2f5a25'; g.fillRect(o.x, o.y, w, h * 0.8); }
             else if (typeof t === 'string' && t.startsWith('rock')) { g.fillStyle = '#8a8f96'; g.fillRect(o.x, o.y, w, h); } else if (t === 'portal') { g.fillStyle = '#4fd6ff'; g.fillRect(o.x, o.y, Math.max(w, 40), Math.max(h, 40)); } else if (t === 'npc') { g.fillStyle = '#ffd24a'; g.fillRect(o.x, o.y, 44, 44); } else if (t === 'enemy' && !o.wb) { g.fillStyle = '#d6301f'; g.fillRect(o.x, o.y, 36, 36); } });
         if (id === currentMap) { g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 8; g.beginPath(); g.arc(player.x, player.y, 26, 0, 6.3); g.fill(); g.stroke(); }
         g.restore(); return c.toDataURL();
     }
     function mapInfo(id) {
-        const m = gameMaps[id]; const ents = (m.entities || []).filter((o) => o && o.active !== false); const mobs = {}, npcs = [], ports = [];
-        ents.forEach((o) => { if (o.type === 'enemy' && !o.wb) { const d = npcDB[o.dbKey] || {}; const k = d.name || o.name; mobs[k] = (mobs[k] || 0) + 1; } else if (o.type === 'npc') { const mk = window.Quests ? Quests.markerFor(o.dbKey) : null; npcs.push((o.name || o.dbKey) + (mk === '!' ? ' <b style="color:#ffd24a">!</b>' : mk === '?' ? ' <b style="color:#7bd68f">?</b>' : '')); } else if (o.type === 'portal' && o.destMap && gameMaps[o.destMap]) ports.push(gameMaps[o.destMap].name || o.destMap); });
+        const m = gameMaps[id]; const ents = (m.entities || []).filter((o) => o && o.active !== false).concat(window.Inner ? Inner.people(id) : []); const mobs = {}, npcs = [], ports = [];
+        ents.forEach((o) => { if (o.type === 'enemy' && !o.wb) { const d = npcDB[o.dbKey] || {}; const k = d.name || o.name; mobs[k] = (mobs[k] || 0) + 1; } else if (o.type === 'npc') { const mk = window.Quests ? Quests.markerFor(o.dbKey) : null; npcs.push((o.name || o.dbKey) + (mk === '!' ? ' <b style="color:#ffd24a">!</b>' : mk === '?' ? ' <b style="color:#7bd68f">?</b>' : '')); } else if (o.type === 'portal' && o.destMap && gameMaps[o.destMap] && (!isInner(o.destMap) || isAdm())) ports.push(gameMaps[o.destMap].name || o.destMap); });
         const tr = ents.filter((o) => o.type === 'tree').length, rk = ents.filter((o) => typeof o.type === 'string' && o.type.startsWith('rock')).length, fs = ents.filter((o) => o.type === 'fishing_spot').length;
-        return `<div class="hub-row"><div class="g"><b>${esc(m.name || id)}</b>${id === currentMap ? ' <span style="color:#e8c469">(você está aqui)</span>' : ''}
+        return `<div class="hub-row"><div class="g"><b>${esc(m.name || id)}</b>${id === hereId() ? ' <span style="color:#e8c469">(você está aqui)</span>' : ''}
             <small>Criaturas: ${Object.keys(mobs).map((k) => esc(k) + ' ×' + mobs[k]).join(', ') || 'nenhuma'}</small><small>NPCs: ${npcs.join(', ') || 'nenhum'}</small>
             <small>Recursos: ${tr} árvores, ${rk} rochas, ${fs} pontos de pesca</small>${ports.length ? `<small>Portais para: ${[...new Set(ports)].map(esc).join(', ')}</small>` : ''}${edgeNames(id)}</div></div>`;
     }
@@ -325,7 +339,7 @@
     };
     const WM_W = 120, WM_H = 80, WM_G = 8;
     let wmZoom = null, wmThumbs = {};
-    function worldIds() { return Object.keys(gameMaps).filter((k) => gameMaps[k] && gameMaps[k].entities && k !== 'casa' && !/^casa_/.test(k)).sort(); }
+    function worldIds() { return Object.keys(gameMaps).filter((k) => gameMaps[k] && gameMaps[k].entities && k !== 'casa' && !/^casa_/.test(k) && !isInner(k)).sort(); }
     function portalsOf(id) { const r = []; ((gameMaps[id] && gameMaps[id].entities) || []).forEach((o) => { if (o && o.type === 'portal' && o.destMap && o.destMap !== id && gameMaps[o.destMap]) r.push(o.destMap); }); (((gameMaps[id] && gameMaps[id].edges) || [])).forEach((e) => { if (e && e.to !== id && gameMaps[e.to]) r.push(e.to); }); return r; }   // portais (entradas de lugares fechados) + saídas pela borda
     function worldLayout() {   // determinístico: cada mapa ganha uma célula própria (sem colisão)
         const ids = worldIds(), cells = {}, used = {}, key = (x, y) => x + ',' + y, isInt = (v) => typeof v === 'number' && isFinite(v) && Math.floor(v) === v && Math.abs(v) < 1000;
@@ -351,10 +365,16 @@
     }
     function thumbCached(id) { const m = gameMaps[id], k = id + '|' + ((m.entities || []).length) + '|' + (id === currentMap ? Math.round(player.x / 25) + ',' + Math.round(player.y / 25) : ''); if (!wmThumbs[id] || wmThumbs[id].k !== k) wmThumbs[id] = { k, u: thumb(id) }; return wmThumbs[id].u; }
     function mapHtml() {
-        if (!mapSel || !gameMaps[mapSel]) mapSel = currentMap;
-        return `<div class="wm-hint" style="font-size:.76rem;margin-bottom:4px">Toque num lugar para ver criaturas, NPCs e recursos. Amarelo = NPC, vermelho = criatura, azul = entrada de masmorra/lugar fechado, linha tracejada = caminho pela borda, ponto branco = você. Arraste para mover; use + / − para aproximar.</div>
+        if (!mapSel || !gameMaps[mapSel] || isInner(mapSel)) mapSel = hereId();
+        const tabs = isAdm() && window.Inner ? `<div class="wm-bar wm-views"><button class="hb${mapView === 'world' ? ' go' : ''}" data-wv="world">Mapa-múndi</button><button class="hb${mapView === 'inner' ? ' go' : ''}" data-wv="inner">Mundos internos</button><small style="margin-left:auto;opacity:.75">só o Admin vê estas abas</small></div>` : '';
+        if (tabs && mapView === 'inner') return tabs + innerHtml();
+        return tabs + `<div class="wm-hint" style="font-size:.76rem;margin-bottom:4px">Toque num lugar para ver criaturas, NPCs e recursos. Amarelo = NPC, vermelho = criatura, azul = entrada de masmorra/lugar fechado, linha tracejada = caminho pela borda, ponto branco = você. Arraste para mover; use + / − para aproximar.</div>
         <div class="wm-bar"><button class="hb" data-wz="out" aria-label="Afastar">−</button><button class="hb" data-wz="in" aria-label="Aproximar">+</button><button class="hb" data-wz="fit">Ajustar</button><span id="wm-count" style="margin-left:auto;font-size:.72rem;opacity:.75"></span></div>
         <div id="wm-view"><div id="wm-world"></div></div><div id="wm-info">${mapInfo(mapSel)}</div>`;
+    }
+    function innerHtml() {
+        const L = Inner.list(), sel = L.find((q) => q.id === innerSel) || L.find((q) => q.id === currentMap) || L[0]; if (!sel) return '<i>Nenhum mundo interno ainda.</i>'; innerSel = sel.id; const gs = [...new Set(L.map((q) => q.group))], out = Inner.outside(sel.id);
+        return `<div class="wm-hint" style="font-size:.76rem;margin-bottom:4px">Lugares em que se entra por uma porta. Os jogadores não veem esta lista.</div><div class="wm-inner">` + gs.map((g) => `<h4>${esc(g)}</h4><div class="wm-ig">` + L.filter((q) => q.group === g).map((q) => `<div class="hub-tile ${q.id === currentMap ? 'cur' : ''} ${q.id === innerSel ? 'sel' : ''}" data-win="${esc(q.id)}" title="${esc(q.name)}"><img alt="" draggable="false" src="${thumbCached(q.id)}"><span>${esc(q.name)}</span></div>`).join('') + '</div>').join('') + `</div><div id="wm-info">${mapInfo(sel.id)}<div class="wm-bar"><button class="hb go" data-wgo="${esc(sel.id)}">Entrar em ${esc(sel.name)}</button>${out && out !== sel.id ? `<small style="opacity:.75">A porta fica em ${esc(gameMaps[out].name || out)}</small>` : ''}</div></div>`;
     }
     function wmFit(view, L) {
         const cw = (L.x1 - L.x0 + 1) * (WM_W + WM_G) + WM_G, ch = (L.y1 - L.y0 + 1) * (WM_H + WM_G) + WM_G, vw = Math.max(200, view.clientWidth - 4), vh = Math.max(140, view.clientHeight - 4);
@@ -371,7 +391,7 @@
         const fs = Math.max(8, Math.min(13, Math.round(11 * s)));
         world.style.width = W + 'px'; world.style.height = H + 'px';
         world.innerHTML = `<svg width="${W}" height="${H}" class="wm-lines">${lines}</svg>` + L.ids.map((id) => { const p = pos(id), m = gameMaps[id];
-            return `<div class="hub-tile wm-tile ${id === currentMap ? 'cur' : ''} ${id === mapSel ? 'sel' : ''}" data-map="${esc(id)}" title="${esc(m.name || id)}" style="left:${p.x}px;top:${p.y}px;width:${tw}px;height:${th}px"><img alt="" draggable="false" src="${thumbCached(id)}"><span style="font-size:${fs}px">${esc(m.name || id)}</span>${id === currentMap ? '<i class="wm-you"></i>' : ''}</div>`; }).join('');
+            return `<div class="hub-tile wm-tile ${id === hereId() ? 'cur' : ''} ${id === mapSel ? 'sel' : ''}" data-map="${esc(id)}" title="${esc(m.name || id)}" style="left:${p.x}px;top:${p.y}px;width:${tw}px;height:${th}px"><img alt="" draggable="false" src="${thumbCached(id)}"><span style="font-size:${fs}px">${esc(m.name || id)}</span>${id === hereId() ? '<i class="wm-you"></i>' : ''}</div>`; }).join('');
         const cnt = $('wm-count'); if (cnt) cnt.textContent = L.ids.length + ' lugares';
         if (old) { view.scrollLeft = old.fx * W - view.clientWidth / 2; view.scrollTop = old.fy * H - view.clientHeight / 2; }
         else { const cur = world.querySelector('.wm-tile.cur'); if (cur) { view.scrollLeft = Math.max(0, cur.offsetLeft - view.clientWidth / 2 + cur.offsetWidth / 2); view.scrollTop = Math.max(0, cur.offsetTop - view.clientHeight / 2 + cur.offsetHeight / 2); } }
@@ -387,7 +407,7 @@
 
     /* ============ eventos ============ */
     function onClick(ev) {
-        const t = ev.target.closest('[data-t],[data-sub],[data-claim],[data-title],[data-em],[data-buy],[data-cancel],[data-sel],[data-list],[data-map],[data-wz],[data-close],[data-sqc],[data-rf]'); if (!t) return; const d = t.dataset;
+        const t = ev.target.closest('[data-t],[data-sub],[data-claim],[data-title],[data-em],[data-buy],[data-cancel],[data-sel],[data-list],[data-map],[data-wz],[data-wv],[data-win],[data-wgo],[data-close],[data-sqc],[data-rf]'); if (!t) return; const d = t.dataset;
         if (d.close) return closeHub();
         if (d.sqc) return sqClaim(d.sqc);
         if (d.rf) return RoyalFavor.click(t);
@@ -402,6 +422,9 @@
         if (d.sel) { sellSel = { name: d.sel }; return render(); }
         if (d.list) return doList();
         if (d.map) { mapSel = d.map; document.querySelectorAll('#wm-world .wm-tile').forEach((n) => n.classList.toggle('sel', n.dataset.map === mapSel)); const inf = $('wm-info'); if (inf) inf.innerHTML = mapInfo(mapSel); return; }
+        if (d.wv) { mapView = d.wv; return render(); }
+        if (d.win) { innerSel = d.win; return render(); }
+        if (d.wgo) { if (Inner.go(d.wgo)) closeHub(); return; }
         if (d.wz) { if (d.wz === 'fit') wmZoom = null; else wmZoom = (wmZoom || 1) * (d.wz === 'in' ? 1.25 : 0.8); return wmBuild(d.wz !== 'fit'); }
     }
     function afterRender() {
@@ -425,5 +448,5 @@
     }
     function wire() { const om = window.openModal; if (typeof om === 'function') window.openModal = function () { const b = $('custom-modal-box'); if (b) { b.style.width = ''; b.style.maxWidth = ''; b.style.boxSizing = ''; b.style.padding = ''; } return om.apply(this, arguments); }; mkBtn(); document.addEventListener('modalclose', () => { open = false; }); setInterval(() => { try { tick(); background(); } catch (e) { } }, 1000); }
     window.addEventListener('load', wire);
-    window.Hub = { WM_POS, open: openHub, refresh, tick, claimMail, loadMarket };
+    window.Hub = { guildOp, WM_POS, open: openHub, refresh, tick, claimMail, loadMarket };
 })();

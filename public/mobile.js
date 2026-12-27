@@ -53,7 +53,7 @@
         document.body.classList.add('touch');
         // aviso de retrato
         const rot = document.createElement('div'); rot.id = 'm-rotate';
-        rot.innerHTML = '<div class="m-rot-ic" aria-hidden="true"><svg viewBox="0 0 64 64" width="84" height="84" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="20" y="6" width="24" height="44" rx="4"/><path d="M29 44h6"/><path d="M8 40c0 10 7 17 17 17M57 26c0-10-7-17-17-17"/><path d="M21 52l4 5-5 3M43 12l-4-5 5-3"/></svg></div><h2>Gire o celular para jogar</h2><p>O MiniScape 2D é jogado na horizontal.<br>Vire o aparelho e o jogo continua de onde parou.</p><button type="button" id="m-rot-fs" class="m-fs" style="display:none">Tela cheia</button>';
+        rot.innerHTML = '<div class="m-rot-ic" aria-hidden="true"><svg viewBox="0 0 64 64" width="84" height="84" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="20" y="6" width="24" height="44" rx="4"/><path d="M29 44h6"/><path d="M8 40c0 10 7 17 17 17M57 26c0-10-7-17-17-17"/><path d="M21 52l4 5-5 3M43 12l-4-5 5-3"/></svg></div><h2>Gire o celular para jogar</h2><p>O Dragonmoor é jogado na horizontal.<br>Vire o aparelho e o jogo continua de onde parou.</p><button type="button" id="m-rot-fs" class="m-fs" style="display:none">Tela cheia</button>';
         document.body.appendChild(rot);
         // HUD compacto
         const hud = document.createElement('div'); hud.id = 'm-hud';

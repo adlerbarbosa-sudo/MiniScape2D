@@ -330,7 +330,7 @@ module.exports = function createEngageSrv(ctx) {
         return fail('Ação desconhecida.');
     }
     const cleanEngage = (pd) => { if (pd && typeof pd === 'object' && pd.engage !== undefined) pd.engage = E.cleanClient(pd.engage, (n) => sec.knownItem(n)); };
-    return { now, state, act, onKill, onVisit, onBossDamage, invasion, extraMob, isLegend, legend, cleanEngage, riftDump, riftLoad, species, _S: S, _db0: db0 };
+    return { now, state, act, onKill, onVisit, onBossDamage, invasion, extraMob, isLegend, legend, cleanEngage, riftDump, riftLoad, species, isBoss, _S: S, _db0: db0 };
 };
 module.exports.cleanDB = cleanDB;
 module.exports.cleanRift = cleanRift;

@@ -14,10 +14,11 @@
         desert:  ['desert_nomadic_sunset.mp3', 'wild_la_citadelle.mp3'],
         dungeon: ['dungeon_night_in_the_castle.mp3', 'dungeon_ancient_rite.mp3'],
         dark:    ['dark_consecrated_ground.mp3', 'dungeon_ancient_rite.mp3'],
+        forge:   ['town_blacksmith.mp3', 'home_bonfire.mp3'],
         combat:  ['combat_rulers_of_our_lands.mp3', 'combat_black_knight.mp3']
     };
     /* bioma (como o jogo classifica o mapa) -> playlist */
-    const SONG2LIST = { village: 'town', home: 'home', forest: 'wild', river: 'wild', sea: 'wild', oasis: 'wild', swamp: 'dungeon', mountain: 'high', snow: 'high', desert: 'desert', mine: 'dungeon', lair: 'dungeon', grave: 'dark', volcano: 'dark', combat: 'combat', combat_dark: 'combat' };
+    const SONG2LIST = { village: 'town', forge: 'forge', home: 'home', forest: 'wild', river: 'wild', sea: 'wild', oasis: 'wild', swamp: 'dungeon', mountain: 'high', snow: 'high', desert: 'desert', mine: 'dungeon', lair: 'dungeon', grave: 'dark', volcano: 'dark', combat: 'combat', combat_dark: 'combat' };
     const REG2SONG = { temperado: 'village', floresta: 'forest', rio: 'river', litoral: 'sea', pantano: 'swamp', serra: 'mountain', gelo: 'snow', estrada_areias: 'desert', deserto: 'desert', oasis: 'oasis', sombria: 'grave', cemiterio: 'grave', fortaleza: 'grave', vulcao: 'volcano', selva: 'forest', encosta: 'volcano', canion: 'desert', savana: 'oasis', estepe: 'mountain' };
     const GAIN = 2.0;             // as faixas foram normalizadas (-20 LUFS); este é o nível delas dentro do canal de música
     const FADE_IN = 2.5, FADE_OUT = 2.5, FADE_COMBAT = 0.9;
@@ -73,7 +74,7 @@
     /* ---------- qual música? (só muda por bioma ou combate) ---------- */
     function biomeSong() {
         try {
-            const m = gameMaps[currentMap]; if (!m) return 'village';
+            const m = gameMaps[currentMap]; if (!m) return 'village'; if (m.music && SONG2LIST[m.music]) return m.music;   // mapa com música própria
             const mk = Env.mapKind(m), rg = Env.regionOf(m);
             if (mk === 'home') return 'home';
             if (mk === 'dark') return rg === 'cemiterio' || rg === 'sombria' ? 'grave' : (rg === 'vulcao' ? 'volcano' : 'lair');

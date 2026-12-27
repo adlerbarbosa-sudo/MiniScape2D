@@ -26,11 +26,13 @@
 
     /* ---------- texturas: um pedaço que se repete, em pixel ou liso conforme a opção do jogador ---------- */
     const tex = new Map();
-    const texId = (key, dark) => key + '|' + (root.PX && PX.on && PX.on() && PX.pixelize ? (smooth() ? 2 : 1) : 0) + '|' + (dark ? 1 : 0);
+    let away = null;   // desenhando uma peça do mapa vizinho (scenery.js): { m: mapa dela, fog: cor da névoa por cima das texturas }
+    const texId = (key, dark) => (away ? away.fog : '') + key + '|' + (root.PX && PX.on && PX.on() && PX.pixelize ? (smooth() ? 2 : 1) : 0) + '|' + (dark ? 1 : 0);
     function make(key, w, h, draw, dark, own) {   // own: textura pintada direto em pixel (pixelwall.js)
         const px = root.PX && PX.on && PX.on() && PX.pixelize, id = texId(key, dark); let t = tex.get(id); if (t) return t;
         let c; if (px) { c = own && PX.Wall ? PX.Wall.tex(own, w, h) : PX.pixelize(w, h, draw); if (smooth()) c = sharp(c, 3); } else { c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2; const g = c.getContext('2d'); g.scale(2, 2); draw(g); }
         if (dark) { const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = 'rgba(18,10,26,' + SIDE + ')'; g.fillRect(0, 0, c.width, c.height); }
+        if (away) { const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-atop'; g.fillStyle = away.fog; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'source-over'; }
         t = { c, k: c.width / w, w, h, px: !!px }; tex.set(id, t); return t;
     }
     /* na perspectiva os pixels da arte caem em posições quebradas: sem suavizar, uns saem mais largos que outros e a telha vira um risco que cintila;
@@ -49,6 +51,7 @@
     /* ---------- faces ---------- */
     /* paralelogramo: A = canto de cima à esquerda da textura, B = à direita, C = embaixo */
     function affine(g, t, su, sv, sw, sh, A, B, C) {
+        const vx = C.x - A.x, vy = C.y - A.y; if (Math.max(A.x, B.x, C.x, B.x + vx) < -2 || Math.min(A.x, B.x, C.x, B.x + vx) > S.LW + 2 || Math.max(A.y, B.y, C.y, B.y + vy) < -2 || Math.min(A.y, B.y, C.y, B.y + vy) > S.LH + 2) return;   // fora da tela
         g.setTransform(S.sx * (B.x - A.x) / sw, S.sy * (B.y - A.y) / sw, S.sx * (C.x - A.x) / sh, S.sy * (C.y - A.y) / sh, S.sx * A.x, S.sy * A.y);
         g.drawImage(t.c, su * t.k, sv * t.k, sw * t.k, sh * t.k, 0, 0, sw + 0.6, sh + 0.6);
     }
@@ -60,7 +63,7 @@
         const n = Math.max(1, Math.ceil(Math.min(x1 - x0, t.w) * Math.abs(e.f - p.f) / 3)), sh = th / n * t.k;   // erro na borda de cada pedaço abaixo de 1 px
         for (let i = 0; i < n; i++) {
             const q = at((i + 1) / n), f = (p.f + q.f) / 2, h = q.y - p.y; if (h > 0 && q.y >= 0 && p.y <= S.LH) for (const u of parts) {
-                const w = u[1], mx = u[0] + w / 2 + dx; g.setTransform(S.sx * f / t.k, 0, S.sx * mx * (q.f - p.f) / sh, S.sy * h / sh, S.sx * (S.cx + mx * p.f - w * f / 2), S.sy * p.y);
+                const w = u[1], mx = u[0] + w / 2 + dx; if (Math.max((mx + w / 2) * p.f, (mx + w / 2) * q.f) < -S.cx - 3 || Math.min((mx - w / 2) * p.f, (mx - w / 2) * q.f) > S.LW - S.cx + 3) continue; g.setTransform(S.sx * f / t.k, 0, S.sx * mx * (q.f - p.f) / sh, S.sy * h / sh, S.sx * (S.cx + mx * p.f - w * f / 2), S.sy * p.y);
                 g.drawImage(t.c, u[2] * t.k, i * sh, w * t.k, sh, 0, 0, (w + 0.6) * t.k, sh * (1 + 1 / h));
             } p = q;
         }
@@ -79,9 +82,10 @@
 
     /* ---------- encaixes entre as paredes do mapa ---------- */
     const USE = new Set(['house', 'portal', 'bank', 'furnace', 'anvil', 'cauldron', 'enchant_table', 'farm_plot', 'house_door']);
-    let idx = null;
+    let idx = null; const others = new WeakMap();
     function index() {
-        const map = gameMaps[currentMap], E = (map && map.entities) || [], now = performance.now(), edit = typeof isDevBuildMode !== 'undefined' && isDevBuildMode;
+        if (away) { const was = idx, a = away; idx = others.get(a.m) || null; away = null; try { return index.call(a.m); } finally { others.set(a.m, idx); idx = was; away = a; } }
+        const map = this || gameMaps[currentMap], E = (map && map.entities) || [], now = performance.now(), edit = typeof isDevBuildMode !== 'undefined' && isDevBuildMode;
         if (idx && idx.E === E && idx.n === E.length && now - idx.t < (edit ? 250 : 4000)) return idx;
         const all = E.filter((o) => is(o) && o.active !== false); idx = { E, n: E.length, t: now, B: E.filter((o) => o && o.type === 'house' && o.active !== false), U: E.filter((o) => o && o.active !== false && USE.has(o.type)), H: all.filter((o) => KIND[o.kind] === 'h'), V: all.filter((o) => KIND[o.kind] === 'v'), info: new WeakMap(), sol: new WeakMap(), B2: E.filter((o) => o && o.active !== false && (o.type === 'house' || o.type === 'bank' || o.type === 'furnace' || (o.type === 'decor' && BLOCK[o.kind]))) }; return idx;
     }
@@ -122,14 +126,14 @@
     function fence(g, o, ya, yb) {   // estacas em pé, uma atrás da outra, com as travessas de lado
         const d = CATALOG.DECOR.fence_h, K = 1.3, t = make('fc', Math.round(d.w * K), Math.round(d.h * K), (c) => castle('fence_h', 0, Math.round(d.w * K), Math.round(d.h * K))(c)), x = o.x + o.w / 2, st = 10 * K;
         for (let y = o.y + st * Math.ceil((ya - o.y) / st); y < yb; y += st) {
-            const n = Math.min(o.y + o.h, y + st); [[8, 12], [18, 22]].forEach((z) => { const a = P(x, y, z[1]), b = P(x, n, z[1]), c = P(x, n, z[0]), e = P(x, y, z[0]), w = 2 * a.f; g.setTransform(S.sx, 0, 0, S.sy, 0, 0); g.fillStyle = '#7a5530'; g.beginPath(); g.moveTo(a.x - w, a.y); g.lineTo(b.x - w, b.y); g.lineTo(c.x + w, c.y); g.lineTo(e.x + w, e.y); g.closePath(); g.fill(); });
-            const p = P(x, y + st * 0.6, 0), w = 10.4 * p.f, h = 28.6 * p.f; g.setTransform(S.sx, 0, 0, S.sy, 0, 0); g.drawImage(t.c, 2.6 * t.k, 3.9 * t.k, 10.4 * t.k, 28.6 * t.k, p.x - w / 2, p.y - h, w, h);
+            const n = Math.min(o.y + o.h, y + st), e0 = P(x, y, 0); if (e0.x < -60 || e0.x > S.LW + 60) continue; [[8, 12], [18, 22]].forEach((z) => { const a = P(x, y, z[1]), b = P(x, n, z[1]), c = P(x, n, z[0]), e = P(x, y, z[0]), w = 2 * a.f; g.setTransform(S.sx, 0, 0, S.sy, 0, 0); g.fillStyle = '#7a5530'; g.beginPath(); g.moveTo(a.x - w, a.y); g.lineTo(b.x - w, b.y); g.lineTo(c.x + w, c.y); g.lineTo(e.x + w, e.y); g.closePath(); g.fill(); });
+            const p = P(x, y + st * 0.6, 0); if (p.x < -40 || p.x > S.LW + 40 || p.y < 0) continue; const w = 10.4 * p.f, h = 28.6 * p.f; g.setTransform(S.sx, 0, 0, S.sy, 0, 0); g.drawImage(t.c, 2.6 * t.k, 3.9 * t.k, 10.4 * t.k, 28.6 * t.k, p.x - w / 2, p.y - h, w, h);
         }
     }
 
     /* parede de lado (ou a verga da porta) na frente do próprio jogador: fica translúcida, para ele nunca sumir */
     function hides(m, ya, yb, H) {
-        const px = renderPX || player.x, py = (renderPY || player.y) + 8; if (yb <= py || ya > py + 150) return false;
+        if (away) return false; const px = renderPX || player.x, py = (renderPY || player.y) + 8; if (yb <= py || ya > py + 150) return false;
         const p = P(px, py, 0), a = P(m.x, ya, H), b = P(m.x + m.w, yb, H), c = P(m.x, yb, 0), d = P(m.x + m.w, yb, 0), r = 15 * p.f; return p.x + r > Math.min(a.x, c.x) && p.x - r < Math.max(b.x, d.x) && a.y < p.y && c.y > p.y - 56 * p.f;
     }
 
@@ -169,10 +173,13 @@
         longhouse: [G(10, 142, 44, 96, [-4, 50, 76, 10, 156, 50], { d: 78, t: 'thatch', m: 'plank', w: ['#94703f'], c: ['#c9a24c', '#b5843f', '#9aa35a', '#a8764a'] })],
         barn: [G(10, 138, 56, 114, [-4, 60, 22, 22, 74, 6, 126, 22, 152, 60], { d: 104, m: 'plank', w: ['#9a2c22'], c: ['#5a5560'] })],
         smithy: [G(8, 130, 46, 106, [-4, 50, 26, 20, 136, 20, 142, 50], { d: 60, t: 'plank', m: 'brick', w: ['#7b7e85'], c: ['#64421f'] })],
+        smithy_shop: [G(8, 130, 48, 106, [-5, 51, 20, 10, 118, 10, 143, 51], { d: 60, m: 'brick', w: ['#8d919b'], c: ['#8c3b30'] })],
         church: [G(20, 130, 98, 174, [10, 100, 38, 74, 112, 74, 140, 100], { d: 132, m: 'brick', w: ['#cfc6b0'], c: ['#4a5f8a'] }), G(52, 98, 28, 76, [46, 30, 75, 2, 104, 30], { d: 46, m: 'brick', w: ['#d8cfb8'], c: ['#3f5580'], blind: 1 })],
         manor: [G(6, 72, 84, 148, [0, 86, 38, 52, 78, 86], { d: 96, m: 'plaster', w: ['#f0e4c8'], c: ['#6a4a3a', '#a8452f', '#3f6fa8', '#4f7a5a'] }), G(112, 178, 84, 148, [106, 86, 146, 52, 184, 86], { d: 96, m: 'plaster', w: ['#f0e4c8'], c: ['#6a4a3a', '#a8452f', '#3f6fa8', '#4f7a5a'] }), G(66, 118, 54, 100, [58, 56, 92, 6, 126, 56], { d: 56, m: 'plaster', w: ['#f4e8cc'], c: ['#4e3a5a', '#8a3428', '#2f4f7a', '#3a5f45'], blind: 1 })],
         watchtower: [G(14, 62, 42, 148, null, { d: 48, m: 'brick', w: ['#a8a49a'], blind: 1 }), G(8, 68, 17, 45, [8, 17, 68, 17], { d: 54, t: 'flat', m: 'brick', w: ['#b8b4aa'], c: ['#8a867c'], blind: 1 })],
         castle: [G(88, 172, 36, 100, [88, 36, 172, 36], { d: 92, t: 'flat', m: 'brick', w: ['#c4bfb2'], c: ['#9a958a'], blind: 1 }), G(8, 68, 58, 186, [2, 58, 38, 6, 74, 58], { d: 62, m: 'brick', w: ['#b8b3a6'], c: ['#3a5fa8'], blind: 1 }), G(192, 252, 58, 186, [186, 58, 222, 6, 258, 58], { d: 62, m: 'brick', w: ['#b8b3a6'], c: ['#a83a3a'], blind: 1 })],
+        guildhall: [G(70, 170, 56, 126, [58, 62, 120, 6, 182, 62], { d: 96, m: 'plaster', w: ['#efe0c0'], c: ['#38586e', '#8a3428', '#3a5f45', '#5a3a6a', '#7a5a2a'], blind: 1 }), G(36, 204, 110, 212, [36, 110, 204, 110], { d: 104, t: 'flat', m: 'brick', w: ['#aeb0b6'], c: ['#8e9098'] }), G(4, 52, 84, 211, [-3, 83, 28, 24, 59, 83], { d: 50, m: 'brick', w: ['#a4a6ae'], c: ['#38586e', '#8a3428', '#3a5f45', '#5a3a6a', '#7a5a2a'], blind: 1 }), G(188, 236, 84, 211, [181, 83, 212, 24, 243, 83], { d: 50, m: 'brick', w: ['#a4a6ae'], c: ['#38586e', '#8a3428', '#3a5f45', '#5a3a6a', '#7a5a2a'], blind: 1 })],   // guildart.js
+        advhall: [G(116, 184, 82, 140, [108, 87, 148, 58, 192, 87], { d: 62, m: 'plaster', w: ['#f2e2bc'], c: ['#97402c', '#3a669a', '#487052', '#624470'] }), G(6, 122, 54, 140, [-6, 60, 64, 6, 134, 60], { d: 88, fl: 2, m: 'plaster', w: ['#f2e2bc'], c: ['#a8452f', '#3f6fa8', '#4f7a5a', '#6a4a7a'] })],
         tent: [G(0, 0, 0, 0, [4, 64, 42, 4, 80, 64], { d: 60, t: 'cloth', c: ['#d0bc8c', '#c8543c', '#3a92a2', '#d8983a'] })],
         market: [G(6, 82, 24, 66, [-1, 22, 14, 1, 74, 1, 89, 22], { d: 34, t: 'awn', m: 'plank', w: ['#7a5230'], c: ['#d8402f', '#d8402f', '#2f78c0', '#e0982f', '#8a3fb0', '#e8608a', '#1f9a8a'], blind: 1 })]
     };
@@ -242,14 +249,14 @@
     /* desenha o volume atrás da fachada e deixa o ctx pronto para ela. Devolve false se a peça não é casa */
     function house(g, o) {
         const sp = solid(o); if (!sp) {   // moinho e torre do mago são redondos (roundtowers.js) e ficam sempre em pé; com o jogador atrás, ficam translúcidos
-            if (o.type !== 'house') return false; const px = renderPX || player.x, py = (renderPY || player.y) + 8, base = o.y + o.h; if (!o._ghost && py < base - o.w * 0.2 && py > base - o.h && Math.abs(px - o.x - o.w / 2) < o.w * 0.35) g.globalAlpha *= 0.55; return place(g, o);
+            if (o.type !== 'house') return false; const px = renderPX || player.x, py = (renderPY || player.y) + 8, base = o.y + o.h; if (!away && !o._ghost && py < base - o.w * 0.2 && py > base - o.h && Math.abs(px - o.x - o.w / 2) < o.w * 0.35) g.globalAlpha *= 0.55; return place(g, o);
         }
         if (!(root.SpellTerrain && SpellTerrain.isBroken(o.id))) {
             const d = sp.d, B = sp.b, T = sp.T, kx = B.w / d.w, ky = B.h / d.h, base = B.y + B.h, F = plane(B, base), v = o.v || 0, z = room(o, sp), foot = base - B.h * (1 - d.foot[1]), dk = d === PCT ? 1 : kx; if (!prep && (F.x < -B.w * 2 || F.x > S.LW + B.w * 2)) return place(g, o);
             const px = renderPX || player.x, py = (renderPY || player.y) + 8, ga = g.globalAlpha; g.imageSmoothingEnabled = smooth();
             /* o contorno de trás do telhado desce da cumeeira até o beiral: só esconde o jogador se os pés dele estiverem abaixo dessa linha */
             const covers = () => { const h = T[0], N = plane(B, base - z.d), p = P(px, py, 0), hi = on(N, F.cx, B.y + (h.r ? Math.min.apply(null, h.r.filter((n, i) => i % 2)) : h.p[2]) * ky).y, lo = on(N, F.cx, B.y + (h.r ? h.r[1] : h.p[2]) * ky).y; return p.y > hi + (lo - hi) * Math.min(1, Math.abs(px - F.cx) / (B.w / 2)) + 8; };
-            const hid = !o._ghost && py < foot + 2 && py > base - B.h - z.d && Math.abs(px - F.cx) < B.w / 2 && covers(); if (o._ghost || hid) g.globalAlpha = ga * 0.4;   // jogador atrás da casa: o telhado de trás não o esconde
+            const hid = !away && !o._ghost && py < foot + 2 && py > base - B.h - z.d && Math.abs(px - F.cx) < B.w / 2 && covers(); if (o._ghost || hid) g.globalAlpha = ga * 0.4;   // jogador atrás da casa: o telhado de trás não o esconde
             T.forEach((q, n) => {
                 const D = Math.max(8, Math.min(z.d, Math.round(q.d * dk / 8) * 8)), N = plane(B, base - D);
                 const key = 'h' + sp.k + n + '|' + v + '|' + Math.round(B.w) + 'x' + Math.round(B.h) + 'x' + D + '|', c = (l) => (v && l.length > 1 ? l[1 + (v - 1) % (l.length - 1)] : l[0]), X = (x) => B.x + x * kx, Y = (y) => B.y + y * ky, w = q.p;
@@ -274,7 +281,7 @@
     function warm(g, o, lim) { if (!S.LW || !solid(o)) return true; prep = { lim, ok: true }; g.save(); try { house(g, o); return prep.ok; } catch (e) { return true; } finally { g.restore(); prep = null; } }
 
     /* ---------- o que fica preso na frente de uma parede ---------- */
-    const LOOKS = new Set(['door', 'gate', 'vault', 'cellar']);
+    const LOOKS = new Set(['door', 'gate', 'vault', 'cellar', 'shop']);
     /* [linha do chão da parede, quanto o desenho sobe, escala da altura] ou null */
     function hung(o) {
         if (o.type === 'decor' && o.kind === 'castle_door') return [o.y + o.h, 0, 0.8];   // o batente era mais alto para cobrir o topo deitado da parede
@@ -313,5 +320,7 @@
         }
         return best;
     }
-    root.TiltWalls = { house, warm, houseAt, smooth, room, beside, is, queue, place, clip, point, info, P };
+    /* fn desenha peças do mapa m, vistas de longe */
+    function far(m, fog, fn) { const was = away; away = { m, fog }; try { return fn(); } finally { away = was; } }
+    root.TiltWalls = { far, bulk: (o) => !!solid(o), house, warm, houseAt, smooth, room, beside, is, queue, place, clip, point, info, P };
 })(typeof window !== 'undefined' ? window : globalThis);

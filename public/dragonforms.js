@@ -261,6 +261,7 @@
         wing(12, -2, -22, 1.6, -1); wing(0, 0, 18, 0, 1);
         // cabeça
         const an = lerp(0.16, 0.08, rr) - gp * 0.12 + A * 0.12, H = B.local(hx, hy, an, 1, 4), J = B.local(H.T([3, 5])[0], H.T([3, 5])[1], an + jaw * 0.5, 1, 3);
+        { const u = H.T([25, 2]), d = J.T([20, 0]); B.mouth = [(u[0] + d[0]) / 2 * B.k, (u[1] + d[1]) / 2 * B.k]; }   // meio da boca, em pixels da arte a partir dos pés: é daqui que saem os ataques (draconic.js)
         const horn = (P, z) => H.chain(P, { m: 'horn', ring: 3.2, dark: z < 0 ? 1.4 : 0 }, z);
         horn([[2, -6, 2.6], [-6, -11, 2.4], [-15, -12, 1.8], [-23, -8, 0.8]].map((v) => [v[0] + 4, v[1] - 1, v[2]]), -9);
         if (jaw > 0.05) { J.poly([[0, -3], [22, -2], [20, 3], [4, 4]], 'mouth', 2, -0.5); J.chain([[4, 1, 1.4], [12, 0, 1.6], [18, -2 - jaw, 0.9]], { m: 'tongue' }, 0.2); }
@@ -281,7 +282,7 @@
         H.poly([[25, -4.6], [28, -4.2], [26.5, -8]], 'horn', 5, 1.4);   // chifre do focinho
         horn([[0, -7, 3.1], [-8, -13, 2.9], [-18, -14.5, 2.2], [-27, -10, 1.2], [-31, -5, 0.6]], 5);
         horn([[-3, 1, 2], [-10, 2, 1.7], [-17, 6, 0.7]], 4); horn([[-1, 6, 1.6], [-7, 10, 1.2], [-11, 15, 0.5]], 4);
-        return B.finish(base(c, { mem: mix(c, '#f2a05a', 0.35), belly: '#e8c58c' }));
+        const im = B.finish(base(c, { mem: mix(c, '#f2a05a', 0.35), belly: '#e8c58c' })); im.mouth = B.mouth; return im;
     } };
 })(typeof window !== "undefined" ? window : globalThis);
 (function (root) {
@@ -694,7 +695,7 @@
 /* ============================================================
    Uso no jogo
      PX.DragonAir.step(S, { mv, run, act, can, air }) : quem está no chão, decolando, voando ou pousando (regras e tempos logo abaixo)
-     PX.DragonForm.frame(tipo, { mode, f: voltas, r, a, c1: cor das escamas }) -> { cv, fx, fy, air }        (forma de dragão: só de lado)
+     PX.DragonForm.frame(tipo, { mode, f: voltas, r, a, c1: cor das escamas }) -> { cv, fx, fy, air, mouth }        (forma de dragão: só de lado; mouth = [x, y] do meio da boca a partir dos pés, só no Ancião)
      PX.DragonMount.mount(ctx, id, x, y, { view, flip, stage, t, lift, sky: S }, cavaleiro) -> assento       (montarias míticas: três vistas, 4 fases)
      PX.DragonMount.portrait(id, tamanho, fase)
    Os seis modelos ficam aqui mesmo os que o jogo ainda não usa (Serpe a pé, Titã, Cristalino): não apagar.
@@ -726,7 +727,7 @@
     const shot = (q, n) => (q.mode === 'jump' || q.mode === 'land' ? clamp(Math.floor(q.f * n), 0, n - 1) : mod(Math.floor(q.f * n), n)), at = (q, i, n) => (q.mode === 'jump' || q.mode === 'land' ? i / (n - 1) : i / n);
     PX.DragonAir = { AIR, step: airStep, mode: skyMode, reset: (S) => { for (const k of Object.keys(S)) delete S[k]; return S; } };
 
-    PX.DragonForm = { LIST: ['anciao', 'serpe', 'celestial', 'tita', 'cristal', 'espectral'], N: NF, name: (k) => PX.DF[k].name, frame(k, s) { const D = PX.DF[k], n = NF[s.mode], i = shot(s, n), r = s.r || 0, a = rnd((s.a || 0) * 3) / 3; return PX.cached('dform|' + [k, s.mode, i, r, a, s.c1].join('|'), () => ({ cv: D.draw(s.c1, { mode: s.mode, f: at(s, i, n), r, a }).canvas(), fx: D.ox, fy: D.oy, air: D.air || 0 })); } };
+    PX.DragonForm = { LIST: ['anciao', 'serpe', 'celestial', 'tita', 'cristal', 'espectral'], N: NF, name: (k) => PX.DF[k].name, frame(k, s) { const D = PX.DF[k], n = NF[s.mode], i = shot(s, n), r = s.r || 0, a = rnd((s.a || 0) * 3) / 3; return PX.cached('dform|' + [k, s.mode, i, r, a, s.c1].join('|'), () => { const im = D.draw(s.c1, { mode: s.mode, f: at(s, i, n), r, a }); return { cv: im.canvas(), fx: D.ox, fy: D.oy, air: D.air || 0, mouth: im.mouth || null }; }); } };
 
     const ID = { serpe: 'mserpe', celestial: 'mcelestial', espectral: 'mespectral' }, SHW = [17, 20, 23, 26];
     const GLOW = { serpe: ['#8af0b8', '#e0b85a'], celestial: ['#ffe9a0', '#a8e4f6'], espectral: ['#d8a8ff', '#9a4ad0'] };

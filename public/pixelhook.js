@@ -65,10 +65,18 @@
     }
 
     /* ---------------- criaturas e NPCs ---------------- */
+    PX.npcLook = (sp, def, o) => npcLook(sp, def, Art.NPCLOOK[sp], o);   // para quem desenha o morador fora do mapa (vitrine da loja, forgeart.js)
     const NPCMAP = { cap: 'cap', hood: 'hood', helmet: 'open', fisher: 'fisher', mitre: 'mitre', wizard: 'wizard', straw: 'straw', chef: 'chef', crown: 'crown' };
-    function npcLook(sp, def, look) {
+    /* o = morador no mapa: o nome dele diz se é homem ou mulher (npclook.js). Guardado por ficha + nome, para não montar de novo a cada quadro */
+    const _npc = new Map();
+    function npcLook(sp, def, look, o) {
+        const name = (o && o.name) || (def && def.name) || '', k = sp + '|' + name + '|' + ((def && def.c1) || '') + ((def && def.c2) || '') + '|' + ((o && o.dbKey) || ''); let L = _npc.get(k);
+        if (!L) { L = npcBase(sp, def, look); if (root.NpcLook) L = NpcLook.apply(L, sp, name, o && o.dbKey); if (_npc.size > 600) _npc.clear(); _npc.set(k, L); }
+        return L;
+    }
+    function npcBase(sp, def, look) {
         return {
-            sex: look.sex || 'm', race: 'human', hairStyle: look.hs | 0, hair: look.hair || '#5a3a1e', skin: (def && def.c2) || '#f1c27d', shirt: (def && def.c1) || '#3b7dd8', pants: Art.shade((def && def.c1) || '#3b7dd8', -0.5),
+            sex: look.sex || 'm', race: 'human', hairStyle: look.hs | 0, hair: look.hair || '#5a3a1e', skin: (def && def.c2) || '#f1c27d', shirt: (def && def.c1) || '#3b7dd8', pants: PX.mix((def && def.c1) || '#3b7dd8', '#33261f', 0.68),
             beard: look.beard || null, helm: look.hat ? NPCMAP[look.hat] || null : null, helmCol: look.hatColor || null, robe: !!look.robe, armor: look.armor ? '#b9c2cc' : null,
             mask: !!look.mask, apron: look.apron || null, cape: look.cape || null, pack: !!look.pack, prop: look.prop || null
         };
@@ -113,13 +121,13 @@
         if (look) {
             let view = a.view || 'front'; if (o.sit || (view === 'back' && a.mv < 0.35)) view = 'front';
             const hid = o.hide && typeof player !== 'undefined' && player ? Math.min(1, Math.max(0.16, 1.35 - Math.hypot(player.x - fx, player.y - fy) / 170)) : 1;   // escondido nas sombras: aparece aos poucos para quem chega perto
-            const s = ow / 30;
+            const s = ow / 30, wk = o.work && root.SmithShop ? SmithShop.work(o, now, fx, fy) : null; if (wk) view = wk.view;   // morador trabalhando (smithshop.js)
             if (shadowsOn()) { ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(fx, fy - 1, 11 * s, 3.2 * s, 0, 0, TAU); ctx.fill(); }
-            const L = Object.assign(npcLook(sp, def, look), { view, frame: o.sit ? 0 : walkFrame(a.mv, a.ph), step: o.sit ? -1 : walkStep(a.mv, a.ph), atk: 0, sit: !!o.sit });
-            blit(ctx, { cv: PX.Hum.frameCanvas(L), fx: PX.Hum.FX, fy: PX.Hum.FY, alpha: hid }, fx, fy, s, view === 'side' && a.face < 0, a.hurt);
+            const L = Object.assign({}, npcLook(sp, def, look, o), { view, frame: o.sit ? 0 : walkFrame(a.mv, a.ph), step: o.sit ? -1 : walkStep(a.mv, a.ph), atk: 0, sit: !!o.sit }, wk ? { frame: 0, step: 0, atk: wk.atk, prop: null, wpn: 'hammer', wpnCol: '#aab2be' } : null);
+            blit(ctx, { cv: PX.Hum.frameCanvas(L), fx: PX.Hum.FX, fy: PX.Hum.FY, alpha: hid }, fx, fy, s, view === 'side' && (wk ? wk.face : a.face) < 0, a.hurt); if (wk) SmithShop.drawSparks(ctx);
             if (hid < 0.7 || (o.shy && typeof player !== 'undefined' && player && Math.hypot(player.x - fx, player.y - fy + 20) > o.shy)) return;   // balão de conversa só de perto
-            const bounce = sin(now * 3 + a.seed) * 1.5; ctx.fillStyle = '#f1c40f'; ctx.font = 'bold 12px Arial'; ctx.textAlign = 'center'; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 3;
-            ctx.strokeText('💬', fx, fy - oh - 4 + bounce); ctx.fillText('💬', fx, fy - oh - 4 + bounce); ctx.textAlign = 'start';
+            const bounce = sin(now * 3 + a.seed) * 1.5 - Math.max(0, PX.Hum.grow(L)) * U * s; ctx.fillStyle = '#f1c40f'; ctx.font = 'bold 12px Arial'; ctx.textAlign = 'center'; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 3;
+            const bx = fx + 15 * s, by = fy - oh + 4 + bounce; ctx.strokeText('💬', bx, by); ctx.fillText('💬', bx, by);   // ao lado da cabeça: em cima, tapava o cabelo ctx.textAlign = 'start';
             return;
         }
         const D = PX.Mob.SP[sp];
@@ -141,8 +149,8 @@
     Art.creatureSprites = function (o, def) {
         if (!PX.on()) return null; const kind = PX.Kinds ? PX.Kinds.of(o.dbKey, def) : null, sp = kind ? kind.sp : Art.speciesOf(o.dbKey || '', def), look = kind ? null : Art.NPCLOOK[sp], out = [];
         if (look) {
-            const L = npcLook(sp, def, look), add = (view, mv, ph) => out.push(() => PX.Hum.frameCanvas(Object.assign({}, L, { view, frame: walkFrame(mv, ph), step: walkStep(mv, ph), atk: 0, sit: !!o.sit })));
-            add('front', 0, 0); add('side', 0, 0); return { key: 'n|' + sp + '|' + ((def && def.c1) || '') + ((def && def.c2) || '') + (o.sit ? 's' : ''), now: 1, list: out };
+            const L = npcLook(sp, def, look, o), add = (view, mv, ph) => out.push(() => PX.Hum.frameCanvas(Object.assign({}, L, { view, frame: walkFrame(mv, ph), step: walkStep(mv, ph), atk: 0, sit: !!o.sit })));
+            add('front', 0, 0); add('side', 0, 0); return { key: 'n|' + sp + '|' + (o.name || '') + '|' + ((def && def.c1) || '') + ((def && def.c2) || '') + (o.sit ? 's' : ''), now: 1, list: out };
         }
         if (!PX.Mob.has(sp)) return null; const D = PX.Mob.SP[sp], c1 = (def && def.c1) || '#8e44ad', c2 = (def && def.c2) || '#f1c27d', v = kind ? kind.v : '', view = (o._a && o._a.view) || 'side', views = D.sideOnly ? ['side'] : [view].concat(['side', 'front', 'back'].filter((q) => q !== view));
         if (D.own) return Object.assign(D.sprites(view, c1, c2), { key: 'm|' + sp + '|' + c1 + c2 });
@@ -191,7 +199,8 @@
     /* traje por cima da armadura: as formas dos Mímicos das peças cobertas não aparecem */
     function wornEquip(equip, L) { const h = equip && L && L.of && PX.Outfit ? PX.Outfit.hidesGear(L.of) : 0; return h ? Object.assign({}, equip, { head: null }, h > 1 ? { body: null } : null) : equip; }
     Art.drawPlayer = function (ctx, px, py, facing, anim, equip, name, isMain, extra) {
-        if (!PX.on()) return orig.drawPlayer.apply(this, arguments);
+        const gcape = root.GuildBase && !(extra && extra.look && extra.look.of) ? GuildBase.capeOf(name, isMain) : null;   // capa da guilda (o traje VIP, que já tem capa, fica por cima)
+        if (!PX.on()) return orig.drawPlayer.call(this, ctx, px, py, facing, anim, equip, name, isMain, gcape ? Object.assign({}, extra, { look: Object.assign({}, (extra && extra.look) || Art.defaultLook(), { gcape: GuildFlag.PAL[gcape.b.c] }) }) : extra);
         extra = extra || {}; const key = name || '_'; const now = performance.now() / 1000;
         const st = Art.pstate(key);   // estado do desenho antigo (para outros módulos que leem pstate)
         const p = _pst[key] || (_pst[key] = { x: px, y: py, mv: 0, ph: 0, view: null, vc: 0, face: 1, fc: 0 });
@@ -205,11 +214,12 @@
         if (extra.sit) { ctx.save(); ctx.beginPath(); ctx.rect(px - 70, py + 8 - 320, 140, 320 - 12); ctx.clip(); }
         else if (!(seat && seat.sit) && !ride) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(px, py + 8, 10 * D.sx, 3.4, 0, 0, TAU); ctx.fill(); }
         root.__rodOut = !!(isMain && root.Fishing && root.Fishing.rodOut && root.Fishing.rodOut());
-        equip = wornEquip(equip, L); const o = personOpts(view, walkFrame(p.mv, p.ph), anim, equip, L); o.step = walkStep(p.mv, p.ph); if (seat) { o.frame = 0; o.step = -1; o.sit = seat.sit ? 2 : 0; o.lift = seat.lift; o.sink = seat.sink; }
+        equip = wornEquip(equip, L); const o = personOpts(view, walkFrame(p.mv, p.ph), anim, equip, L); if (gcape && PX.Outfit) PX.Outfit.apply(o, PX.Outfit.flag(gcape.k, gcape.b)); o.step = walkStep(p.mv, p.ph); if (seat) { o.frame = 0; o.step = -1; o.sit = seat.sit ? 2 : 0; o.lift = seat.lift; o.sink = seat.sink; }
         // batida das asas: contador contínuo por jogador (mudar de parado para correndo não dá pulo na asa)
         const wt = Math.min(0.1, p.wt ? now - p.wt : 0), run = p.mv > 0.35 && !extra.sit && (isMain ? !!(root.Stats && root.Stats.running) : !!(root.Pets && root.Pets.runningOf && root.Pets.runningOf(key))); p.wt = now;
         const wm = p.mv > 0.35 && !extra.sit ? (run ? 'fly' : 'walk') : 'idle'; p.wp = (p.wp || 0) + wt * WBEAT[wm]; o.wg = { u: p.wp, mode: wm };
-        if (ride) { o.frame = 0; o.step = -1; o.ride = !!ride.arms; o.sit = 0; }
+        if (ride || extra.half) o.mnt = 1; if (ride) { o.frame = 0; o.step = -1; o.ride = !!ride.arms; o.sit = 0; }
+        const up = PX.Hum.grow(o) * U;   // o corpo novo é um pouco mais alto: nome, asas e itens Mímicos sobem junto (montado e sentado, nada muda)
         const lx = ride && view === 'side' ? Math.round((ride.lean || 0) * 0.6) * U * flip : 0;   // o tronco inclina: asas e itens Mímicos vão junto
         mine = !!isMain && !extra.sit && !ride; try {   // montado, quem encaixa na tela é a montaria inteira (pets.js)
         mimicFx('under', ctx, px + lx, py + 8 - top, 1, view, flip, equip, o, now);
@@ -217,7 +227,7 @@
         mimicFx('overlay', ctx, px + lx, py + 8 - top, 1, view, flip, equip, o, now);
         } finally { mine = false; }
         root.__rodOut = false;
-        ctx.font = 'bold 11px Arial'; ctx.textAlign = 'center'; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 3; const ny = py + 8 - top - (ride ? ride.tag || 0 : 0) - (L.of === 'rei' || L.of === 'lord' ? 60 : (equip && equip.head) ? (equip.head.hat === 'wizard' ? 66 : 56) : 54); if (L.bd === 'r') { ctx.save(); ctx.shadowColor = '#c77dff'; ctx.shadowBlur = 8 + 5 * sin(now * 2.6); ctx.strokeStyle = 'rgba(90,30,150,0.9)'; ctx.strokeText(name, px, ny); ctx.restore(); } ctx.strokeText(name, px, ny); ctx.fillStyle = isMain ? '#f1c40f' : L.bd === 'r' ? '#ecd2ff' : '#ffffff'; ctx.fillText(name, px, ny); if (L.bd && PX.Outfit) PX.Outfit.badge(ctx, px - ctx.measureText(name).width / 2 - 16, ny - 10.5, L.bd); ctx.textAlign = 'start';
+        ctx.font = 'bold 11px Arial'; ctx.textAlign = 'center'; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 3; const ny = py + 8 - top - (ride ? ride.tag || 0 : 0) - Math.max(0, up) - (L.of === 'rei' || L.of === 'lord' ? 60 : (equip && equip.head) ? (equip.head.hat === 'wizard' ? 66 : 56) : 54); if (L.bd === 'r') { ctx.save(); ctx.shadowColor = '#c77dff'; ctx.shadowBlur = 8 + 5 * sin(now * 2.6); ctx.strokeStyle = 'rgba(90,30,150,0.9)'; ctx.strokeText(name, px, ny); ctx.restore(); } ctx.strokeText(name, px, ny); ctx.fillStyle = isMain ? '#f1c40f' : L.bd === 'r' ? '#ecd2ff' : '#ffffff'; ctx.fillText(name, px, ny); if (L.bd && PX.Outfit) PX.Outfit.badge(ctx, px - ctx.measureText(name).width / 2 - 16, ny - 10.5, L.bd); ctx.textAlign = 'start';
         let ty = ny - 4;
         if (extra.title) { ctx.font = 'italic 10px Georgia, serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ty = ny - 13 * (ctx.canvas._fk || 1); const tt = '‹' + extra.title + '›'; ctx.strokeText(tt, px, ty); ctx.fillStyle = '#e8c469'; ctx.fillText(tt, px, ty); ctx.textAlign = 'start'; ty -= 6; }
         if (extra.emote && root.Emotes) root.Emotes.draw(ctx, px, ty - 4, extra.emote);
@@ -231,7 +241,7 @@
     const WBEAT = { idle: 0.42, walk: 1.05, fly: 1.7 };   // batidas por segundo
     function drawWings(layer, ctx, x, y, sc, view, flip, equip, o, now) {
         const W = PX.Wings; if (!W) return; const w = root.Mimic && root.Mimic.wingsOf ? root.Mimic.wingsOf(equip, now) : null; if (!w && !o.draco) return;
-        const g = o.wg || { u: now * WBEAT.idle, mode: 'idle' }, back = view === 'back', side = view === 'side', bob = (o.frame === 1 || o.frame === 3) ? 2 : 0;
+        const g = o.wg || { u: now * WBEAT.idle, mode: 'idle' }, back = view === 'back', side = view === 'side', bob = ((o.frame === 1 || o.frame === 3) ? 2 : 0) + PX.Hum.grow(o) * U;
         ctx.save(); ctx.translate(RX(x), RY(y)); ctx.scale((side && flip < 0 ? -1 : 1) * sc, sc);
         if ((layer === 'over') === back) {
             let k = null; if (w && w.body) { const dg = w.body === 'dragon'; k = { kind: w.body, R: dg ? 24 : 23, c1: w.bodyC[dg ? 0 : 1], c2: w.bodyC[dg ? 1 : 0] }; } else if (o.draco) { const Q = PX.dracoPal(o.draco); k = { kind: 'dragon', R: 17, c1: Q.c, c2: Q.h }; }
@@ -244,11 +254,11 @@
     /* itens Mímicos (mimic.js): aura, olhos, runas e formas desenhados por cima do boneco em pixel.
        "info" traduz as posições do sprite (mãos, cabeça, tronco) para o mesmo sistema do desenho antigo (pés em 0,0; unidades do mundo). */
     function mimicInfo(view, o) {
-        const bob = (o.frame === 1 || o.frame === 3) ? 2 : 0, wind = o.atk > 0 && o.atk < 0.35 ? o.atk / 0.35 : 0, hit = o.atk >= 0.35 ? (o.atk - 0.35) / 0.65 : 0;
+        const bob = ((o.frame === 1 || o.frame === 3) ? 2 : 0) + PX.Hum.grow(o) * U, nr = o.sex === 'f' ? U : 0, wind = o.atk > 0 && o.atk < 0.35 ? o.atk / 0.35 : 0, hit = o.atk >= 0.35 ? (o.atk - 0.35) / 0.65 : 0;
         const raise = o.atk > 0.05 ? -4 * (wind || (1 - hit)) : 0;
         if (view === 'side') return { sx: 1, sy: 1.1, bob, hy: -40 - bob, hand: { x: 6, y: -19 + raise - bob }, handL: { x: -2, y: -19 - bob } };
         const back = view === 'back';
-        return { sx: 1, sy: 1.1, bob, hy: -40 - bob, hand: { x: back ? 12 : -11, y: -19 + raise - bob }, handL: { x: back ? -11 : 12, y: -19 - bob } };
+        return { sx: 1, sy: 1.1, bob, hy: -40 - bob, hand: { x: back ? 12 - nr : -11 + nr, y: -19 + raise - bob }, handL: { x: back ? -11 + nr : 12 - nr, y: -19 - bob } };   // nr: o braço da mulher é 1 px mais para dentro
     }
     function mimicFx(kind, ctx, x, y, sc, view, flip, equip, o, now) {
         try { drawWings(kind === 'under' ? 'under' : 'over', ctx, x, y, sc, view, flip, equip, o, now); } catch (e) { console.error('[asas]', e); }

@@ -28,7 +28,7 @@
             }
             if (fase === 1) {
                 if (d.fur) { row(1, 8, 5, '#f6f1e6'); row(1, 9, 5, '#dcd5c6'); set(2, 9, '#2a2230'); set(4, 8, '#2a2230'); set(6, 9, t[1]); }
-                else if (o.outfit === 'nobre') { row(1, 8, 5, c[2]); set(1, 9, c[1]); set(5, 9, t[1]); set(5, 8, t[2]); }
+                else if (o.outfit === 'nobre' || d.plain) { row(1, 8, 5, c[2]); set(1, 9, c[1]); set(5, 9, t[1]); set(5, 8, t[2]); }
                 else if (o.outfit === 'lord') { row(2, 8, 4, c[2]); for (let j = 9; j < 15; j++) set(6, j, j & 1 ? t[1] : t[2]); row(2, 14, 5, t[1]); }
                 else { row(2, 8, 4, t[1]); set(5, 10, d.gem); set(5, 11, d.gem); row(2, 14, 5, t[1]); }
             }
@@ -45,7 +45,7 @@
             if (fase === 1 && back) emblem(o.outfit, d, set, row);
             if (fase === 1) {
                 if (d.fur) { row(-1, 8, 10, '#f6f1e6'); row(-2, 9, 12, '#f6f1e6'); row(-2, 10, 12, '#dcd5c6'); [[-1, 9], [2, 8], [2, 10], [5, 9], [8, 8], [8, 10]].forEach((p) => set(p[0], p[1], '#2a2230')); if (!back) { row(3, 10, 2, t[1]); set(3, 11, d.gem); set(4, 11, d.gem); row(3, 12, 2, t[0]); } }
-                else if (o.outfit === 'nobre') { row(-1, 8, 10, c[2]); row(-1, 9, 2, c[1]); row(7, 9, 2, c[1]); if (!back) { set(1, 9, t[1]); set(6, 9, t[1]); row(2, 10, 4, t[1]); set(3, 10, d.gem); set(4, 10, d.gem); } }
+                else if (o.outfit === 'nobre' || d.plain) { row(-1, 8, 10, c[2]); row(-1, 9, 2, c[1]); row(7, 9, 2, c[1]); if (!back) { set(1, 9, t[1]); set(6, 9, t[1]); row(2, 10, 4, t[1]); set(3, 10, d.gem); set(4, 10, d.gem); } }
                 else if (o.outfit === 'lord') { if (!back) { row(2, 8, 4, '#f3eee2'); row(3, 9, 2, '#d6cfc0'); for (let j = 10; j < 14; j++) { set(3, j, t[j & 1 ? 1 : 2]); set(4, j, t[0]); } set(1, 10, t[1]); set(6, 10, t[1]); row(0, 14, 8, t[1]); row(3, 14, 2, t[2]); } pads(t, set, row); }
                 else { if (!back) { row(2, 9, 4, t[1]); set(3, 10, t[1]); set(4, 10, t[1]); set(3, 11, d.gem); set(4, 11, d.gem); set(3, 12, '#1e8f80'); set(4, 12, '#1e8f80'); row(0, 14, 8, t[1]); row(3, 14, 2, t[2]); } pads(t, set, row); }
             }
@@ -54,14 +54,14 @@
     }
     function pads(t, set, row) { for (const s of [-3, 7]) { row(s, 8, 4, t[2]); row(s, 9, 4, t[1]); } set(-3, 10, t[0]); set(10, 10, t[0]); }
     function emblem(id, d, set, row) {   // desenho nas costas da capa
-        const t = d.trim;
+        const t = d.trim; if (d.art) { d.art.forEach((p) => set(p[0], 10 + p[1], p[2])); return; }
         if (id === 'nobre') { row(2, 13, 4, t[1]); row(2, 14, 4, t[2]); row(3, 15, 2, t[1]); }
         else if (id === 'lord') { [[3, 12], [4, 12], [2, 13], [5, 13], [3, 14], [4, 14], [3, 15], [4, 15], [2, 16], [5, 16]].forEach((p) => set(p[0], p[1], t[1])); set(3, 13, t[2]); set(4, 13, t[2]); }
         else if (id === 'rei') { set(1, 13, t[1]); set(3, 13, t[1]); set(4, 13, t[1]); set(6, 13, t[1]); row(1, 14, 6, t[1]); row(1, 15, 6, t[2]); set(3, 15, d.gem); set(4, 15, d.gem); }
         else { [[3, 11], [4, 11], [3, 12], [4, 12], [1, 13], [2, 13], [5, 13], [6, 13], [3, 13], [4, 13], [3, 14], [4, 14], [2, 15], [5, 15]].forEach((p) => set(p[0], p[1], t[1])); set(3, 13, t[2]); set(4, 13, t[2]); }
     }
     function head(B, o, d, view, set, row) {
-        const t = d.trim, side = view === 'side', back = view === 'back';
+        const t = d.trim, side = view === 'side', back = view === 'back'; if (d.plain) return;
         if (o.outfit === 'rei') {   // coroa alta com pedras e forro roxo
             row(0, 0, 8, t[0]); row(0, -1, 8, t[1]); row(1, -2, 6, '#7a3ac0'); row(2, -3, 4, '#9a5ae0');
             for (const i of [0, 3, 4, 7]) { set(i, -2, t[1]); set(i, -3, t[2]); } set(3, -4, t[2]); set(4, -4, t[2]); set(0, -4, t[2]); set(7, -4, t[2]); set(3, -5, d.gem); set(4, -5, d.gem);
@@ -102,5 +102,17 @@
         const cv = PX.cached('ofbadge|' + k, () => { const B = new PX.Buf(9, 9); B.map(m, 1, 1, BC); B.outline(); return B.canvas(); });
         const pre = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.drawImage(cv, x, y, 13.5, 13.5); ctx.imageSmoothingEnabled = pre; return 13.5;
     }
-    PX.Outfit = { apply, draw, cloth, badge, has, hidesGear, ids: Object.keys(T) };
+    /* capa da guilda: a cor do pano do estandarte, a barra na cor mais usada do desenho e o desenho reduzido nas costas (8 x 10). b = estandarte (guildflag.js) */
+    const flagIds = [];
+    function flag(k, b) {
+        const GF = root.GuildFlag; if (!GF || !b) return null; const id = 'gd_' + k + '_' + b.c + '_' + (b._h || (b._h = Art.hex ? [...b.d].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36) : '')); if (has(id)) return id;
+        const cnt = {}, art = []; for (const c of b.d) if (c !== '.') cnt[c] = (cnt[c] || 0) + 1; const top = Object.keys(cnt).sort((p, q) => cnt[q] - cnt[p]), col = (c) => GF.PAL[GF.KEYS.indexOf(c)];
+        const r = PX.ramp(top.length ? col(top[0]) : '#d8a634');
+        for (let y = 0; y < 9; y++) for (let x = 0; x < 8; x++) {   // cada ponto da capa = a cor mais comum de um bloco de 3 x 3 do pano
+            const n = {}; for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) { const c = b.d[(y * 3 + j + 1) * GF.W + x * 3 + i]; n[c] = (n[c] || 0) + 1; }
+            const m = Object.keys(n).sort((p, q) => n[q] - n[p])[0]; if (m !== '.') art.push([x, y, col(m)]);
+        }
+        T[id] = { cape: GF.PAL[b.c], trim: [r[1], r[2], r[3]], gem: r[3], plain: 1, art }; flagIds.push(id); if (flagIds.length > 80) delete T[flagIds.shift()]; return id;
+    }
+    PX.Outfit = { flag, apply, draw, cloth, badge, has, hidesGear, ids: Object.keys(T) };
 })(typeof window !== 'undefined' ? window : globalThis);

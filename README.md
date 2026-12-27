@@ -1,4 +1,6 @@
-# MiniScape 2D
+# Dragonmoor
+
+*As Terras do Dragão* (antes MiniScape 2D; o repositório, as pastas do servidor e o que fica salvo no navegador continuam com o nome antigo, para ninguém perder conta nem progresso).
 
 MMO 2D estilo RuneScape: servidor Node/Express + cliente em canvas (`public/index.html`).
 Editor de mapas, itens e NPCs integrado (aba **DEV**, só para admin).
@@ -43,6 +45,8 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 
 `npm run test:wildlife` (`tests/wildlife.js`) confere a vida dos animais (`public/wildlife.js`): vaca, ovelha, porco, cervo, javali, bode, galinha e coelho pastam, ciscam, comem as frutinhas dos arbustos e bebem água na beira; todos no mapa veem a mesma ação e o mesmo arbusto, e a frutinha volta. Arbusto e água novos no editor já valem. Para outro bicho entrar, acrescente a espécie em `DIET` e `REACH` e o campo `gz` no desenho dele.
 
+`npm run test:smithshop` (`tests/smithshop.js`, aceita `montagem`, `flat`, `tilt` ou `mapa` para rodar só uma parte) confere a loja do Ferreiro (`public/smithshop.js`, desenho em `public/forgeart.js`): a ferraria da vila é a mesma casa com outra fachada, e o Ferreiro, a fornalha e a bigorna vão para dentro com o mesmo id; com clique e Espaço, nas duas câmeras, entrar, conversar, comprar, fundir e sair. A loja é um **mundo interno** (`public/innerworlds.js`): todo mapa com o campo `inner: 'Grupo'` some do mapa-múndi e entra sozinho na aba *Mundos internos* do mapa (tecla M), que só o Admin vê. A vidraça da fachada mostra a própria loja: `inside`, em `forgeart.js`, monta a cena com o boneco e as peças do interior (`PX.npcLook`, `PX.piece`); mudou o Ferreiro ou a forja, a vitrine muda junto. Para outra cidade ganhar a loja, acrescente uma linha em `SHOPS`.
+
 `npm run test:maps` (`tests/maps.js`) confere o acesso: um jogador comum clica no portão do castelo e em todas as passagens e entra, todo mapa tem caminho, a porta do castelo não se perde nas trocas de versão e os retoques dos mapas (`public/mapfix.js`, marca `m.c11`, uma vez por mapa e nunca em mapa editado no Dev) não se repetem.
 
 `npm run test:doors` (`tests/doors.js`) confere a entrada nas casas e o uso das coisas do mapa: com Espaço e com clique de verdade, nas câmeras plana e inclinada, a porta de casa abre em cada estilo de casa, o personagem dá a volta e para na frente dela, e o Espaço aciona cada passagem, morador e bancada.
@@ -68,6 +72,8 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 **VIP, trajes e Pacote Fundador** (`vippromo.js` no servidor, `public/vippromo.js` e `public/outfits.js`): o Admin recebe por fora e libera em Dev > Contas (*Dar VIP* por 30 ou 90 dias, *Pacote Fundador*). O VIP Rei soma o mesmo tempo ao aluguel da casa. Benefícios de cada nível ficam em `Balance.VIP`/`perks` (banco, anúncios) e os preços mostrados ao jogador em `CARDS`. Traje, brasão e título de Fundador são carimbados pelo servidor (`look.of`, `look.bd`); são só visuais. O Fundador é vendido até `db.toggles.fundador` (30 dias a partir da primeira subida desta versão). `node tests/vip.js trajes` testa só esta parte.
 
 `npm run test:housesign` (`tests/housesign.js`) confere a plaquinha com o nick do dono (`public/housesign.js`): aparece em cima da porta quando o Admin define o dono, balança de leve, não recebe clique e não pesa.
+
+`npm run test:guild` (`tests/guild.js`, aceita `contas` para rodar só as regras, sem navegador) confere a base da guilda: estandarte, quem entra, baú com pedido repetido, resposta perdida e servidor derrubado, doação, missões pagas uma vez e quem sai.
 
 `npm run test:house` (`tests/house.js`, aceita `editor`, `treino` ou `visita` para rodar só uma parte) confere o interior das casas e o editor com mouse e dedo de verdade nas duas câmeras: o fantasma fica debaixo do cursor e gira no lugar, clicar pega a peça que se vê, cancelar e guardar não perdem nada, a cama barra o jogador nos 4 lados, os treinos não são interrompidos, a saída leva para a rua e recarregar dentro da casa de outro continua nela.
 
@@ -459,6 +465,7 @@ No porão do castelo fica o **Altar do Sangue Antigo** (decoração `dragon_alta
 - **Quem decide é o servidor**: `db.draco[conta] = {at, c, snap}`. `stamp()` corrige raça, escamas (`look.dr`) e árvore de todo save, então a marca não pode ser forjada, e o `irev` novo recusa saves de antes da ascensão. `POST /api/ascend {c}`; `POST /api/ascend/undo` é só do admin e devolve as perícias e árvores de antes.
 - **Árvore** (`TREES.dragon` em `skillnodes.js`): Punho do Dragão (mãos vazias, a garra acompanha o nível), Sangue Ancestral (qualquer arma) e Sábio Dracônico (cajado, gasta menos mana). Os pontos somam Combate, Arquearia e Magia, e começam em 3. O custo total passa do máximo de pontos: é preciso escolher.
 - **Magias**: regra e desenho em `dracoskills.js`. O fogo usa a cor das escamas. Queda do Dragão, Sopro e Chuva de Meteoros chamam `SpellTerrain.blast`.
+- **Forma de Dragão**: não dá para virar dragão montado (`no` em `d_forma`), nem montar na forma (`mountBlock` em `pets.js`). Tudo o que se lança na forma sai da boca, para quem joga e para quem olha: `dragonforms.js` diz onde está a boca em cada quadro, e `draconic.js` (`launch`, `fly`, `mouthAt`) e `Draco.jet` levam o desenho dali até o alvo. É só o desenho: mira, alcance, tempo e dano continuam saindo do personagem. Na rede, `r: 1` em magia, flecha e `d_orbe` quer dizer "saiu da boca". Magia nova que parte do jogador: use `A.shoot` sem `x`/`y` (ou com `own`), ou `Draco.jet`.
 - **Itens**: ataque e defesa valem igual, e cada peça ganha um efeito passivo só para draconianos (`passives()` em `draconic.js`: por material, por nome e por lugar do corpo). Três peças do mesmo conjunto aumentam esses efeitos em 50% no lugar do bônus comum de conjunto.
 - **Aparência**: chifres, asas, cauda e escamas são desenhados por cima do personagem do jogador (`draconic()` em `pixelhum.js`). `look.race` continua a raça original.
 - **Teste**: `npm run test:draconic` (`SHOTS=pasta` grava fotos).
@@ -794,3 +801,11 @@ Botão **Jornada** (ou tecla `L`; a `N` é dos Mímicos): recompensa diária com
 - **Partes vivas das casas** (`artworld.js` + `pixelbuild.js`): a casa fica em cache e só fumaça, luz das janelas, bandeiras, placas, sino, cata-vento e pás do moinho são redesenhados. Cor da casa: `o.v`.
 - **Versão 2 (`c9 = 2`)**: a versão 1 mantinha tudo o que tinha sido posto à mão no Dev, e isso ficou por cima das cidades novas. Agora a cidade nova substitui; ficam só passagens (portais), portas de casa de jogador e moradores que ela não tem. Cidade em `c9 = 1` é refeita uma vez a partir do mapa original, que o servidor lê das cópias `cidades-*.json` (`GET /api/admin/worldbackups/cities`); sem a cópia, fica como está. Depois disso `m.ed` protege o que o admin editar. `square()` arruma a praça depois que ela cresce: peça central no meio, barracas em fileiras fora das ruas e quem passeia dá a volta.
 - **`window._worldHold`**: enquanto pacotes e cidades mexem no mundo, a sincronização não troca os mapas por uma cópia antiga do servidor (antes uma parte da atualização podia se perder no login do admin).
+
+## Base da guilda
+- **Construções (Dev > Colocar > Construções Medievais):** `guildhall` (Castelo da Guilda, só visual, com o estandarte grande) e `advhall` (Casa dos Aventureiros, já nasce com a porta). Arte em `public/guildart.js`; o estandarte é um desenho de 24 x 32 quadradinhos (`public/guildflag.js`, usado também pelo servidor para conferir).
+- **Entrada da Base (Dev > Colocar > Estações):** `house_door` com `gb: 1` e `gk` = chave da guilda. Posta em cima de qualquer construção, pendura o estandarte dela ali. Sem `gk`, a base está fechada.
+- **Mapas de dentro:** `base_guilda` e `aventureiros` (`inner: 'Guildas'`), criados uma vez no login do Admin (`public/guildbase.js`) e depois editáveis. No servidor cada guilda tem a sua sala, `guilda_<chave>`; só membro ou Admin fica nela.
+- **Servidor (`guildbase.js`, rota `/api/guild`):** baú e doação seguem a conta do mercado: o item sai da mochila, o pendente é gravado (`player.mkt.gild`) e só então vale, uma vez por `nonce`. Retirada e pagamento de missão chegam pelo correio do mercado. Valores das missões em `RANKS` e `pay`; taxa da doação em `COINS_PER_XP`.
+- **Capa:** `PX.Outfit.flag` (`public/outfits.js`) monta a capa com as cores do estandarte; o servidor só carimba `gc` em quem é membro de guilda com base.
+- **Dev > Casas > Guildas:** pedidos de base e o botão de apagar desenho e descrição.

@@ -1893,7 +1893,7 @@
         _W.wp = wp; _W.sh = sh; _W.view = view; _W.anim = anim; _W.skin = L.skin || '#f1c27d'; _W.D = D;
         const o = _baseO; o.view = view; o.t = now; o.seed = 3; o.turn = turn || 0; o.lookX = turn || 0; o.mv = mv; o.ph = ph; o.atk = atk; o.sex = L.sex; o.race = L.race; o.draco = L.dr || null; o.hairStyle = L.hairStyle | 0; o.hair = L.hair; o.skin = L.skin; o.shirt = (body && body.robe) ? armorColor(body, L.shirt) : L.shirt; o.armorT = body ? gearTier(body) : null; o.armorCol = body ? armorColor(body, '#aab3bd') : null; o.pants = L.pants;
         o.armor = !!body && !body.robe; o.hat = hd ? (hd.hat === 'wizard' || hd.hat === 'hood' ? hd.hat : (helmKind(hd) === 'crown' ? 'crown' : 'helmet')) : null; o.hatStyle = hd ? helmKind(hd) : null; o.hatColor = armorColor(hd, '#b9c2cc'); o.beard = (L.sex !== 'f' && (L.beard === 1 || (L.beard === undefined && L.race === 'dwarf'))) ? shade(L.hair || '#5a3a1e', -0.08) : null;
-        const bow = !!(wp && wp.tool === 'ranged'); o.bow = bow; o.bt = bow ? 0.85 * (1 - 0.85 * (anim > 0 ? sin((anim / 15) * PI) : 0)) : 0; _W.shBack = !!(bow && sh); o.behind = (wp || sh) ? behindFn : null; o.onBack = (bow && sh) ? shieldOnBack : (sh ? onBackFn : null); o.cape = null; o.apron = null; o.robe = !!(body && body.robe); o.pack = null; o.belt = null; o.boots = null; o.hatColor = o.hatColor;
+        const bow = !!(wp && wp.tool === 'ranged'); o.bow = bow; o.bt = bow ? 0.85 * (1 - 0.85 * (anim > 0 ? sin((anim / 15) * PI) : 0)) : 0; _W.shBack = !!(bow && sh); o.behind = (wp || sh) ? behindFn : null; o.onBack = (bow && sh) ? shieldOnBack : (sh ? onBackFn : null); o.cape = L.gcape || null; o.apron = null; o.robe = !!(body && body.robe); o.pack = null; o.belt = null; o.boots = null; o.hatColor = o.hatColor;
         _W.eq = equip; _W.now = now; o.under = (_W.shBack && view === 'front') || (body && body.mimic && root.Mimic && root.Mimic.under && view !== 'back') ? underFn : null;
         const info = human(ctx, o);
         if (view === 'front' && sh && !_W.shBack) { const H = info.handL; drawShieldFace(ctx, H.x + 1.2, H.y - 4.4, 6.6, 7.8, gearCol(sh, '#9aa3ad'), shieldKind(sh)); }
@@ -1959,7 +1959,7 @@
        e no máximo PMAX px, para não virar um monte de blocos.
        PFIT: unidades do mundo acima dos pés (up) e para cada lado (half) que precisam caber: sem chapéu, com elmo (e o halo), com chapéu de mago, com asas. */
     const PMAX = 5, ART_U = 2;   // ART_U: unidades do mundo por pixel do sprite (PX)
-    const PFIT = { bare: { up: 54, half: 26 }, helm: { up: 62, half: 26 }, hat: { up: 74, half: 26 }, wings: { up: 74, half: 40 } };
+    const PFIT = { bare: { up: 60, half: 26 }, helm: { up: 68, half: 26 }, hat: { up: 80, half: 26 }, wings: { up: 80, half: 40 } };
     function fitCanvas(c) {   // resolução interna = tamanho na tela x densidade do aparelho (senão o navegador estica e borra)
         const k = Math.max(1, Math.min(4, root.devicePixelRatio || 1)), w = Math.round(c.clientWidth * k), h = Math.round(c.clientHeight * k);
         if (w > 0 && h > 0 && (c.width !== w || c.height !== h)) { c.width = w; c.height = h; }
@@ -1978,7 +1978,7 @@
 
     root.Art = root.Art || {};
     function creatureTop(o, def) {   // y (mundo) do topo do desenho da criatura, para colocar nome/barra de vida
-        const sp = speciesOf(o.dbKey, def), S0 = S[sp], ow = o.w || 30, oh = o.h || 30; if (NPCLOOK[sp]) return o.y + oh - Math.max(oh, 46) * 1.02;
+        const sp = speciesOf(o.dbKey, def), S0 = S[sp], ow = o.w || 30, oh = o.h || 30; if (NPCLOOK[sp]) return o.y + oh - Math.max(oh, 46) * 1.02 - 7;
         if (!S0) return o.y; const sc = ow / S0.w; return o.y + oh - (S0.h * (S0.bounds ? 1.12 : 1) + (S0.fly || 0)) * sc * 0.95;
     }
     Object.assign(root.Art, { steps, nextTick, walkStep, pstate: (k) => _pst[k] || null, creatureTop, hash, hex, shade, alpha, mix, ell, poly, rrect, limb, limb2, lg, rg, glow, tri, paint, OUT, PI, TAU, S, NPCLOOK, human, hat, prop, speciesOf, stepState, drawCreature, drawPlayer, drawLook, drawPortrait, defaultLook, cleanLook, dimsOf, PAL, SKIN, HAIR_NAMES });

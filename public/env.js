@@ -126,14 +126,15 @@
     const ITEMGLOW = ['rgba(232,228,216,0.8)', 'rgba(111,240,154,0.8)', 'rgba(90,174,255,0.85)', 'rgba(192,122,255,0.9)', 'rgba(255,176,46,0.9)', 'rgba(255,106,138,0.9)'];   // mesmas cores de rarity.js
     /* luzes juntas somam até um teto: por mais que se empilhem, o lugar fica claro mas nunca vira um borrão branco */
     const GLOW_MAX = 1; let lit = [];
+    let scrW = 1e9, scrH = 1e9;
     function glowAt(ctx, x, y, r, color, a) {
         let sum = 0; for (let i = 0; i < lit.length && sum < GLOW_MAX; i++) { const q = lit[i], dx = x - q[0], dy = y - q[1], d = dx * dx + dy * dy; if (d < q[2] * q[2]) sum += q[3] * (1 - Math.sqrt(d) / q[2]); }
-        a = Math.min(a, GLOW_MAX - sum); if (!(a > 0.02)) return; lit.push([x, y, r, a]); ctx.globalAlpha = a; ctx.drawImage(lightSprite(color), x - r, y - r, r * 2, r * 2); }
+        a = Math.min(a, GLOW_MAX - sum); if (!(a > 0.02)) return; lit.push([x, y, r, a]); if (x + r < 0 || y + r < 0 || x - r > scrW || y - r > scrH) return; ctx.globalAlpha = a; ctx.drawImage(lightSprite(color), x - r, y - r, r * 2, r * 2); }
 
     /* ---------- desenho principal (espaço da tela, depois do mundo) ---------- */
     let Dk = null, Kd = 0, Op = 1, initDone = false, nextFlash = 0, flash = 0, splash = [], lastMapId = '';
     function draw(ctx, canvas, offset, mapObj, view, player, T) {
-        const cw = canvas._lw || canvas.width, ch = canvas._lh || canvas.height, kind = mapKind(mapObj);
+        const cw = canvas._lw || canvas.width, ch = canvas._lh || canvas.height, kind = mapKind(mapObj); scrW = cw; scrH = ch;
         const dt = clamp(T - lastT, 0, 0.1); lastT = T; const mapKey = (mapObj && mapObj.id) || ''; curKind = kind; lastMapKey = mapKey;
         // --- alvos: clima da região (mais o vizinho perto da borda), escuridão e "tipo de lugar" ---
         const px0 = player.renderX != null ? player.renderX : player.x, py0 = player.renderY != null ? player.renderY : player.y;
@@ -183,7 +184,7 @@
                     else if (o.kind === 'banner' || o.kind === 'sign') { /* sem luz */ }
                 } else if (o.type === 'fire') glowAt(ctx, sx + ow / 2, sy + oh / 2, 140, FIRE, 0.9 * lightK * flick(o.x));
                 else if (o.type === 'furnace') glowAt(ctx, sx + ow / 2, sy + oh * 0.7, 130, FIRE, 0.8 * lightK * flick(o.y));
-                else if (o.type === 'portal' && (o.look === 'gate' || o.look === 'exit' || o.look === 'vault' || o.look === 'cellar')) glowAt(ctx, sx + ow / 2, sy + oh * 0.7, 90, WARM, 0.3 * lightK);   // porta de castelo: só a luz do salão
+                else if (o.type === 'portal' && (o.look === 'gate' || o.look === 'exit' || o.look === 'vault' || o.look === 'cellar' || o.look === 'shop')) glowAt(ctx, sx + ow / 2, sy + oh * 0.7, 90, WARM, 0.3 * lightK);   // porta de castelo: só a luz do salão
                 else if (o.type === 'rift_gate' || o.type === 'rift_next') glowAt(ctx, sx + ow / 2, sy + oh * 0.5, 130, tone('#a45aff'), 0.75 * lightK);
                 else if (o.type === 'portal') glowAt(ctx, sx + ow / 2, sy + oh / 2, 120, COOL, (o.look === 'up' || o.look === 'down' ? 0.4 : 0.8) * lightK);   // escada no chão: luz mais fraca, senão quem pisa nela some no clarão (a escada já tem o próprio brilho)
                 else if (o.type === 'ground_item') { const rr = window.Rarity ? Rarity.of(o.item) : 0; glowAt(ctx, sx + ow / 2, sy + oh / 2 + 4, 20 + rr * 4, ITEMGLOW[rr], (0.22 + rr * 0.07) * lightK); }   // luz da raridade no escuro
@@ -191,6 +192,7 @@
                     const a = 0.55 * lightK;
                     glowAt(ctx, sx + ow * 0.3, sy + oh * 0.72, ow * 0.34, WARM, a); glowAt(ctx, sx + ow * 0.7, sy + oh * 0.72, ow * 0.34, WARM, a);
                     glowAt(ctx, sx + ow * 0.5, sy + oh * 0.97, ow * 0.2, TORCH, a * 0.8);
+                    if (o.style === 'smithy_shop') glowAt(ctx, sx + ow * 0.26, sy + oh * 0.76, ow * 0.4, FIRE, 0.75 * lightK * flick(o.x));   // a forja vista pela vidraça
                 }
             }
             if (window.HouseRoom && mapObj.id === 'casa') HouseRoom.glow((x, y, r, c, a) => glowAt(ctx, x, y, r, c, a), lightK, T);   // lareira e velas da sala

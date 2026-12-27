@@ -202,8 +202,8 @@
             c.save();
             // projéteis
             for (let i = 0; i < S.pj.length; i++) {
-                const p = S.pj[i], a = Math.atan2(p.vy, p.vx); if (p.kind === 'fx') continue; if (p.kind === 'arrow') { SpellCast.arrow(c, p.x, p.y, a, p.col, 1); continue; }
-                const el = p.el || (p.el = SpellArt.elOf(p.col)); SpellArt.glow(c, el, p.x, p.y, p.r * 4.4, 0.55); SpellArt.proj(c, el, p.x, p.y, a, performance.now() / 1000, p.r / 5);
+                const p = S.pj[i]; if (p.kind === 'fx') continue; const q = seen(p); if (!q) continue; const a = p.dg ? q.a : Math.atan2(p.vy, p.vx); if (p.kind === 'arrow') { SpellCast.arrow(c, q.x, q.y, a, p.col, 1); continue; }
+                const el = p.el || (p.el = SpellArt.elOf(p.col)); SpellArt.glow(c, el, q.x, q.y, p.r * 4.4, 0.55); SpellArt.proj(c, el, q.x, q.y, a, performance.now() / 1000, p.r / 5);
             }
             // marcas e status nos monstros
             for (let i = 0; i < S.marks.length; i++) { const o = S.marks[i]; if (!alive(o) || !(o._mk > f)) continue; const x = ex(o), y = o.y - 14 + Math.sin(f / 7) * 2, a = Math.min(1, (o._mk - f) / 30); c.globalAlpha = a; c.strokeStyle = '#ff4a4a'; c.lineWidth = 2.4; c.beginPath(); c.arc(x, y, 9, 0, TAU); c.stroke(); c.beginPath(); c.moveTo(x - 13, y); c.lineTo(x - 5, y); c.moveTo(x + 5, y); c.lineTo(x + 13, y); c.moveTo(x, y - 13); c.lineTo(x, y - 5); c.moveTo(x, y + 5); c.lineTo(x, y + 13); c.stroke(); c.fillStyle = '#ffe27a'; c.beginPath(); c.arc(x, y, 2.2, 0, TAU); c.fill(); }
@@ -220,10 +220,12 @@
     }
 
     /* ---------- projéteis (reaproveitam o vetor; nada é alocado por quadro) ---------- */
-    function shoot(o) {   // kind: 'orb'|'arrow'; tgt: homing; vx,vy: reto; pierce: quantos inimigos atravessa; onHit(p, t)
+    /* onde o projétil aparece: na forma de dragão ele nasce na boca (draconic.js, fly); null = ainda não saiu */
+    function seen(p) { return !p.dg ? p : p.tgt ? Draco.fly(p, ex(p.tgt), ey(p.tgt), er(p.tgt) * 0.7 + p.r + 4) : Draco.fly(p, undefined, 0, 0, p.vx, p.vy); }
+    function shoot(o) {   // own: x, y é o próprio jogador · kind: 'orb'|'arrow'; tgt: homing; vx,vy: reto; pierce: quantos inimigos atravessa; onHit(p, t)
         if (S.pj.length >= 28) S.pj.shift();
         const p = Object.assign({ x: player.x, y: player.y - 14, vx: 0, vy: 0, sp: 8, tgt: null, kind: 'orb', r: 6, col: '#ffb04a', life: 70, pierce: 1, hits: [], dmg: 0, sk: 'combat', mode: '', walls: true, dist: 0 }, o);
-        try { const tx = p.tgt ? ex(p.tgt) : p.x + (p.vx || 1) / (Math.hypot(p.vx, p.vy) || 1) * 320, ty = p.tgt ? ey(p.tgt) : p.y + (p.vy || 0) / (Math.hypot(p.vx, p.vy) || 1) * 320; rfx(p.kind === 'arrow' ? 'ranged' : 'magic', p.col, p.x, p.y, tx, ty); } catch (e) { }
+        try { const tx = p.tgt ? ex(p.tgt) : p.x + (p.vx || 1) / (Math.hypot(p.vx, p.vy) || 1) * 320, ty = p.tgt ? ey(p.tgt) : p.y + (p.vy || 0) / (Math.hypot(p.vx, p.vy) || 1) * 320; if (draco() && (o.x === undefined || o.own)) p.dg = Draco.launch(null, tx, ty, p.tgt ? 0 : Draco.reach(p.x, p.y, Math.atan2(p.vy, p.vx), p.maxDist)); if (!p.dg || p.kind !== 'fx') rfx(p.kind === 'arrow' ? 'ranged' : 'magic', p.col, p.x, p.y, tx, ty, p.dg ? 1 : 0); } catch (e) { }
         p.tag = S.tag; S.pj.push(p); return p;
     }
     function stepPj() {
@@ -233,7 +235,7 @@
             if (p.tgt && alive(p.tgt)) { const dx = ex(p.tgt) - p.x, dy = ey(p.tgt) - p.y, d = Math.hypot(dx, dy) || 1; p.vx = dx / d * p.sp; p.vy = dy / d * p.sp; }
             else if (p.tgt) { p.tgt = null; if (!p.vx && !p.vy) { dead = true; } }
             const ox = p.x, oy = p.y; p.x += p.vx; p.y += p.vy; p.dist += Math.hypot(p.vx, p.vy);
-            if (p.kind !== 'arrow' && window.SpellCast) SpellCast.trail(SpellArt.elOf(p.col), p.x, p.y, p.r);
+            if (p.kind !== 'arrow' && window.SpellCast) { const q = seen(p); if (q) SpellCast.trail(SpellArt.elOf(p.col), q.x, q.y, p.r); }
             if (!dead && p.walls && window.LOS && !LOS.clear(ox, oy, p.x, p.y, cur)) { burst(p.x, p.y, p.col, 7, 0.9); if (p.onWall) p.onWall(p); if (!S.wallMsg || performance.now() - S.wallMsg > 1500) { S.wallMsg = performance.now(); say('A habilidade bateu na parede.', '#e67e22'); } dead = true; }
             if (!dead) {
                 for (let k = 0; k < en.length; k++) {
@@ -500,7 +502,7 @@
     }
     const cdOf = (a, r) => { S.prcur = prOn(a.id) ? 1 : 0; try { return cdTime(at(a.cd, r)); } finally { S.prcur = 0; } };
     function reason(a, r) {   // '' = pode usar agora
-        if (!gameOn()) return 'Entre no jogo.'; if (player.stats.hp <= 0) return 'Você está caído.';
+        if (!gameOn()) return 'Entre no jogo.'; if (player.stats.hp <= 0) return 'Você está caído.'; if (a.no) { const w = a.no(); if (w) return w; }   // a.no: impedimento próprio da habilidade
         if (cdMs(a.id) > 0) return 'Em recarga (' + Math.ceil(cdMs(a.id) / 1000) + ' s).';
         if (!needOk(a.need)) return 'Equipe ' + NEED[a.need] + ' para usar ' + NODES[a.id].name + '.';
         const c = costOf(a, r, true), q = capOn('a_aljava_cap') && a.cost && a.cost.ammo;
@@ -1067,7 +1069,7 @@
         setSlot, clearSlot, removeAt, setCollapsed, isCollapsed: barCollapsed, resetBarPos, barRect: () => (bar ? bar.getBoundingClientRect() : null), swapSlots, openPicker: (i) => { const el = bar && bar.querySelector('.sk-s[data-i="' + i + '"]'); if (el) openPick(i, el); }, setEdit, isEdit: () => !!S.edit, bar: () => (ensure() ? player.skillTree.bar.slice() : []), isOpen: () => S.ui.open,
         aura: () => { try { if (S.pl !== player) return null; let f = null; for (const b of S.buffs) if (b.until > S.frame) { f = (b.id === 'grito' || b.id === 'furor' || b.id === 'fury') ? '#ff6a2a' : (f || '#f1c40f'); } const br = S.barrier && S.barrier.hp > 0 && S.barrier.until > S.frame ? S.barrier.col : null; const ok = (v) => /^#[0-9a-fA-F]{6}$/.test(v || '') ? v : null; return (ok(br) || f) ? { b: ok(br), f } : null; } catch (e) { return null; } },
         state: () => ({ tree: ensure() ? JSON.parse(JSON.stringify(player.skillTree)) : null, frame: S.frame, buffs: S.buffs.map((b) => ({ id: b.id, left: b.until - S.frame })), barrier: S.barrier && { hp: S.barrier.hp, max: S.barrier.max }, invuln: S.invuln - S.frame, queue: S.Q.length, pj: S.pj.length, zones: S.zn.length, fx: window.SpellFx ? SpellFx.count().tops + SpellFx.count().jobs : 0, bonus: S.bonus, dmgPct: S.dmgPct, skd: S.skd, cdr: cdrNow(), tok: S.tok, caps: Object.assign({}, (player.skillTree && player.skillTree.tg) || {}) }),
-        api: { S, cdTime, hit, aoe, enemies, alive, pickTarget, sdmg, baseDmg, heal, mana, addBuff, setBarrier, ring, flash, bolt, slashFx, fx, burst, puff, face, stun, slow, shoot, zone, startDash, callout, sfx, ex, ey, er, los, lv, setCd, cdMs, fnum, esc, dirToward, facingVec, needOk, isPetRide, say1, noteOnce, canCastKeys, mimicLevel: null, def, at, PRS, NEED, FR, wpn, capOn, prOn, blockedAt },
+        api: { S, cdTime, hit, aoe, enemies, alive, pickTarget, sdmg, baseDmg, heal, mana, addBuff, setBarrier, ring, flash, bolt, slashFx, fx, burst, puff, face, stun, slow, shoot, seen, zone, startDash, callout, sfx, ex, ey, er, los, lv, setCd, cdMs, fnum, esc, dirToward, facingVec, needOk, isPetRide, say1, noteOnce, canCastKeys, mimicLevel: null, def, at, PRS, NEED, FR, wpn, capOn, prOn, blockedAt },
         reload: () => { S.pl = null; ensure(); S.barSig = ''; if (S.ui.open) closeUI(); }, setExtra: (x) => { S.extra = x; S.barSig = ''; }, setExtraDraw: (f) => { S.extraDraw = f; }, clear
     };
 })();

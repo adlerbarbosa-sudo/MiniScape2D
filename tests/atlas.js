@@ -35,6 +35,15 @@ const ok = (c, m, x) => { console.log((c ? '  ok   ' : '  FALHOU ') + m + (x ===
             ok(!r.veu && r.uses > 40 && r.dif <= r.base + 0.15, map + ' ' + cam + ': igual com a folha e sem ela (% de pontos diferentes)', { com: r.dif, repetindo: r.base, desenhos: r.uses });
         }
 
+        const lado = await page.evaluate(async () => {   // câmera inclinada: o que não é desenhado por estar fora da tela não faz falta em nenhum lugar
+            const sleep = (ms) => new Promise((q) => setTimeout(q, ms)), T = Tilt.sees, R = { fotos: 0, fora: 0, dif: [] }; Tilt.set('tilt'); Env.forceWeather('clear'); Atlas.set(false); const rnd = Math.random; let cut = 0;
+            const shot = () => { let s = 7; Math.random = () => (s = s * 16807 % 2147483647) / 2147483647; Fps.k = 0; draw(); Math.random = rnd; return ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height).data; };
+            for (const id of ['vila_real', 'silvaluz', 'campos', 'floresta', 'castelo_real', 'casa']) { const m = gameMaps[id]; if (!m) continue; Env.setDebugFrac(id === 'floresta' ? 0 : 0.5); for (const [u, v] of [[0.3, 0.3], [0.5, 0.5], [0.7, 0.62], [0.2, 0.8]]) {
+                switchMap(id, m.width * u, m.height * v); renderPX = player.x; renderPY = player.y; Fps.k = 1; for (let i = 0; i < 130 && (Art.veiled() || i < 60); i++) { _go(16.7); draw(); await sleep(i % 10 ? 0 : 15); }
+                Tilt.sees = () => true; shot(); shot(); const a = shot(); Tilt.sees = function () { const r = T.apply(this, arguments); if (!r) cut++; return r; }; const b = shot(); Tilt.sees = T; let n = 0; for (let i = 0; i < a.length; i += 4) if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) n++; R.fotos++; if (n) R.dif.push(id + ' ' + u + ' ' + v + ': ' + n);
+            } } R.fora = cut; return R;
+        }); ok(lado.fotos >= 16 && lado.fora > 100 && !lado.dif.length, 'câmera inclinada: peças fora da tela não fazem falta', lado);
+
         const mut = await page.evaluate(async () => {   // repintar uma figura já guardada: a folha não pode mostrar a antiga
             const sleep = (ms) => new Promise((q) => setTimeout(q, ms)), c = document.createElement('canvas'); c.width = c.height = 20; let g = c.getContext('2d'); g.fillStyle = '#ff0000'; g.fillRect(0, 0, 20, 20); Atlas.still(c); Atlas.set(true, true);
             const red = () => { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(c, 5, 5); return [...ctx.getImageData(10, 10, 1, 1).data].slice(0, 3).join(); };

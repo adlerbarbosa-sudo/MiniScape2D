@@ -17,7 +17,8 @@ function compare(old) {   // roda no navegador. Chefe de mundo e invasores (o.wb
         return { e: (e) => [e.a + 14, (e.a + e.b) / 2, e.b - 14].map((k) => { const p = at(e, k); return reach(p[0] - 5, p[1] - 5, p[0] + 5, p[1] + 5); }), o: (o) => reach(o.x - 12, o.y - 4, o.x + (o.w || 30) + 12, o.y + (o.h || 30) + 22) };
     };
     Object.keys(now).forEach((id) => {
-        const m = now[id], w = old[id]; if (!w) { out.push('mapa novo: ' + id); return; } if (!m.c10) { if (JSON.stringify(m.entities.filter((o) => !o.wb).map((o) => o.id)) !== JSON.stringify(w.entities.map((o) => o.id))) out.push(id + ' mudou sem marca'); return; }
+        const m = now[id], w = old[id]; if (!w) { if (!m.gb1) out.push('mapa novo: ' + id); return; }   // gb1: salas das guildas (guildbase.js), criadas no login
+        if (!m.c10) { if (JSON.stringify(m.entities.filter((o) => !o.wb).map((o) => o.id)) !== JSON.stringify(w.entities.map((o) => o.id))) out.push(id + ' mudou sem marca'); return; }
         const z = Biomes.zones(m), W = m.width, H = m.height; links += z.length;
         z.forEach((q) => { const p = q.d === 'w' ? [0, q.c] : q.d === 'e' ? [W, q.c] : q.d === 'n' ? [q.c, 0] : [q.c, H], f = Biomes.weights(m, p[0], p[1]).find((r) => r[0] === q); if (!f || f[1] < 0.35 || f[1] > 0.51) out.push(id + ' > ' + q.to + ': peso na fronteira ' + (f && f[1].toFixed(2))); if (!Biomes.zones(now[q.to]).some((r) => r.to === id)) out.push(id + ' > ' + q.to + ': só um lado muda'); });
         const by = new Map(w.entities.map((o) => [String(o.id), o])), ids = m.entities.map((o) => String(o.id)); if (new Set(ids).size !== ids.length && new Set(w.entities.map((o) => String(o.id))).size === w.entities.length) out.push(id + ': ids repetidos');

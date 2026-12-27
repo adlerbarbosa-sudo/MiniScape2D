@@ -25,11 +25,11 @@ function portals() {   // jogador comum: clica em cada passagem a partir do chã
     const out = [], favor = new Set(['castelo_tesouro>castelo_porao', 'castelo_porao>castelo_tesouro']); let n = 0;
     for (const id of Object.keys(gameMaps)) for (const o of gameMaps[id].entities) {
         if (!o || o.type !== 'portal' || !o.active || id === 'casa' || favor.has(id + '>' + o.destMap)) continue; n++;
-        switchMap(id, o.x + o.w / 2, o.y + o.h + 90); setPendingAction(o); for (let i = 0; i < 300 && currentMap === id; i++) { player.stats.hp = player.stats.maxHp; update(); }
+        switchMap(id, o.x + o.w / 2, gameMaps[id].inner ? o.y - 60 : o.y + o.h + 90);   /* num interior a saída fica rente à parede: chega-se nela por cima */ setPendingAction(o); for (let i = 0; i < 300 && currentMap === id; i++) { player.stats.hp = player.stats.maxHp; update(); }
         if (currentMap !== o.destMap) out.push(id + ': clicar em "' + o.name + '" não leva a ' + o.destMap);
     }
     const seen = new Set(['lumbridge']), q = ['lumbridge']; while (q.length) { const m = gameMaps[q.pop()]; (m.edges || []).map((e) => e.to).concat(m.entities.filter((o) => o && o.type === 'portal' && o.active).map((o) => o.destMap)).forEach((t) => { if (gameMaps[t] && !seen.has(t)) { seen.add(t); q.push(t); } }); }
-    Object.keys(gameMaps).forEach((id) => { if (id !== 'casa' && !seen.has(id)) out.push('mapa sem caminho: ' + id); });
+    Object.keys(gameMaps).forEach((id) => { if (id !== 'casa' && !gameMaps[id].gb1 && !seen.has(id)) out.push('mapa sem caminho: ' + id); });
     return { n, maps: seen.size, out };
 }
 

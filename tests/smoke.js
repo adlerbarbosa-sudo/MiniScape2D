@@ -30,7 +30,7 @@ async function api(port, p, body, token) {
 function unreachable(maps) {   // mapas que não dá para alcançar a partir de Lumbridge (portais e passagens pela borda)
     const edges = {}; for (const k of Object.keys(maps)) edges[k] = ((maps[k] && maps[k].entities) || []).filter((o) => o && o.destMap).map((o) => o.destMap).concat(((maps[k] && Array.isArray(maps[k].edges)) ? maps[k].edges : []).map((e) => e && e.to).filter(Boolean));
     const seen = new Set(['lumbridge']), st = ['lumbridge']; while (st.length) { for (const t of edges[st.pop()] || []) if (!seen.has(t)) { seen.add(t); st.push(t); } }
-    return Object.keys(maps).filter((k) => !seen.has(k) && !/^casa/.test(k));
+    return Object.keys(maps).filter((k) => !seen.has(k) && !/^casa/.test(k) && !maps[k].gb1);
 }
 async function browserLogin(page, port, user, pw) {
     await page.goto('http://127.0.0.1:' + port + '/');
@@ -66,10 +66,10 @@ async function run(label, extraEnv) {
             const bad = [], save = saveDataLogic; saveDataLogic = () => Promise.resolve(); buildDevEntityList(); toggleDevBuild(); const r = canvas.getBoundingClientRect(), x = Math.round(r.left + r.width * 0.4), y = Math.round(r.top + r.height * 0.6), ents = () => gameMaps[currentMap].entities;
             canvas.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: x, clientY: y }));
             for (const el of document.querySelectorAll('.dev-ent-item')) {
-                const v = el.getAttribute('onclick').split("'")[1]; if (/^(i_|portal|house_door|paint_|rift_gate)/.test(v)) continue;   // a fenda fica com o evento, não no mapa (tests/rift.js)
+                const v = el.getAttribute('onclick').split("'")[1]; if (/^(i_|portal|house_door|guild_door|paint_|rift_gate)/.test(v)) continue;   // a fenda fica com o evento, não no mapa (tests/rift.js)
                 el.click(); const g = MapEdit.ghosts()[0], n = ents().length; if (!g) { bad.push(v + ': sem prévia'); continue; }
-                const want = JSON.stringify([g.id, g.type, g.x, g.y, g.w, g.h, g.tk, g.kind, g.style, g.dbKey]); MapEdit.click(getCoords({ clientX: x, clientY: y }), false); if (MapLine.is(v)) { if (ents().length !== n) bad.push(v + ': colocou no primeiro clique'); MapEdit.click(getCoords({ clientX: x, clientY: y }), false); } /* cerca e muro: começo e fim */ const o = ents()[ents().length - 1];
-                if (ents().length !== n + 1 || JSON.stringify([o.id, o.type, o.x, o.y, o.w, o.h, o.tk, o.kind, o.style, o.dbKey]) !== want) bad.push(v + ': diferente da prévia'); MapEdit.undo(); if (ents().length !== n) bad.push(v + ': desfazer');
+                const want = JSON.stringify([g.id, g.type, g.x, g.y, g.w, g.h, g.tk, g.kind, g.style, g.dbKey]); MapEdit.click(getCoords({ clientX: x, clientY: y }), false); if (MapLine.is(v)) { if (ents().length !== n) bad.push(v + ': colocou no primeiro clique'); MapEdit.click(getCoords({ clientX: x, clientY: y }), false); } /* cerca e muro: começo e fim */ const par = v === 'b_advhall' ? 1 : 0, o = ents()[ents().length - 1 - par];   // a Casa dos Aventureiros entra com a porta dela
+                if (ents().length !== n + 1 + par || JSON.stringify([o.id, o.type, o.x, o.y, o.w, o.h, o.tk, o.kind, o.style, o.dbKey]) !== want) bad.push(v + ': diferente da prévia'); MapEdit.undo(); if (ents().length !== n) bad.push(v + ': desfazer');
             }
             const before = JSON.stringify(ents().filter((o) => o.type === 'paint')); for (const v of ['paint_grass', 'paint_water', 'paint_dirt', 'paint_stone']) { [...document.querySelectorAll('.dev-ent-item')].find((e) => e.getAttribute('onclick').includes("'" + v + "'")).click(); MapEdit.click({ x: 980, y: 800 }, false); document.dispatchEvent(new MouseEvent('mouseup')); }
             for (let i = 0; i < 4; i++) MapEdit.undo(); if (JSON.stringify(ents().filter((o) => o.type === 'paint')) !== before) bad.push('chão: desfazer não devolveu o mapa');
@@ -178,7 +178,7 @@ async function run(label, extraEnv) {
                 ((q.reward && q.reward.items) || []).forEach(([n]) => { if (!itemDB[n]) out.push(q.id + ': recompensa ' + n); });
             }
             const seen = new Set(['lumbridge']), st = ['lumbridge']; while (st.length) { for (const t of edges[st.pop()] || []) if (!seen.has(t)) { seen.add(t); st.push(t); } }
-            Object.keys(gameMaps).forEach((k) => { if (!seen.has(k) && !/^casa/.test(k)) out.push('mapa inalcançável: ' + k); });
+            Object.keys(gameMaps).forEach((k) => { if (!seen.has(k) && !/^casa/.test(k) && !gameMaps[k].gb1) out.push('mapa inalcançável: ' + k); });
             return { n: ids.size, out };
         });
         ok(c.n >= 80 && !c.out.length, 'conteúdo: ' + c.n + ' missões da história, ' + (c.out.length ? c.out.slice(0, 8).join('; ') : 'sem referência quebrada'));

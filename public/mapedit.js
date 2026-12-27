@@ -50,6 +50,8 @@
         else if (val === 'tree' || val.startsWith('tree_')) { n.type = 'tree'; n.name = 'Tree'; n.hp = 3; n.maxHp = 3; if (val !== 'tree') n.tk = val.slice(5); }
         else if (val.startsWith('rock_')) { const r = (root.Content && Content.ROCKS[val]) || {}; n.type = val; n.name = val; n.hp = r.hp || (val === 'rock_iron' ? 3 : 2); n.maxHp = n.hp; n.color = r.color || (val === 'rock_copper' ? '#d35400' : val === 'rock_iron' ? '#7f8c8d' : '#bdc3c7'); }
         else if (val === 'house_door') { n.type = val; n.name = 'Casa'; n.owner = ''; }
+        else if (val === 'guild_door') { n.type = 'house_door'; n.gb = 1; n.name = 'Base de guilda'; n.guild = ''; n.owner = ''; }   // base da guilda (guildbase.js)
+        else if (val === 'adv_door') { n.type = 'house_door'; n.adv = 1; n.name = 'Casa dos Aventureiros'; n.owner = ''; }
         else if (val === 'rift_gate') { n.type = val; n.name = 'Fenda Instável'; }
         else if (val === 'wboss') { const b = npcDB.wboss_golem; Object.assign(n, { type: 'enemy', dbKey: 'wboss_golem', name: b.name, hp: b.hp, maxHp: b.hp, attackCooldown: 0, wb: true }); }
         else {
@@ -61,7 +63,7 @@
 
     /* ---------- modelo (variação) ---------- */
     const DVAR = new Set(['d_boat', 'd_boulder', 'd_cactus', 'd_pillar', 'd_reeds', 'd_palm', 'd_deadtree', 'd_icespire', 'd_crystal', 'd_bones', 'd_gravestone', 'd_lily', 'd_veggies', 'd_flowerarch']);   // decorações com 3 desenhos (pixelscene.js)
-    const NV = { b_cottage: 4, b_townhouse: 5, b_tavern: 5, b_stone_house: 4, b_longhouse: 4, b_manor: 4, b_cabin: 4, b_tent: 4, b_market: 6, d_banner: 5, d_flagpole: 5, d_bunting: 3 };   // peças cuja cor/mercadoria fica em o.v
+    const NV = { b_cottage: 4, b_townhouse: 5, b_tavern: 5, b_stone_house: 4, b_longhouse: 4, b_manor: 4, b_cabin: 4, b_tent: 4, b_market: 6, b_guildhall: 5, b_advhall: 4, d_banner: 5, d_flagpole: 5, d_bunting: 3 };   // peças cuja cor/mercadoria fica em o.v
     Object.keys((root.CATALOG && CATALOG.DECOR) || {}).forEach((k) => { if (CATALOG.DECOR[k].nv) NV['d_' + k] = CATALOG.DECOR[k].nv; });   // peças que declaram quantos modelos têm (castleart.js)
     const V1 = (val) => (val === 'b_market' || val.startsWith('d_') ? 1 : 0);   // nestas, sem v é o mesmo que v = 1
     const nextV = (val, v) => { const lo = V1(val); return lo + (((v || lo) - lo + 1) % NV[val]); };
@@ -234,7 +236,10 @@
             openModal(`<h3 style="margin-top:0;">Criar Portal</h3><label>ID Destino:</label><input type="text" id="p-dest" value="lumbridge" class="dev-input" style="margin-bottom:8px;"><div class="dev-row" style="margin-bottom:8px;"><div style="flex:1"><label>Pos X:</label><input type="number" id="p-x" value="400" class="dev-input"></div><div style="flex:1"><label>Pos Y:</label><input type="number" id="p-y" value="300" class="dev-input"></div></div><button class="dev-save-btn" onclick="finalizePortal(${g.x}, ${g.y}, ${g.w}, ${g.h})">Criar</button><button class="dev-save-btn" style="background:#555;" onclick="closeModal()">Cancelar</button>`); return;
         }
         const n = Object.assign({}, g); if (g._a) n._a = Object.assign({}, g._a);   // mesmo id, mesma pose: o que estava na prévia
-        commit(n, p);
+        if (n.type === 'house' && n.style === 'advhall') {   // a Casa dos Aventureiros já nasce com a porta dela (um passo só no desfazer)
+            const d = make('adv_door', Math.round(n.x + n.w * 64 / 190 - 22), Math.round(n.y + n.h - 40), 44, 44, newEntId()), cur = m.entities || (m.entities = []); cur.push(n, d); push(currentMap, [{ i: cur.length - 2, del: [], add: [n, d] }]);
+            addFloatingText(p.x, p.y, 'Colocado', '#2ecc71'); saveDataLogic(false, true); try { ensurePlayerFree(); } catch (e) { }
+        } else commit(n, p);
         if (val === 'tree') reroll(val); else { look = { val, id: varies(val) ? sameLook(val, look.id) : freshId(val), v: look.v }; ghostObj = null; }   // "sorteia pelo mapa" sorteia a próxima; escolhida a dedo continua igual até o R
         if (n.type === 'ground_item') openWorldItemModal(n); else if (n.type === 'house_door' && root.World2) World2.editDoor(n);
     }
@@ -254,7 +259,7 @@
     }
     function erase(p) {
         if (putting() && isPaint(selectedDevEntity)) { stroke = { col: null, map: currentMap, ops: [], last: '' }; strokeAt(p); return; }
-        const o = pick(p); if (!o) return; if (o.type === 'rift_gate') { removeAll([o]); return; } removeAll([o]); addFloatingText(p.x, p.y, 'Apagado', '#e74c3c');
+        const o = pick(p); if (!o) return; if (o.type === 'rift_gate') { removeAll([o]); return; } removeAll(o.style === 'advhall' ? withDoors([o]).filter((q) => q === o || q.adv) : [o]); addFloatingText(p.x, p.y, 'Apagado', '#e74c3c');
     }
     function click(p, right) {
         if (right) { if (line) line = null; else if (mode === 'paste') setMode('sel'); else erase(p); return; }
@@ -339,7 +344,7 @@
         done(ops);
     }
     /* copiar e colar: a cópia guarda as distâncias entre as peças e vale também em outro mapa */
-    function copySel() { const L = withDoors(picked()).filter((o) => o.gx === undefined && o.type !== 'rift_gate'); if (!L.length) return; const b = bounds(L); clip = L.map((o) => { const c = clean(o); delete c.pk; if (c.type === 'house_door') { c.owner = ''; c.name = 'Casa'; } return { o: c, dx: Math.round(o.x - b.x - b.w / 2), dy: Math.round(o.y - b.y - b.h / 2), x0: o.x, y0: o.y }; }); renew(); setMode('paste'); }
+    function copySel() { const L = withDoors(picked()).filter((o) => o.gx === undefined && o.type !== 'rift_gate'); if (!L.length) return; const b = bounds(L); clip = L.map((o) => { const c = clean(o); delete c.pk; if (c.type === 'house_door' && !c.adv) { c.owner = ''; c.name = c.gb ? 'Base de guilda' : 'Casa'; if (c.gb) { delete c.gk; c.guild = ''; } } return { o: c, dx: Math.round(o.x - b.x - b.w / 2), dy: Math.round(o.y - b.y - b.h / 2), x0: o.x, y0: o.y }; }); renew(); setMode('paste'); }
     function renew() { const used = new Set((map().entities || []).map((o) => o && o.id)); clip.forEach((c) => { const min = newEntId(); let n = typeof c.o.id === 'number' ? c.o.id + PERIOD * Math.max(1, Math.ceil((min - c.o.id) / PERIOD)) : min; while (used.has(n)) n += PERIOD; used.add(n); c.o = Object.assign({}, c.o, { id: c.o.type === 'farm_plot' ? 'plot_' + n : n }); delete c.o._a; }); }   // id novo, mesmo desenho
     function clipAt(p) { return p && clip ? clip.map((c) => { const o = c.o, x = Math.round(p.x) + c.dx, y = Math.round(p.y) + c.dy; if (o._a) { o._a.x += x - o.x; o._a.y += y - o.y; } o.x = x; o.y = y; return o; }) : []; }
     function paste(p) {

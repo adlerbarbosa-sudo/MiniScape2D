@@ -217,7 +217,7 @@
     }
     function bather(g, p, cx, cy, T) {   // só do peito para cima, balançando com a água
         const L = Object.assign({}, (Art.defaultLook && Art.defaultLook()) || {}, p.op.look || {}); L.shirt = L.skin || '#f1c27d'; L.pants = '#2b6cb0'; HR.standAt(g, cy); const wl = cy - TUB.water * (HR.K.isFlat() ? 0.8 : 1) + 4, bob = Math.sin(T * 1.7) * 1.4;
-        g.save(); g.beginPath(); g.rect(cx - 90, wl - 150, 180, 150); g.clip(); try { Art.drawPlayer(g, cx, wl + 17 + bob, { x: 0, y: 1 }, 0, null, p.name, !!p.me, { look: L, title: p.op.title || '' }); } catch (e) { } g.restore();
+        g.save(); g.beginPath(); g.rect(cx - 90, wl - 150, 180, 150); g.clip(); try { Art.drawPlayer(g, cx, wl + 17 + bob, { x: 0, y: 1 }, 0, null, p.name, !!p.me, { look: L, half: true, title: p.op.title || '' }); } catch (e) { } g.restore();
     }
 
     /* ---- estudar: poltrona, livro aberto e letras mágicas em volta (coordenadas do jogador; o ctx já vem em pé nos pés dele) ---- */
@@ -229,7 +229,7 @@
     function reader(c, px, py, op, name, me, T) {
         const L = Object.assign({}, (Art.defaultLook && Art.defaultLook()) || {}, op.look || {}), eq = op.equipment || {}, pants = L.pants || '#4a3a2a', s = c.imageSmoothingEnabled; c.fillStyle = 'rgba(20,8,2,.3)'; c.beginPath(); c.ellipse(px, py + 8, 27, 9, 0, 0, TAU); c.fill(); c.imageSmoothingEnabled = !pxOn(); c.drawImage(armchair().c, px - 23, py - 40, 46, 52); c.imageSmoothingEnabled = s;
         const r = c.createRadialGradient(px, py - 14, 3, px, py - 14, 40); r.addColorStop(0, 'rgba(170,120,255,' + (0.3 + 0.08 * Math.sin(T * 3)).toFixed(3) + ')'); r.addColorStop(1, 'rgba(170,120,255,0)'); c.fillStyle = r; c.fillRect(px - 40, py - 54, 80, 80);
-        c.save(); c.beginPath(); c.rect(px - 90, py - 150, 180, 150); c.clip(); try { Art.drawPlayer(c, px, py + 5 + Math.sin(T * 1.6) * 0.6, { x: 0, y: 1 }, 0, { weapon: null, shield: null, body: eq.body, head: eq.head }, name, me, { look: L, title: op.title || '' }); } catch (e) { } c.restore();
+        c.save(); c.beginPath(); c.rect(px - 90, py - 150, 180, 150); c.clip(); try { Art.drawPlayer(c, px, py + 5 + Math.sin(T * 1.6) * 0.6, { x: 0, y: 1 }, 0, { weapon: null, shield: null, body: eq.body, head: eq.head }, name, me, { look: L, half: true, title: op.title || '' }); } catch (e) { } c.restore();
         [-6, 2].forEach((x, i) => { const k = i ? Math.round(Math.sin(T * 3) * 1) : 0; box(c, px + x - 1, py - 1, 6, 12, OUT); box(c, px + x, py, 4, 10, pants); box(c, px + x - 2, py + 10 - k, 8, 5, OUT); box(c, px + x - 1, py + 11 - k, 6, 3, '#6b4527'); }); book(c, px, py - 5, T); [-12, 10].forEach((x) => { box(c, px + x - 1, py - 7, 5, 5, OUT); box(c, px + x, py - 6, 3, 3, L.skin || '#f1c27d'); });
         for (let i = 0; i < 7; i++) { const a = T * 0.9 + i * TAU / 7, y = py - 20 + Math.sin(a) * 7 - Math.sin(T * 1.3 + i) * 5, x = px + Math.cos(a) * 30; c.globalAlpha = 0.55 + 0.4 * Math.sin(a); const col = i % 2 ? '#c9a2ff' : '#ffe08a'; [[0, 0, 2, 6], [2, i % 3 * 2, 4, 2], [4, 2, 2, 4]].forEach((q) => box(c, Math.round(x + q[0]), Math.round(y + q[1]), q[2], q[3], col)); } c.globalAlpha = 1;
         for (let i = 0; i < 4; i++) { const u = (T * 0.45 + i / 4) % 1; c.fillStyle = 'rgba(200,165,255,' + (0.8 * (1 - u)).toFixed(2) + ')'; c.fillRect(Math.round(px + Math.sin(i * 2.3 + T) * 10), Math.round(py - 14 - u * 26), 2, 2); }
