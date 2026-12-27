@@ -310,7 +310,7 @@ html.voltando .login-wrap { visibility: hidden; }   /* voltando sozinho (resume.
 #login-scene { inset: auto; left: 0; top: 0; opacity: 0; } #login-overlay.viva #login-scene { opacity: 1; transition: opacity .5s; }
 .login-wrap { position: absolute; inset: 0; width: auto; justify-content: center; gap: 20px; pointer-events: none; } .login-wrap > * { pointer-events: auto; } .login-logo { pointer-events: none; }
 /* a marca é uma figura (login/marca.png; em tela baixa, marca-baixa.png, sem o dragão), do tamanho que sobra acima da caixa */
-.login-logo h1 { margin: 0; line-height: 0; } .login-logo img { display: block; height: auto; width: min(304px, (100vh / var(--ui, 1) - 484px) * 1.519); margin: 0 auto -6px; }
+.login-logo h1 { margin: 0; line-height: 0; } .login-logo img { display: block; height: auto; width: min(304px, (100vh / var(--ui, 1) - 492px) * 1.519); margin: 0 auto 2px; }
 .login-box { width: 348px; padding: 20px 26px 22px; }
 .login-box::before, .login-box::after { display: none; }
 .login-tabs { display: flex; gap: 10px; margin: -34px -4px 14px; }
