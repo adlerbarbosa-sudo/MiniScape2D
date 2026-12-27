@@ -94,6 +94,7 @@ html.touch #falas { font-size: 12px; } html.touch .chat-h { font-size: .84em; } 
 #quest-tracker .q-bar i { display: block; height: 100%; background: linear-gradient(#e0a93a, #b07a1a); }
 #quest-tracker.done .q-title { color: #3f6b2a; }
 #quest-tracker .q-x { margin-left: auto; opacity: .6; font-size: .66rem; text-transform: none; letter-spacing: 0; font-family: var(--sans); }
+#quest-tracker .q-go { display: block; margin-top: 7px; padding: 4px 12px; border-radius: 6px; border: 1px solid #7a5518; background: linear-gradient(#e0a93a, #b07a1a); color: #2a1804; font: 700 .74rem var(--sans); cursor: pointer; } #quest-tracker .q-go.on { background: #6b5a3a; color: #f2e6c2; } #quest-tracker.min .q-go { display: none; } html.touch #quest-tracker .q-go { margin-top: 3px; padding: 5px 10px; font-size: .62rem; }
 #quest-tracker.min { width: auto; padding: 6px 12px; }
 #quest-tracker.min .q-hint, #quest-tracker.min .q-bar, #quest-tracker.min .q-title { display: none; }
 #env-badge { position: absolute; right: 12px; top: 12px; z-index: 85; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; font-size: .78rem; color: var(--gold-3); text-shadow: 0 1px 2px #000; pointer-events: none; }
