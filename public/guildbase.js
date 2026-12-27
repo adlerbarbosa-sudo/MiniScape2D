@@ -1,6 +1,6 @@
 /* ============================================================
    MiniScape 2D - BASE DA GUILDA, lado do navegador (regras e contas: guildbase.js do servidor)
-   • Dois mapas prontos: 'castelo_guilda' (o interior de toda base; cada guilda tem a sua sala no servidor) e 'aventureiros' (Casa dos Aventureiros).
+   • Dois mapas prontos: 'base_guilda' (o interior de toda base; cada guilda tem a sua sala no servidor) e 'aventureiros' (Casa dos Aventureiros).
      Só o admin cria, uma vez por versão (m.gb1); depois o mapa é do editor.
    • Porta: house_door com gb:1 e gk (base de guilda, o Admin escolhe a guilda) ou adv:1 (Casa dos Aventureiros). Entrar guarda o caminho de volta em player.gat.
    • gfn numa peça diz o que ela abre: recep (missões), chest (baú), don (doação), honor (quadro de honra), adv (criar guilda).
@@ -10,7 +10,7 @@
     const GF = root.GuildFlag, C = root.CATALOG, V = root.Vault, Art = root.Art; if (!GF || !C || !root.CastleArt || !Art) return;
     const $ = (id) => document.getElementById(id), esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const fn = (n) => (root.fmtNum ? fmtNum(n) : String(n)), note = (t, c) => { try { setActionText(t, c || '#2ecc71'); } catch (e) { } }, sfx = (n) => { try { Sfx.play(n); } catch (e) { } };
-    const VER = 1, IN = { id: 'castelo_guilda', name: 'Base da Guilda', W: 1800, H: 1560, cx: 900 }, AD = { id: 'aventureiros', name: 'Casa dos Aventureiros', W: 1200, H: 1000, cx: 600 };
+    const VER = 1, IN = { id: 'base_guilda', name: 'Base da Guilda', W: 1800, H: 1560, cx: 900 }, AD = { id: 'aventureiros', name: 'Casa dos Aventureiros', W: 1200, H: 1000, cx: 600 };
     const call = async (a, x) => { let r = null; try { r = await api('/guild', Object.assign({ a }, x || {})); } catch (e) { } return r && (r.ok || r.error) ? r : { error: 'Sem conexão. Tente de novo em instantes.', _net: true }; };
     const say = (r) => note((r && r.error) || 'Não foi possível concluir.', '#e74c3c');
 
@@ -73,7 +73,7 @@
 
     /* ============================ ENTRAR E SAIR ============================ */
     let here = null, busy = false, back = 0;   // here: base em que o jogador está { k, name, b }
-    const inBase = () => currentMap === IN.id, key = () => (inBase() && here ? 'guilda_' + here.k : null);
+    const inBase = () => currentMap === IN.id, key = () => { const k = inBase() ? (here ? here.k : first && player.gat && player.gat.k) : null; return k ? 'guilda_' + k : null; };   // first: o jogo acabou de abrir dentro da base e resume() ainda não rodou
     const doorBack = (o) => ({ m: currentMap, x: o.x + Math.round((o.w || 44) / 2) - 12, y: o.y + (o.h || 44) + 26 });
     /* a recepcionista é da própria guilda: rosto, roupa e nome saem da chave dela */
     function dress() {

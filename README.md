@@ -800,7 +800,7 @@ Botão **Jornada** (ou tecla `L`; a `N` é dos Mímicos): recompensa diária com
 ## Base da guilda
 - **Construções (Dev > Colocar > Construções Medievais):** `guildhall` (Castelo da Guilda, só visual, com o estandarte grande) e `advhall` (Casa dos Aventureiros, já nasce com a porta). Arte em `public/guildart.js`; o estandarte é um desenho de 24 x 32 quadradinhos (`public/guildflag.js`, usado também pelo servidor para conferir).
 - **Entrada da Base (Dev > Colocar > Estações):** `house_door` com `gb: 1` e `gk` = chave da guilda. Posta em cima de qualquer construção, pendura o estandarte dela ali. Sem `gk`, a base está fechada.
-- **Mapas de dentro:** `castelo_guilda` e `aventureiros` (`inner: 'Guildas'`), criados uma vez no login do Admin (`public/guildbase.js`) e depois editáveis. No servidor cada guilda tem a sua sala, `guilda_<chave>`; só membro ou Admin fica nela.
+- **Mapas de dentro:** `base_guilda` e `aventureiros` (`inner: 'Guildas'`), criados uma vez no login do Admin (`public/guildbase.js`) e depois editáveis. No servidor cada guilda tem a sua sala, `guilda_<chave>`; só membro ou Admin fica nela.
 - **Servidor (`guildbase.js`, rota `/api/guild`):** baú e doação seguem a conta do mercado: o item sai da mochila, o pendente é gravado (`player.mkt.gild`) e só então vale, uma vez por `nonce`. Retirada e pagamento de missão chegam pelo correio do mercado. Valores das missões em `RANKS` e `pay`; taxa da doação em `COINS_PER_XP`.
 - **Capa:** `PX.Outfit.flag` (`public/outfits.js`) monta a capa com as cores do estandarte; o servidor só carimba `gc` em quem é membro de guilda com base.
 - **Dev > Casas > Guildas:** pedidos de base e o botão de apagar desenho e descrição.

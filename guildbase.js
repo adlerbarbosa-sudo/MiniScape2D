@@ -1,6 +1,6 @@
 'use strict';
 /* MiniScape 2D — base da guilda no SERVIDOR (autoridade).
-   • Base: uma porta (house_door com gb e gk = chave da guilda) que o Admin põe em qualquer construção. O interior é um mapa só do cliente ('castelo_guilda');
+   • Base: uma porta (house_door com gb e gk = chave da guilda) que o Admin põe em qualquer construção. O interior é um mapa só do cliente ('base_guilda');
      aqui cada guilda tem a sua sala, 'guilda_<chave>'. Só entra quem é da guilda (e o Admin), e só enquanto a porta existir.
    • Estandarte: conferido por public/guildflag.js. Só vai para os outros jogadores quando a guilda tem base.
    • Arca e doação: o cliente tira o item da mochila e GRAVA o pendente (playerData.mkt.gild, com nonce) antes de pedir. Aqui vale o que está no save, uma vez só (done).
@@ -13,7 +13,7 @@ const MIMIC = require('./mimicnames');
 const RELIC_NAMES = require('./public/royalitems').NAMES;
 const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k), nul = () => Object.create(null);
 const KEY_RE = /^[a-z0-9]{6}$/, NONCE_RE = /^[\w\-]{6,40}$/, ITEM_RE = /^[\p{L}\p{N}_.'’()+%!:\- ]{1,40}$/u, DAY_RE = /^\d{4}-\d{2}-\d{2}$/, BAD = new Set(['__proto__', 'constructor', 'prototype']);
-const INNER = 'castelo_guilda', HALL = 'aventureiros', SLOTS = 120, LOG = 80, DESC = 140, COINS_PER_XP = 10, PER_DAY = 3, MAXQ = 2147483647, MAIL_SOFT = 200;
+const INNER = 'base_guilda', HALL = 'aventureiros', SLOTS = 120, LOG = 80, DESC = 140, COINS_PER_XP = 10, PER_DAY = 3, MAXQ = 2147483647, MAIL_SOFT = 200;
 /* posto da missão: nível dos monstros, quantidade, moedas e XP da guilda no nível em que o posto abre */
 const RANKS = [
     { r: 'F', lv: [1, 9], n: 10, coins: 100, xp: 15 }, { r: 'E', lv: [6, 17], n: 12, coins: 160, xp: 25 }, { r: 'D', lv: [14, 27], n: 14, coins: 240, xp: 40 }, { r: 'C', lv: [24, 38], n: 15, coins: 340, xp: 60 },

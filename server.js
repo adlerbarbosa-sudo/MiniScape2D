@@ -111,7 +111,7 @@ const ROLES = ['player', 'vip_light', 'vip_full', 'vip_rei', 'admin'];   // vip_
 const NAME_RE = /^[\p{L}\p{N}_.\- ]{2,20}$/u;
 const MAP_RE = /^[\w\-]{1,40}$/, INST_RE = /^(?:casa|guilda)_/;   // INST_RE: salas que só existem para um dono (casa_<jogador>, guilda_<chave>)
 /* lugar da Fenda Instável escolhido pelo admin: fica com o evento, não no mapa (mudar de lugar não regrava o mundo) */
-function cleanSpot(a) { return a && typeof a === 'object' && typeof a.m === 'string' && MAP_RE.test(a.m) && !['casa', 'fenda', 'castelo_guilda', 'aventureiros', '__proto__', 'constructor', 'prototype'].includes(a.m) && Number.isFinite(a.x) && Number.isFinite(a.y) && a.x >= 0 && a.y >= 0 && a.x <= 20000 && a.y <= 20000 ? { m: a.m, x: Math.round(a.x), y: Math.round(a.y) } : null; }
+function cleanSpot(a) { return a && typeof a === 'object' && typeof a.m === 'string' && MAP_RE.test(a.m) && !['casa', 'fenda', 'base_guilda', 'aventureiros', '__proto__', 'constructor', 'prototype'].includes(a.m) && Number.isFinite(a.x) && Number.isFinite(a.y) && a.x >= 0 && a.y >= 0 && a.x <= 20000 && a.y <= 20000 ? { m: a.m, x: Math.round(a.x), y: Math.round(a.y) } : null; }
 
 function emptyDB() {
     return {
@@ -353,7 +353,7 @@ function finishShutdown(code) {
 function savePositions() {
     for (const user of Object.keys(activePlayers)) {
         const a = activePlayers[user], u = hasOwn(db.users, user) ? db.users[user] : null, pd = u && u.playerData; if (!pd || typeof pd !== 'object' || finalSaved.has(user) || Date.now() - a.lastSeen > 30000) continue;
-        const own = /^casa_/.test(a.map) ? houseOwner(a.map) : null, gk = gbase.roomOf(a.map), map = own ? 'casa' : gk ? 'castelo_guilda' : a.map; if (!own && !(db.worldData && hasOwn(db.worldData, map))) continue;
+        const own = /^casa_/.test(a.map) ? houseOwner(a.map) : null, gk = gbase.roomOf(a.map), map = own ? 'casa' : gk ? 'base_guilda' : a.map; if (!own && !(db.worldData && hasOwn(db.worldData, map))) continue;
         const n = Object.assign({}, pd, { x: a.x, y: a.y, currentMap: map }); if (own) n.house = Object.assign({ items: [], guests: [] }, pd.house, { at: own }); if (gk) n.gat = Object.assign({}, pd.gat, { k: gk }); if (pd.act && pd.currentMap !== map) delete n.act; u.playerData = n;
     }
 }
@@ -1007,7 +1007,7 @@ function takeDrop(user, s, own) {
 }
 /* itens no chão guardados no save da pessoa (act.gi) que ela traz de volta ao recarregar: só os que ninguém pegou e que não estão publicados. Fora de casa, só enquanto o servidor ainda lembra o que foi pego */
 function backItems(pd) {
-    const act = pd && pd.act, gi = act && act.gi; if (!Array.isArray(gi) || act.m === 'casa' || act.m === 'castelo_guilda') return pd; const old = Date.now() - act.t > 10 * 60000;
+    const act = pd && pd.act, gi = act && act.gi; if (!Array.isArray(gi) || act.m === 'casa' || act.m === 'base_guilda') return pd; const old = Date.now() - act.t > 10 * 60000;
     const keep = gi.filter((g) => !g.s || !(old || resume.wasTaken(g.s) || dropMap(g.s, act.m))); return keep.length === gi.length ? pd : Object.assign({}, pd, { act: Object.assign({}, act, { gi: keep }) });
 }
 function pubDrops(user, map, list) {

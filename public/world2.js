@@ -284,7 +284,7 @@
     }
 
     /* ---------- treino em casa ---------- */
-    let tr = null; const gym = () => currentMap === 'casa' || currentMap === 'castelo_guilda', gymMap = () => gameMaps[currentMap] || {};   // onde há móvel de treino: casa e base da guilda
+    let tr = null; const gym = () => currentMap === 'casa' || currentMap === 'base_guilda', gymMap = () => gameMaps[currentMap] || {};   // onde há móvel de treino: casa e base da guilda
     const today = () => new Date().toISOString().slice(0, 10);
     /* ---- poses de treino: o personagem vai para o lugar certo de cada móvel ---- */
     function poseSpot(t) {
@@ -390,7 +390,7 @@
         startTrain(t); if (!tr) return false; tr.n = Math.max(0, i.n | 0); tr.xp = Math.max(0, +i.xp || 0); tr.t0 = performance.now() - Math.max(0, Math.min(+i.el || 0, trainSecs() * 1000 - 300)); return true;
     }
     /* a sala já está pronta? (na casa de outro, os móveis chegam do servidor um instante depois) */
-    const roomReady = () => currentMap === 'castelo_guilda' || currentMap === 'casa' && (isMine() || !!(hctx && hctx.items.length));
+    const roomReady = () => currentMap === 'base_guilda' || currentMap === 'casa' && (isMine() || !!(hctx && hctx.items.length));
     /* ---- Dev: XP de cada móvel de treino ---- */
     function ensureDevTab() {
         try { if (userRole !== 'admin') return; } catch (e) { return; }

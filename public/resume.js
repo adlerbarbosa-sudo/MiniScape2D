@@ -77,7 +77,7 @@
     const NAME = { train: 'o treino', seat: 'o descanso', fish: 'a pesca', gather: 'a coleta', smelt: 'a fundição', cook: 'o cozimento', fight: 'a luta', go: 'o caminho', walk: 'o caminho' };
     const find = (a) => { const l = (gameMaps[currentMap] || {}).entities || []; return l.find((o) => o && o.id != null && String(o.id) === String(a.id) && (!a.ty || o.type === a.ty)) || (a.ty && a.sx !== undefined ? l.find((o) => o && o.type === a.ty && Math.hypot(o.x + (o.w || 30) / 2 - a.sx, o.y + (o.h || 30) / 2 - a.sy) < 12) : null) || null; };
     async function until(fn, ms) { const t = now(); for (; ;) { let r = null; try { r = fn(); } catch (e) { } if (r) return r; if (now() - t > ms) return null; await new Promise((q) => setTimeout(q, 200)); } }
-    const gym = () => currentMap === 'casa' || currentMap === 'castelo_guilda';
+    const gym = () => currentMap === 'casa' || currentMap === 'base_guilda';
     async function act1(a, t0) {   // null = voltou; texto = por que não deu
         const mine = () => touched > t0, map = currentMap; let said = ''; const os = window.setActionText;
         const listen = (fn) => { window.setActionText = function (t) { said = String(t); return os.apply(this, arguments); }; try { return fn(); } finally { window.setActionText = os; } };
