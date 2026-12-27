@@ -317,7 +317,7 @@
         const tr = ents.filter((o) => o.type === 'tree').length, rk = ents.filter((o) => typeof o.type === 'string' && o.type.startsWith('rock')).length, fs = ents.filter((o) => o.type === 'fishing_spot').length;
         return `<div class="hub-row"><div class="g"><b>${esc(m.name || id)}</b>${id === hereId() ? ' <span style="color:#e8c469">(você está aqui)</span>' : ''}
             <small>Criaturas: ${Object.keys(mobs).map((k) => esc(k) + ' ×' + mobs[k]).join(', ') || 'nenhuma'}</small><small>NPCs: ${npcs.join(', ') || 'nenhum'}</small>
-            <small>Recursos: ${tr} árvores, ${rk} rochas, ${fs} pontos de pesca</small>${ports.length ? `<small>Portais para: ${[...new Set(ports)].map(esc).join(', ')}</small>` : ''}${edgeNames(id)}</div></div>`;
+            <small>Recursos: ${tr} árvores, ${rk} rochas, ${fs} pontos de pesca</small>${ports.length ? `<small>Portais para: ${[...new Set(ports)].map(esc).join(', ')}</small>` : ''}${edgeNames(id)}</div>${window.Guia ? Guia.button(id) : ''}</div>`;
     }
     function edgeNames(id) { const e = ((gameMaps[id] && gameMaps[id].edges) || []).filter((q) => gameMaps[q.to]); if (!e.length) return ''; const L = { n: 'norte', s: 'sul', e: 'leste', w: 'oeste' }; return `<small>Saídas: ${e.map((q) => esc(gameMaps[q.to].name || q.to) + ' (' + L[q.d] + ')').join(', ')}</small>`; }
     /* Posições do mapa-múndi (x: leste+, y: sul+). Lumbridge no centro; leste = Vila Real/deserto; norte = serra e gelo; oeste = floresta élfica;
@@ -387,11 +387,11 @@
         const s = wmZoom, tw = Math.round(WM_W * s), th = Math.round(WM_H * s), g = Math.max(4, Math.round(WM_G * s)), ncol = L.x1 - L.x0 + 1, nrow = L.y1 - L.y0 + 1, W = ncol * (tw + g) + g, H = nrow * (th + g) + g;
         const pos = (id) => ({ x: g + (L.cells[id][0] - L.x0) * (tw + g), y: g + (L.cells[id][1] - L.y0) * (th + g) });
         let lines = '', seen = {};
-        L.ids.forEach((a) => portalsOf(a).forEach((b) => { const kk = a < b ? a + '|' + b : b + '|' + a; if (seen[kk] || !L.cells[b]) return; seen[kk] = 1; const p = pos(a), q = pos(b); lines += `<line x1="${p.x + tw / 2}" y1="${p.y + th / 2}" x2="${q.x + tw / 2}" y2="${q.y + th / 2}"/>`; }));
-        const fs = Math.max(8, Math.min(13, Math.round(11 * s)));
+        L.ids.forEach((a) => portalsOf(a).forEach((b) => { const kk = a < b ? a + '|' + b : b + '|' + a; if (seen[kk] || !L.cells[b]) return; seen[kk] = 1; const p = pos(a), q = pos(b); lines += `<line${window.Guia && Guia.line(a, b) ? ' class="on"' : ''} x1="${p.x + tw / 2}" y1="${p.y + th / 2}" x2="${q.x + tw / 2}" y2="${q.y + th / 2}"/>`; }));
+        const fs = Math.max(8, Math.min(13, Math.round(11 * s))), inv = window.Guia ? Guia.raid() : null, to = window.Guia ? Guia.to() : null;   // lugar da invasão e destino do guia (guia.js)
         world.style.width = W + 'px'; world.style.height = H + 'px';
         world.innerHTML = `<svg width="${W}" height="${H}" class="wm-lines">${lines}</svg>` + L.ids.map((id) => { const p = pos(id), m = gameMaps[id];
-            return `<div class="hub-tile wm-tile ${id === hereId() ? 'cur' : ''} ${id === mapSel ? 'sel' : ''}" data-map="${esc(id)}" title="${esc(m.name || id)}" style="left:${p.x}px;top:${p.y}px;width:${tw}px;height:${th}px"><img alt="" draggable="false" src="${thumbCached(id)}"><span style="font-size:${fs}px">${esc(m.name || id)}</span>${id === hereId() ? '<i class="wm-you"></i>' : ''}</div>`; }).join('');
+            return `<div class="hub-tile wm-tile ${id === hereId() ? 'cur' : ''} ${id === mapSel ? 'sel' : ''}${id === inv ? ' inv' : ''}${id === to ? ' to' : window.Guia && Guia.via(id) ? ' via' : ''}" data-map="${esc(id)}" title="${esc(m.name || id)}" style="left:${p.x}px;top:${p.y}px;width:${tw}px;height:${th}px"><img alt="" draggable="false" src="${thumbCached(id)}"><span style="font-size:${fs}px">${esc(m.name || id)}</span>${id === hereId() ? '<i class="wm-you"></i>' : ''}${id === inv ? '<i class="wm-inv">Invasão</i>' : ''}</div>`; }).join('');
         const cnt = $('wm-count'); if (cnt) cnt.textContent = L.ids.length + ' lugares';
         if (old) { view.scrollLeft = old.fx * W - view.clientWidth / 2; view.scrollTop = old.fy * H - view.clientHeight / 2; }
         else { const cur = world.querySelector('.wm-tile.cur'); if (cur) { view.scrollLeft = Math.max(0, cur.offsetLeft - view.clientWidth / 2 + cur.offsetWidth / 2); view.scrollTop = Math.max(0, cur.offsetTop - view.clientHeight / 2 + cur.offsetHeight / 2); } }
@@ -407,7 +407,7 @@
 
     /* ============ eventos ============ */
     function onClick(ev) {
-        const t = ev.target.closest('[data-t],[data-sub],[data-claim],[data-title],[data-em],[data-buy],[data-cancel],[data-sel],[data-list],[data-map],[data-wz],[data-wv],[data-win],[data-wgo],[data-close],[data-sqc],[data-rf]'); if (!t) return; const d = t.dataset;
+        const t = ev.target.closest('[data-t],[data-sub],[data-claim],[data-title],[data-em],[data-buy],[data-cancel],[data-sel],[data-list],[data-map],[data-gu],[data-wz],[data-wv],[data-win],[data-wgo],[data-close],[data-sqc],[data-rf]'); if (!t) return; const d = t.dataset;
         if (d.close) return closeHub();
         if (d.sqc) return sqClaim(d.sqc);
         if (d.rf) return RoyalFavor.click(t);
@@ -422,6 +422,7 @@
         if (d.sel) { sellSel = { name: d.sel }; return render(); }
         if (d.list) return doList();
         if (d.map) { mapSel = d.map; document.querySelectorAll('#wm-world .wm-tile').forEach((n) => n.classList.toggle('sel', n.dataset.map === mapSel)); const inf = $('wm-info'); if (inf) inf.innerHTML = mapInfo(mapSel); return; }
+        if (d.gu != null) { const v = window.Invasao && Invasao.live(); if (!d.gu) { Guia.stop('Guia desligado.'); return render(true); } if (Guia.start(d.gu, v && v.map === d.gu ? { kind: 'inv', from: v.from } : null)) closeHub(); return; }
         if (d.wv) { mapView = d.wv; return render(); }
         if (d.win) { innerSel = d.win; return render(); }
         if (d.wgo) { if (Inner.go(d.wgo)) closeHub(); return; }

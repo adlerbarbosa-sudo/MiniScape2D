@@ -8,6 +8,7 @@
     "test": "node tests/smoke.js",
     "test:login": "node tests/login.js",
     "test:cities": "node tests/cities.js",
+    "test:guia": "node tests/guia.js",
     "test:borders": "node tests/borders.js",
     "test:biomes": "node tests/biomes.js",
     "test:doors": "node tests/doors.js",
