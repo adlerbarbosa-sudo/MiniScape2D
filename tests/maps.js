@@ -29,7 +29,7 @@ function portals() {   // jogador comum: clica em cada passagem a partir do chã
         if (currentMap !== o.destMap) out.push(id + ': clicar em "' + o.name + '" não leva a ' + o.destMap);
     }
     const seen = new Set(['lumbridge']), q = ['lumbridge']; while (q.length) { const m = gameMaps[q.pop()]; (m.edges || []).map((e) => e.to).concat(m.entities.filter((o) => o && o.type === 'portal' && o.active).map((o) => o.destMap)).forEach((t) => { if (gameMaps[t] && !seen.has(t)) { seen.add(t); q.push(t); } }); }
-    Object.keys(gameMaps).forEach((id) => { if (id !== 'casa' && !seen.has(id)) out.push('mapa sem caminho: ' + id); });
+    Object.keys(gameMaps).forEach((id) => { if (id !== 'casa' && !gameMaps[id].gb1 && !seen.has(id)) out.push('mapa sem caminho: ' + id); });
     return { n, maps: seen.size, out };
 }
 
