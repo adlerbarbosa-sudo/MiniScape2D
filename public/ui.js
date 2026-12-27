@@ -184,7 +184,7 @@
     function renderGuide() {
         const b = $('guide-body'); if (!b) return;
         b.innerHTML = `<div class="book-page"><h3>Guia do Aventureiro</h3><p>Tudo o que você precisa para começar no reino. Cumpra o diário de missões no canto da tela para aprender na prática.</p>` +
-            GUIDE.map((g) => `<h4>${IC(g[0])} ${TT(g[1])}</h4>${TT(g[2])}`).join('') + `<button class="btn-craft" onclick="resetQuestTracker()">Reiniciar diário de missões</button></div>`;
+            GUIDE.map((g) => `<h4>${IC(g[0])} ${TT(g[1])}</h4>${TT(g[2])}`).join('') + `<button class="btn-craft" onclick="resetQuestTracker()">Reiniciar diário de missões</button></div>`; if (window.Legivel) Legivel.paint(b);
     }
 
     /* ================= DIÁRIO DE MISSÕES (tutorial) ================= */

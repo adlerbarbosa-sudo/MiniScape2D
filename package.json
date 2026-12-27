@@ -64,6 +64,7 @@
     "test:market": "node tests/market.js",
     "test:guild": "node tests/guild.js",
     "test:itemlevel": "node tests/itemlevel.js",
+    "test:letters": "node tests/legivel.js",
     "test:guildward": "node tests/guildward.js",
     "test:invasion": "node tests/invasao.js"
   },
