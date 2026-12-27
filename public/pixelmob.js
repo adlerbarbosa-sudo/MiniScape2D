@@ -29,7 +29,7 @@
     function humSp(gait, base, wpx) {
         return {
             hum: true, w: wpx, cyc: PX.Hum.cycOf(gait), draw(st) {
-                const o = Object.assign({}, base(st), { view: st.view, gait, mob: { w: st.w, run: st.run, act: st.act } });
+                const o = Object.assign({}, base(st), { view: st.view, gait, br: st.br | 0, mob: { w: st.w, run: st.run, act: st.act } });
                 return PX.Hum.frameCanvas(o);
             }
         };
@@ -287,7 +287,7 @@
         const view = D.sideOnly ? 'side' : VIEWS[st.view] ? st.view : 'side';
         const act = st.act | 0, w = act || st.w == null || st.w < 0 ? -1 : st.w % NW;
         const u = D.flap ? Math.floor((st.t || 0) * D.flap * 12) % 12 : 0;   // bichos que batem asa ou tremulam o tempo todo: 12 quadros por batida, D.flap batidas por segundo
-        const q = { view, w: D.nowalk && w >= 0 ? 0 : w, run: w >= 0 && !!st.run, act, c1: st.c1, c2: st.c2, v: st.v || '', u, t: st.t, gz: w < 0 && !act ? st.gz | 0 : 0 };
+        const q = { view, w: D.nowalk && w >= 0 ? 0 : w, run: w >= 0 && !!st.run, act, c1: st.c1, c2: st.c2, v: st.v || '', u, t: st.t, gz: w < 0 && !act ? st.gz | 0 : 0, br: w < 0 && !act ? st.br | 0 : 0 };   // br: respiração de quem está parado (só gente)
         if (D.hum) return { cv: D.draw(q), fx: PX.Hum.MFX, fy: PX.Hum.MFY, scale: D.big || 1, alpha: D.alpha || 1, view, shw: 44, dead: 47 };
         const fl = sp === 'bat' ? Math.floor((st.t || 0) * 10) % 4 : sp === 'dragon' ? Math.floor((st.t || 0) * 5) % 6 : sp === 'whelp' ? Math.floor((st.t || 0) * 7) % 6 : sp === 'ghost' ? Math.floor((st.t || 0) * 5) % 4 : D.flick && w < 0 && !act ? Math.floor((st.t || 0) * D.flick[0]) % D.flick[1] : 0; q.fl = fl;   // flick: [quadros por segundo, quantos] do bicho parado
         const key = 'm|' + sp + '|' + q.v + '|' + u + '|' + view + '|' + q.w + '|' + (q.run ? 1 : 0) + '|' + act + '|' + q.c1 + '|' + q.c2 + '|' + fl + (q.gz ? '|g' + q.gz : '');

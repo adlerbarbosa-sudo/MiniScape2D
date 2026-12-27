@@ -7,7 +7,7 @@
 (function (root) {
     'use strict';
     const PX = root.PX, M = PX.M;
-    const W = 44, H = 52, FX = 22, FY = 47;
+    const W = 54, H = 58, FX = 22, FY = 47;   // sobra à direita e embaixo: a ponta da arma no golpe não é cortada
     const X0 = 18, Y0 = 23;   // canto da cabeça
     const sin = Math.sin, cos = Math.cos, PI = Math.PI;
 
@@ -422,6 +422,14 @@
 |Mm|
 |mN|
 |nN|`);
+    const SHIELD_EDGE = M(`
+|nMm.|
+|nMyN|
+|mMyN|
+|mMyN|
+|mMyN|
+|nmmN|
+|.nN.|`);   // escudo de lado, seguro à frente do corpo
     /* ================= ARMAS (raster por linhas: nítido em qualquer ângulo) ================= */
     function seg(B, x0, y0, dx, dy, a0, a1, col) { B.line(x0 + dx * a0, y0 + dy * a0, x0 + dx * a1, y0 + dy * a1, col); }
     const WCOL = { wood: ['#4a2c16', '#7a4e2a', '#a8743a'], leather: ['#3a2216', '#5c3a22', '#8a5a34'] };
@@ -982,7 +990,7 @@
     const STYLE = { face: 'b' };
     const skinRamp = (c) => [PX.mix(c, '#3a1a2a', 0.5), PX.mix(c, '#8a3f4a', 0.26), c, PX.mix(c, '#fff2dc', 0.38)];   // sombra rosada: a rampa comum deixava manchas laranja no rosto
     const lerp = (a, b, k) => a + (b - a) * k;
-    const HOLD = { bow: [3.4, 3.4, PI / 2], staff: [4.4, 2.8, 0.06], spear: [4.4, 3, 0.06], rod: [3.4, 3.8, 0.6], net: [3.2, 4, 0.7], axe: [2.8, 4.8, 1.05], pickaxe: [2.8, 4.8, 1.05], hammer: [2.8, 4.8, 1.05], mace: [2.8, 4.8, 1.05], horda: [3.2, 3.8, 0.7], great: [3, 4, 0.8] };
+    const HOLD = { bow: [3.4, 4, PI / 2], staff: [4.4, 2.8, 0.06], spear: [4.4, 3, 0.06], rod: [3.4, 3.8, 0.6], net: [3.2, 4, 0.7], axe: [2.8, 4.8, 1.05], pickaxe: [2.8, 4.8, 1.05], hammer: [2.8, 4.8, 1.05], mace: [2.8, 4.8, 1.05], horda: [3.2, 3.8, 0.7], great: [3, 4, 0.8] };
     // golpe de lado: [quando, inclina, avança, agacha, mão x, mão y, ângulo, pé da frente, pé de trás, outra mão x, outra mão y]
     const SWING = {
         cut: [[0.28, -1.6, -1, 0.6, -2.6, -3.4, -0.95, 1.5, -2.6, 3.4, 2], [0.52, 1.8, 2, 1, 5.2, -0.8, 1.4, 5, -2.6, -3.2, 2.4], [0.72, 2.4, 2, 1.6, 4.2, 3.2, 2.3, 5, -2.6, -3.2, 3]],
@@ -1008,16 +1016,16 @@
         const q = { legN, feetY, legTop, st, hit, at, x: X0, tx: X0, hx: X0, sway: 0, near: [1.2, 0, 0], far: [-1.4, 0, 0], lUp: 0, rUp: 0, sw: 0 }, base = legTop - (o.lift | 0) - 15 + sink;
         let low = 0;
         if (side) {
-            const h = wk ? HOLD[wk] || [2.8, 4.3, 0.95] : o.prop ? (/staff|spear|rod|pitchfork|cross/.test(o.prop) ? [4.4, 3, 0.1] : o.prop === 'hammer' ? [2.6, 5, 1.05] : [3.4, 3.2, 0.1]) : [0.9, 5.1, 0], lg = o.robe || o.skirt === 2;
-            let v = [0, 0, 0, h[0], h[1], h[2], lg ? 1.2 : nar ? 1.8 : 2.3, lg ? -1.2 : nar ? -1.8 : -2.1, o.shield ? 3.4 : wk === 'bow' ? 1 : -0.6, o.shield ? 3 : 5];
+            const h = wk === 'bow' && o.wpnForm ? [3.4, 5.2, PI / 2] : wk ? HOLD[wk] || [2.8, 4.3, 0.95] : o.prop ? (/staff|spear|rod|pitchfork|cross/.test(o.prop) ? [4.4, 3, 0.1] : o.prop === 'hammer' ? [2.6, 5, 1.05] : [3.4, 3.2, 0.1]) : [0.9, 5.1, 0], lg = o.robe || o.skirt === 2;
+            let v = [0, 0, 0, h[0], h[1], h[2], lg ? 1.2 : nar ? 1.8 : 2.3, lg ? -1.2 : nar ? -1.8 : -2.1, o.shield ? 4.2 : wk === 'bow' ? 1 : -0.6, o.shield ? 2.8 : 5];
             if (hit) v = keyed(v, SWING[kind], at).slice(1);
-            q.lean = v[0]; q.reach = fixed ? 0 : v[1]; low = v[2]; q.hand = [v[3], v[4]]; q.ang = v[5]; q.near = [v[6], 0, 0]; q.far = [v[7], 0, 0]; q.off = [v[8], v[9]];
+            q.lean = v[0]; q.reach = fixed ? 0 : v[1]; low = v[2]; q.hand = [v[3], v[4]]; q.ang = v[5]; q.near = [v[6], 0, 0]; q.far = [v[7], 0, 0]; q.off = o.shield && wk !== 'bow' && hit ? [4.2 - 0.6 * Math.sin(PI * at), 2.6] : [v[8], v[9]];
             if (hit && lg) { q.near[0] *= 0.6; q.far[0] *= 0.7; }
             if (st >= 0 && !hit) {
                 const t = st / 8, S = lg ? 5 : nar ? 7 : 8, foot = (ph) => mstep(ph, S, lg ? 1 : 2.2, GW), c = cos(2 * PI * t);
                 q.near = foot(t + 0.02); q.far = foot(t + 0.52); q.lean = 0.7; low = 0.5 + 0.6 * cos(4 * PI * (t - 0.02));   // corpo desce quando os dois pés estão no chão
                 const am = wk || o.prop ? 0.8 : lg ? 2 : 2.8; q.hand[0] -= am * c - 0.2; if (!wk && !o.prop) q.hand[1] -= 0.5 + Math.abs(c) * 0.5; q.ang -= wk && wk !== 'bow' && wk !== 'staff' ? 0.12 * c : 0;
-                q.off = o.shield ? [3.4 + c * 0.6, 3] : [0.4 + (lg ? 2 : 2.8) * c, 4.6 - Math.abs(c) * 0.5];
+                q.off = o.shield ? [4 + c * 0.5, 2.8] : [0.4 + (lg ? 2 : 2.8) * c, 4.6 - Math.abs(c) * 0.5];
             }
             if (fixed) { low = 0; q.lean = 0; }
             q.low = low; const dy = Math.round(low); q.tx = X0 + Math.round(q.reach); q.hx = q.tx + Math.round(q.lean * 0.8); q.hipX = q.tx + (nar ? 3.5 : 3) + (st < 0 && !hit && !fixed ? 0.3 : 0); q.hipY = legTop + low;
@@ -1035,7 +1043,7 @@
         return q;
     }
     /* mão da arma e quanto o corpo andou, em px de arte a partir do pé: para brilho e formas dos itens Mímicos (pixelhook.js) */
-    function handOf(o) { const q = pose(o); const sd = o.view === 'side'; return { x: (sd ? q.H[0] : Math.round(q.H[0]) + (o.view === 'back' ? 0 : 1)) - FX, y: (sd ? q.H[1] : Math.round(q.H[1])) - FY, ang: q.ang, dx: q.hx - X0, dy: q.hy - (q.legTop - 15) }; }
+    function handOf(o) { const q = pose(o), sd = o.view === 'side'; return { x: (sd ? q.H[0] : Math.round(q.H[0]) + (o.view === 'back' ? 0 : 1)) - FX, y: (sd ? q.H[1] : Math.round(q.H[1])) - FY, ang: q.ang, dx: q.hx - X0, dy: q.hy - (q.legTop - 15), bx: q.tx - X0 + (sd ? Math.round((q.lean || 0) * 0.4) : 0), by: q.ty - (q.legTop - 15) }; }   // dx, dy = cabeça; bx, by = tronco
 
     function build(o) {
         const B = new PX.Buf(W, H), R = Math.round, q = pose(o);
@@ -1079,8 +1087,8 @@
                 bone(B, ax, q.sy, ex, ey, aw, C); bone(B, ex, ey, h[0], h[1] - 0.6, aw, C); const X = R(h[0]), Y = R(h[1]); B.set(X, Y, far ? P.k : P.S); B.set(X + 1, Y, P.k); B.set(X, Y + 1, P.k);
             };
             const oh = [q.sx + q.off[0], q.sy + q.off[1]];
-            if (o.ride) { B.line(x + 5, y + 10, x + 9, y + 12, PA.a); B.set(x + 10, y + 12, P.k); }   // montado: o braço de trás segura a rédea
-            else { arm(oh, true); if (o.shield && wk !== 'bow') B.map(SHIELD_SIDE, R(oh[0]) + 1, R(oh[1]) - 3, PS); if (q.hit && wk === 'bow' && q.at < 0.6) B.line(q.H[0] - 1, q.H[1] - 1, oh[0], oh[1], '#e8e2d0'); }
+            if (o.ride) { B.line(x + 5, y + 10, x + 9, y + 12, PA.a); B.set(x + 10, y + 12, P.k); if (o.shield && wk !== 'bow') B.map(SHIELD_EDGE, x + 6, y + 8, PS); }   // montado: o braço de trás segura a rédea
+            else { arm(oh, true); if (o.shield && wk !== 'bow') B.map(SHIELD_EDGE, R(oh[0]) - 1, R(oh[1]) - 4, PS); if (q.hit && wk === 'bow' && q.at < 0.6) B.line(q.H[0] - 1, q.H[1] - 1, oh[0], oh[1], '#e8e2d0'); }
             if (!seat) leg(q.far, true);
             if (o.pack) B.map(M(`
 |.vlv|
@@ -1090,7 +1098,7 @@
 |.vv.|`), x - 1 + n1, y + 9, P);
             if (o.shield && wk === 'bow') B.map(SHIELD_SIDE, x, y + 10, PS);
             if (seat) seatLegs(B, o, view, x, hip, feetY, P); else leg(q.near, false);
-            if (skirtN && !seat) { const top = y + 14, n = skirtN + (legTop - 1 - top); skirt(B, x + 4 - (nar ? 0 : 0.5), top, Math.max(2, n), nar ? 4 : 5, skirtN > 5 ? (nar ? 8 : 7) : 6, skirtN > 5 ? (st < 0 ? 0 : sway) : 0, SK, o.robe || o.trim ? HEM : null); }
+            if (skirtN && !seat) { const top = y + 14, n = skirtN + (legTop - 1 - top); skirt(B, x + 4 - (nar ? 0 : 0.5), top, Math.max(2, n), nar ? 4 : 5, skirtN > 5 ? (nar ? 8 : 7) + (st < 0 || q.hit ? 0 : 2) : 6, skirtN > 5 ? (st < 0 ? 0 : sway * 1.6 - 0.8) : 0, SK, o.robe || o.trim ? HEM : null); }
             const tl = q.lean * 0.7; T.s.forEach((r, j) => B.map([r], x + 1 + R(tl * (1 - (j + 0.5) / 7)), y + 8 + j, P));   // o tronco inclina a partir do quadril
             if (o.sleeve && F && !o.armor) { B.set(x + 4, y + 8, PA.C); B.set(x + 5, y + 8, PA.c); }
             if (o.armor) CU.s.forEach((r, j) => B.map([r], x + 1 + R(tl * (1 - Math.min(1, (j + 0.5) / 7))), y + 8 + j, PM));
@@ -1183,7 +1191,7 @@
             const X = hx, Y = hy;
             if (!back && !beard) { B.set(X + 3, y + 8, P.k); B.set(X + 4, y + 8, P.k); }   // pescoço
             if (back) B.map(HEAD_B, X, Y, P); else { B.map(FC.f, X, Y, P); if (!F && !kid) { B.set(X + 1, Y + 7, P.k); B.set(X + 6, Y + 7, P.k); B.set(X + 2, Y + 7, P.s); B.set(X + 5, Y + 7, P.k); } blink(X, Y, false); }   // homem: queixo mais largo
-            if (F && !kid && !back) { const l = PX.mix('#2b1d2a', skin, 0.3), a = STYLE.face === 'a' ? 0 : 1; B.set(X + a, Y + 4, l); B.set(X + 7 - a, Y + 4, l); }   // cílio
+            if (F && !kid && !back) { const l = PX.mix('#2b1d2a', skin, 0.62), a = STYLE.face === 'a' ? 0 : 1; B.set(X + a, Y + 4, l); B.set(X + 7 - a, Y + 4, l); }   // cílio
             if (race === 'elf') { B.set(X - 1, Y + 4, P.s); B.set(X - 1, Y + 3, P.s); B.set(X - 2, Y + 2, P.S); B.set(X + 8, Y + 4, P.k); B.set(X + 8, Y + 3, P.k); B.set(X + 9, Y + 2, P.s); }
             else { B.set(X - 1, Y + 4, P.s); B.set(X - 1, Y + 5, P.k); B.set(X + 8, Y + 4, P.k); B.set(X + 8, Y + 5, P.K); }
             if (race === 'orc' && !back) { B.set(X + 2, Y + 6, P.W); B.set(X + 5, Y + 6, P.W); }
@@ -1361,6 +1369,7 @@
             return q;
         }
         Object.assign(q, rest, { near: [rest.f[0], 0, 0], farF: [rest.b[0], 0, 0], wind: 0, hit: 0 });
+        if (m.w < 0 && o.br) { if (o.br === 1) q.hdy = 1; else { q.low += 1; q.hy += 0.4; } }   // parado, respira como os moradores
         if (m.w >= 0) {
             const g = m.run ? 'run' : 'walk', t = m.w / NW, S = m.run ? G.Sr : G.S, li = G.lift * (m.run ? 1.4 : 1), c1 = cos(2 * PI * t);
             q.near = mstep(t, S, li, MDUTY[g]); q.farF = mstep(t + 0.5, S, li, MDUTY[g]);
@@ -1380,7 +1389,7 @@
     }
     function bone(B, x0, y0, x1, y1, w, cols) { for (let i = 0; i < w; i++) B.line(x0 + i - (w - 1) / 2, y0, x1 + i - (w - 1) / 2, y1, cols[Math.min(i, cols.length - 1)]); }
     function buildMob(o) {
-        const B = new PX.Buf(W + 30, H + 20), R = Math.round, q = mpose(o), G = q.G, view = o.view || 'front', wk = o.wpn;
+        const B = new PX.Buf(74, 72), R = Math.round, q = mpose(o), G = q.G, view = o.view || 'front', wk = o.wpn;
         B.set = (x, y, c) => PX.Buf.prototype.set.call(B, Math.floor(x) + 8, Math.floor(y) + 6, c);   // margem para o golpe não ser cortado
         B.get = (x, y) => PX.Buf.prototype.get.call(B, x + 8, y + 6);
         const PF = PX.pal({ x: o.fur || '#6a5642', leather: '#5a3a24' }), PH = PX.pal({ metal: o.helmCol || '#b9c2cc', c1: o.helmCol || '#b9c2cc' }), PS = PX.pal({ metal: o.shieldCol || '#9aa3ad' }), PA = PX.pal({ metal: o.armor || '#aab3bd' });
