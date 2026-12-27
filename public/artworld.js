@@ -648,6 +648,9 @@
             _fly.set(q.k, { gen: q.e.gen, e: q.e, t: performance.now() }); GW.tile(q.e.gen, q.tx, q.ty);
         }
     }
+    /* o chão de fora (scenery.js) aproveita os blocos já montados e pede os que faltam na mesma conta, para nenhum ser feito duas vezes */
+    function groundPeek(m, tx, ty) { const k = groundKey(m) + '#c' + tx + ',' + ty, c = _tiles.get(k); return c && c.width > 0 && !_stale.has(k) ? c : null; }
+    function groundAsk(m, tx, ty) { const ek = groundKey(m), e = _bg[ek], k = ek + '#c' + tx + ',' + ty; if (!e || !e.gen) return false; if (!_fly.has(k)) { _fly.set(k, { gen: e.gen, e, t: performance.now() }); root.GroundWork.tile(e.gen, tx, ty); } return true; }
     const groundWaiting = () => _want.length > 0, groundListen = () => { root.GroundWork.onTile = gotTile; };
     function gotTile(gen, tx, ty, im) {
         if (root.Scenery && Scenery.take(gen, tx, ty, im)) { pump(); return; }   // chão de fora do mapa (scenery.js)
@@ -952,5 +955,5 @@
 
     function tickAll() { A.nextTick(); fxStep(); }   // uma vez por passo do jogo
 
-    Object.assign(A, { groundWaiting, groundListen, scenic, _KIND: KIND, recBuild, winLevel, kit: { bricks, plaster, beam, tilesRoof, thatch, win, door, shadowBase, live, flag, pick }, isWater, nearestLand, drawSubmerged, cam, camPos: _cam, paintsBaked, drawWaterAnim, drawBuilding: drawBuildingC, drawDecor: drawDecorC, hitboxFor, drawGround, buildTile, drawVeil, veilFor, veiled, groundMissing: () => _missing, drawPaint, groundRegion, patchGround, paintSig, paintAdjacency, drawTree: drawTreeC, drawStump, drawRock, drawGroundItem, drawStation, burst, poof, puff, fxDraw, tickAll, drawAmbient, B, D });
+    Object.assign(A, { groundPeek, groundAsk, groundWaiting, groundListen, scenic, _KIND: KIND, recBuild, winLevel, kit: { bricks, plaster, beam, tilesRoof, thatch, win, door, shadowBase, live, flag, pick }, isWater, nearestLand, drawSubmerged, cam, camPos: _cam, paintsBaked, drawWaterAnim, drawBuilding: drawBuildingC, drawDecor: drawDecorC, hitboxFor, drawGround, buildTile, drawVeil, veilFor, veiled, groundMissing: () => _missing, drawPaint, groundRegion, patchGround, paintSig, paintAdjacency, drawTree: drawTreeC, drawStump, drawRock, drawGroundItem, drawStation, burst, poof, puff, fxDraw, tickAll, drawAmbient, B, D });
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -120,14 +120,15 @@
         const [w, h] = size(m); if (tx < 0 || ty < 0 || tx * TS >= w || ty * TS >= h) return null; const k = m.id + ':' + tx + ',' + ty; let t = s.tiles.get(k); if (!t) { t = { k, m, tx, ty, c: null, asked: 0, at: frameNo }; s.tiles.set(k, t); } t.at = frameNo; return t;
     }
     let flying = [];
+    function half(t, im) { const c = canvas(Math.ceil(im.width / 2), Math.ceil(im.height / 2)), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, im.width, im.height, 0, 0, im.width / 2, im.height / 2); t.c = c; }
     function ask(s, t) {
-        const GW = root.GroundWork; if (t.c || t.asked || !GW || !GW.on || flying.length > 1 || !GW.idle() || (Art.groundWaiting && Art.groundWaiting())) return;
-        let g = s.gens.get(t.m.id); if (!g) { g = GW.map(t.m, t.m.id); s.gens.set(t.m.id, g); } if (Art.groundListen) Art.groundListen(); t.asked = performance.now(); flying.push({ g, t, s }); GW.tile(g, t.tx, t.ty);
+        const GW = root.GroundWork, had = !t.c && Art.groundPeek(t.m, t.tx, t.ty); if (had) return half(t, had); if (t.c || t.asked || !GW || !GW.on || flying.length > 1 || !GW.idle() || (Art.groundWaiting && Art.groundWaiting())) return; if (Art.groundListen) Art.groundListen(); if (t.m === s.m) { Art.groundAsk(t.m, t.tx, t.ty); return; }
+        let g = s.gens.get(t.m.id); if (!g) { g = GW.map(t.m, t.m.id); s.gens.set(t.m.id, g); } t.asked = performance.now(); flying.push({ g, t, s }); GW.tile(g, t.tx, t.ty);
     }
     /* bloco chegou (artworld.js entrega aqui primeiro); true = era nosso */
     function take(gen, tx, ty, im) {
         const i = flying.findIndex((f) => f.g === gen && f.t.tx === tx && f.t.ty === ty); if (i < 0) return false; const f = flying.splice(i, 1)[0]; if (!im) { f.t.asked = 0; f.s.gens.delete(f.t.m.id); return true; }
-        if (!f.s.dead) { const c = canvas(Math.ceil(im.width / 2), Math.ceil(im.height / 2)), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, im.width, im.height, 0, 0, im.width / 2, im.height / 2); f.t.c = c; } im.close(); return true;
+        if (!f.s.dead) half(f.t, im); im.close(); return true;
     }
     /* pedaços do chão que entram no bloco (cx, cy) de fora: [mapa, fx, ox, fy, oy] = x do nosso mundo é fx * x do mapa + ox */
     function sources(s, cx, cy) {
