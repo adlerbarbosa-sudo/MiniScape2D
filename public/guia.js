@@ -4,12 +4,12 @@
    • Entre mapas: caminho mais curto pelas passagens de borda e pelos portais, contando a distância andada em cada mapa (route).
    • Dentro do mapa: um campo de direções (field) é feito UMA vez, da saída para o mapa todo, desviando de parede, casa, árvore e água, sem cair da
      ponte. Daí a trilha de qualquer ponto é só seguir o campo: sair dela refaz as setas na hora, sem procurar caminho de novo. Nada disso roda por quadro.
-   • Missão (botão Mostrar caminho, no painel dela): a mesma trilha, até quem ela pede; dentro do mapa, vai ao alvo mais perto e refaz se ele andar muito.
+   • Missão (botão Guiar de cada uma, no menu Missões): a mesma trilha, até quem ela pede; dentro do mapa, vai ao alvo mais perto e refaz se ele andar muito.
    • Fica só no navegador de quem pediu, e só leva a lugar que o mapa-múndi já mostra. Mundos internos (innerworlds.js) nunca são destino.
    • Acaba sozinho ao chegar, no botão Parar ou, na invasão, quando ela termina. Trocou de mapa por outro caminho (morte, teleporte): refaz dali.
      Lugar sem saída a pé (a Fenda): espera, e volta a guiar quando a pessoa sair.
    • Enquanto ele está ligado, a seta da missão no minimapa e o "siga para" dela somem (questnav.js), para não haver duas setas.
-   API: start(mapa, {kind, from}) · mission() · stop() · on() · to() · plan(mapa) -> { n, maps } ou { lock } ou null · draw (chão) · queue (marca na porta) · drawMini
+   API: start(mapa, {kind, from}) · mission(id) · stop() · on() · to() · plan(mapa) -> { n, maps } ou { lock } ou null · draw (chão) · queue (marca na porta) · drawMini
    ============================================================ */
 (function () {
     'use strict';
@@ -135,7 +135,7 @@
     function enter() {   // novo trecho: chamado ao começar, ao trocar de mapa e se algo sólido mudou de lugar
         const t0 = leg && leg.map === currentMap ? leg.t : performance.now(); leg = null; const k = currentMap, m = G()[k]; if (!go || !m) return false; const S = solids(m);
         if (go.kind === 'missao' && k === go.to) {   // no mapa do alvo: até o morador, ou até a criatura mais perto
-            const near = (m.entities || []).filter((o) => o && o.active !== false && go.keys.includes(o.dbKey)).map((o) => [Math.hypot(o.x - player.x, o.y - player.y), o]).sort((a, b) => a[0] - b[0]);
+            const near = (m.entities || []).filter((o) => o && o.active !== false && go.hit(o, k)).map((o) => [Math.hypot(o.x - player.x, o.y - player.y), o]).sort((a, b) => a[0] - b[0]);
             for (const q of near.slice(0, 4)) { const ex = { id: 'alvo', to: k, o: q[1], aim: q[1], x0: q[1].x, y0: q[1].y }, L = { map: k, m, S, ex, r: { n: 0, maps: [] }, F: field(m, S, seeds(m, S, ex, 2)) }; if (trace(L, player.x, player.y)) { L.t = t0; leg = L; return true; } } return false;
         }
         for (let tries = 0; tries < 8; tries++) {
@@ -154,21 +154,23 @@
         const p = plan(id); go = was; ban = new Set(); if (go) enter();
         say(p && p.lock ? 'Os guardas não deixam você entrar em ' + nameOf(id) + ' ainda. É preciso um favor do Rei.' : isOut() ? 'Não achei caminho a pé até ' + nameOf(id) + '.' : 'Daqui de dentro o guia não acha a saída. Saia e tente de novo.', '#e67e22'); return false;
     }
-    /* missão ativa (a primeira do painel): segue o alvo dela mesmo que ele mude de mapa (derrotou tudo: volta para quem deu a missão) */
-    const quest = () => { const r = window.QuestNav && QuestNav.info(), s = r && Quests.summary()[0]; return r && s ? { to: r.here ? currentMap : r.goal, keys: r.keys, title: s.title, sig: s.id + r.keys.join() } : null; };
-    function mission() { if (go && go.kind === 'missao') return stop('Guia desligado.'); const q = quest(), was = go; if (!q || !inGame()) return;
+    /* a missão que a pessoa escolheu no menu (missoes.js): segue o alvo dela mesmo que ele mude de mapa (derrotou tudo: volta para quem deu a missão). Chamar de novo na mesma desliga */
+    const quest = (id) => (window.Missoes ? Missoes.route(id) : null);
+    function mission(id) {
+        if (go && go.kind === 'missao' && (!id || go.id === id)) return stop('Guia desligado.', true); const q = quest(id), was = go; if (!inGame()) return; if (!q) return say('Não achei caminho a pé até o alvo da missão.', '#e67e22');
         go = Object.assign({ kind: 'missao', from: 0 }, q); ban = new Set(); who = currentUser; last = performance.now();
         if (enter() || gone()) { hud(); return say(leg ? 'Siga as setas da missão.' : 'O alvo da missão ainda não voltou. Espere um pouco.', TONE.missao[1]); }
         const p = plan(q.to); go = was; ban = new Set(); if (go) enter(); say(p && p.lock ? 'Os guardas não deixam você entrar em ' + nameOf(q.to) + ' ainda. É preciso um favor do Rei.' : isOut() ? 'Não achei caminho a pé até o alvo da missão.' : 'Daqui de dentro o guia não acha a saída. Saia e tente de novo.', '#e67e22');
     }
-    const gone = () => go.kind === 'missao' && currentMap === go.to && !(G()[currentMap].entities || []).some((o) => o && o.active !== false && go.keys.includes(o.dbKey));   // já derrotaram todos daqui: espera um voltar
+    const gone = () => go.kind === 'missao' && currentMap === go.to && !(G()[currentMap].entities || []).some((o) => o && o.active !== false && go.hit(o, currentMap));   // já derrotaram todos daqui: espera um voltar
     function chase() {   // true: o guia da missão acabou
-        const q = quest(); if (!q) { stop(); return true; } if (q.sig !== go.sig || q.to !== go.to) { Object.assign(go, q); leg = null; last = 0; return false; }
-        const a = leg && leg.ex.aim; if (!a) return false; if (Math.hypot(a.x + (a.w || 30) / 2 - player.x, a.y + (a.h || 30) / 2 - player.y) < 80) { stop('Você chegou: ' + (a.name || 'alvo da missão') + '.'); return true; }
+        const q = quest(go.id); if (!q) { stop(); return true; } if (q.sig !== go.sig || q.to !== go.to) { Object.assign(go, q); leg = null; last = 0; return false; }
+        const a = leg && leg.ex.aim; if (!a) return false; if (go.door) return false;   // a base da guilda: só acaba lá dentro, na recepcionista
+        if (Math.hypot(a.x + (a.w || 30) / 2 - player.x, a.y + (a.h || 30) / 2 - player.y) < 80 || (a.type !== 'enemy' && leg.left < 20)) { stop(go.what || !a.name ? 'Você chegou!' : 'Você chegou: ' + a.name + '.'); return true; }
         if (a.active === false || (Math.hypot(a.x - leg.ex.x0, a.y - leg.ex.y0) > 120 && performance.now() - last > 1000)) { last = performance.now(); enter(); } return false;
     }
     const isOut = () => exits(currentMap).length > 0;
-    function stop(msg) { if (!go) return; go = null; leg = null; ban = new Set(); hud(); if (msg) say(msg); try { if (window.refreshQuestTracker) refreshQuestTracker(); } catch (e) { } }
+    function stop(msg, user) { if (!go) return; if (user && go.kind === 'missao' && window.Missoes) Missoes.stopped(); go = null; leg = null; ban = new Set(); hud(); if (msg) say(msg); try { if (window.refreshQuestTracker) refreshQuestTracker(); } catch (e) { } }
     let last = 0, solidT = 0;
     function tick() {
         if (!go) return hud(); if (!inGame() || who !== currentUser) return stop();
@@ -226,16 +228,16 @@
     let box = null, shown = '';
     const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     function step() {   // o que fazer agora, em uma linha
-        if (!leg) return gone() ? 'Espere o alvo voltar' : isOut() ? 'Procurando o caminho' : 'Saia daqui para o guia continuar'; const n = leg.r.n, o = leg.ex.o, more = n > 1 ? ', faltam ' + n + ' mapas' : ''; if (leg.ex.aim) return 'Vá até ' + (leg.ex.aim.name || 'o alvo');
+        if (!leg) return gone() ? 'Espere o alvo voltar' : isOut() ? 'Procurando o caminho' : 'Saia daqui para o guia continuar'; const n = leg.r.n, o = leg.ex.o, more = n > 1 ? ', faltam ' + n + ' mapas' : ''; if (leg.ex.aim) return go.door ? 'Entre na base da sua guilda' : 'Vá até ' + (go.what || leg.ex.aim.name || 'o alvo');
         return (o ? (/^(exit|up)$/.test(o.look || '') || (window.Inner && Inner.is(currentMap)) ? 'Saia para ' : 'Entre em ') + nameOf(leg.ex.to) : 'Siga para ' + nameOf(leg.ex.to)) + (leg.ex.to === go.to ? '' : more);
     }
     function hud() {
         if (!go) { if (box) box.style.display = 'none'; shown = ''; return; }
         if (!box) {
-            const gc = $('game-container'); if (!gc) return; css(); box = document.createElement('div'); box.id = 'guia-hud'; box.innerHTML = '<div class="gu-t"></div><button type="button">Parar</button>'; box.querySelector('button').onclick = (e) => { e.currentTarget.blur(); stop('Guia desligado.'); }; gc.appendChild(box);
+            const gc = $('game-container'); if (!gc) return; css(); box = document.createElement('div'); box.id = 'guia-hud'; box.innerHTML = '<div class="gu-t"></div><button type="button">Parar</button>'; box.querySelector('button').onclick = (e) => { e.currentTarget.blur(); stop('Guia desligado.', true); }; gc.appendChild(box);
         }
         const note = window.Mobile && Mobile.on() && $('m-note'); if (note && box.parentNode !== note) note.appendChild(box);
-        const h = '<b>' + (go.kind === 'inv' ? 'Invasão em ' : go.kind === 'missao' ? 'Missão: ' : 'Guia: ') + esc(go.title || nameOf(go.to)) + '</b><small>' + esc(step()) + '</small>'; if (h !== shown) { shown = h; box.firstChild.innerHTML = h; } box.dataset.k = go.kind; box.style.display = '';
+        const h = '<b>' + (go.kind === 'inv' ? 'Invasão em ' : go.kind === 'missao' ? (go.id.startsWith('g:') ? '' : 'Missão: ') : 'Guia: ') + esc(go.title || nameOf(go.to)) + '</b><small>' + esc(step()) + '</small>'; if (h !== shown) { shown = h; box.firstChild.innerHTML = h; } box.dataset.k = go.kind; box.style.display = '';
         if (!note) { const v = $('inv-hud'), t = v && v.offsetHeight ? v.offsetTop + v.offsetHeight + 6 : 132; if (box._t !== t) { box._t = t; box.style.top = t + 'px'; } }
     }
     function css() {
@@ -259,5 +261,5 @@
     const raid = () => { const v = window.Invasao && Invasao.live ? Invasao.live() : null; return v ? v.map : null; };
 
     css(); setInterval(() => { try { tick(); } catch (e) { if (!tick._e) { tick._e = 1; console.error('[guia]', e); } } }, 150);
-    window.Guia = { mission, start, stop, on: () => !!go, to: () => (go ? go.to : null), kind: () => (go ? go.kind : null), plan, button, line, via, raid, draw, queue, drawMini, _: { exits, route, solids, seeds, field, trace, cellNear, leg: () => leg, tick } };
+    window.Guia = { mission, start, stop, on: () => !!go, to: () => (go ? go.to : null), id: () => (go && go.id) || null, kind: () => (go ? go.kind : null), plan, button, line, via, raid, draw, queue, drawMini, _: { exits, route, solids, seeds, field, trace, cellNear, leg: () => leg, tick } };
 })();

@@ -171,7 +171,7 @@
         ['star', 'Perícias', `<ul><li>Cada ação treina uma perícia (Lenhador, Mineração, Culinária…) e ao subir de nível você fica melhor.</li><li>A aba Perícias mostra o nível e o XP atual/próximo nível de cada uma.</li><li>Recursos e receitas melhores pedem níveis mais altos; os requisitos aparecem na dica do item.</li></ul>`],
         ['chat', 'Chat e amigos', `<ul><li><b>Enter</b> abre o chat; digite e aperte Enter para enviar — o campo continua aberto para você seguir escrevendo. <b>Esc</b> ou Enter com o campo vazio fecha.</li><li>Fechado, o chat fica pequeno e transparente no canto para não atrapalhar.</li><li>O que alguém fala aparece num balão sobre a cabeça por alguns segundos. A fala continua no chat, com data e hora.</li><li>Quem sai do jogo e entra de novo começa com o chat limpo.</li><li>Outros jogadores aparecem no mesmo mapa com o nome sobre a cabeça.</li></ul>`],
         ['chest', 'Vila, lojas e banco', `<ul><li>Fale com os NPCs (Espaço ou botão direito → Falar): lojas vendem ferramentas, comida e runas por moedas.</li><li>Moedas caem dos monstros. O <b>Banco</b> guarda itens além do limite da mochila (peso máximo 50 kg).</li></ul>`],
-        ['flag', 'Missões de NPC', `<ul><li>NPC com <b style="color:#b07a1a">!</b> na cabeça tem missão nova; com <b style="color:#3f8a4a">?</b> você pode entregar uma missão pronta.</li><li>Fale com o NPC (botão direito → Falar) e escolha <b>Aceitar missão</b>. O progresso aparece no quadro do canto da tela.</li><li>Recompensas: moedas, experiência e itens. As missões do Guarda Real formam uma sequência até o dragão.</li></ul>`],
+        ['flag', 'Missões de NPC', `<ul><li>NPC com <b style="color:#b07a1a">!</b> na cabeça tem missão nova; com <b style="color:#3f8a4a">?</b> você pode entregar uma missão pronta.</li><li>Fale com o NPC (botão direito → Falar) e escolha <b>Aceitar missão</b>. Ela entra no menu <b>Missões</b>, no alto da tela, com o progresso. Toque em <b>Guiar</b> para seguir as setas até lá, e de novo para parar.</li><li>Recompensas: moedas, experiência e itens. As missões do Guarda Real formam uma sequência até o dragão.</li></ul>`],
         ['star', 'Dia, noite e clima', `<ul><li>Um dia dura 20 minutos reais. À noite tudo escurece, as janelas e lampiões acendem, e monstros enxergam mais longe.</li><li>Chuva apaga fogueiras mais rápido. O selo no canto superior direito mostra hora e clima.</li><li>Ajuste música e efeitos na aba <b>Menu</b>.</li></ul>`],
         ['star', 'Aço e mithril', `<ul><li><b>Coal</b> (carvão) e <b>Mithril Ore</b> são minerados nas minas e no covil. Carvão pede Mineração 10; mithril pede Mineração 30 e uma <b>Steel Pickaxe</b>.</li><li>Na fornalha: <b>Iron Ore + 2 Coal → Steel Bar</b> (Ferraria 20); <b>Mithril Ore + 3 Coal → Mithril Bar</b> (Ferraria 40).</li><li>Em Ofícios você cria espadas, escudos, armaduras e picaretas de aço e mithril.</li></ul>`],
         ['bag', 'Fazenda e alquimia', `<ul><li>Compre sementes com o <b>Fazendeiro</b> e plante nos <b>canteiros</b> (botão direito). Cada planta cresce em tempo real, mesmo com você longe. Volte e colha!</li><li>No <b>caldeirão</b> (perto da igreja) misture ervas, frascos e drops de monstros para fazer poções de cura, mana, força e guarda.</li><li>Poções de força e guarda duram 3 minutos.</li></ul>`],
@@ -183,8 +183,8 @@
     ];
     function renderGuide() {
         const b = $('guide-body'); if (!b) return;
-        b.innerHTML = `<div class="book-page"><h3>Guia do Aventureiro</h3><p>Tudo o que você precisa para começar no reino. Cumpra o diário de missões no canto da tela para aprender na prática.</p>` +
-            GUIDE.map((g) => `<h4>${IC(g[0])} ${TT(g[1])}</h4>${TT(g[2])}`).join('') + `<button class="btn-craft" onclick="resetQuestTracker()">Reiniciar diário de missões</button></div>`; if (window.Legivel) Legivel.paint(b);
+        b.innerHTML = `<div class="book-page"><h3>Guia do Aventureiro</h3><p>Tudo o que você precisa para começar no reino. Os primeiros passos, no menu Missões do alto da tela, ensinam na prática.</p>` +
+            GUIDE.map((g) => `<h4>${IC(g[0])} ${TT(g[1])}</h4>${TT(g[2])}`).join('') + `<button class="btn-craft" onclick="resetQuestTracker()">Reiniciar os primeiros passos</button></div>`; if (window.Legivel) Legivel.paint(b);
     }
 
     /* ================= DIÁRIO DE MISSÕES (tutorial) ================= */
@@ -200,38 +200,18 @@
         { t: 'Enfrente um monstro', h: 'Na mochila, selecione uma arma e use <b>Equipar</b>; depois aperte <b>Ctrl</b> perto de um monstro. Cuidado com os de nome vermelho!', done: () => sk('combat') > 0 || sk('ranged') > 0 || sk('magic') > 0 },
         { t: 'Cozinhe uma refeição', h: 'Na mochila, selecione a <b>Tinderbox</b> e use <b>Acender fogueira</b> (precisa de Logs) para acender uma fogueira e cozinhe carne ou peixe cru.', done: () => sk('cooking') > 0 },
     ];
-    let qStep = 0, qMin = false, qAllDone = false;
-    function qKey() { return 'ms_quest_' + (window.currentUser || 'anon'); }
-    function renderQuest() {
-        const el = $('quest-tracker'); if (!el) return;
-        while (qStep < STEPS.length && STEPS[qStep].done()) qStep++;
-        qAllDone = qStep >= STEPS.length;
-        el.classList.toggle('done', qAllDone); el.classList.toggle('min', qMin);
-        const pct = Math.round((qStep / STEPS.length) * 100), vp = window.VipPromo ? VipPromo.hint() : '';
-        const nq = (qAllDone && window.Quests) ? window.Quests.summary() : [];
-        if (qAllDone && !nq.length) { el.style.display = 'none'; return; }   // tutorial concluído e sem missões de NPC: o painel some de vez
-        el.style.display = '';
-        const can = !!(window.Guia && qAllDone && nq.length && QuestNav.info()), onq = can && Guia.kind() === 'missao', go = can ? `<button type="button" class="q-go${onq ? ' on' : ''}">${onq ? 'Parar' : 'Mostrar caminho'}</button>` : '';
-        const html = qAllDone && nq.length
-            ? `<h4>${IC('flag')} Missões de NPC (${nq.length}) <span class="q-x">${qMin ? 'expandir' : 'minimizar'}</span></h4><div class="q-title">${esc(nq[0].title)}</div><div class="q-hint">${nq[0].ready ? 'Pronta! Volte ao ' + esc(nq[0].giverName) + ' para entregar.' : esc(nq[0].text) + ' <b>(' + nq[0].cur + '/' + nq[0].need + ')</b>'}${(window.QuestNav && QuestNav.hint()) ? '<div class="q-hint" style="color:#ffd54a">' + esc(QuestNav.hint()) + '</div>' : ''}</div>${go}<div class="q-bar"><i style="width:${Math.round(nq[0].cur / nq[0].need * 100)}%"></i></div>`
-            : qAllDone
-            ? `<h4>${IC('flag')} Diário do Aventureiro <span class="q-x">ocultar</span></h4><div class="q-title">Você aprendeu o básico!</div><div class="q-hint">Fale com os NPCs da vila: quem tem um <b style="color:#b07a1a">!</b> sobre a cabeça oferece uma missão. Consulte o Guia (tecla H) quando precisar.</div><div class="q-bar"><i style="width:100%"></i></div>`
-            : `<h4>${IC('flag')} Missão ${qStep + 1}/${STEPS.length} <span class="q-x">${qMin ? 'expandir' : 'minimizar'}</span></h4><div class="q-title">${esc(STEPS[qStep].t)}</div><div class="q-hint">${TT(STEPS[qStep].h)}${vp ? '<br><b>' + esc(vp) + '</b>' : ''}</div><div class="q-bar"><i style="width:${pct}%"></i></div>`;
-        if (el._h !== html) { el._h = html; el.innerHTML = html; }   // só refaz se mudou: senão o botão some debaixo do clique
-    }
-    window.refreshQuestTracker = function () { renderQuest(); };
-    window.resetQuestTracker = function () { qStep = 0; qMin = false; $('quest-tracker').style.display = ''; renderQuest(); };
-    document.addEventListener('DOMContentLoaded', () => {
-        const el = $('quest-tracker');
-        if (el) el.addEventListener('click', (e) => { if (e.target.classList.contains('q-go')) { Guia.mission(); renderQuest(); } else if (e.target.classList.contains('q-x')) { if (qAllDone && !(window.Quests && window.Quests.summary().length)) el.style.display = 'none'; else { qMin = !qMin; renderQuest(); } } else openTab('guide'); });
-    });
+    let qStep = 0;
+    window.Tutorial = {   // o passo de agora, ou null se já fez todos. Quem mostra é o menu de missões (missoes.js)
+        now: () => { while (qStep < STEPS.length && STEPS[qStep].done()) qStep++; const s = STEPS[qStep], vp = s && window.VipPromo ? VipPromo.hint() : ''; return s ? { n: qStep + 1, of: STEPS.length, title: s.t, hint: TT(s.h) + (vp ? '<br><b>' + esc(vp) + '</b>' : '') } : null; }
+    };
+    window.resetQuestTracker = function () { qStep = 0; Missoes.open(); };
     ['keydown', 'mousedown', 'touchstart'].forEach((ev) => document.addEventListener(ev, () => { if (ev !== 'keydown') return; }, { passive: true }));
     setInterval(() => {
         try {
             if ($('login-overlay').style.display !== 'none' || typeof player === 'undefined') return;
             if (!window._qStart) window._qStart = { x: player.x, y: player.y };
             if (!window._qMoved && Math.hypot(player.x - window._qStart.x, player.y - window._qStart.y) > 60) window._qMoved = true;
-            renderQuest();
+            Missoes.draw();
             const kh = $('key-hints'); if (kh && !kh.dataset.t) { kh.dataset.t = Date.now(); } if (kh && Date.now() - kh.dataset.t > 45000) kh.classList.add('hide');
             if (!$('tab-guide').dataset.r) { renderGuide(); $('tab-guide').dataset.r = 1; }
         } catch (e) {}
