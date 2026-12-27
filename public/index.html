@@ -852,6 +852,7 @@
         }
 
         function enterGame(data, user) {   // resposta de /login ou /resume
+            if (window.Resume && Resume.update(data)) return;   // página de uma versão antiga: abre a nova já dentro do jogo
             authToken = data.token; currentUser = data.username || user; userRole = data.role || 'player'; isOfflineMode = false;
             localStorage.setItem('miniscape_session', currentUser); if (window.Resume) Resume.entered(data); finishLoginSetup(data); if (window.VipPromo) VipPromo.apply(data); if (window.Account) Account.entered(data);
         }
@@ -987,7 +988,7 @@
                 try { if (window.Invasao) Invasao.onSync(data); } catch (e) { console.error(e); }   // invasão: quantos faltam, vitória e baús
 
                 if (window.DropSync && data.drops) { DropSync.onSync(data.drops, data.dmine); DropSync.onDep(data.dep); }
-                if (data.ver) { const _mine = window.__BUILD || window._srvVer; if (!window._srvVer) window._srvVer = data.ver; if (_mine && data.ver !== _mine && window.Resume) Resume.versionChanged(); }
+                if (data.ver) { const _mine = window.__BUILD || window._srvVer; if (!window._srvVer) window._srvVer = data.ver; if (_mine && data.ver !== _mine && window.Resume) Resume.versionChanged(data.ver); }
                 if (data.toggles && typeof data.toggles === 'object') window.EventToggles = data.toggles;   // eventos ligados pelo admin (Fenda, Missões Especiais)
                 if(data.players) {
                     try { if (window.RemoteFx) RemoteFx.onSync(data.players); } catch (e) { }

@@ -163,16 +163,57 @@
         try { if (again) DropSync.restarted(); lastEqStr = ''; lastLookStr = ''; _mpFull = true; releaseKeys(); } catch (e) { }
         shieldTo = performance.now() + SHIELD; phase = ''; fail0 = fails = 0; nextTry = 0; hide(); if (again) note('O jogo foi atualizado.', 'Você continua de onde parou.'); else note('A conexão voltou.', ''); try { saveDataLogic(); } catch (e) { }
     }
+    /* a mesma versão nova não faz a página recarregar sem parar: duas vezes em 5 minutos e chega */
+    const TRY = 'ms_nova'; function may(v) { try { const o = JSON.parse(sessionStorage.getItem(TRY) || 'null'), same = !!o && o.v === v && now() - o.t < 300000, n = same ? o.n + 1 : 1; if (n > 2) return false; sessionStorage.setItem(TRY, JSON.stringify({ v, n, t: same ? o.t : now() })); return true; } catch (e) { return true; } }
     function reload() { leaving = true; if (code) { code.w = window.__BUILD; alive(0); } show('Tudo pronto', 'Voltando para o jogo...'); location.reload(); }
     function closing(n) { crowd = Math.max(1, n | 0); stop('up'); }
 
     /* o jogo já está em versão nova e esta página não (ex.: ficou dormindo durante a atualização): recarrega numa hora calma e volta sozinho */
     const busy = () => { try { return rift() || !!rangedTarget || pendingCombatLogs.length > 0 || !!(Net.state() && Net.state().trade) || ((gameMaps[currentMap] || {}).entities || []).some((o) => o && o.type === 'enemy' && o.active && o.aggroTarget === currentUser) || !!(window.Fishing && Fishing.state() && /bite|fight|reel/.test(Fishing.state().phase)); } catch (e) { return false; } };
-    async function versionChanged() {
-        if (newVer) return; newVer = now(); try { setActionText('Nova versão do jogo no ar. A página recarrega em instantes e você volta para o mesmo lugar.', '#e8c469'); } catch (e) { }
-        await sleep(6000 + Math.random() * 8000); while (playing() && !phase && busy() && (rift() || now() - newVer < 120000)) await sleep(2000);
+    /* escrevendo (chat, formulário do Dev) ou com uma janela de edição aberta */
+    let keyAt = 0; ['keydown', 'beforeinput', 'paste'].forEach((ev) => window.addEventListener(ev, (e) => { if (e.isTrusted) keyAt = now(); }, true));
+    const writing = () => { const a = document.activeElement, m = $('custom-modal-overlay'); return (!!a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !/^(range|checkbox|radio|button)$/.test(a.type) && !!a.value && now() - keyAt < 60000) || (!!m && m.style.display === 'flex' && now() - Math.max(keyAt, touched) < 60000); };
+    async function versionChanged(v) {
+        if (newVer || (v && !may(v))) return; newVer = now(); try { setActionText('Nova versão do jogo no ar. A página recarrega em instantes e você volta para o mesmo lugar.', '#e8c469'); } catch (e) { }
+        await sleep(6000 + Math.random() * 8000); let told = false;
+        for (let n = 0; playing() && !phase; ) {
+            if ((busy() && (rift() || now() - newVer < 120000)) || (writing() && now() - newVer < 300000)) { await sleep(2000); continue; }
+            let kept = false; try { kept = (await saveDataNow(false, { wait: true })) === true; } catch (e) { }   // salva com o jogo andando: só para quando dá para guardar tudo
+            if (kept || !playing() || phase) break;
+            if (++n >= 2 && !told) { told = true; note('Tem versão nova do jogo.', 'O seu progresso ainda não foi salvo, então a página espera salvar antes de recarregar.', true); }
+            await sleep(Math.min(30000, 3000 * n) * (0.8 + Math.random() * 0.4));
+        }
         if (phase || !playing()) { newVer = 0; return; } phase = 'hold'; stopAt = now(); try { World2.dropHeld(); releaseKeys(); } catch (e) { } show('Nova versão do jogo', 'Salvando e voltando para o mesmo lugar...');
         await deliver(); saved = await finalSave(); if (saved) return reload(); phase = ''; hide(); newVer = 0;
+    }
+
+    /* fora do jogo (tela de entrada) não há sync: a página pergunta sozinha se saiu versão nova. De tempos em tempos, e logo que a pessoa volta para a aba.
+       Ninguém mexendo: recarrega. Com nome ou senha digitados, ou uma janela aberta, não recarrega: avisa, e a versão nova entra junto com a pessoa (update). */
+    let newer = '', lookAt = now() + 30000, looking = false; const fields = () => [$('auth-user'), $('auth-pass')].filter(Boolean); let typed = false;
+    const door = () => { const o = $('login-overlay'); try { return !!o && o.style.display !== 'none' && !currentUser && !leaving && !code && location.protocol !== 'file:'; } catch (e) { return false; } };
+    ['keydown', 'beforeinput', 'paste'].forEach((ev) => window.addEventListener(ev, (e) => { if (e.isTrusted && fields().indexOf(e.target) >= 0) typed = true; }, true));   // preenchido pelo navegador não conta: ele preenche de novo
+    const quiet = () => {
+        if (typed && !fields().some((f) => f.value)) typed = false; const a = document.activeElement;
+        if (typed || read() || (window.Chargen && Chargen.isOpen()) || (window.Account && Account.isOpen()) || window._newChar || (typeof _loginBusy !== 'undefined' && _loginBusy)) return false;
+        return document.hidden || now() - touched > (a && /^(INPUT|BUTTON)$/.test(a.tagName) ? 20000 : 4000);
+    };
+    async function look() {
+        if (looking || !door()) return; looking = true; lookAt = now() + (document.hidden ? 180000 : 40000) * (0.8 + Math.random() * 0.5);
+        try { const h = await probe(); if (h && !h.closing && window.__BUILD && h.ver) newer = h.ver !== window.__BUILD ? h.ver : ''; } finally { looking = false; }
+        settle();
+    }
+    function settle() {
+        if (!newer || !door()) return; const m = $('login-msg');
+        if (quiet()) { const v = newer; newer = ''; if (may(v)) { leaving = true; location.reload(); } return; }
+        if (m && !m.innerText) m.innerText = 'Saiu versão nova do jogo. Ela abre assim que você entrar.';
+    }
+    setInterval(() => { if (!door()) return; if (now() >= lookAt) look(); else settle(); }, 3000);
+    const soon = () => { if (!document.hidden && now() - (lookAt - 40000) > 5000) setTimeout(look, Math.random() * 1200); }; document.addEventListener('visibilitychange', soon); window.addEventListener('pageshow', (e) => { if (e.persisted) soon(); }); window.addEventListener('online', soon);
+    /* entrou com a senha numa página antiga: em vez de jogar nela, recarrega e volta com o código, já na versão nova */
+    function update(data) {
+        if (!data || !data.back || !data.ver || !window.__BUILD || data.ver === window.__BUILD || window._newChar || document.documentElement.classList.contains('voltando') || !may(data.ver)) return false;
+        entered(data); const k = read(); if (!k || k.c !== data.back) return false;
+        leaving = true; show('Abrindo a versão nova', 'Entrando como ' + data.username + '...'); location.reload(); return true;
     }
 
     /* o sync conta aqui o que aconteceu com cada pedido */
@@ -181,7 +222,7 @@
     const hold = () => !forcing && (frozen() || now() < nextTry);
 
     /* ---------- entrar ---------- */
-    function entered(data) { if (data.back) { code = { c: data.back, u: currentUser, i: (code && code.i) || Math.random().toString(36).slice(2), a: now(), q: 0 }; write(code); } boot = data.boot || ''; }
+    function entered(data) { if (data.back) { code = { c: data.back, u: currentUser || data.username, i: (code && code.i) || Math.random().toString(36).slice(2), a: now(), q: 0 }; write(code); } boot = data.boot || ''; }
     async function start() {   // ao abrir a página: devolve true se entrou (ou está entrando) sozinho
         const s = read(); if (!s || location.protocol === 'file:') return false;
         const pass = (msg) => { forget(); hide(); document.documentElement.classList.remove('voltando'); const m = $('login-msg'); if (m) m.innerText = msg; try { $('auth-pass').focus(); } catch (e) { } return false; };
@@ -203,5 +244,5 @@
         return pass('Digite a senha para entrar.');
     }
 
-    window.Resume = { relink, frozen, hold, forcing: () => forcing, stamp, closing, ok, failed, versionChanged, entered, forget, start, leaving: () => leaving || frozen(), leave: (q) => alive(q), shield: () => performance.now() < shieldTo, hit: () => { shieldTo = 0; }, phase: () => phase, _capture: capture };
+    window.Resume = { relink, frozen, hold, forcing: () => forcing, stamp, closing, ok, failed, versionChanged, update, entered, forget, start, leaving: () => leaving || frozen(), leave: (q) => alive(q), shield: () => performance.now() < shieldTo, hit: () => { shieldTo = 0; }, phase: () => phase, _capture: capture };
 })();
