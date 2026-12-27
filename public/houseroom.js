@@ -43,7 +43,7 @@
     function rows(g, t, x0, x1, at, min) {
         let p = at(0); const e = at(1), w = x1 - x0, sw = t.c.width, n = Math.max(min || 1, Math.ceil(w * Math.abs(e.f - p.f) / (w > 200 ? 4 : 2.6))), sh = t.c.height / n, mx = (x0 + x1) / 2 + V.off.x - V.cx;
         for (let i = 0; i < n; i++) {
-            const q = at((i + 1) / n), h = q.y - p.y; if (h > 0 && q.y > 0 && p.y < V.LH) { const f = (p.f + q.f) / 2, a = V.cx + mx * p.f, k = mx * (q.f - p.f); g.setTransform(V.sx * w * f / sw, 0, V.sx * k / sh, V.sy * h / sh, V.sx * (a - w * f / 2), V.sy * p.y); g.drawImage(t.c, 0, i * sh, sw, sh, 0, 0, sw + 0.3 * sw / (w * f), sh * (1 + 1 / h)); } p = q;
+            const q = at((i + 1) / n), h = q.y - p.y; if (h > 0 && q.y > 0 && p.y < V.LH && Math.max((mx + w / 2) * p.f, (mx + w / 2) * q.f) > -V.cx - 3 && Math.min((mx - w / 2) * p.f, (mx - w / 2) * q.f) < V.LW - V.cx + 3) { const f = (p.f + q.f) / 2, a = V.cx + mx * p.f, k = mx * (q.f - p.f); g.setTransform(V.sx * w * f / sw, 0, V.sx * k / sh, V.sy * h / sh, V.sx * (a - w * f / 2), V.sy * p.y); g.drawImage(t.c, 0, i * sh, sw, sh, 0, 0, sw + 0.3 * sw / (w * f), sh * (1 + 1 / h)); } p = q;
         }
     }
     const front = (g, t, x0, x1, y, z0, z1) => rows(g, t, x0, x1, (k) => P(0, y, z1 - (z1 - z0) * k));
@@ -52,7 +52,7 @@
     function side(g, t, x, ya, yb, z0, z1, flip, xb) {   // xb: x do fim, para um painel na diagonal
         const n = Math.max(1, Math.ceil((yb - ya) / (yb - ya > 200 ? 14 : 30))), sw = t.c.width / n, sh = t.c.height;
         for (let i = 0; i < n; i++) {
-            const a = ya + (yb - ya) * i / n, b = ya + (yb - ya) * (i + 1) / n, l = flip ? b : a, r = flip ? a : b, u = flip ? n - 1 - i : i, at = (y) => (xb === undefined ? x : x + (xb - x) * (y - ya) / (yb - ya)), A = P(at(l), l, z1), B = P(at(r), r, z1), C = P(at(l), l, z0); if (Math.max(A.y, B.y, C.y) < 0 || Math.min(A.y, B.y) > V.LH) continue;
+            const a = ya + (yb - ya) * i / n, b = ya + (yb - ya) * (i + 1) / n, l = flip ? b : a, r = flip ? a : b, u = flip ? n - 1 - i : i, at = (y) => (xb === undefined ? x : x + (xb - x) * (y - ya) / (yb - ya)), A = P(at(l), l, z1), B = P(at(r), r, z1), C = P(at(l), l, z0); if (Math.max(A.y, B.y, C.y) < 0 || Math.min(A.y, B.y) > V.LH || Math.max(A.x, B.x, C.x, B.x + C.x - A.x) < -2 || Math.min(A.x, B.x, C.x, B.x + C.x - A.x) > V.LW + 2) continue;
             g.setTransform(V.sx * (B.x - A.x) / sw, V.sy * (B.y - A.y) / sw, V.sx * (C.x - A.x) / sh, V.sy * (C.y - A.y) / sh, V.sx * A.x, V.sy * A.y); g.drawImage(t.c, u * sw, 0, sw, sh, 0, 0, sw + 0.3, sh + 0.3);
         }
     }

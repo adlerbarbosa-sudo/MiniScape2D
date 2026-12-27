@@ -49,6 +49,7 @@
     /* ---------- faces ---------- */
     /* paralelogramo: A = canto de cima à esquerda da textura, B = à direita, C = embaixo */
     function affine(g, t, su, sv, sw, sh, A, B, C) {
+        const vx = C.x - A.x, vy = C.y - A.y; if (Math.max(A.x, B.x, C.x, B.x + vx) < -2 || Math.min(A.x, B.x, C.x, B.x + vx) > S.LW + 2 || Math.max(A.y, B.y, C.y, B.y + vy) < -2 || Math.min(A.y, B.y, C.y, B.y + vy) > S.LH + 2) return;   // fora da tela
         g.setTransform(S.sx * (B.x - A.x) / sw, S.sy * (B.y - A.y) / sw, S.sx * (C.x - A.x) / sh, S.sy * (C.y - A.y) / sh, S.sx * A.x, S.sy * A.y);
         g.drawImage(t.c, su * t.k, sv * t.k, sw * t.k, sh * t.k, 0, 0, sw + 0.6, sh + 0.6);
     }
@@ -60,7 +61,7 @@
         const n = Math.max(1, Math.ceil(Math.min(x1 - x0, t.w) * Math.abs(e.f - p.f) / 3)), sh = th / n * t.k;   // erro na borda de cada pedaço abaixo de 1 px
         for (let i = 0; i < n; i++) {
             const q = at((i + 1) / n), f = (p.f + q.f) / 2, h = q.y - p.y; if (h > 0 && q.y >= 0 && p.y <= S.LH) for (const u of parts) {
-                const w = u[1], mx = u[0] + w / 2 + dx; g.setTransform(S.sx * f / t.k, 0, S.sx * mx * (q.f - p.f) / sh, S.sy * h / sh, S.sx * (S.cx + mx * p.f - w * f / 2), S.sy * p.y);
+                const w = u[1], mx = u[0] + w / 2 + dx; if (Math.max((mx + w / 2) * p.f, (mx + w / 2) * q.f) < -S.cx - 3 || Math.min((mx - w / 2) * p.f, (mx - w / 2) * q.f) > S.LW - S.cx + 3) continue; g.setTransform(S.sx * f / t.k, 0, S.sx * mx * (q.f - p.f) / sh, S.sy * h / sh, S.sx * (S.cx + mx * p.f - w * f / 2), S.sy * p.y);
                 g.drawImage(t.c, u[2] * t.k, i * sh, w * t.k, sh, 0, 0, (w + 0.6) * t.k, sh * (1 + 1 / h));
             } p = q;
         }
@@ -122,8 +123,8 @@
     function fence(g, o, ya, yb) {   // estacas em pé, uma atrás da outra, com as travessas de lado
         const d = CATALOG.DECOR.fence_h, K = 1.3, t = make('fc', Math.round(d.w * K), Math.round(d.h * K), (c) => castle('fence_h', 0, Math.round(d.w * K), Math.round(d.h * K))(c)), x = o.x + o.w / 2, st = 10 * K;
         for (let y = o.y + st * Math.ceil((ya - o.y) / st); y < yb; y += st) {
-            const n = Math.min(o.y + o.h, y + st); [[8, 12], [18, 22]].forEach((z) => { const a = P(x, y, z[1]), b = P(x, n, z[1]), c = P(x, n, z[0]), e = P(x, y, z[0]), w = 2 * a.f; g.setTransform(S.sx, 0, 0, S.sy, 0, 0); g.fillStyle = '#7a5530'; g.beginPath(); g.moveTo(a.x - w, a.y); g.lineTo(b.x - w, b.y); g.lineTo(c.x + w, c.y); g.lineTo(e.x + w, e.y); g.closePath(); g.fill(); });
-            const p = P(x, y + st * 0.6, 0), w = 10.4 * p.f, h = 28.6 * p.f; g.setTransform(S.sx, 0, 0, S.sy, 0, 0); g.drawImage(t.c, 2.6 * t.k, 3.9 * t.k, 10.4 * t.k, 28.6 * t.k, p.x - w / 2, p.y - h, w, h);
+            const n = Math.min(o.y + o.h, y + st), e0 = P(x, y, 0); if (e0.x < -60 || e0.x > S.LW + 60) continue; [[8, 12], [18, 22]].forEach((z) => { const a = P(x, y, z[1]), b = P(x, n, z[1]), c = P(x, n, z[0]), e = P(x, y, z[0]), w = 2 * a.f; g.setTransform(S.sx, 0, 0, S.sy, 0, 0); g.fillStyle = '#7a5530'; g.beginPath(); g.moveTo(a.x - w, a.y); g.lineTo(b.x - w, b.y); g.lineTo(c.x + w, c.y); g.lineTo(e.x + w, e.y); g.closePath(); g.fill(); });
+            const p = P(x, y + st * 0.6, 0); if (p.x < -40 || p.x > S.LW + 40 || p.y < 0) continue; const w = 10.4 * p.f, h = 28.6 * p.f; g.setTransform(S.sx, 0, 0, S.sy, 0, 0); g.drawImage(t.c, 2.6 * t.k, 3.9 * t.k, 10.4 * t.k, 28.6 * t.k, p.x - w / 2, p.y - h, w, h);
         }
     }
 
