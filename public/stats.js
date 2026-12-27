@@ -100,10 +100,11 @@
     }
 
     /* ---------- tooltip ---------- */
+    const show = (k, v) => FMT[k](Math.round(v * 10) / 10).replace('.', ',');   // uma casa depois da vírgula
     function tipHtml(it) {
         if (!it) return ''; let h = '';
         const col = '#7fd0ff';
-        KEYS.forEach((k) => { const v = Number(it[k]); if (v > 0) h += `<div class="tt-stat" style="color:${col}">${esc(LABEL[k])}: ${FMT[k](v)}</div>`; });
+        KEYS.forEach((k) => { const v = Number(it[k]); if (v > 0) h += `<div class="tt-stat" style="color:${col}">${esc(LABEL[k])}: ${show(k, v)}</div>`; });
         const r = reqOf(it); if (r) { const ok = canEquip(it).ok; h += `<div class="tt-stat" style="color:${ok ? '#9ad39a' : '#ff8a7a'}">Requer ${esc(skillLabel(r.skill))} ${r.lvl}</div>`; }
         const s = setOf(it), S = s && window.Gear && Gear.SETS[s];
         if (S && !(gameReady() && player.draco)) {
@@ -198,6 +199,6 @@
     document.addEventListener('visibilitychange', () => { if (document.hidden) E.shift = false; });
     setInterval(renderHud, 250);
 
-    window.Stats = { force: (m) => { force = m || null; }, KEYS, CAPS, LABEL, FMT, addSource, removeSource, hasSource: (n) => !!sources[n], invalidate, get, critChance, critMul, rollAttack, lifestealHeal, reduce, cd, luckMul, spellDmg, saves, cdrPct, cdTime, CD_MIN, reqOf, canEquip, tipHtml, tick, spd, moveBonus, itemMove, energy, breath: () => E.breath, setRun, isRunToggled: () => E.toggle,
+    window.Stats = { force: (m) => { force = m || null; }, KEYS, CAPS, LABEL, FMT, show, addSource, removeSource, hasSource: (n) => !!sources[n], invalidate, get, critChance, critMul, rollAttack, lifestealHeal, reduce, cd, luckMul, spellDmg, saves, cdrPct, cdTime, CD_MIN, reqOf, canEquip, tipHtml, tick, spd, moveBonus, itemMove, energy, breath: () => E.breath, setRun, isRunToggled: () => E.toggle,
         get running() { return E.running; }, get exhausted() { return E.exhausted; }, E_MAX, RUN_BONUS, TOTAL_CAP, state: () => ({ ride: E.ride, breath: E.breath, winded: E.winded,  running: E.running, want: E.want, exhausted: E.exhausted, toggle: E.toggle, shift: E.shift, energy: energy() }), _setShift: (v) => { E.shift = !!v; } };
 })();

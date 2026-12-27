@@ -524,7 +524,7 @@
             let html = `<div class="tt-title">${esc(item.name)}</div><div class="tt-desc">${esc((window.Pets && Pets.tipDesc(item)) || Balance.fixDesc(item.desc||''))}</div>`; 
             if (item.bonusDmg) { if (item.slot === 'weapon') { const _st = item.tool === 'magic' ? 'magic' : item.tool === 'ranged' ? 'ranged' : 'melee'; const _r = playerRange(_st, item); html += `<div class="tt-stat">Dano: ${_r.lo}-${_r.hi}</div>`; } else html += `<div class="tt-stat">Dano: +${Math.round(Balance.RATING_W * 100 * item.bonusDmg)}%</div>`; }
             if (item.ench) html += `<div class="tt-stat" style="color:#7a4ab8">Encantado +${item.ench}</div>`; if (item.mp) html += `<div class="tt-stat">MP: +${Balance.mpOf(item.mp)}</div>`; 
-            if (item.defBonus) html += `<div class="tt-stat">🛡️ Defesa: +${item.defBonus * Balance.ARMOR_W}</div>`; 
+            if (item.defBonus) html += `<div class="tt-stat">🛡️ Defesa: +${String(Math.round(item.defBonus * Balance.ARMOR_W * 10) / 10).replace('.', ',')}</div>`; 
             if (item.heal) html += `<div class="tt-stat">❤️ Cura: +${Balance.healOf(item.heal)}</div>`; 
             if (item.stackable && item.qty > 1) html += `<div class="tt-stat">Quantidade: ${fmtNum(item.qty)}</div>`; html += `<div class="tt-weight">⚖️ Peso: ${String(Number(item.weight)||0).replace(".", ",")} kg</div>`; 
             if (window.Stats) html += Stats.tipHtml(item); tooltip.innerHTML = html; tooltip.style.display = 'block'; placeTip(); 
@@ -1701,7 +1701,7 @@
             const d = npcDB[e.dbKey], m = gameMaps[e.map]; if (!d || !d.lootStr || !m) return;
             if (!m.entities) m.entities = []; const cur = m.entities, n0 = cur.length;
             d.lootStr.split('|').forEach((p) => { const q = p.split(','); const _nm = q[0].trim(), _pm = !!(itemDB[_nm] && (itemDB[_nm].petId || itemDB[_nm].mountId)), _ch = _pm ? Math.min(parseFloat(q[1]), 0.001) : parseFloat(q[1]), _lk = Math.min(_pm ? 1.5 : 99, window.Stats ? Stats.luckMul() : 1); if (q.length >= 3 && !ItemLv.has(_nm) && Math.random() <= _ch * _lk) cur.push({ id: newEntId(), type: 'ground_item', item: q[0].trim(), qty: Math.floor(Math.random() * parseInt(q[2])) + 1, x: e.x + (Math.random() * 20) - 10, y: e.y, w: 20, h: 20, active: true, life: 3000 }); });
-            ItemLv.lootOffline(d, window.Stats ? Stats.luckMul() : 1).forEach((x) => cur.push({ id: newEntId(), type: 'ground_item', item: x.item, qty: 1, x: e.x + (Math.random() * 20) - 10, y: e.y, w: 20, h: 20, active: true, life: 7200, il: x.il, rd: x.rd }));   // espadas: com o servidor quem sorteia e põe no chão é ele (itemlevelsrv.js)
+            ItemLv.lootOffline(d, window.Stats ? Stats.luckMul() : 1).forEach((x) => cur.push({ id: newEntId(), type: 'ground_item', item: x.item, qty: 1, x: e.x + (Math.random() * 20) - 10, y: e.y, w: 20, h: 20, active: true, life: 7200, il: x.il, rd: x.rd }));   // equipamento: com o servidor quem sorteia e põe no chão é ele (itemlevelsrv.js)
             if (post) { try { if (window.Pets && Pets.postKill) Pets.postKill({ dbKey: e.dbKey, x: e.x, y: e.y }, cur, n0); } catch (er) { console.error(er); } }
             saveDataLogic();
         }

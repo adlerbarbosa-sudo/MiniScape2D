@@ -72,15 +72,17 @@
 
     /* ---------- troca: lógica ---------- */
     const INV = () => (typeof INV_SLOTS !== 'undefined' ? INV_SLOTS : 24), SM = () => window.STACK_MAX || 2147483647;
-    function hasEnch(name) { return player.inventory.some((i) => i.name === name && (i.ench || i.enchanted || i.il || i.rd)); }
+    function hasEnch(name) { return !ItemLv.has(name) && player.inventory.some((i) => i.name === name && (i.ench || i.enchanted)); }
     function tradable(name) { const d = itemDB[name]; return !!d && name !== 'Untradable' && !hasEnch(name) && !d.mimic && !d.mimicBox && !d.mimicSkin && !(window.RoyalFavor && RoyalFavor.isRelic(name)); }   // Mímicos são ligados à conta
-    function invCounts() { const m = {}; player.inventory.forEach((i) => { m[i.name] = (m[i.name] || 0) + (i.qty || 1); }); return m; }
+    /* o que há na mochila para trocar ou vender: { chave: { name, qty, t } }. Peça com nível ou raridade é uma linha só dela (chave '#marca', t = a marca); a encantada ou reforjada não entra */
+    function units() { const m = {}; player.inventory.forEach((i) => { const k = ItemLv.keyOf(i); if (!k || !tradable(i.name)) return; const u = m[k] || (m[k] = { name: i.name, qty: 0, t: ItemLv.stampOf(i) }); u.qty += i.qty || 1; }); return m; }
+    const have = (k) => { const u = units()[k]; return u ? u.qty : 0; }, keyIn = (x) => (x[2] ? '#' + x[2] : x[0]), tOf = (x) => (x[2] ? { iid: x[2], il: x[3], rd: x[4] } : null);   // x = uma linha da oferta: [nome, quantidade] ou [nome, 1, marca, nível, raridade]
     function canCommit(v) {
-        const have = invCounts();
-        for (const [n, q] of v.mine) if (!tradable(n) || (have[n] || 0) < q) return false;
+        const U = units();
+        for (const x of v.mine) { const u = U[keyIn(x)]; if (!u || u.name !== x[0] || u.qty < x[1]) return false; }
         for (const [n] of v.theirs) if (!itemDB[n]) return false;
-        const sim = player.inventory.map((i) => ({ n: i.name, q: i.qty || 1 }));
-        for (const [n, q] of v.mine) { let r = q; for (let k = sim.length - 1; k >= 0 && r > 0; k--) if (sim[k].n === n) { const t = Math.min(r, sim[k].q); sim[k].q -= t; r -= t; } }
+        const sim = player.inventory.map((i) => ({ n: ItemLv.keyOf(i) || '!', q: i.qty || 1 }));
+        for (const x of v.mine) { const n = keyIn(x); let r = x[1]; for (let k = sim.length - 1; k >= 0 && r > 0; k--) if (sim[k].n === n) { const t = Math.min(r, sim[k].q); sim[k].q -= t; r -= t; } }
         let used = sim.filter((e) => e.q > 0);
         let slots = used.length;
         for (const [n, q] of v.theirs) {
@@ -90,13 +92,13 @@
         }
         return slots <= INV();
     }
-    function giveOrDrop(name, qty) {
-        if (addInvItem(name, qty)) return;
-        try { gameMaps[currentMap].entities.push({ id: newEntId(), type: 'ground_item', item: name, qty, x: player.x + (Math.random() * 30 - 15), y: player.y + 20, w: 20, h: 20, life: 999999, active: true, np: 1 }); note('Mochila cheia: item deixado no chão.', '#f1c40f'); } catch (e) { }
+    function giveOrDrop(name, qty, t) {
+        if (ItemLv.give(name, qty, t)) return;
+        try { gameMaps[currentMap].entities.push({ id: newEntId(), type: 'ground_item', item: name, qty, x: player.x + (Math.random() * 30 - 15), y: player.y + 20, w: 20, h: 20, life: 999999, active: true, np: 1, ...t }); note('Mochila cheia: item deixado no chão.', '#f1c40f'); } catch (e) { }
     }
     function returnEscrow() {
         const e = player.escrow; if (!e) return; player.escrow = null;
-        (e.items || []).forEach((it) => giveOrDrop(it[0], it[1])); updateUI();
+        (e.items || []).forEach((it) => giveOrDrop(it[0], it[1], tOf(it))); updateUI();
     }
     /* salvar e CONFIRMAR (true só se o servidor gravou). O servidor só aceita "pronto"/"confirmado" de uma troca depois de ver o save com o depósito / o recebimento. */
     async function saveOk(tries) {
@@ -121,7 +123,7 @@
             try {
                 pass = canCommit(v);
                 if (pass) {
-                    for (const [n, q] of v.mine) removeInvItem(n, q); player.escrow = { id: v.id, items: v.mine.map((x) => [x[0], x[1]]) }; updateUI();
+                    for (const x of v.mine) if (x[2]) ItemLv.takeOut(x[2]); else removeInvItem(x[0], x[1]); player.escrow = { id: v.id, items: v.mine.map((x) => x.slice()) }; updateUI();
                     if (!(await saveOk(2))) { pass = false; returnEscrow(); note('Não deu para salvar a troca agora. Seus itens ficaram com você.', '#e74c3c'); }   // sem depósito salvo o servidor não deixa concluir: devolve já e avisa que não pode
                 }
             } catch (x) { pass = false; }
@@ -131,7 +133,7 @@
             try {
                 const done = player.tradeDone || (player.tradeDone = []); let fresh = false;
                 if (done.indexOf(v.id) < 0) {
-                    v.theirs.forEach((it) => giveOrDrop(it[0], it[1])); player.escrow = null; done.push(v.id); if (done.length > 20) done.shift(); fresh = true;
+                    v.theirs.forEach((it) => giveOrDrop(it[0], it[1], tOf(it))); player.escrow = null; done.push(v.id); if (done.length > 20) done.shift(); fresh = true;
                     updateUI(); note('Troca concluída com ' + v.other + '!', '#2ecc71'); try { Sfx && Sfx.play('quest'); } catch (x) { }
                 }
                 const r = await ackTrade(true);   // salva (com tradeDone) e só então confirma
@@ -241,18 +243,19 @@
             const b = $('custom-modal-box'); b.dataset.trade = '1'; b.dataset.social = '0';
             const y = $('tr-yes'); if (y) y.onclick = () => socialCall('trade_accept'); $('tr-cancel').onclick = () => socialCall('trade_cancel'); return;
         }
-        const have = invCounts(); const mineMap = {}; v.mine.forEach((x) => { mineMap[x[0]] = x[1]; });
-        const fmt = (a) => a.length ? a.map((x) => `<span class="soc-it">${Icons.html(x[0], 20)} ${esc(x[0])} ×${N(x[1])}</span>`).join('') : '<i style="opacity:.6">nada</i>';
-        const mine = v.mine.map((x) => `<span class="soc-it">${Icons.html(x[0], 20)} ${esc(x[0])} ×${N(x[1])} <a href="#" data-rm="${esc(x[0])}" style="color:#e0523f">✕</a></span>`).join('') || '<i style="opacity:.6">nada</i>';
-        const invHtml = Object.keys(have).filter((n) => tradable(n) && n !== 'Untradable').map((n) => `<button class="soc-b" data-add="${esc(n)}" ${v.st !== 'open' || (mineMap[n] || 0) >= have[n] ? 'disabled' : ''} title="Shift = todos">${Icons.html(n, 20)} ${esc(n)} <small>${N(have[n] - (mineMap[n] || 0))}</small></button>`).join('');
+        const U = units(), mineMap = {}; v.mine.forEach((x) => { mineMap[keyIn(x)] = x[1]; });
+        const cell = (x) => `${Icons.html(x[0], 20)} ${esc(x[0])}${ItemLv.badge(x[0], tOf(x))}${x[2] ? '' : ' ×' + N(x[1])}`;
+        const fmt = (a) => a.length ? a.map((x) => `<span class="soc-it">${cell(x)}</span>`).join('') : '<i style="opacity:.6">nada</i>';
+        const mine = v.mine.map((x) => `<span class="soc-it">${cell(x)} <a href="#" data-rm="${esc(keyIn(x))}" style="color:#e0523f">✕</a></span>`).join('') || '<i style="opacity:.6">nada</i>';
+        const invHtml = Object.keys(U).map((k) => { const u = U[k]; return `<button class="soc-b" data-add="${esc(k)}" ${v.st !== 'open' || (mineMap[k] || 0) >= u.qty ? 'disabled' : ''} title="Shift = todos">${Icons.html(u.name, 20)} ${esc(u.name)}${ItemLv.badge(u.name, u.t)}${u.t ? '' : ` <small>${N(u.qty - (mineMap[k] || 0))}</small>`}</button>`; }).join('');
         openModal(`<h3 style="margin:0 0 6px">Troca com ${esc(v.other)}</h3><div style="display:flex;gap:10px"><div class="soc-col"><b>Você oferece</b><div>${mine}</div>${v.okMine ? '<div style="color:#7bd67b;font-size:.75rem">✔ você confirmou</div>' : ''}</div><div class="soc-col"><b>${esc(v.other)} oferece</b><div>${fmt(v.theirs)}</div>${v.okTheirs ? '<div style="color:#7bd67b;font-size:.75rem">✔ confirmou</div>' : ''}</div></div>
             <h4 style="margin:8px 0 2px">Sua mochila (clique para oferecer, Shift para todos)</h4><div style="font-size:.74rem;margin-bottom:4px">Quantidade por clique: <input id="tr-q" type="text" inputmode="numeric" autocomplete="off" maxlength="10" value="${trQty}" style="width:96px;padding:2px 6px;border-radius:6px;border:1px solid #6a4c22;background:#1c1208;color:#f0e2bd"></div><div style="max-height:26vh;overflow:auto">${invHtml || '<i>vazia</i>'}</div>
-            <div style="text-align:right;margin-top:8px">${v.st === 'commit' ? '<i>Concluindo...</i>' : `<button class="soc-b ${v.okMine ? 'ok' : ''}" id="tr-ok">${v.okMine ? 'Desfazer confirmação' : 'Confirmar'}</button>`}<button class="soc-b" id="tr-cancel" ${v.st === 'commit' ? 'disabled' : ''}>Cancelar</button></div><div style="font-size:.7rem;opacity:.7;margin-top:4px">Ao mudar a oferta, as confirmações são zeradas. Itens encantados não podem ser trocados.</div>`);
+            <div style="text-align:right;margin-top:8px">${v.st === 'commit' ? '<i>Concluindo...</i>' : `<button class="soc-b ${v.okMine ? 'ok' : ''}" id="tr-ok">${v.okMine ? 'Desfazer confirmação' : 'Confirmar'}</button>`}<button class="soc-b" id="tr-cancel" ${v.st === 'commit' ? 'disabled' : ''}>Cancelar</button></div><div style="font-size:.7rem;opacity:.7;margin-top:4px">Ao mudar a oferta, as confirmações são zeradas. Itens encantados ou reforjados não podem ser trocados.</div>`);
         const b = $('custom-modal-box'); b.dataset.trade = '1'; b.dataset.social = '0';
         b.onclick = async (ev) => {
             if (v.st !== 'open') return; const rm = ev.target.closest('[data-rm]'); const ad = ev.target.closest('[data-add]');
-            if (rm) { ev.preventDefault(); await socialCall('trade_offer', { items: v.mine.filter((x) => x[0] !== rm.dataset.rm) }); }
-            else if (ad && !ad.disabled) { const n = ad.dataset.add; const cur = mineMap[n] || 0; const step = Math.max(1, Math.floor(Number(String(trQty).replace(/\D/g, ''))) || 1); const q = ev.shiftKey ? have[n] : cur + step; const items = v.mine.filter((x) => x[0] !== n).concat([[n, Math.min(q, have[n], 2147483647)]]); if (items.length > 8) { note('No máximo 8 tipos de item.', '#e74c3c'); return; } await socialCall('trade_offer', { items }); }
+            if (rm) { ev.preventDefault(); await socialCall('trade_offer', { items: v.mine.filter((x) => keyIn(x) !== rm.dataset.rm) }); }
+            else if (ad && !ad.disabled) { const n = ad.dataset.add, u = U[n]; if (!u) return; const cur = mineMap[n] || 0; const step = Math.max(1, Math.floor(Number(String(trQty).replace(/\D/g, ''))) || 1); const q = ev.shiftKey ? u.qty : cur + step; const items = v.mine.filter((x) => keyIn(x) !== n).concat([u.t ? [u.name, 1, u.t.iid] : [n, Math.min(q, u.qty, 2147483647)]]); if (items.length > 8) { note('No máximo 8 tipos de item.', '#e74c3c'); return; } await socialCall('trade_offer', { items }); }
         };
         const tq = $('tr-q'); if (tq) tq.addEventListener('input', () => { trQty = tq.value.replace(/\D/g, '').slice(0, 10) || '1'; });
         const ok = $('tr-ok'); if (ok) ok.onclick = () => socialCall('trade_ok', { v: !v.okMine }); $('tr-cancel').onclick = () => socialCall('trade_cancel');
@@ -264,5 +267,5 @@
         setInterval(() => { try { if (btn) btn.style.display = (typeof currentUser !== 'undefined' && currentUser && !isOfflineMode && document.getElementById('game-wrapper').style.display !== 'none') ? '' : 'none'; if (btn && btn.style.display === '') place(); } catch (e) { } }, 700);
     }
     window.addEventListener('load', wire);
-    window.Net = { ping, stop, sync, onSync, socialCall, connect, state: () => S, open: () => wsReady, canCommit, tradable, openSocial, _returnEscrow: returnEscrow };
+    window.Net = { ping, stop, sync, onSync, socialCall, connect, state: () => S, open: () => wsReady, canCommit, tradable, units, have, openSocial, _returnEscrow: returnEscrow };
 })();

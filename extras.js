@@ -6,6 +6,7 @@
    - o item comprado, o dinheiro da venda e as devoluções chegam pelo correio; o cliente entrega, salva e só depois confirma. */
 const MIMIC = require('./mimicnames');
 const RELIC_NAMES = require('./public/royalitems').NAMES;
+const { okDrop } = require('./itemlevelsrv.js');
 const ITEM_RE = /^[\p{L}\p{N}_.'’()+%!:\- ]{1,40}$/u;
 const NONCE_RE = /^[A-Za-z0-9_\-]{6,40}$/;
 const perksOf = require('./public/balance.js').perks;   // perks(cargo).ads: anúncios ao mesmo tempo (8; mais no VIP)
@@ -22,17 +23,18 @@ function lotCost(price, qty, n) {
 
 /* normaliza o mercado vindo do disco: objetos sem protótipo (um jogador chamado "isPrototypeOf" não pode quebrar nada), só entradas bem formadas, números inteiros seguros */
 const MAXQ = 2147483647;
+const stampOf = (v) => { const t = v.iid ? okDrop(v.item, v) : {}; return t.iid && v.qty === 1 && (t.il || t.rd) ? { il: t.il, rd: t.rd, iid: t.iid } : null; };   // peça com nível ou raridade (itemlevelsrv.js)
 function cleanMarket(m) {
     const out = { listings: Object.create(null), mail: Object.create(null), done: Object.create(null) };
     if (!m || typeof m !== 'object') return out;
     if (m.listings && typeof m.listings === 'object') for (const id of Object.keys(m.listings)) {
         const l = m.listings[id]; if (!l || typeof l !== 'object' || typeof l.seller !== 'string' || typeof l.item !== 'string' || l.item.length > 60) continue;
         const qty = Math.floor(Number(l.qty)), price = Math.floor(Number(l.price)); if (!(qty >= 1 && qty <= MAXQ && price >= 1 && price <= MAXQ)) continue;
-        out.listings[id] = { id, seller: l.seller, item: l.item, qty, price, t: Number.isFinite(l.t) ? l.t : Date.now() };
+        out.listings[id] = { id, seller: l.seller, item: l.item, qty, price, t: Number.isFinite(l.t) ? l.t : Date.now(), ...stampOf(l) };
     }
     if (m.mail && typeof m.mail === 'object') for (const u of Object.keys(m.mail)) {
         if (!Array.isArray(m.mail[u])) continue; const arr = [];
-        for (const e of m.mail[u].slice(-MAIL_HARD)) { if (!e || typeof e !== 'object' || typeof e.id !== 'string' || typeof e.item !== 'string' || e.item.length > 60) continue; const qty = Math.floor(Number(e.qty)); if (!(qty >= 1)) continue; arr.push({ id: e.id.slice(0, 60), item: e.item, qty: Math.min(MAXQ, qty), why: typeof e.why === 'string' ? e.why.slice(0, 160) : '', t: Number.isFinite(e.t) ? e.t : Date.now() }); }
+        for (const e of m.mail[u].slice(-MAIL_HARD)) { if (!e || typeof e !== 'object' || typeof e.id !== 'string' || typeof e.item !== 'string' || e.item.length > 60) continue; const qty = Math.floor(Number(e.qty)); if (!(qty >= 1)) continue; arr.push({ id: e.id.slice(0, 60), item: e.item, qty: Math.min(MAXQ, qty), why: typeof e.why === 'string' ? e.why.slice(0, 160) : '', t: Number.isFinite(e.t) ? e.t : Date.now(), ...stampOf(e) }); }
         if (arr.length) out.mail[u] = arr;
     }
     if (m.done && typeof m.done === 'object') { const ks = Object.keys(m.done).slice(-4000); for (const k of ks) if (k.length <= 120) out.done[k] = 1; }
@@ -47,9 +49,12 @@ module.exports = function createExtras(ctx) {
     }
     ensure();
     const err = (e, code) => (code ? { error: e, code } : { error: e });
-    const pushMail = (user, item, qty, why) => {
+    const itemlv = () => (ctx.itemlv ? ctx.itemlv() : null);
+    /* t = { il, rd, iid } da peça com nível ou raridade: a marca já passa a ser de quem recebe, e a peça chega com ela */
+    const pushMail = (user, item, qty, why, t) => {
+        if (t && t.iid && itemlv()) itemlv().give(user, item, t); else t = null;
         const m = ensure(); const arr = hasOwn(m.mail, user) ? m.mail[user] : (m.mail[user] = []);
-        arr.push({ id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), item, qty, why, t: Date.now() });
+        arr.push({ id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), item, qty, why, t: Date.now(), ...(t ? { il: t.il, rd: t.rd, iid: t.iid } : null) });
         if (arr.length > MAIL_HARD) arr.splice(0, arr.length - MAIL_HARD);   // limite de segurança (a entrada normal para antes, em MAIL_SOFT/250)
     };
     /* o que o jogador JÁ gravou no servidor (último save aceito): o mercado só age sobre operações que o save confirmou, então um save recusado/suspenso nunca duplica nem perde */
@@ -62,7 +67,7 @@ module.exports = function createExtras(ctx) {
         for (const u of Object.keys(db.users)) { const p = pendingMkt(u); if (p && p.create) keep.add('c:' + u + ':' + p.create.nonce); if (p && p.buy) keep.add('b:' + u + ':' + p.buy.nonce); }
         for (const o of ks.slice(0, ks.length - 3000)) if (!keep.has(o)) delete d[o];
     };
-    const pub = (l) => ({ id: l.id, seller: l.seller, item: l.item, qty: l.qty, price: l.price, exp: l.t + LIST_MS });
+    const pub = (l) => ({ id: l.id, seller: l.seller, item: l.item, qty: l.qty, price: l.price, exp: l.t + LIST_MS, il: l.il, rd: l.rd });
 
     function market(user, b) {
         const m = ensure(); if (!b || typeof b.a !== 'string') return err('Não foi possível concluir. Tente de novo.');
@@ -82,9 +87,10 @@ module.exports = function createExtras(ctx) {
                 if (hasOwn(m.listings, id) || m.done['c:' + id]) return { ok: true, id };   // repetido: já publicado (ou já vendido/retirado: o nonce nunca vale duas vezes)
                 if (ctx.knownItem && !ctx.knownItem(item)) return err('Esse item não pode ser anunciado.');
                 const pc = (pendingMkt(user) || {}).create;   // o cliente tira o item da mochila e GRAVA o pendente antes de anunciar: sem pendente salvo, não há anúncio
-                if (!pc || pc.nonce !== b.nonce || pc.item !== item || pc.qty !== qty || pc.price !== price) return err('Guardando o seu progresso. Tente de novo em instantes.', 'PENDING');
+                if (!pc || pc.nonce !== b.nonce || pc.item !== item || pc.qty !== qty || pc.price !== price || (pc.iid || '') !== (b.iid || '')) return err('Guardando o seu progresso. Tente de novo em instantes.', 'PENDING');
                 const ads = perksOf(hasOwn(db.users, user) ? db.users[user].role : '').ads; if (Object.values(m.listings).filter((l) => l.seller === user).length >= ads) return err('Você já tem ' + ads + ' anúncios.');
-                m.listings[id] = { id, seller: user, item, qty, price, t: Date.now() }; markDirty(); return { ok: true, id };
+                let tg = null; if (b.iid) { tg = qty === 1 && itemlv() ? itemlv().free(user, item, b.iid) : null; if (!tg) return err('O nível dessa peça não foi confirmado. Ela voltou para você.'); }   // a marca sai de quem anuncia e fica no anúncio
+                m.listings[id] = Object.assign({ id, seller: user, item, qty, price, t: Date.now() }, tg); markDirty(); return { ok: true, id };
             }
             case 'buy': {
                 if (typeof b.nonce !== 'string' || !NONCE_RE.test(b.nonce) || typeof b.id !== 'string') return err('Não foi possível concluir. Tente de novo.');
@@ -104,13 +110,13 @@ module.exports = function createExtras(ctx) {
                 mark(dk); const whole = n === l.qty;
                 if (whole) { delete m.listings[b.id]; mark('c:' + b.id); }
                 else { l.qty -= n; l.price -= cost; }   // o resto continua à venda; a soma dos preços se conserva
-                pushMail(user, l.item, n, 'Compra no mercado');
+                pushMail(user, l.item, n, 'Compra no mercado', l);
                 const net = cost - Math.floor(cost * FEE); if (net > 0) pushMail(l.seller, 'Coins', net, 'Venda de ' + n + '× ' + l.item + ' (já descontada a taxa do mercado)');
                 markDirty(); return { ok: true, price: cost, qty: n, left: whole ? 0 : l.qty };
             }
             case 'cancel': {
                 const l = typeof b.id === 'string' && hasOwn(m.listings, b.id) ? m.listings[b.id] : null; if (!l || l.seller !== user) return err('Anúncio não encontrado.');
-                delete m.listings[b.id]; mark('c:' + b.id); pushMail(user, l.item, l.qty, 'Anúncio cancelado'); markDirty(); return { ok: true };
+                delete m.listings[b.id]; mark('c:' + b.id); pushMail(user, l.item, l.qty, 'Anúncio cancelado', l); markDirty(); return { ok: true };
             }
             case 'mail': return { ok: true, mail: (hasOwn(m.mail, user) ? m.mail[user] : []).slice(0, MAX_MAIL) };
             case 'ack': {
@@ -125,7 +131,7 @@ module.exports = function createExtras(ctx) {
     }
     setInterval(() => {   // anúncios vencidos voltam pelo correio
         const m = ensure(), now = Date.now(); let ch = false;
-        for (const id of Object.keys(m.listings)) { const l = m.listings[id]; if (now - l.t > LIST_MS) { delete m.listings[id]; mark('c:' + id); pushMail(l.seller, l.item, l.qty, 'Anúncio expirado'); ch = true; } }
+        for (const id of Object.keys(m.listings)) { const l = m.listings[id]; if (now - l.t > LIST_MS) { delete m.listings[id]; mark('c:' + id); pushMail(l.seller, l.item, l.qty, 'Anúncio expirado', l); ch = true; } }
         if (ch) markDirty();
     }, 60000).unref();
 

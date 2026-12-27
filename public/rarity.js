@@ -28,7 +28,7 @@
         const v = Number(it.value) || (Number(it.sell) || 0) * 3; return v >= 600 ? 4 : v >= 300 ? 3 : v >= 120 ? 2 : v >= 50 ? 1 : 0;
     }
     function of(item) {   // nome ou objeto do item (o da mochila pode ter `rar` da reforja)
-        const name = typeof item === 'string' ? item : item && item.name; if (!name) return 0; if (root.ItemLv && ItemLv.has(name)) return ItemLv.RAR[ItemLv.rdOf(item)].g;   // espada: a raridade é da peça (itemlevel.js), não do nome
+        const name = typeof item === 'string' ? item : item && item.name; if (!name) return 0; if (root.ItemLv && ItemLv.has(name)) return ItemLv.RAR[ItemLv.rdOf(item)].g;   // equipamento: a raridade é da peça (itemlevel.js), não do nome
         const it = (typeof itemDB !== 'undefined' && itemDB[name]) || (typeof item === 'object' ? item : null); if (!it) return 0;
         const b = base(name, it); return item && item.rar > 0 ? Math.max(b, clamp(item.rar)) : b;
     }

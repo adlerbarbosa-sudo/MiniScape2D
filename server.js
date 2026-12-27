@@ -499,10 +499,10 @@ function wildBite(map, L, now) {
 function wildView(map, now) { const w = wild[map], b = {}; if (w) for (const k of Object.keys(w.b)) if (wildLeft(w.b[k], now)) b[k] = [w.b[k].n, now - w.b[k].t]; return { v: w ? w.v : 0, b }; }
 const hostByMap = Object.create(null);       // map -> username do host
 const lastChat = Object.create(null);        // user -> timestamp
-const social = createSocial({ db, activePlayers, markDirty, guild: () => gbase });
+const social = createSocial({ db, activePlayers, markDirty, itemlv: () => itemlv, guild: () => gbase });
 const chat = createChat({ getDB: () => db, markDirty, visible: (u, c) => social.chatVisible(u, c) });   // conversa, hora de cada linha e de onde cada um começa a ler (chatsrv.js)
 const crowd = createCrowd({ activePlayers });   // jogadores do mapa enviados aos poucos (crowdsrv.js)
-const extras = createExtras({ db, activePlayers, markDirty, knownItem: (n) => sec.knownItem(n), stackable: (n) => sec.stackable(n), whyShut: (owner, user) => rent.whyShut(owner, user), onGuest: (owner, guest) => tellGuest(owner, guest) });
+const extras = createExtras({ db, activePlayers, markDirty, itemlv: () => itemlv, knownItem: (n) => sec.knownItem(n), stackable: (n) => sec.stackable(n), whyShut: (owner, user) => rent.whyShut(owner, user), onGuest: (owner, guest) => tellGuest(owner, guest) });
 const vip = createVip({ getDB: () => db, sec, markDirty, persist: () => persistNow(), findUser: (n) => extras.findUser(n), house: (u, days, admin, ip) => rent.include(u, days * 24 * 3600000, admin, ip),
     say: (msg, color) => { chat.push({ sender: 'Sistema', msg, color }); } });
 if (!db.toggles.fundador) { db.toggles.fundador = Date.now() + 30 * 24 * 3600000; markDirty(); }   // Pacote Fundador: à venda por 30 dias a partir da primeira vez que esta versão sobe
@@ -920,7 +920,7 @@ app.post('/api/save', (req, res) => {
         sec.checkCollections(req.user, req.role, pd, u.playerData, ip);
         { const cut = sq.checkTake(req.user, pd); if (cut) { sec.slog('SQ-TAKE', req.user, ip, cut + ' item(ns) da entrega da missão especial retirados pelo servidor', true); } }
         { const irev = invRev(u); if (irev) pd.irev = irev; else delete pd.irev; }
-        r.notes.push(...itemlv.check(req.user, req.role, pd, u.playerData));   // nível e dano das espadas: vale o que o servidor marcou
+        r.notes.push(...itemlv.check(req.user, req.role, pd, u.playerData));   // nível e raridade do equipamento: vale o que o servidor marcou
         rent.guard(req.user, pd, u.playerData);   // casa apagada por falta de aluguel não volta de uma aba antiga
         u.playerData = pd; lastSaveAt[req.user] = now; vip.check(req.user, pd);
         if (r.notes.length) adjusted = r.notes.slice(0, 12);   // o cliente deve avisar: o servidor corrigiu parte do progresso enviado
@@ -979,7 +979,7 @@ const draco = createDraco({ getDB: () => db, sec, invRev, persistNow, playerAt: 
     say: (msg, color) => { chat.push({ sender: 'Sistema', msg, color }); } });
 const dracoReply = (res, r) => (r.ok ? res.json(r) : res.status(r.status).json({ error: r.error }));
 const itemlv = createItemLevel({ getDB: () => db, sec, invRev, persistNow, markDirty, playerAt: (user) => (hasOwn(activePlayers, user) ? activePlayers[user] : null) });
-try { itemlv.migrate(); } catch (e) { console.error('[raridade]', e); }   // uma vez só: espadas já reforjadas ganham a raridade que mostravam
+try { itemlv.migrate(); } catch (e) { console.error('[raridade]', e); }   // uma vez só: peças já reforjadas ganham a raridade que mostravam
 app.post('/api/forge', auth, userLimit('forge', 40, 60000), (req, res) => { if (sec.lockedUntil(req.user)) return res.status(423).json({ error: 'Seu progresso está em pausa por alguns minutos. Tente mais tarde.' }); const r = itemlv.act(req.user, req.role, req.body, SEC_IP(req)); if (r.status) return res.status(r.status).json({ error: r.error }); res.json(r); });
 app.post('/api/ascend', auth, userLimit('ascend', 6, 60000), (req, res) => { if (sec.lockedUntil(req.user)) return res.status(423).json({ error: 'Seu progresso está em pausa por alguns minutos. Tente mais tarde.' }); dracoReply(res, draco.ascend(req.user, req.role, req.body, SEC_IP(req))); });
 app.post('/api/ascend/undo', auth, adminOnly, userLimit('ascend', 6, 60000), (req, res) => dracoReply(res, draco.undo(req.user, SEC_IP(req))));
@@ -1006,10 +1006,10 @@ function dropsOf(map) { return groundDrops[map] || (groundDrops[map] = Object.cr
 const dropMap = (s, map) => (groundDrops[map] && groundDrops[map][s] ? map : Object.keys(groundDrops).find((k) => groundDrops[k][s]));   // em que mapa a marca está
 /* cada marca (sid) é entregue uma vez só, a uma pessoa só. gone: acabou (alguém pegou, ou sumiu com o tempo).
    own: quem largou pega de volta algo que não está (ou não está mais) publicado: a marca é queimada, e ninguém mais consegue publicar nem pegar o mesmo item */
-function takeDrop(user, s, own) {
+function takeDrop(user, s, own, name, iid) {
     const a = activePlayers[user]; if (!a || typeof s !== 'string' || !/^[a-z0-9]{6,14}$/.test(s)) return { ok: false }; if (resume.wasTaken(s)) return { ok: false, gone: 1 };
     const map = dropMap(s, a.map), d = map && groundDrops[map][s];
-    if (!d || (d.by !== user && (map !== a.map || d.exp < Date.now())) || d.k === 'fire') { if (d || !own) return { ok: false, gone: 1 }; resume.noteTaken(s); return { ok: true }; }
+    if (!d || (d.by !== user && (map !== a.map || d.exp < Date.now())) || d.k === 'fire') { if (d || !own) return { ok: false, gone: 1 }; resume.noteTaken(s); return itemlv.back(user, name, iid, s); }
     if (map === a.map && Math.hypot(d.x - a.x, d.y - a.y) > 420) return { ok: false, far: 1 };   // longe demais do item
     delete groundDrops[map][s]; resume.noteTaken(s); return itemlv.taken(user, d, s);
 }
@@ -1026,12 +1026,12 @@ function pubDrops(user, map, list) {
         if (d.k === 'fire') { if (mapFireAt(map, d)) continue; m[d.s] = { k: 'fire', item: 'fire', qty: 1, x: coord(d.x, 0), y: coord(d.y, 0), by: user, exp: now + Math.max(5, Math.min(300, num(d.ttl, 60))) * 1000 }; mine++; continue; }
         if (typeof d.item !== 'string' || !(sec.knownItem(d.item) || (db.itemDB && hasOwn(db.itemDB, d.item)))) continue;
         const q = Math.floor(num(d.qty, 1)); if (!(q >= 1)) continue;
-        m[d.s] = { item: d.item, qty: Math.min(q, 100000), x: coord(d.x, 0), y: coord(d.y, 0), by: user, exp: now + Math.max(5, Math.min(300, num(d.ttl, 60))) * 1000 }; mine++;
+        m[d.s] = { item: d.item, qty: Math.min(q, 100000), x: coord(d.x, 0), y: coord(d.y, 0), by: user, exp: now + Math.max(5, Math.min(300, num(d.ttl, 60))) * 1000, ...(d.iid ? itemlv.ground(user, d.item, d.iid, d.s) : null) }; mine++;   // peça com nível ou raridade: a marca fica presa ao item do chão
         if (Object.keys(m).length > 400) break;
     }
 }
-/* espada que o monstro solta: item, nível e raridade saem daqui, e a peça já nasce no chão do servidor, para todos verem a mesma. luck: a sorte de quem matou, como na queda comum (teto de Stats.CAPS) */
-function swordDrop(user, map, id, spc, luck) {
+/* equipamento que o monstro solta: item, nível e raridade saem daqui, e a peça já nasce no chão do servidor, para todos verem a mesma. luck: a sorte de quem matou, como na queda comum (teto de Stats.CAPS) */
+function gearDrop(user, map, id, spc, luck) {
     const def = db.npcDB && hasOwn(db.npcDB, spc) ? db.npcDB[spc] : null, l = itemlv.onKill(user, def, mobLv(spc), 1 + Math.max(0, Math.min(100, num(luck, 0))) / 100); if (!l.length || INST_RE.test(map)) return;
     const p = (mobPos[map] && mobPos[map][id]) || mobEntity(map, id) || activePlayers[user], m = dropsOf(map); if (!p || Object.keys(m).length > 400) return;
     for (const d of l) m[crypto.randomBytes(5).toString('hex')] = { item: d.item, il: d.il, rd: d.rd, qty: 1, x: coord(p.x + Math.random() * 24 - 12, 0), y: coord(p.y + 6, 0), by: '', exp: Date.now() + 120000 };
@@ -1131,7 +1131,7 @@ function doSync(user, b, ip) {
                 if (dmg === 0 && sm.aggro && sm.aggro !== user && activePlayers[sm.aggro] && activePlayers[sm.aggro].map === map) continue;   // "vi você" (dano 0) não rouba o alvo de outro jogador
                 const hp0 = sm.hp; sm.hp -= dmg; sm.aggro = user;   // o monstro foca em quem bateu por último
                 if (dmg > 0 && id === '424242') { try { eng.onBossDamage(user, Math.min(dmg, Math.max(0, hp0))); } catch (e) { } }   // placar semanal do Colosso (dano que o servidor aceitou)
-                if (sm.hp <= 0) { sm.hp = 0; sm.isDead = true; sm.deadTime = now; sm.aggro = null; noteDeath(map, id, now); killed.push(id); try { const spc = mobSpecies(map, id); sq.onKill(user, spc, map, id); swordDrop(user, map, id, spc, b.lk); eng.onKill(user, spc, map, id); royal.onKill(user, spc); gbase.onKill(user, spc); } catch (e) { } }
+                if (sm.hp <= 0) { sm.hp = 0; sm.isDead = true; sm.deadTime = now; sm.aggro = null; noteDeath(map, id, now); killed.push(id); try { const spc = mobSpecies(map, id); sq.onKill(user, spc, map, id); gearDrop(user, map, id, spc, b.lk); eng.onKill(user, spc, map, id); royal.onKill(user, spc); gbase.onKill(user, spc); } catch (e) { } }
             }
         }
     }
@@ -1199,7 +1199,7 @@ app.post('/api/sync', auth, (req, res) => { if (!syncAllowed(req.user, SEC_IP(re
 app.post('/api/social', auth, userLimit('social', 120, 60000), (req, res) => { const r = social.act(req.user, req.body); if (r && !r.error && req.body && typeof req.body.a === 'string' && req.body.a.startsWith('trade_')) persistNow(); res.json(Object.assign({}, r, { social: social.view(req.user) })); });
 
 app.post('/api/guild', auth, userLimit('guild', 120, 60000), (req, res) => { const r = gbase.act(req.user, req.role, req.body); if (r && r.save) { persistNow(); delete r.save; } res.json(r); });
-app.post('/api/drop', auth, userLimit('drop', 300, 60000), (req, res) => { const b = req.body || {}; res.json(b.a === 'take' ? takeDrop(req.user, b.s, b.own === 1) : { ok: false }); });
+app.post('/api/drop', auth, userLimit('drop', 300, 60000), (req, res) => { const b = req.body || {}; res.json(b.a === 'take' ? takeDrop(req.user, b.s, b.own === 1, b.item, b.iid) : { ok: false }); });
 app.post('/api/house', auth, userLimit('house', 60, 60000), (req, res) => { res.json(extras.house(req.user, req.body)); });
 app.post('/api/market', auth, userLimit('market', 90, 60000), (req, res) => { const r = extras.market(req.user, req.body); if (r && r.ok && req.body && req.body.a !== 'browse' && req.body.a !== 'mail') persistNow(); res.json(r); });
 app.post('/api/rank', auth, userLimit('rank', 30, 60000), (req, res) => { res.json(extras.ranking(req.user, req.body || {})); });
