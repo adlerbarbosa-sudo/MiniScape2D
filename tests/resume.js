@@ -1,6 +1,6 @@
 'use strict';
 /* Voltar sozinho depois de uma atualização ou queda (resumesrv.js + public/resume.js), com reinícios de verdade do servidor.
-   Uso: node tests/resume.js [parte...]   partes: casa mundo itens mapa queda fogos luzes seguranca (sem nada: todas, uma depois da outra). Precisa do playwright, como o smoke.js.
+   Uso: node tests/resume.js [parte...]   partes: fechar casa mundo itens mapa queda fogos luzes seguranca (sem nada: todas, uma depois da outra). Precisa do playwright, como o smoke.js.
    Na frente do servidor fica um repassador que, como o Caddy da VM, responde 502 enquanto ele está fora do ar. "Atualizar" = parar com SIGTERM, trocar a versão do jogo e subir de novo. */
 const { spawn } = require('child_process'), http = require('http'), net = require('net'), fs = require('fs'), os = require('os'), path = require('path');
 const ROOT = path.join(__dirname, '..'), PW = 'Smoke-Teste-Forte-123', PASS = 'Abacate!9x', sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -43,11 +43,21 @@ const note = (page) => until(page, () => !!document.getElementById('volta-nota')
 const tough = async (page) => { const f = () => setInterval(() => { try { if (player.stats.hp > 0) player.stats.hp = player.stats.maxHp; } catch (e) { } }, 60); await page.addInitScript(f); await page.evaluate(f); };   // arqueiro que não cai antes do fim do teste
 
 const PARTS = {
+    /* a cópia de rotina caindo entre o último retrato e a saída do servidor: os itens do chão continuam guardados (sem navegador) */
+    async fechar() {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-fechar-')), si = global.setInterval, jobs = [], open = () => { const drops = { pantano: {} }, seen = {}; global.setInterval = (f, ms) => { if (ms === 15000) jobs.push(f); return { unref() { } }; };
+            try { const R = require('../resumesrv')({ getDB: () => ({ users: {}, sessions: {} }), dataDir: dir, activePlayers: { Ana: { lastSeen: Date.now(), map: 'pantano' } }, markDirty() { }, slog() { } }); R.add('drops', (clean) => (clean ? drops : undefined), (d) => { seen.d = d; }); return { R, drops, seen }; } finally { global.setInterval = si; } };
+        try {
+            const a = open(); a.drops.pantano.moeda1 = { item: 'Coins', qty: 777, by: 'Ana' }; jobs[0](); const b = open(); b.R.load(); ok(!b.seen.d, 'parou sem aviso: os itens do chão ficam por conta de quem largou');
+            a.R.save(true); jobs[0](); const c = open(), l = c.R.load(); ok(l && l.clean && c.seen.d && c.seen.d.pantano.moeda1.qty === 777, 'fechou normalmente: a cópia de rotina não apaga os itens do chão já guardados');
+        } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+    },
     /* fogueiras: a fixa do mapa é uma só, aconteça o que acontecer; a acesa por alguém aparece para todos uma vez; nada mais se repete */
     async fogos(errs) {
         const W = await world(''), P = await players(W, ['Ana', 'Bia'], errs), { Ana, Bia, admin } = P, all = [Ana, Bia, admin];
         const count = (p) => p.evaluate(() => { const E = gameMaps[currentMap].entities.filter((o) => o && o.active !== false), f = E.filter((o) => o.type === 'fire'); return { map: currentMap, fixa: f.filter((o) => o.x === 1050 && o.y === 880).length, acesa: f.filter((o) => o.x === 900 && o.y === 900).length, pilha: E.filter((o) => o.type === 'ground_item' && o.item === 'Coins' && o.qty === 777).length, resto: Object.keys(gameMaps).filter((k) => !/^casa|^fenda$/.test(k)).map((k) => k + ':' + gameMaps[k].entities.filter((o) => o && o.type !== 'fire' && o.type !== 'ground_item' && !o.wb && !o.nf).length).join(' ') }; });
-        const same = async (msg) => { const c = await Promise.all(all.map(count)), good = c.every((q) => q.map === 'pantano' && q.fixa === 1 && q.acesa === 1 && q.pilha === 1); ok(good, msg + ': uma fogueira fixa, uma acesa e uma pilha de moedas para cada um' + (good ? '' : ' ' + JSON.stringify(c.map((q) => [q.map, q.fixa, q.acesa, q.pilha])))); return c; };
+        const fine = (c) => c.every((q) => q.map === 'pantano' && q.fixa === 1 && q.acesa === 1 && q.pilha === 1);
+        const same = async (msg) => { let c = await Promise.all(all.map(count)); const t = Date.now(); while (!fine(c) && Date.now() - t < 6000) { await sleep(150); c = await Promise.all(all.map(count)); } const good = fine(c);   /* mapa recém-trocado: o que é dos outros volta no sync seguinte */ ok(good, msg + ': uma fogueira fixa, uma acesa e uma pilha de moedas para cada um' + (good ? '' : ' ' + JSON.stringify(c.map((q) => [q.map, q.fixa, q.acesa, q.pilha])))); return c; };
         try {
             await tough(Ana); await tough(Bia); await Promise.all(all.map((p) => p.evaluate(() => { switchMap('pantano', 960, 930); })));
             await Ana.evaluate(() => { gameMaps.pantano.entities.push({ id: newEntId(), type: 'fire', name: 'Fire', x: 900, y: 900, w: 30, h: 30, active: true, life: 17000 }, { id: newEntId(), type: 'ground_item', item: 'Coins', qty: 777, x: 950, y: 940, w: 20, h: 20, active: true, np: 1, life: 17000 }); });
