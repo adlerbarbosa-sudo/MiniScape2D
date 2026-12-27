@@ -81,6 +81,10 @@
             mask: !!look.mask, apron: look.apron || null, cape: look.cape || null, pack: !!look.pack, prop: look.prop || null
         };
     }
+    /* parado, o boneco respira e pisca; cada um no seu tempo (seed) */
+    const BREATH = [0, 0, 1, 2, 2, 1];
+    function alive(o, still, t, seed) { if (still) o.br = BREATH[Math.floor((t * 0.42 + seed) * 6) % 6]; o.bl = (t + seed * 9.7) % 4.3 < 0.13; return o; }
+    const seedOf = (s) => { let h = 0; s = String(s || ''); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return (h % 997) / 997; };
     /* quadro da passada pela DISTÂNCIA andada: a pata que está no chão fica parada em relação ao chão. px = unidades do mundo por pixel do sprite.
        Quando a passada andando ficaria rápida demais para o tamanho do bicho, ele passa a trotar / correr (passada mais longa). */
     const NW = PX.Mob.NW;
@@ -123,11 +127,11 @@
             const hid = o.hide && typeof player !== 'undefined' && player ? Math.min(1, Math.max(0.16, 1.35 - Math.hypot(player.x - fx, player.y - fy) / 170)) : 1;   // escondido nas sombras: aparece aos poucos para quem chega perto
             const s = ow / 30, wk = o.work && root.SmithShop ? SmithShop.work(o, now, fx, fy) : null; if (wk) view = wk.view;   // morador trabalhando (smithshop.js)
             if (shadowsOn()) { ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(fx, fy - 1, 11 * s, 3.2 * s, 0, 0, TAU); ctx.fill(); }
-            const L = Object.assign({}, npcLook(sp, def, look, o), { view, frame: o.sit ? 0 : walkFrame(a.mv, a.ph), step: o.sit ? -1 : walkStep(a.mv, a.ph), atk: 0, sit: !!o.sit }, wk ? { frame: 0, step: 0, atk: wk.atk, prop: null, wpn: 'hammer', wpnCol: '#aab2be' } : null);
+            const L = Object.assign({}, npcLook(sp, def, look, o), { view, frame: o.sit ? 0 : walkFrame(a.mv, a.ph), step: o.sit ? -1 : walkStep(a.mv, a.ph), atk: 0, sit: !!o.sit }, wk ? { frame: 0, step: 0, atk: wk.atk, prop: null, wpn: 'hammer', wpnCol: '#aab2be' } : null); if (!wk && !o.sit) alive(L, a.mv <= 0.35, now, Math.abs(a.seed || 0) % 1);
             blit(ctx, { cv: PX.Hum.frameCanvas(L), fx: PX.Hum.FX, fy: PX.Hum.FY, alpha: hid }, fx, fy, s, view === 'side' && (wk ? wk.face : a.face) < 0, a.hurt); if (wk) SmithShop.drawSparks(ctx);
             if (hid < 0.7 || (o.shy && typeof player !== 'undefined' && player && Math.hypot(player.x - fx, player.y - fy + 20) > o.shy)) return;   // balão de conversa só de perto
             const bounce = sin(now * 3 + a.seed) * 1.5 - Math.max(0, PX.Hum.grow(L)) * U * s; ctx.fillStyle = '#f1c40f'; ctx.font = 'bold 12px Arial'; ctx.textAlign = 'center'; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 3;
-            const bx = fx + 15 * s, by = fy - oh + 4 + bounce; ctx.strokeText('💬', bx, by); ctx.fillText('💬', bx, by);   // ao lado da cabeça: em cima, tapava o cabelo ctx.textAlign = 'start';
+            const bx = fx + 15 * s, by = fy - oh + 4 + bounce; ctx.strokeText('💬', bx, by); ctx.fillText('💬', bx, by); ctx.textAlign = 'start';   // ao lado da cabeça: em cima, tapava o cabelo
             return;
         }
         const D = PX.Mob.SP[sp];
@@ -183,10 +187,10 @@
     }
     function personOpts(view, frame, anim, equip, L) {
         const wp = equip ? equip.weapon : null, sh = equip ? equip.shield : null, body = equip ? equip.body : null, hd = equip ? equip.head : null;
-        const atk = anim > 0 ? sin((anim / 15) * PI) : 0;
+        const atk = anim > 0 ? sin((anim / 15) * PI) : 0, at = anim > 0 ? Math.max(0.02, Math.min(0.98, 1 - anim / 15)) : 0;   // at: o golpe do começo ao fim
         const robe = !!(body && body.robe);
         const o = {
-            view, frame, atk, sex: L.sex, race: L.race, hairStyle: L.hairStyle | 0, hair: L.hair, skin: L.skin, shirt: robe ? gcol(body, L.shirt) : L.shirt, pants: L.pants,
+            view, frame, atk, at, sex: L.sex, race: L.race, hairStyle: L.hairStyle | 0, hair: L.hair, skin: L.skin, shirt: robe ? gcol(body, L.shirt) : L.shirt, pants: L.pants,
             beard: (L.sex !== 'f' && (L.beard === 1 || (L.beard === undefined && L.race === 'dwarf'))) ? Art.shade(L.hair || '#5a3a1e', -0.08) : null,
             iris: L.dr ? '#ffc83a' : (Art.dimsOf(L.sex, L.race) || {}).iris, draco: L.dr || null,
             armor: body && !robe ? gcol(body, '#aab3bd') : null, robe,
@@ -216,6 +220,7 @@
         else if (!(seat && seat.sit) && !ride) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(px, py + 8, 10 * D.sx, 3.4, 0, 0, TAU); ctx.fill(); }
         root.__rodOut = !!(isMain && root.Fishing && root.Fishing.rodOut && root.Fishing.rodOut());
         equip = wornEquip(equip, L); const o = personOpts(view, walkFrame(p.mv, p.ph), anim, equip, L); if (gcape && PX.Outfit) PX.Outfit.apply(o, PX.Outfit.flag(gcape.k, gcape.b)); o.step = walkStep(p.mv, p.ph); if (seat) { o.frame = 0; o.step = -1; o.sit = seat.sit ? 2 : 0; o.lift = seat.lift; o.sink = seat.sink; }
+        if (!ride && !seat) alive(o, p.mv <= 0.35 && !anim, now, seedOf(key));
         // batida das asas: contador contínuo por jogador (mudar de parado para correndo não dá pulo na asa)
         const wt = Math.min(0.1, p.wt ? now - p.wt : 0), run = p.mv > 0.35 && !extra.sit && (isMain ? !!(root.Stats && root.Stats.running) : !!(root.Pets && root.Pets.runningOf && root.Pets.runningOf(key))); p.wt = now;
         const wm = p.mv > 0.35 && !extra.sit ? (run ? 'fly' : 'walk') : 'idle'; p.wp = (p.wp || 0) + wt * WBEAT[wm]; o.wg = { u: p.wp, mode: wm };
@@ -255,11 +260,8 @@
     /* itens Mímicos (mimic.js): aura, olhos, runas e formas desenhados por cima do boneco em pixel.
        "info" traduz as posições do sprite (mãos, cabeça, tronco) para o mesmo sistema do desenho antigo (pés em 0,0; unidades do mundo). */
     function mimicInfo(view, o) {
-        const bob = ((o.frame === 1 || o.frame === 3) ? 2 : 0) + PX.Hum.grow(o) * U, nr = o.sex === 'f' ? U : 0, wind = o.atk > 0 && o.atk < 0.35 ? o.atk / 0.35 : 0, hit = o.atk >= 0.35 ? (o.atk - 0.35) / 0.65 : 0;
-        const raise = o.atk > 0.05 ? -4 * (wind || (1 - hit)) : 0;
-        if (view === 'side') return { sx: 1, sy: 1.1, bob, hy: -40 - bob, hand: { x: 6, y: -19 + raise - bob }, handL: { x: -2, y: -19 - bob } };
-        const back = view === 'back';
-        return { sx: 1, sy: 1.1, bob, hy: -40 - bob, hand: { x: back ? 12 - nr : -11 + nr, y: -19 + raise - bob }, handL: { x: back ? -11 + nr : 12 - nr, y: -19 - bob } };   // nr: o braço da mulher é 1 px mais para dentro
+        const h = PX.Hum.handOf(o), nr = o.sex === 'f' ? U : 0, bob = -h.dy * U + PX.Hum.grow(o) * U, hand = { x: h.x * U, y: h.y * U }, back = view === 'back';   // a mão é a do desenho: anda junto no golpe e na passada
+        return { sx: 1, sy: 1.1, bob, hy: -40 - bob, hand, handL: view === 'side' ? { x: -2, y: -19 - bob } : { x: back ? -11 + nr : 12 - nr, y: -19 - bob } };
     }
     function mimicFx(kind, ctx, x, y, sc, view, flip, equip, o, now) {
         try { drawWings(kind === 'under' ? 'under' : 'over', ctx, x, y, sc, view, flip, equip, o, now); } catch (e) { console.error('[asas]', e); }
@@ -374,7 +376,7 @@
         const eq = wornEquip(opts.equip, L) || { weapon: _WPN[opts.weapon] || null, shield: opts.shield ? _EQ.shield : null, body: opts.body ? _EQ.body : null, head: opts.head ? _EQ.head : null };
         const D = Art.dimsOf(L.sex, L.race) || { sx: 1 };
         ctx.save(); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x, y, 10 * D.sx * sc, 3.6 * sc, 0, 0, TAU); ctx.fill(); ctx.restore();
-        const o = personOpts(view, walkFrame(opts.mv || 0, opts.ph || 0), opts.anim || 0, eq, L), flip = view === 'side' && opts.flip ? -1 : 1; o.step = walkStep(opts.mv || 0, opts.ph || 0);
+        const o = personOpts(view, walkFrame(opts.mv || 0, opts.ph || 0), opts.anim || 0, eq, L), flip = view === 'side' && opts.flip ? -1 : 1; o.step = walkStep(opts.mv || 0, opts.ph || 0); alive(o, !(opts.mv > 0.35) && !(opts.anim > 0), now, 0);
         mimicFx('under', ctx, x, y, sc, view, flip, eq, o, now);
         blit(ctx, { cv: PX.Hum.frameCanvas(o), fx: PX.Hum.FX, fy: PX.Hum.FY, alpha: 1 }, x, y, sc, flip < 0, 0);
         mimicFx('overlay', ctx, x, y, sc, view, flip, eq, o, now);
