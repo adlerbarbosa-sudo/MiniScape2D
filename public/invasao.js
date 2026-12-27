@@ -28,8 +28,8 @@
     const say = (t, c) => { try { setActionText(t, c || '#ffb45a'); } catch (e) { } };
     function victory() {
         const where = info && info.mapName ? info.mapName : ''; sound('quest');
-        if (S.full) return say('Invasão vencida! Você já ganhou os ' + H.RULES.PER_DAY + ' baús de hoje.');
-        if (S.mine) return ann('Invasão vencida' + (where ? ' em ' + where : '') + '! Seu baú chegou.'); ann('Invasão vencida' + (where ? ' em ' + where : '') + '.');
+        if (S.full) return ann('Invasão vencida' + (where ? ' em ' + where : '') + '! Você já ganhou os ' + H.RULES.PER_DAY + ' baús de hoje.');
+        if (S.mine) return ann('Invasão vencida' + (where ? ' em ' + where : '') + '! Seu baú chegou: toque em Baú da invasão.'); ann('Invasão vencida' + (where ? ' em ' + where : '') + '.');
     }
 
     /* ---------- invasores no mapa ---------- */
@@ -71,11 +71,12 @@
         if (!inGame()) return show(''); const talk = NOW() < noteTill; box.classList.toggle('talk', talk); if (talk) return show('<span>' + esc(note) + '</span>'); if (!info) return show('');
         const left = info.active ? info.until - SN() : info.from - SN(), t = Math.max(0, Math.floor(left / 1000)), tt = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'), here = S.h === Math.floor(info.from / 3600000);
         if (!info.active) return show(left > 300000 ? '' : `Invasão de <b>${esc(info.name)}</b> em ${esc(info.mapName)} começa em ${tt}`);
-        if (here && S.won) return show(t > 0 ? `<b>Invasão vencida</b> em ${esc(info.mapName)}` + (S.mine && !S.full ? '<em>Baú garantido</em>' : '') : '');
+        if (won() || (info.active && left <= 0)) return show('');   // venceu: o aviso da vitória já falou por alguns segundos; o baú fica no botão até ser aberto
         const down = here ? S.down : 0; show(`Invasão: <b>${esc(info.name)}</b> em ${esc(info.mapName)}<span class="iv-pips">${'<i class="x"></i>'.repeat(down)}${'<i></i>'.repeat(Math.max(0, N - down))}</span>${tt}` + (here && S.mine ? '<em>Você ajudou</em>' : ''));
     }
     /* a invasão de que o aviso está falando (acontecendo, ou a 5 minutos de começar): para o guia (guia.js) e o mapa-múndi */
-    const live = () => { const now = SN(); return info && gameMaps[info.map] && now < info.until && (info.active || info.from - now <= 300000) && !(S.won && S.h === Math.floor(info.from / 3600000)) ? info : null; };
+    const live = () => { const now = SN(); return info && gameMaps[info.map] && now < info.until && (info.active || info.from - now <= 300000) && !won() ? info : null; };
+    const won = () => !!info && wonSeen === Math.floor(info.from / 3600000);   // esta invasão já foi vencida (vale mesmo depois que o servidor passa para a próxima hora)
     const art = (k, px) => { try { return '<img class="iv-art" alt="" draggable="false" src="' + PX.hordaArt(k).toDataURL() + '" style="width:' + px + 'px;height:' + px + 'px">'; } catch (e) { return ''; } };
     function chip() {
         if (!btn && !build()) return; const n = inGame() ? S.chests || (inv && inv.chests.length) || 0 : 0; if (!n) { btn.style.display = 'none'; return; }
