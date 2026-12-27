@@ -16,7 +16,7 @@
     // ofício ou título que serve para os dois: quem decide é o nome que vem depois
     const BOTH = set('guarda sentinela vigia druida eremita herbalista cronista skald jarl guia nômade viajante sobrevivente recepcionista intendente ajudante comandante aprendiz mestre líder xamã atendente estudante gerente chefe jovem velho sir');
     // nomes próprios que fogem da regra "termina em a = mulher"
-    const FEM = set('aelin lis yasmin elise ingrid astrid rute ruth zuri agnes íris iris odete marlene leonor selene nefri celeste mel jaci nimwe isabel raquel beatriz alice inês ines carmen ester miriam jasmim liz raquel lurdes salomé noemi');
+    const FEM = set('aelin lis yasmin elise ingrid astrid rute ruth zuri agnes íris iris odete marlene leonor selene nefri celeste mel jaci nimwe isabel raquel beatriz alice inês ines carmen ester miriam jasmim liz raquel lurdes salomé noemi clarice mei');
     const MASC = set('zeca tosca juca luca nikita joca jonas elias josias');
     const isF = (w) => (MASC.has(w) ? false : FEM.has(w) || /[aã]$/.test(w) || /(triz|esa)$/.test(w));
     const memo = new Map();

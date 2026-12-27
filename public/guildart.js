@@ -88,10 +88,13 @@
     function cloth(ctx, b, cx, y, k, t) { const c = frame(b, k, t), pre = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = !!(root.Tilt && Tilt.on()); ctx.drawImage(c, Math.round((cx - c.width / 2) / U) * U, Math.round(y / U) * U); ctx.imageSmoothingEnabled = pre; }
 
     /* de quem é cada construção: a porta de base (house_door com gb) que está em cima dela */
-    let own = new Map(), ownAt = -1e9, ownMap = null;
+    let own = new Map(), ownAt = -1e9, ownMap = null, far = new Map(), farAt = -1e9;
     function base(o) {
         const now = performance.now(), m = root.gameMaps || gameMaps; if (now - ownAt > 700 || ownMap !== currentMap) { ownAt = now; ownMap = currentMap; own = new Map(); const E = (m[currentMap] && m[currentMap].entities) || []; if (root.HouseSign) for (const d of E) if (d && d.type === 'house_door' && d.gb && d.active !== false) { const h = HouseSign.home(d, E); if (h) own.set(h.id, d); } }
-        return own.get(o.id) || null;
+        if (now - farAt > 15000) {   // castelo de um mapa vizinho, visto além da borda (scenery.js)
+            farAt = now; far = new Map(); if (root.HouseSign) for (const k of Object.keys(m)) { const E = (m[k] && m[k].entities) || []; for (const d of E) if (d && d.type === 'house_door' && d.gb && d.active !== false) { const h = HouseSign.home(d, E); if (h) far.set(h.id, d); } }
+        }
+        return own.get(o.id) || far.get(o.id) || null;
     }
     /* onde o pano fica em cada construção: no castelo da guilda, enorme e no meio; nas outras, pequeno, ao lado da porta. */
     const SIDE = { cottage: -34, townhouse: -36, tavern: -46, stone_house: -30, longhouse: -44, cabin: 30, barn: -46, smithy: -46, church: -34, manor: -62, watchtower: 0, wizard_tower: 0, windmill: 0, castle: -52, advhall: -40, tent: 30, market: -34 };
