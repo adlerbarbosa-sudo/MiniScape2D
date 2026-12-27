@@ -630,7 +630,7 @@ html.touch #sk-bar .sk-gr{width:30px;height:26px}html.touch #sk-bar .sk-col{min-
    ============================================================ */
 :root { --ui: 1; --dock-h: 120px; --vw100: calc(100vw / var(--ui)); --vh100: calc(100vh / var(--ui)); }
 @supports (height: 1dvh) { :root { --vh100: calc(100dvh / var(--ui)); } }
-html:not(.touch) :is(#ui-panel, #custom-modal-box, #tooltip, #osrs-menu, #sk-win, #sk-tip, #sk-pick, .soc-hud, #bank-win, #pets-win, #mimic-win, #mm-big, #house-ed, #hud-dock, #menu-bar, #emo-pop, #chat-container, #quest-tracker, #env-badge, #hover-hint, #key-hints, #en-bar, #fs-hud, #fb-hud, #rift-hud, #mapedit-bar, #wb-hud, #wb-ann, #inv-hud),
+html:not(.touch) :is(#ui-panel, #custom-modal-box, #tooltip, #osrs-menu, #sk-win, #sk-tip, #sk-pick, .soc-hud, #bank-win, #pets-win, #mimic-win, #mm-big, #house-ed, #hud-dock, #menu-bar, #emo-pop, #chat-container, #quest-tracker, #env-badge, #hover-hint, #key-hints, #en-bar, #fs-hud, #fb-hud, #rift-hud, #mapedit-bar, #wb-hud, #wb-ann, #inv-hud, #gb-hud),
 html:not(.touch) :is(#gdlg .gb, #rift-ui .rf, #cg-overlay .cg-box, .login-wrap) { zoom: var(--ui); }
 
 /* janela genérica (perguntas, quantidade, troca) */

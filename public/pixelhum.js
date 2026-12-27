@@ -996,6 +996,9 @@
         cut: [[0.28, -1.6, -1, 0.6, -2.6, -3.4, -0.95, 1.5, -2.6, 3.4, 2], [0.52, 1.8, 2, 1, 5.2, -0.8, 1.4, 5, -2.6, -3.2, 2.4], [0.72, 2.4, 2, 1.6, 4.2, 3.2, 2.3, 5, -2.6, -3.2, 3]],
         cast: [[0.28, -1.2, -0.6, 0.2, 1.6, -1, -0.3, 1.5, -2.4, 3.6, 0.4], [0.52, 1.6, 1.2, 0.6, 5.2, -1.4, 0.55, 4, -2.6, 4.6, 0.2], [0.72, 1.6, 1.2, 0.6, 5, -1, 0.5, 4, -2.6, 4.4, 0.6]],
         bow: [[0.28, 0.2, 0, 0.4, 5.4, 0.2, PI / 2, 2.6, -2.6, 4, 0.6], [0.52, -0.8, -0.6, 0.6, 5.5, 0, PI / 2, 2.8, -2.8, -0.8, 0.2], [0.72, 0.2, 0, 0.4, 5.4, 0, PI / 2, 2.6, -2.6, -2, 1]],
+        /* boxe (o.box: 1 = mão da frente, 2 = mão de trás): sai da guarda, estica no saco e volta */
+        jab: [[0.2, -0.6, -0.6, 0.6, 1.8, -1, 0, 2.6, -3, 3.4, -1.6], [0.48, 2, 2.6, 0.9, 7, -1.8, 0, 5.4, -3, 1.6, -0.6], [0.66, 1.8, 2.4, 0.9, 6.8, -1.6, 0, 5.4, -3, 1.6, -0.6]],
+        cross: [[0.2, -1, -0.8, 0.6, 4, -1.8, 0, 2.4, -3, -0.6, 0.4], [0.48, 2.8, 2.8, 1.2, 1.4, -0.6, 0, 5.4, -2.6, 7, -2], [0.66, 2.6, 2.6, 1.2, 1.4, -0.6, 0, 5.4, -2.6, 6.8, -1.8]],
         hand: [[0.28, -1, -0.6, 0.5, -2, 2.4, 0, 1.5, -2.4, 3, 2.4], [0.52, 1.8, 1.6, 0.9, 5.5, 0.6, 0, 4.4, -2.6, -2.4, 3], [0.72, 1.4, 1.2, 0.8, 4.6, 1.8, 0, 4, -2.4, -2, 3.4]]
     };
     // golpe de frente (a mão da arma é a da esquerda da tela; de costas espelha): [quando, corpo x, corpo y, mão x, mão y, ângulo]
@@ -1012,12 +1015,13 @@
         const kid = !!o.kid, F = o.sex === 'f', nar = F || kid, n1 = nar ? 1 : 0, view = o.view || 'front', side = view === 'side', wk = o.wpn || null, fixed = o.sit || o.mnt;
         const legN = legsOf(o), feetY = FY - 1, legTop = feetY - 1 - legN, br = fixed ? 0 : o.br | 0, st = o.step == null ? ((o.frame | 0) ? (o.frame | 0) * 2 : -1) : o.step;
         const at = o.at != null ? o.at : o.atk > 0 ? (o.atk < 0.35 ? o.atk / 0.35 * 0.28 : 0.28 + (o.atk - 0.35) / 0.65 * 0.4) : 0, hit = at > 0 && at < 1;
-        const kind = wk === 'bow' ? 'bow' : wk === 'staff' ? 'cast' : wk ? 'cut' : 'hand', sink = o.sink | 0;
+        const box = !wk && side && !o.shield ? o.box | 0 : 0, kind = wk === 'bow' ? 'bow' : wk === 'staff' ? 'cast' : wk ? 'cut' : box ? (box === 2 ? 'cross' : 'jab') : 'hand', sink = o.sink | 0;
         const q = { legN, feetY, legTop, st, hit, at, x: X0, tx: X0, hx: X0, sway: 0, near: [1.2, 0, 0], far: [-1.4, 0, 0], lUp: 0, rUp: 0, sw: 0 }, base = legTop - (o.lift | 0) - 15 + sink;
         let low = 0;
         if (side) {
             const h = wk === 'bow' && o.wpnForm ? [3.4, 5.2, PI / 2] : wk ? HOLD[wk] || [2.8, 4.3, 0.95] : o.prop ? (/staff|spear|rod|pitchfork|cross/.test(o.prop) ? [4.4, 3, 0.1] : o.prop === 'hammer' ? [2.6, 5, 1.05] : [3.4, 3.2, 0.1]) : [0.9, 5.1, 0], lg = o.robe || o.skirt === 2;
             let v = [0, 0, 0, h[0], h[1], h[2], lg ? 1.2 : nar ? 1.8 : 2.3, lg ? -1.2 : nar ? -1.8 : -2.1, o.shield ? 4.2 : wk === 'bow' ? 1 : -0.6, o.shield ? 2.8 : 5];
+            if (box) v = [0.6, 0, 0.5, 4, -1.8, 0, 2.8, -3, 2.6, -0.8];   // guarda alta
             if (hit) v = keyed(v, SWING[kind], at).slice(1);
             q.lean = v[0]; q.reach = fixed ? 0 : v[1]; low = v[2]; q.hand = [v[3], v[4]]; q.ang = v[5]; q.near = [v[6], 0, 0]; q.far = [v[7], 0, 0]; q.off = o.shield && wk !== 'bow' && hit ? [4.2 - 0.6 * Math.sin(PI * at), 2.6] : [v[8], v[9]];
             if (hit && lg) { q.near[0] *= 0.6; q.far[0] *= 0.7; }
@@ -1085,6 +1089,7 @@
             const arm = (h, far) => {
                 const ax = q.sx - (far ? -0.4 : 0), [ex, ey] = joint(ax, q.sy, h[0], h[1], 2.9, 2.9, 1), C = far ? [PA.a, PA.A] : nar ? [PA.C, PA.a] : [PA.A, PA.C, PA.a], aw = far || nar ? 2 : 3;
                 bone(B, ax, q.sy, ex, ey, aw, C); bone(B, ex, ey, h[0], h[1] - 0.6, aw, C); const X = R(h[0]), Y = R(h[1]); B.set(X, Y, far ? P.k : P.S); B.set(X + 1, Y, P.k); B.set(X, Y + 1, P.k);
+                if (o.box) for (let j = -2; j < 3; j++) for (let i = -1; i < 4; i++) { if ((j === -2 || j === 2) && (i === -1 || i === 3)) continue; B.set(X + i, Y + j, j === 2 || i === -1 ? '#7a1512' : j === -2 || (j === -1 && i < 2) ? '#f0705a' : far ? '#a8261f' : '#d0342a'); }   // luva de boxe
             };
             const oh = [q.sx + q.off[0], q.sy + q.off[1]];
             if (o.ride) { B.line(x + 5, y + 10, x + 9, y + 12, PA.a); B.set(x + 10, y + 12, P.k); if (o.shield && wk !== 'bow') B.map(SHIELD_EDGE, x + 6, y + 8, PS); }   // montado: o braço de trás segura a rédea
@@ -1483,7 +1488,7 @@
     }
     const cycOf = g => ({ walk: GAIT[g].S / MDUTY.walk, run: GAIT[g].Sr / MDUTY.run });
 
-    function key(o) { return ['h', o.view, o.step == null ? o.frame : 's' + o.step, o.at == null ? 'k' + Math.round((o.atk || 0) * 8) : 'p' + Math.round(o.at * 10), o.br | 0, o.bl ? 1 : 0, STYLE.face, o.sex, o.race, o.hairStyle, o.skin, o.hair, o.shirt, o.pants, o.beard, o.armor, o.robe ? 1 : 0, o.helm, o.helmCol, o.wpn, o.wpnCol, o.wpnForm, o.shield, o.shieldCol, o.apron, o.cape, o.pack ? 1 : 0, o.prop, o.mini ? 1 : 0, o.ears, o.face, o.glow, o.ribs ? 1 : 0, o.brute ? 1 : 0, o.fur, o.bald ? 1 : 0, o.sit | 0, o.lift | 0, o.sink | 0, o.mask ? 1 : 0, o.draco || '', o.outfit || '', o.oid || '', o.mane ? 1 : 0, o.ride ? 1 : 0, o.mnt ? 1 : 0, o.kid ? 1 : 0, o.skirt | 0, o.sleeve || '', o.band || '', o.trim || '', o.veil || ''].join('|') + (o.mob ? '|' + o.gait + '|' + o.mob.w + '|' + (o.mob.run ? 1 : 0) + '|' + o.mob.act : ''); }
+    function key(o) { return ['h', o.view, o.step == null ? o.frame : 's' + o.step, o.at == null ? 'k' + Math.round((o.atk || 0) * 8) : 'p' + Math.round(o.at * 10), o.br | 0, o.bl ? 1 : 0, STYLE.face, o.sex, o.race, o.hairStyle, o.skin, o.hair, o.shirt, o.pants, o.beard, o.armor, o.robe ? 1 : 0, o.helm, o.helmCol, o.wpn, o.wpnCol, o.wpnForm, o.shield, o.shieldCol, o.apron, o.cape, o.pack ? 1 : 0, o.prop, o.mini ? 1 : 0, o.ears, o.face, o.glow, o.ribs ? 1 : 0, o.brute ? 1 : 0, o.fur, o.bald ? 1 : 0, o.sit | 0, o.lift | 0, o.sink | 0, o.mask ? 1 : 0, o.draco || '', o.outfit || '', o.oid || '', o.mane ? 1 : 0, o.ride ? 1 : 0, o.box | 0, o.mnt ? 1 : 0, o.kid ? 1 : 0, o.skirt | 0, o.sleeve || '', o.band || '', o.trim || '', o.veil || ''].join('|') + (o.mob ? '|' + o.gait + '|' + o.mob.w + '|' + (o.mob.run ? 1 : 0) + '|' + o.mob.act : ''); }
     function frameCanvas(o) { return PX.cached(key(o), () => (o.mob ? buildMob(o) : build(o)).canvas()); }
     PX.dracoPal = dracoPal;
     PX.Hum = { W, H, FX, FY, MFX: FX + 8, MFY: FY + 6, frameCanvas, build, cycOf, GAIT, grow, handOf, style: STYLE };

@@ -83,7 +83,7 @@
     async function enter(o) {
         if (o.adv) { if (!gameMaps[AD.id]) return note('A Casa dos Aventureiros ainda não está pronta.', '#f1c40f'); player.gat = doorBack(o); switchMap(AD.id, AD.cx - 12, AD.H - 200); note('Casa dos Aventureiros: fale com o Mestre no balcão para criar a sua guilda.', '#e0b84a'); return; }
         if (!o.gk) return note('Esta base ainda não tem guilda.', '#f1c40f'); if (busy) return; busy = true;
-        try { const r = await call('enter', { k: o.gk }); if (!r.ok) return say(r); if (!gameMaps[IN.id]) return note('A base ainda não está pronta.', '#e74c3c'); player.gat = Object.assign(doorBack(o), { k: r.k }); here = { k: r.k, name: r.name, b: r.b }; dress(); switchMap(IN.id, IN.cx - 12, IN.H - 200); note(r.member ? 'Bem-vindo à base da guilda ' + r.name + '!' : 'Base da guilda ' + r.name, '#2ecc71'); } finally { busy = false; }
+        try { const r = await call('enter', { k: o.gk }); if (!r.ok) return say(r); if (!gameMaps[IN.id]) return note('A base ainda não está pronta.', '#e74c3c'); player.gat = Object.assign(doorBack(o), { k: r.k }); here = { k: r.k, name: r.name, b: r.b }; dress(); gym.load(); switchMap(IN.id, IN.cx - 12, IN.H - 200); note(r.member ? 'Bem-vindo à base da guilda ' + r.name + '!' : 'Base da guilda ' + r.name, '#2ecc71'); } finally { busy = false; }
     }
     function leave(msg) {
         const g = player.gat; here = null; if (g && gameMaps[g.m] && !gameMaps[g.m].inner && g.m !== 'casa') switchMap(g.m, g.x, g.y); else { const s = gameMaps.lumbridge && gameMaps.lumbridge.spawn; switchMap('lumbridge', s ? s.x : 1000, s ? s.y : 800); }
@@ -92,10 +92,38 @@
     /* recarregou ou reabriu o jogo dentro da base: volta para a sala da guilda, ou para a rua se não puder mais */
     async function resume() {
         const g = player.gat, k = g && g.k; if (!k) { if (userRole !== 'admin') leave(); return; } here = { k, name: '', b: GF.NEUTRAL }; const r = await call('enter', { k }); if (!inBase() || !here || here.k !== k) return;
-        if (r.ok) { here = { k, name: r.name, b: r.b }; dress(); } else if (!r._net && r._status === 200) leave(r.error); else setTimeout(() => { if (inBase()) resume(); }, 4000);
+        if (r.ok) { here = { k, name: r.name, b: r.b }; dress(); gym.load(); } else if (!r._net && r._status === 200) leave(r.error); else setTimeout(() => { if (inBase()) resume(); }, 4000);
     }
     let onMap = null, first = true;
     setInterval(() => { try { if (typeof player === 'undefined' || !currentUser) return; if (currentMap !== onMap) { onMap = currentMap; if (!inBase()) here = null; else if (!here && first) resume(); first = false; } } catch (e) { } }, 300);
+
+    /* ============================ TREINO DA GUILDA ============================
+       Níveis só daqui, guardados no servidor (guildbase.js): não mexem nas perícias do jogador nem no treino da casa. */
+    const PIECE = { dummy: 'Manequim', punchbag: 'Saco de pancada', archery: 'Alvo de arco', library: 'Biblioteca', hottub: 'Banheira' };
+    const gym = {
+        t: null, why: '', at: 0,
+        async load() { gym.at = Date.now(); const r = await call('trinfo'); gym.at = Date.now(); if (r.ok) { gym.t = r.t; gym.why = ''; } else if (!r._net) { gym.t = null; gym.why = r.error; } hud(); return r; },
+        of: (k) => gym.t && gym.t.list.find((x) => x.k === k), secs: () => (gym.t ? gym.t.secs : 8), label: (k) => { const e = gym.of(k); return e ? e.n + ' da guilda, nível ' + e.lv : 'Treino da guilda'; },
+        no: (k) => { if (!gym.t) { if (Date.now() - gym.at > 1000) gym.load(); return gym.why || 'Preparando o treino da guilda. Tente de novo em instantes.'; } return gym.t.off[k] ? 'O líder fechou este treino por enquanto.' : ''; },
+        /* uma sessão terminou: o servidor confere e soma. { ok, x } ou { stop: motivo } */
+        async lap(k) {
+            const r = await call('train', { k }); if (!r.ok) { if (r.code === 'WAIT' || r._net) return {}; gym.load(); return { stop: r.error }; }
+            const e = gym.of(k); if (e) { e.all += r.x; Object.assign(e, { lv: r.lv, xp: r.xp, at: r.at, need: r.need }); } hud(); if (isOpen() && tab === 'train') draw();
+            note('+' + r.x + ' XP de ' + r.n + ' da guilda' + (r.need ? ' (' + fn(r.at) + ' de ' + fn(r.need) + ')' : ' (nível máximo)'), '#2ecc71');
+            if (r.up) { note(r.n + ' da guilda subiu para o nível ' + r.lv + '! A guilda ganhou ' + r.gx + ' XP.', '#ffd24a'); sfx('levelup'); try { Art.burst(player.x, player.y - 14, '#ffd24a', 18, 1.6); } catch (x) { } } return { ok: 1, x: r.x };
+        }
+    };
+    /* canto da tela, junto do relógio: menu do líder e o progresso de quem treina ou está ao lado de um móvel de treino */
+    let box = null, boxS = '';
+    function near() { const T = root.World2 && World2.trainInfo && World2.trainInfo(); if (T) return T.fk; let b = 130, k = ''; for (const o of (gameMaps[IN.id] || {}).entities || []) if (o && o.fk && PIECE[o.fk] && o.active !== false) { const d = Math.hypot(o.x + (o.w || 40) / 2 - player.x, o.y + (o.h || 60) - player.y); if (d < b) { b = d; k = o.fk; } } return k; }
+    function hud() {
+        const host = $('game-container'); if (!host) return; const on = inBase() && here && gym.t, k = on ? near() : ''; let h = '';
+        if (on && gym.t.lead) h += '<button type="button" data-gh="menu">' + UIWin.icon('flag') + '<span>Menu da guilda</span></button>';
+        if (k) h += '<div class="gh-t" data-gh="train"><b>Treino da guilda</b>' + gym.t.list.map((e) => `<div class="gh-r${e.k === k ? ' on' : ''}${gym.t.off[e.k] ? ' off' : ''}"><span>${e.n}${gym.t.f === e.k ? ' <i>2x</i>' : ''}</span><em>${gym.t.off[e.k] ? 'fechado' : 'nível ' + e.lv}</em>${bar(e.need ? e.at : 1, e.need || 1)}</div>`).join('') + '</div>';
+        if (!box) { if (!h) return; box = document.createElement('div'); box.id = 'gb-hud'; host.appendChild(box); box.addEventListener('click', (ev) => { const b = ev.target.closest('[data-gh]'); if (b) { if (b.blur) b.blur(); open('train'); } }); }
+        if (h !== boxS) { boxS = h; box.innerHTML = h; box.style.display = h ? '' : 'none'; }
+    }
+    setInterval(() => { try { if (typeof player === 'undefined' || !currentUser) return; if (inBase() && here && Date.now() - gym.at > (gym.t ? 20000 : 3000)) { gym.at = Date.now(); gym.load(); } hud(); } catch (e) { } }, 400);   // de tempos em tempos: o líder pode ter mudado os treinos
 
     /* ---------- estandartes (só os das guildas com base) ---------- */
     let myCape = null; const capeOf = (name, me) => { const k = me ? myCape : typeof otherPlayers !== 'undefined' && otherPlayers[name] && otherPlayers[name].gc, f = k && flags[k]; return f ? { k, b: f.b } : null; };
@@ -107,18 +135,21 @@
     /* ============================ JANELAS ============================ */
     const css = document.createElement('style'); css.textContent = `.gb-row{display:flex;align-items:center;gap:10px;padding:8px 10px;margin:5px 0;border-radius:8px;background:rgba(255,255,255,.05);border:1px solid rgba(232,196,105,.2);font-size:.82rem}.gb-row .g{flex:1;min-width:0}.gb-row small{display:block;opacity:.8}.gb-row.ok{border-color:#4caf6a;background:rgba(76,175,106,.12)}.gb-rk{flex:0 0 34px;height:34px;border-radius:8px;display:grid;place-items:center;font:800 1.1rem Georgia,serif;color:#1c120a;border:2px solid #1c120a}.gb-bar{height:7px;border-radius:4px;background:#0007;overflow:hidden;margin-top:5px}.gb-bar i{display:block;height:100%;background:linear-gradient(#6fd28a,#3b9a58)}
         .gb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:5px;margin:5px 0 10px}.gb-cell{position:relative;min-height:58px;border-radius:8px;background:#1c1208;border:1px solid #6a4c22;display:grid;place-items:center;cursor:pointer;color:#f0e2bd;padding:0}.gb-cell:hover{border-color:#e8c469}.gb-cell b{position:absolute;right:4px;bottom:2px;font-size:.68rem;text-shadow:0 1px 2px #000}.gb-h{margin:10px 0 3px;color:#e8c469;font-weight:700;font-size:.86rem}
-        .gb-ed{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start}.gb-ed canvas{touch-action:none;image-rendering:pixelated;border-radius:6px}.gb-ed .pal{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;max-width:300px}.gb-ed .pal button{aspect-ratio:1;min-width:26px;border-radius:5px;border:2px solid #0008;cursor:pointer;padding:0}.gb-ed .pal button.on{border-color:#fff;box-shadow:0 0 0 2px #e8c469}.gb-t{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}.gb-t .hb{min-height:32px}.gb-t .hb.on{background:linear-gradient(#e8c469,#a8741a);color:#1c120a}`;
+        .gb-ed{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start}.gb-ed canvas{touch-action:none;image-rendering:pixelated;border-radius:6px}.gb-ed .pal{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;max-width:300px}.gb-ed .pal button{aspect-ratio:1;min-width:26px;border-radius:5px;border:2px solid #0008;cursor:pointer;padding:0}.gb-ed .pal button.on{border-color:#fff;box-shadow:0 0 0 2px #e8c469}.gb-t{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}.gb-ctl{display:flex;flex-direction:column;gap:4px;flex:none}.gb-ctl .hb{min-height:30px;min-width:104px}.gb-tb{display:grid;grid-template-columns:minmax(80px,1.4fr) repeat(5,minmax(0,1fr));gap:3px 6px;font-size:.78rem;text-align:center;align-items:center}.gb-tb b{text-align:left;overflow:hidden;text-overflow:ellipsis}.gb-tb u{text-decoration:none;color:#cbb98a;font-size:.72rem}.gb-tb span.on{background:rgba(76,175,106,.35);border-radius:5px}
+        #gb-hud{position:absolute;right:10px;top:112px;z-index:84;display:flex;flex-direction:column;align-items:flex-end;gap:6px;color:#f0e2bd}#gb-hud button{display:flex;align-items:center;gap:7px;padding:6px 12px;border-radius:9px;background:linear-gradient(#2f5aa8,#1d3a74);border:1px solid #e8c469;color:#fff3cf;font:700 .8rem var(--sans);cursor:pointer}#gb-hud button:hover{filter:brightness(1.18)}#gb-hud .ic{width:19px;height:19px}.gh-t{width:196px;padding:7px 9px;border-radius:9px;background:rgba(20,12,6,.84);border:1px solid rgba(232,196,105,.45);cursor:pointer;font-size:.72rem}.gh-t>b{color:#e8c469;font-size:.76rem}.gh-r{display:grid;grid-template-columns:1fr auto;margin-top:4px;opacity:.72}.gh-r.on{opacity:1;color:#fff}.gh-r em{font-style:normal}.gh-r i{font-style:normal;color:#ffd24a}.gh-r .gb-bar{grid-column:1/-1;margin-top:2px;height:5px}.gh-r.on .gb-bar{height:8px}.gh-r.on .gb-bar i{background:linear-gradient(#ffe08a,#d89a2a)}.gh-r.off{opacity:.45}
+        html.touch #gb-hud{right:max(8px,env(safe-area-inset-right));top:calc(max(6px,env(safe-area-inset-top)) + 88px)}html.touch .gh-t{width:150px}html.touch .gh-r:not(.on){display:none}html.touch #gb-hud button{min-height:40px}html.hf:not(.touch) #gb-hud{top:126px}html.hf body.hf-peek #gb-hud{translate:-392px 0}
+        .gb-t .hb{min-height:32px}.gb-t .hb.on{background:linear-gradient(#e8c469,#a8741a);color:#1c120a}`;
     document.head.appendChild(css);
     const RK = { F: '#b9a98a', E: '#a8d08a', D: '#7ac0d8', C: '#8a9ae8', B: '#c08ae0', A: '#f0a04a', S: '#ffd84a' };
-    const TABS = [['recep', 'Missões', 'star'], ['chest', 'Baú', 'bag'], ['don', 'Doar', 'coin'], ['honor', 'Honra', 'trophy'], ['me', 'Guilda', 'flag']];
+    const TABS = [['recep', 'Missões', 'star'], ['chest', 'Baú', 'bag'], ['don', 'Doar', 'coin'], ['train', 'Treinos', 'sword'], ['honor', 'Honra', 'trophy'], ['me', 'Guilda', 'flag']];
     let tab = 'recep', G = null, data = {}, sending = false;
     const isOpen = () => !!$('gb-box') && $('custom-modal-overlay').style.display !== 'none';
     async function open(t) {
         if (t === 'adv') return hallWin(); if (inBase() && !here) return note('Entre pela porta da base de uma guilda para usar.', '#f1c40f'); tab = t || tab; if (inBase() && here) { const r = await call('info'); if (!r.ok) return say(r); G = r.g; if (!G || G.k !== here.k) return note(userRole === 'admin' ? 'Você está vendo esta base como Admin. Só os membros usam a recepção e o baú.' : 'Isto é só para os membros desta guilda.', '#f1c40f'); }
-        data = {}; await load(); draw();
+        data = {}; gave = null; await load(); draw();
     }
-    async function load() { const a = tab === 'recep' ? 'missions' : tab === 'chest' ? 'chest' : null; if (a) { const r = await call(a); data[tab] = r; if (!r.ok) say(r); } else { const r = await call('info'); if (r.ok) G = r.g; } }
-    const bar = (a, b) => `<div class="gb-bar"><i style="width:${Math.max(0, Math.min(100, Math.round(a / b * 100)))}%"></i></div>`, ic = (n, s) => { try { return Icons.html(n, s); } catch (e) { return ''; } };
+    async function load() { const a = tab === 'recep' ? 'missions' : tab === 'chest' ? 'chest' : null; if (a) { const r = await call(a); data[tab] = r; if (!r.ok) say(r); } else { const r = await call('info'); if (r.ok) G = r.g; if (tab === 'train') await gym.load(); } }
+    const bar = (a, b) => `<div class="gb-bar"><i style="width:${a > 0 ? Math.max(1.5, Math.min(100, Math.round(a / b * 1000) / 10)) : 0}%"></i></div>`, ic = (n, s) => { try { return Icons.html(n, s); } catch (e) { return ''; } };
     const mobName = (m) => { const q = typeof npcDB !== 'undefined' && npcDB[m.sp]; return (q && q.name) || m.nm; };
     function missionsHtml() {
         const M = data.recep && data.recep.m; if (!M) return '<i>Carregando...</i>';
@@ -134,8 +165,15 @@
         return `<div style="font-size:.8rem">Todos da guilda guardam e retiram. <b>${c.list.length}</b> de ${c.slots} espaços.</div><div class="gb-h">No baú (toque para retirar)</div><div class="gb-grid">${c.list.map((e) => cell(e.item, e.qty, `data-gout="${e.id}"`)).join('') || '<i style="grid-column:1/-1">O baú está vazio.</i>'}</div><div class="gb-h">Na sua mochila (toque para guardar)</div><div class="gb-grid">${Object.keys(inv).map((n) => cell(n, inv[n], `data-gin="${esc(n)}"`)).join('') || '<i style="grid-column:1/-1">Nada que possa ser guardado.</i>'}</div>` +
             `<div class="gb-h">Últimos movimentos</div>${c.log.filter((l) => l.a === 'in' || l.a === 'out').slice(0, 12).map((l) => `<div style="font-size:.76rem;opacity:.9;margin:2px 0"><b>${esc(l.u)}</b> ${LOGT[l.a]} ${fn(l.q)}× ${esc(root.itemLabel ? itemLabel(l.n) : l.n)} <span style="opacity:.6">${new Date(l.t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span></div>`).join('') || '<i style="font-size:.76rem">Ninguém mexeu ainda.</i>'}`;
     }
-    const lvBox = () => `<div class="gb-row"><canvas id="gb-flag" width="88" height="112" style="width:66px;height:84px"></canvas><div class="g"><b style="color:#6ec6ff;font-size:1rem">${esc(G.name)}</b><small>Nível ${G.lvl} · +${G.bonus}% XP de combate</small>${G.next ? bar(G.xp - G.base, G.next - G.base) + `<small>${fn(G.xp)} de ${fn(G.next)} XP da guilda</small>` : '<small>Nível máximo</small>'}</div></div>`;
-    function donHtml() { const c = getInvCount('Coins'); return lvBox() + `<div style="font-size:.84rem;margin:8px 0">Cada <b>${G.rate} moedas</b> viram <b>1 XP da guilda</b>. A doação sobe o nível de todos e não volta.</div><div class="gb-row"><div class="g">Você tem ${ic('Coins', 20)} <b>${fn(c)}</b><small>Você já doou ${fn((G.hall.don.find((x) => x.u === currentUser) || { v: 0 }).v)} moedas</small></div><button class="hb go" data-gdon="1" ${c < 1 ? 'disabled' : ''}>Doar moedas</button></div>`; }
+    const lvBox = () => `<div class="gb-row"><canvas id="gb-flag" width="88" height="112" style="width:66px;height:84px"></canvas><div class="g"><b style="color:#6ec6ff;font-size:1rem">${esc(G.name)}</b><small>Nível ${G.lvl} · +${G.bonus}% XP de combate</small>${G.next ? bar(G.xp - G.base, G.next - G.base) + `<small>${fn(G.xp)} de ${fn(G.next)} XP da guilda · faltam <b>${fn(G.next - G.xp)}</b> para o nível ${G.lvl + 1}</small>` : '<small>Nível máximo</small>'}</div></div>`;
+    let gave = null;   // última doação, para a janela mostrar o que ela rendeu
+    function donHtml() { const c = getInvCount('Coins'); return lvBox() + (gave && gave.k === G.k ? `<div class="gb-row ok"><div class="g"><b style="color:#7bd68f">+${dec(gave.q / G.rate)} XP para a guilda</b><small>Sua doação de ${fn(gave.q)} moedas entrou agora.</small></div></div>` : '') + `<div style="font-size:.84rem;margin:8px 0">Cada <b>${G.rate} moedas</b> viram <b>1 XP da guilda</b>. A doação sobe o nível de todos e não volta.</div><div class="gb-row"><div class="g">Você tem ${ic('Coins', 20)} <b>${fn(c)}</b><small>Você já doou ${fn((G.hall.don.find((x) => x.u === currentUser) || { v: 0 }).v)} moedas</small></div><button class="hb go" data-gdon="1" ${c < 1 ? 'disabled' : ''}>Doar moedas</button></div>`; }
+    const dec = (v) => (v % 1 ? String(Math.floor(v * 10) / 10).replace('.', ',') : fn(v));
+    function trainHtml() {
+        const t = gym.t; if (!t) return '<i>' + esc(gym.why || 'Carregando...') + '</i>'; const st = (k) => (t.off[k] ? '<span style="color:#ff9a8a">fechado</span>' : t.f === k ? '<span style="color:#ffd24a">foco: rende o dobro</span>' : '');
+        return `<div style="font-size:.82rem;margin-bottom:4px">Vá até um móvel de treino da base e clique nele: são ${t.per} XP a cada ${t.secs} segundos. Cada nível que você sobe rende XP para a guilda.</div>` + t.list.map((e) => `<div class="gb-row${t.f === e.k ? ' ok' : ''}"${t.off[e.k] ? ' style="opacity:.6"' : ''}><div class="g"><b>${e.n}</b> <span style="color:#e8c469">nível ${e.lv}</span> ${st(e.k)}<small>${PIECE[e.k]} · ${e.need ? fn(e.at) + ' de ' + fn(e.need) + ' XP' : 'nível máximo'} · toda a guilda: ${fn(e.all)} XP</small>${bar(e.need ? e.at : 1, e.need || 1)}</div>${t.lead ? `<div class="gb-ctl"><button class="hb" data-gtf="${e.k}" ${t.off[e.k] ? 'disabled' : ''}>${t.f === e.k ? 'Tirar o foco' : 'Pôr em foco'}</button><button class="hb${t.off[e.k] ? ' go' : ''}" data-gto="${e.k}">${t.off[e.k] ? 'Abrir' : 'Fechar'}</button></div>` : ''}</div>`).join('') +
+            `<div class="gb-h">Os membros</div><div class="gb-tb"><span></span>${t.list.map((e) => `<u>${e.n}</u>`).join('')}${t.who.map((m) => `<b>${esc(m.u)}</b>${m.l.map((n, i) => `<span${m.now === t.list[i].k ? ' class="on" title="Treinando agora"' : ''}>${n}</span>`).join('')}`).join('')}</div>` + (t.lead ? '<div style="font-size:.74rem;opacity:.75;margin-top:6px">Só você, líder, abre, fecha e escolhe o foco dos treinos. O foco rende o dobro para todos.</div>' : '');
+    }
     const HALL = [['don', 'Melhor doador', 'moedas doadas'], ['mis', 'Mais missões feitas', 'missões entregues'], ['gxp', 'Quem mais treinou a guilda', 'XP trazido em lutas e missões']];
     const honorHtml = () => HALL.map((h) => `<div class="gb-h">${h[1]}</div>` + (G.hall[h[0]].map((x, i) => `<div class="gb-row ${i ? '' : 'ok'}" style="padding:5px 10px"><b style="width:26px;color:${['#ffd24a', '#d6dbe2', '#d08a4a'][i] || '#cbb98a'}">${i + 1}º</b><div class="g"><b>${esc(x.u)}</b>${i ? '' : ' <span style="color:#ffd24a">♛ ' + h[1] + '</span>'}</div><small>${fn(x.v)} ${h[2]}</small></div>`).join('') || '<i style="font-size:.8rem">Ainda sem ninguém. O posto está livre.</i>')).join('');
     function meHtml() {
@@ -143,11 +181,11 @@
             (G.lead ? `<div class="gb-row"><div class="g"><b>Estandarte e descrição</b><small>${G.b ? 'Mude o desenho quando quiser.' : 'Sua guilda ainda não tem desenho.'}</small></div><button class="hb go" data-gedit="1">Desenhar</button></div>` : '') + baseBox();
     }
     const baseBox = () => (G.hasBase ? '<div class="gb-row ok"><div class="g"><b>Base da guilda</b><small>O estandarte de vocês está pendurado nela.</small></div></div>' : `<div class="gb-row"><div class="g"><b>Deseja comprar uma base?</b><small>${G.asked ? 'Pedido enviado. O Admin vai falar com você para combinar.' : 'Entre em contato com o Admin. O seu pedido aparece para ele, e vocês combinam.'}</small></div>${G.asked || !G.lead ? '' : '<button class="hb go" data-gask="1">Quero uma base</button>'}</div>`);
-    const SUB = { recep: 'Contratos só para membros, com pagamento na hora.', chest: 'O tesouro dividido entre todos da guilda.', don: 'Ajude a guilda a subir de nível.', honor: 'Os membros que mais ajudaram.', me: 'O estandarte, a capa e a base.' };
+    const SUB = { recep: 'Contratos só para membros, com pagamento na hora.', chest: 'O tesouro dividido entre todos da guilda.', don: 'Ajude a guilda a subir de nível.', train: 'Níveis só da guilda, separados das suas perícias e do treino da casa.', honor: 'Os membros que mais ajudaram.', me: 'O estandarte, a capa e a base.' };
     function draw() {
-        const inside = inBase() && here; if (!G) return; const tabs = inside ? TABS : TABS.slice(3); if (!tabs.some((t) => t[0] === tab)) tab = 'me';
+        const inside = inBase() && here; if (!G) return; const tabs = inside ? TABS : TABS.slice(4); if (!tabs.some((t) => t[0] === tab)) tab = 'me';
         const old = $('gb-body'), sc = old ? old.scrollTop : 0, who = inside && ((gameMaps[IN.id].entities || []).find((o) => o && o.rec) || {}).name;
-        openModal(UIWin.frame({ id: 'gb-box', title: inside && tab === 'recep' && who ? who : 'Guilda ' + G.name, icon: 'flag', tabs, cur: tab, attr: 'gb', sub: SUB[tab], bodyId: 'gb-body', body: tab === 'recep' ? missionsHtml() : tab === 'chest' ? chestHtml() : tab === 'don' ? donHtml() : tab === 'honor' ? honorHtml() : meHtml() }));
+        openModal(UIWin.frame({ id: 'gb-box', title: inside && tab === 'recep' && who ? who : 'Guilda ' + G.name, icon: 'flag', tabs, cur: tab, attr: 'gb', sub: SUB[tab], bodyId: 'gb-body', body: tab === 'recep' ? missionsHtml() : tab === 'chest' ? chestHtml() : tab === 'don' ? donHtml() : tab === 'train' ? trainHtml() : tab === 'honor' ? honorHtml() : meHtml() }));
         $('gb-body').scrollTop = sc; $('custom-modal-box').onclick = click; wave($('gb-flag'), () => (G && G.b) || GF.NEUTRAL);
     }
     /* estandarte mexendo dentro de uma janela, até ela fechar */
@@ -158,7 +196,8 @@
         if (D.gtake) return act('accept', { id: D.gtake }, () => { note('Missão aceita. Boa caçada!', '#e0b84a'); sfx('pickup'); });
         if (D.gdrop) return act('drop', { id: D.gdrop }); if (D.gclaim) return act('claim', { id: D.gclaim }, async (r) => { note('Missão entregue: +' + fn(r.coins) + ' moedas e +' + r.xp + ' XP para a guilda!', '#2ecc71'); sfx('quest'); Hub.claimMail(); });
         if (D.gcape) { player.gcape = player.gcape === false; saveDataLogic(); return draw(); } if (D.gedit) return editor({ edit: 1 }); if (D.gask) return act('ask', {}, (r) => { G = r.g; note('Pedido enviado ao Admin.', '#2ecc71'); });
-        if (D.gdon) { const c = getInvCount('Coins'); return Qty.pick({ title: 'Doar para a guilda', name: 'Coins', max: Math.min(c, 999999), start: Math.min(c, 100), cost: (q) => q, currency: 'moedas', okLabel: 'Doar', confirmFrom: 1000, sub: (q) => '+' + fn(Math.floor(q / G.rate * 10) / 10) + ' XP para a guilda', onOk: (q) => move('don', 'Coins', q), onCancel: () => draw() }); }
+        if (D.gdon) { const c = getInvCount('Coins'); return Qty.pick({ title: 'Doar para a guilda', name: 'Coins', max: Math.min(c, 999999), start: Math.min(c, 100), cost: (q) => q, currency: 'moedas', okLabel: 'Doar', confirmFrom: 1000, sub: (q) => '+' + dec(q / G.rate) + ' XP para a guilda', onOk: (q) => move('don', 'Coins', q), onCancel: () => draw() }); }
+        if (D.gtf || D.gto) { const t = gym.t, off = Object.assign({}, t.off), k = D.gtf || D.gto; let f = t.f; if (D.gtf) f = f === k ? '' : k; else if (off[k]) delete off[k]; else off[k] = 1; return act('trset', { off, f }, (r) => { gym.t = r.t; hud(); note(D.gto ? 'Treino ' + (off[k] ? 'fechado.' : 'aberto.') : f ? 'Foco da guilda: ' + gym.of(k).n + ', rende o dobro.' : 'Sem foco.', '#2ecc71'); }); }
         if (D.gin) { const n = D.gin, mx = bag()[n] || 0; if (mx < 1) return; if (mx === 1) return move('in', n, 1); return Qty.pick({ title: 'Guardar no baú', name: n, max: mx, start: mx, cost: (q) => q, currency: 'para o baú', okLabel: 'Guardar', confirmFrom: 0, onOk: (q) => move('in', n, q), onCancel: () => draw() }); }
         if (D.gout) {
             const e = data.chest.list.find((x) => x.id === D.gout), cap = e ? Qty.capacity(e.item) : 0; if (!e) return; if (cap < 1) return note('Mochila cheia: libere espaço para retirar.', '#e74c3c'); const mx = Math.min(e.qty, cap), go = async (q) => { sending = true; try { const r = await call('take', { id: e.id, qty: q, nonce: nonce() }); if (!r.ok) say(r); else { sfx('pickup'); await Hub.claimMail(); } } finally { sending = false; } data.chest = await call('chest'); draw(); };
@@ -167,7 +206,7 @@
     }
     const nonce = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
     /* guardar ou doar: o item sai da mochila, é gravado como pendente e só então vai (hub.js); se não der, volta uma vez só */
-    async function move(k, item, q) { if (sending) return; sending = true; try { const r = await Hub.guildOp(k, item, q); if (r === true) note(k === 'don' ? 'Obrigado! A guilda recebeu ' + fn(q) + ' moedas.' : 'Guardado no baú da guilda.', '#2ecc71'); } finally { sending = false; } await load(); const i = await call('info'); if (i.ok) G = i.g; draw(); }
+    async function move(k, item, q) { if (sending) return; sending = true; try { const r = await Hub.guildOp(k, item, q); if (r === true && k === 'don') { gave = { q, k: G.k }; sfx('coin'); } if (r === true) note(k === 'don' ? 'Obrigado! ' + fn(q) + ' moedas viraram +' + dec(q / G.rate) + ' XP para a guilda.' : 'Guardado no baú da guilda.', '#2ecc71'); } finally { sending = false; } await load(); const i = await call('info'); if (i.ok) G = i.g; draw(); }
 
     /* ---------- Casa dos Aventureiros ---------- */
     async function hallWin() { const r = await call('info'); if (!r.ok) return say(r); G = r.g; if (G) { tab = 'me'; return draw(); } editor({}); }
@@ -230,5 +269,5 @@
         };
     });
     const hasHall = () => { try { return !!gameMaps[AD.id] && Object.keys(gameMaps).some((k) => (gameMaps[k].entities || []).some((o) => o && o.type === 'house_door' && o.adv && o.active !== false)); } catch (e) { return false; } };
-    root.GuildBase = { hasHall, capeOf, IN, AD, NPCS, run, build: { base, hall }, enter, leave, key, inBase, here: hereFlag, flag, gname, onSync, open, editor, editDoor, adminList, is, room: () => here, cape: () => (player.gcape === false ? 0 : 1), _flags: () => flags };
+    root.GuildBase = { hasHall, capeOf, IN, AD, NPCS, run, build: { base, hall }, enter, leave, key, inBase, here: hereFlag, flag, gname, onSync, open, gym, editor, editDoor, adminList, is, room: () => here, cape: () => (player.gcape === false ? 0 : 1), _flags: () => flags };
 })(window);

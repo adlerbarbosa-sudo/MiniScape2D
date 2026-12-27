@@ -219,7 +219,7 @@
         if (extra.sit) { ctx.save(); ctx.beginPath(); ctx.rect(px - 70, py + 8 - 320, 140, 320 - 12); ctx.clip(); }
         else if (!(seat && seat.sit) && !ride) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(px, py + 8, 10 * D.sx, 3.4, 0, 0, TAU); ctx.fill(); }
         root.__rodOut = !!(isMain && root.Fishing && root.Fishing.rodOut && root.Fishing.rodOut());
-        equip = wornEquip(equip, L); const o = personOpts(view, walkFrame(p.mv, p.ph), anim, equip, L); if (gcape && PX.Outfit) PX.Outfit.apply(o, PX.Outfit.flag(gcape.k, gcape.b)); o.step = walkStep(p.mv, p.ph); if (seat) { o.frame = 0; o.step = -1; o.sit = seat.sit ? 2 : 0; o.lift = seat.lift; o.sink = seat.sink; }
+        equip = wornEquip(equip, L); const o = personOpts(view, walkFrame(p.mv, p.ph), anim, equip, L); if (gcape && PX.Outfit) PX.Outfit.apply(o, PX.Outfit.flag(gcape.k, gcape.b)); o.step = walkStep(p.mv, p.ph); if (extra.box) o.box = extra.box; if (seat) { o.frame = 0; o.step = -1; o.sit = seat.sit ? 2 : 0; o.lift = seat.lift; o.sink = seat.sink; }
         if (!ride && !seat) alive(o, p.mv <= 0.35 && !anim, now, seedOf(key));
         // batida das asas: contador contínuo por jogador (mudar de parado para correndo não dá pulo na asa)
         const wt = Math.min(0.1, p.wt ? now - p.wt : 0), run = p.mv > 0.35 && !extra.sit && (isMain ? !!(root.Stats && root.Stats.running) : !!(root.Pets && root.Pets.runningOf && root.Pets.runningOf(key))); p.wt = now;

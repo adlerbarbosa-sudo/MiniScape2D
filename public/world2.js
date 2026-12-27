@@ -273,7 +273,7 @@
     }
     // fantasma + moldura verde/vermelha, desenhado por cima do mundo (chamado pelo laço de desenho)
     function drawOverlay(ctx, T) {
-        if (currentMap !== 'casa') return;
+        if (!gym()) return;   // a base da guilda também tem treino: golpes, flechas e a barra saem daqui
         if (ed.on && ed.held) {
             const k = ed.held.k, f = FURN[k], it = { k, x: ed.ghost.x, y: ed.ghost.y, r: ed.held.r }, fp = footOf(it); HouseRoom.ghost(ctx, furnEntity(it, 'g'), fp, ed.ok);
             if (f.rot && f.t === 'furniture') { ctx.save(); HouseRoom.onFloor(ctx, fp.x + fp.w / 2, fp.y + fp.h / 2); frontArrow(ctx, fp, ed.held.r, true, T); ctx.restore(); }
@@ -281,11 +281,12 @@
             (gameMaps.casa.entities || []).forEach((o) => { if (!o || !o.hf || o.hi === undefined) return; const fp = fpOf(o), ff = o.fk && FURN[o.fk], on = o.hi === ed.hov; ctx.save(); if (!on) ctx.setLineDash([3, 5]); HouseRoom.floorPoly(ctx, fp, on ? 'rgba(255,210,74,.28)' : null, on ? '#ffd24a' : 'rgba(240,226,189,.6)', on ? 2.5 : 1.5); ctx.setLineDash([]); if (ff && ff.rot) { HouseRoom.onFloor(ctx, fp.x + fp.w / 2, fp.y + fp.h / 2); frontArrow(ctx, fp, o.rot | 0, false, T); } ctx.restore(); });
         }
         try { trainOverlay(ctx, T); } catch (e) { }
-        if (tr && tr.on) { const tb = tr.fk === 'hottub' ? tr.ent.y + tr.ent.h - player.y + 6 : 20; HouseFurn.bar(ctx, player.x, player.y + tb, Math.min(1, (performance.now() - tr.t0) / (trainSecs() * 1000)), TRAIN[tr.fk].verb); }
+        if (tr && tr.on) { const tb = tr.fk === 'hottub' ? tr.ent.y + tr.ent.h - player.y + 6 : 20; HouseFurn.bar(ctx, player.x, player.y + tb, Math.min(1, (performance.now() - tr.t0) / (lapse() * 1000)), what(tr.fk)); }
     }
 
     /* ---------- treino em casa ---------- */
     let tr = null; const gym = () => currentMap === 'casa' || currentMap === 'base_guilda', gymMap = () => gameMaps[currentMap] || {};   // onde há móvel de treino: casa e base da guilda
+    const inGuild = () => currentMap === 'base_guilda', GT = () => (window.GuildBase && GuildBase.gym) || null, lapse = () => (inGuild() && GT() ? GT().secs() : trainSecs()), what = (fk) => (inGuild() && GT() ? GT().label(fk) : TRAIN[fk].verb);   // na base o treino é o da guilda (guildbase.js): duração, nível e XP próprios
     const today = () => new Date().toISOString().slice(0, 10);
     /* ---- poses de treino: o personagem vai para o lugar certo de cada móvel ---- */
     function poseSpot(t) {
@@ -296,13 +297,14 @@
         if (t.fk === 'hottub') { px = cx; py = t.y + t.h / 2 + 12; tr.back = { x: cx, y: t.y + t.h + 30 }; tr.face = { x: 0, y: 1 }; }
         else if (t.fk === 'library') { [px, py] = clamp(cx + dx * (t.w / 2 + 34), dy > 0 ? bBot + 40 : dy < 0 ? bTop - 30 : cy + 12); tr.face = { x: 0, y: 1 }; }   // senta do lado em que a estante está virada
         else if (t.fk === 'archery') { [px, py] = clamp(cx + dx * (t.w / 2 + 150), dy > 0 ? bBot + 150 : dy < 0 ? bTop - 150 : bBot - 10); }
-        else if (t.fk === 'punchbag') { if (r & 1) { [px, py] = clamp(cx + dx * (t.w / 2 + 28), t.y + t.h - 12); tr.dir = -dx; tr.face = { x: -dx, y: 0 }; } else { tr.dir = cx > mw / 2 ? 1 : -1; [px, py] = clamp(cx - tr.dir * (t.w / 2 + 26), t.y + t.h - 12); tr.face = { x: tr.dir, y: 0 }; } }
+        else if (t.fk === 'punchbag') { if (r & 1) { [px, py] = clamp(cx + dx * (t.w / 2 + 18), t.y + t.h - 6); tr.dir = -dx; tr.face = { x: -dx, y: 0 }; } else { tr.dir = cx > mw / 2 ? 1 : -1; [px, py] = clamp(cx - tr.dir * (t.w / 2 + 16), t.y + t.h - 6); tr.face = { x: tr.dir, y: 0 }; } }
         else if (t.fk === 'dummy') { if (r & 1) [px, py] = clamp(cx + dx * (t.w / 2 + 26), bBot - 6); else { tr.dir = cx > mw / 2 ? 1 : -1; [px, py] = clamp(cx - tr.dir * (t.w / 2 + 14), bBot + (dy > 0 ? 6 : -4)); tr.face = { x: tr.dir, y: 0 }; } }   // de lado: quem treina não tampa o manequim
         player.x = px; player.y = py; player.destX = px; player.destY = py;
         if (t.fk !== 'hottub') { try { ensurePlayerFree(); } catch (e) { } }   // nunca fica dentro de um móvel
         tr.x = player.x; tr.y = player.y;
     }
-    const BEAT = { dummy: [900, 330], punchbag: [480, 240], archery: [1700, 320] };
+    const BEAT = { dummy: [1000, 480], punchbag: [560, 400], archery: [1900, 1150] };   // [ciclo, duração do golpe] em ms; o golpe encosta (ou a flecha sai) na metade dele
+    const HITS = { dummy: 235, punchbag: 185, archery: 600 }, blade = (w) => (w && w.tool === 'combat' ? w : itemDB['Bronze Sword'] || w);   // no manequim, quem está sem espada treina com a de bronze
     function trainAnim() { const b = tr && BEAT[tr.fk]; if (!b || !tr.cycT) return 0; const el = performance.now() - tr.cycT; return el < b[1] ? 15 * (1 - el / b[1]) : 0; }
     const BOW = { tool: 'ranged', name: 'Shortbow' };
     /* chamado pelo desenho do personagem principal: devolve null (normal), {skip:true} (desenhado no overlay) ou ajustes de pose */
@@ -312,8 +314,8 @@
         if (k === 'library') return { skip: true, draw: (c, x, y, T) => HouseFurn.reader(c, x, y, op, currentUser, true, T) };
         const body = eq && eq.body, head = eq && eq.head;
         if (k === 'archery') return { facing: tr.face, anim: trainAnim(), equip: { weapon: BOW, shield: null, body, head } };
-        if (k === 'punchbag') return { facing: tr.face, anim: trainAnim(), equip: { weapon: null, shield: null, body, head } };
-        if (k === 'dummy') return { facing: tr.face, anim: trainAnim() };
+        if (k === 'punchbag') return { facing: tr.face, anim: trainAnim(), box: 1 + (tr.cyc & 1), equip: { weapon: null, shield: null, body, head } };
+        if (k === 'dummy') return { facing: tr.face, anim: trainAnim(), equip: { weapon: blade(eq && eq.weapon), shield: eq && eq.shield, body, head } };
         return null;
     }
     /* outros jogadores treinando (estado vem do sync): mesma pose do treino, só visual */
@@ -323,15 +325,15 @@
         const b = BEAT[t.k]; let anim = 0; if (b) { const el = (performance.now() % b[0]); anim = el < b[1] ? 15 * (1 - el / b[1]) : 0; }
         const body = eq && eq.body, head = eq && eq.head, face = { x: t.fx || 0, y: t.fy === undefined ? 1 : t.fy };
         if (t.k === 'archery') return { facing: face, anim, equip: { weapon: BOW, shield: null, body, head } };
-        if (t.k === 'punchbag') return { facing: face, anim, equip: { weapon: null, shield: null, body, head } };
-        if (t.k === 'dummy') return { facing: face, anim };
+        if (t.k === 'punchbag') return { facing: face, anim, box: 1 + (Math.floor(performance.now() / b[0]) & 1), equip: { weapon: null, shield: null, body, head } };
+        if (t.k === 'dummy') return { facing: face, anim, equip: { weapon: blade(eq && eq.weapon), shield: eq && eq.shield, body, head } };
         return null;
     }
     /* última batida num móvel de treino (para ele balançar): { dt em ms, dir }, ou null se ninguém está treinando nele */
     function hit(o) {
         if (!o.hf || !TRAIN[o.fk]) return null; const now = performance.now(), k = o.fk;
         if (tr && tr.on && tr.id === o.id) { const t0 = k === 'punchbag' ? tr.swingT : k === 'dummy' ? tr.shakeT : tr.hitT; return { dt: t0 && now >= t0 ? now - t0 : 1e9, dir: tr.dir || 1 }; }
-        for (const u of Object.keys(otherPlayers)) { const p = otherPlayers[u], b = BEAT[k]; if (!p.tr || p.tr.k !== k || !b || Math.hypot(p.x - o.x - o.w / 2, p.y - o.y - o.h) > (k === 'archery' ? 260 : 90)) continue; return { dt: (now + b[0] - 130) % b[0], dir: p.x < o.x + o.w / 2 ? 1 : -1 }; }
+        for (const u of Object.keys(otherPlayers)) { const p = otherPlayers[u], b = BEAT[k]; if (!p.tr || p.tr.k !== k || !b || Math.hypot(p.x - o.x - o.w / 2, p.y - o.y - o.h) > (k === 'archery' ? 260 : 90)) continue; return { dt: (now + b[0] - HITS[k] - (k === 'archery' ? 420 : 0) % b[0]) % b[0], dir: p.x < o.x + o.w / 2 ? 1 : -1 }; }
         return null;
     }
     function arrow(ctx, x, y, an) {
@@ -342,7 +344,7 @@
     function trainOverlay(ctx, T) {
         if (!tr || !tr.on || !gym()) return; const now = performance.now(), k = tr.fk, b = BEAT[k], ent = tr.ent, px = player.x, py = player.y, r = ent.rot & 3, sh = HouseFurn.shape(ent);
         const seen = (x, y, z) => HouseRoom.toPlane(x, y, z, py);
-        if (b) { const c = Math.floor((now - tr.t0b) / b[0]); if (c !== tr.cyc) { tr.cyc = c; tr.cycT = now; if (k === 'punchbag') tr.swingT = now + 110; else if (k === 'dummy') tr.shakeT = now + 130; else { const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * 17; tr.arrows.push({ t0: now + 160, x0: player.x + tr.face.x * 9, y0: player.y - 14 + tr.face.y * 4, u: Math.cos(a) * d, z: 46 + Math.sin(a) * d }); } } }
+        if (b) { const c = Math.floor((now - tr.t0b) / b[0]); if (c !== tr.cyc) { tr.cyc = c; tr.cycT = now; if (k === 'punchbag') tr.swingT = now + HITS.punchbag; else if (k === 'dummy') tr.shakeT = now + HITS.dummy; else { const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * 17; tr.arrows.push({ t0: now + HITS.archery, x0: player.x + tr.face.x * 9, y0: player.y - 14 + tr.face.y * 4, u: Math.cos(a) * d, z: 46 + Math.sin(a) * d }); } } }
         const star = (x, y, dt, n, col) => { const q = dt / 260; if (dt < 0 || q > 1) return; ctx.globalAlpha = 1 - q; for (let i = 0; i < n; i++) { const a = i * 6.283 / n + 0.3, d = 5 + q * 16; ctx.fillStyle = i % 2 ? '#fff' : col; ctx.fillRect(Math.round(x + Math.cos(a) * d - 2), Math.round(y + Math.sin(a) * d * 0.8 - 2), 4 - q * 2, 4 - q * 2); } ctx.globalAlpha = 1; };
         const bits = (x, y, dt, n, cols, dir) => { const q = dt / 620; if (dt < 0 || q > 1) return; ctx.globalAlpha = Math.min(1, 2 - q * 2); for (let i = 0; i < n; i++) { const s = ((i * 37 + tr.cyc * 13) % 17) / 17, vx = (i % 2 ? 1 : -1) * (8 + s * 26) + (dir || 0) * 10; ctx.fillStyle = cols[i % cols.length]; ctx.fillRect(Math.round(x + vx * q), Math.round(y - Math.sin(q * 2.4) * (12 + s * 18) + q * q * 34), 2 + i % 3, 2); } ctx.globalAlpha = 1; };   // palha ou poeira que salta
         if (k === 'archery') {
@@ -363,32 +365,38 @@
     function stopTrain(msg, col) {
         if (!tr) return; const t = tr; tr = null; if (t.fk === 'hottub' && t.back) { player.x = t.back.x; player.y = t.back.y; player.destX = player.x; player.destY = player.y; }
         try { ensurePlayerFree(); } catch (e) { }
-        setActionText(msg || (t.n ? 'Treino encerrado: +' + t.xp + ' XP em ' + t.n + ' sessão(ões).' : 'Treino interrompido.'), col || '#bdc3c7');
+        setActionText(msg || (t.n ? 'Treino encerrado: +' + t.xp + ' XP' + (inGuild() ? ' da guilda' : '') + ' em ' + t.n + ' sessão(ões).' : 'Treino interrompido.'), col || '#bdc3c7');
     }
     function startTrain(t) {
         const T = TRAIN[t.fk]; if (!T) return false;
         if (tr && tr.on) { stopTrain(); return true; }   // clicar de novo no móvel para
+        const no = inGuild() && GT() && GT().no(t.fk); if (no) { setActionText(no, '#f1c40f'); return true; }
         tr = { on: true, fk: t.fk, id: t.id, t0: performance.now(), t0b: performance.now(), cyc: -1, cycT: 0, x: player.x, y: player.y, hp: player.stats.hp, n: 0, xp: 0, arrows: [], stuck: [], dir: 1, ent: t };
         poseSpot(t);
-        setActionText(T.verb + '... (repete sozinho; ande ou clique de novo para parar)', '#e0b84a'); return true;
+        setActionText((inGuild() ? 'Treinando ' + what(t.fk) : T.verb + '...') + ' (repete sozinho; ande ou clique de novo para parar)', '#e0b84a'); return true;
     }
     function trainTick() {
         if (!tr || !tr.on) return; const T = TRAIN[tr.fk]; if (window.Resume && Resume.frozen()) { tr.t0 += 250; return; }   // servidor fora do ar: a sessão espera junto
         if (!gym()) { stopTrain(); return; }
         if (Math.hypot(player.x - tr.x, player.y - tr.y) > 30 || player.stats.hp < tr.hp || ed.on) { stopTrain(); return; }
-        if (performance.now() - tr.t0 < trainSecs() * 1000) return;
+        if (performance.now() - tr.t0 < lapse() * 1000) return; if (inGuild()) return guildLap();
         const fk = tr.fk, sk = player.stats.skills[T.skill]; if (!sk) { stopTrain(); return; }
         const xp = trainXpOf(fk); tr.t0 = performance.now(); tr.n++; tr.xp += xp;   // já começa a próxima sessão
         if (xp > 0) { try { addXP(T.skill, xp, true); } catch (e) { } }
         if (fk === 'hottub') { player.stats.hp = Math.min(player.stats.maxHp, player.stats.hp + Math.round(player.stats.maxHp * 0.25)); tr.hp = player.stats.hp; }
         setActionText(T.icon + ' +' + xp + ' XP de ' + Labels.skill(T.skill, sk.name) + '  (total ' + tr.xp + ')', '#2ecc71'); try { updateUI(); saveSoon(); } catch (e) { }
     }
+    /* sessão na base da guilda: quem conta é o servidor, no treino da guilda. As perícias do jogador não mudam (as da casa seguem como sempre) */
+    async function guildLap() {
+        const t = tr, g = GT(); if (t.wait || !g) return; t.wait = true; const r = await g.lap(t.fk); if (tr !== t) return; t.wait = false; t.t0 = performance.now(); if (r.stop) { stopTrain(r.stop, '#f1c40f'); return; } if (!r.ok) return;
+        t.n++; t.xp += r.x; if (t.fk === 'hottub') { player.stats.hp = Math.min(player.stats.maxHp, player.stats.hp + Math.round(player.stats.maxHp * 0.25)); t.hp = player.stats.hp; try { updateUI(); } catch (e) { } }
+    }
     /* ---- voltar ao treino depois de uma atualização (resume.js): o móvel, o total da série e quanto já tinha passado da sessão ---- */
     const trainInfo = () => (tr && tr.on && gym() ? { fk: tr.fk, id: tr.id, n: tr.n, xp: tr.xp, el: Math.round(performance.now() - tr.t0) } : null);
     function trainFind(i) { const l = (gymMap().entities || []).filter((o) => o && o.hf && o.fk === i.fk && o.active !== false); return l.find((o) => o.id === i.id) || l.sort((a, b) => Math.hypot(a.x + a.w / 2 - player.x, a.y + a.h / 2 - player.y) - Math.hypot(b.x + b.w / 2 - player.x, b.y + b.h / 2 - player.y))[0] || null; }   // o dono mudou a sala: vale o móvel igual mais perto
     function trainAgain(i) {
         if (!gym() || !i || !TRAIN[i.fk]) return false; const t = trainFind(i); if (!t) return false; if (tr && tr.on) return true;
-        startTrain(t); if (!tr) return false; tr.n = Math.max(0, i.n | 0); tr.xp = Math.max(0, +i.xp || 0); tr.t0 = performance.now() - Math.max(0, Math.min(+i.el || 0, trainSecs() * 1000 - 300)); return true;
+        startTrain(t); if (!tr) return false; tr.n = Math.max(0, i.n | 0); tr.xp = Math.max(0, +i.xp || 0); tr.t0 = performance.now() - Math.max(0, Math.min(+i.el || 0, lapse() * 1000 - 300)); return true;
     }
     /* a sala já está pronta? (na casa de outro, os móveis chegam do servidor um instante depois) */
     const roomReady = () => currentMap === 'base_guilda' || currentMap === 'casa' && (isMine() || !!(hctx && hctx.items.length));
