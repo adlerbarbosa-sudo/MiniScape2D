@@ -8,6 +8,7 @@
 const E = require('./public/engage.js');
 const BAL = require('./public/balance.js');
 const RIFT = require('./public/riftdata.js');
+const createInvasion = require('./invasaosrv.js');   // invasão: sorteio do mapa, quem ajudou, baú, estilhaços e peças da horda
 const fs = require('fs');
 const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const nul = () => Object.create(null);
@@ -57,9 +58,9 @@ function cleanRift(r) {
     return o;
 }
 function cleanDB(d) {
-    const out = { users: nul(), board: nul(), bclaim: nul(), rift: cleanRift(null) };
+    const out = { users: nul(), board: nul(), bclaim: nul(), rift: cleanRift(null), inv: createInvasion.clean(null) };
     if (!d || typeof d !== 'object') return out;
-    out.rift = cleanRift(d.rift);
+    out.rift = cleanRift(d.rift); out.inv = createInvasion.clean(d.inv);
     if (d.users && typeof d.users === 'object') for (const u of Object.keys(d.users)) { if (['__proto__', 'constructor', 'prototype'].includes(u) || u.length > 40) continue; out.users[u] = cleanUser(d.users[u]); }
     if (d.board && typeof d.board === 'object') for (const w of Object.keys(d.board)) { if (!/^S-?\d{1,6}$/.test(w) || !d.board[w] || typeof d.board[w] !== 'object') continue; const b = nul(); let n = 0; for (const u of Object.keys(d.board[w])) { if (n >= 300) break; if (['__proto__', 'constructor', 'prototype'].includes(u) || u.length > 40) continue; const v = int(d.board[w][u], 0, 2e9, 0); if (v > 0) { b[u] = v; n++; } } out.board[w] = b; }
     if (d.bclaim && typeof d.bclaim === 'object') for (const w of Object.keys(d.bclaim)) { if (!/^S-?\d{1,6}$/.test(w) || !d.bclaim[w] || typeof d.bclaim[w] !== 'object') continue; const b = nul(); for (const u of Object.keys(d.bclaim[w]).slice(0, 400)) if (!['__proto__', 'constructor', 'prototype'].includes(u) && d.bclaim[w][u]) b[u] = 1; out.bclaim[w] = b; }
@@ -119,7 +120,7 @@ module.exports = function createEngageSrv(ctx) {
     function onKill(user, species, map, id) {
         if (typeof species !== 'string' || !species) return; const s = S(user);
         s.kc[species] = Math.min(MAXC, (s.kc[species] || 0) + 1); const boss = isBoss(species); if (boss) s.bc[species] = Math.min(MAXC, (s.bc[species] || 0) + 1);
-        bump(user, (q) => (q.t === 'kill' && q.sp === species) || (q.t === 'boss' && boss), 1); markDirty();
+        bump(user, (q) => (q.t === 'kill' && q.sp === species) || (q.t === 'boss' && boss), 1); invas.onKill(user, map, id); markDirty();
     }
     function onVisit(user, map) {
         const db = getDB(); if (typeof map !== 'string' || /^casa/.test(map) || !db.worldData || !hasOwn(db.worldData, map)) return; const s = S(user);
@@ -135,30 +136,6 @@ module.exports = function createEngageSrv(ctx) {
     function legend(t) { const top = topOf(prevWeek(t), 1)[0]; return top && top.dmg >= MIN_LEGEND_DMG ? top : null; }
     function isLegend(user) { const l = legend(now()); return !!(l && l.u === user); }
 
-    /* ---------- invasão (por hora UTC) ---------- */
-    const invCache = { h: -1, v: null };
-    function invasionFor(hour) {
-        if (invCache.h === hour) return invCache.v; const db = getDB(), cand = []; const npc = db.npcDB || {};
-        if (db.worldData) for (const mk of Object.keys(db.worldData).sort()) {
-            if (/^casa/.test(mk)) continue; const m = db.worldData[mk]; if (!m || !Array.isArray(m.entities)) continue; const cnt = {};
-            for (const o of m.entities) if (o && o.type === 'enemy' && typeof o.dbKey === 'string') { const d = hasOwn(npc, o.dbKey) ? npc[o.dbKey] : null; if (d && d.hp > 0 && d.maxHit > 0 && d.group !== 'chefe' && d.group !== 'recurso' && o.dbKey !== 'wboss_golem') cnt[o.dbKey] = (cnt[o.dbKey] || 0) + 1; }
-            const ks = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a] || (a < b ? -1 : 1)); if (ks.length && Object.values(cnt).reduce((a, b) => a + b, 0) >= 4) cand.push({ map: mk, sp: ks[0] });
-        }
-        let v = null; if (cand.length) { const c = cand[E.hash('inv|' + hour) % cand.length]; v = { map: c.map, sp: c.sp, ids: E.invIds(hour), hour }; }
-        invCache.h = hour; invCache.v = v; return v;
-    }
-    function invasion(t) {
-        const slot = E.invasionSlot(t), inv = (slot.active || slot.nextIn <= 120000) ? invasionFor(slot.active ? slot.hour : slot.hour + 1) : null;
-        if (!inv) return null; const from = slot.active ? slot.from : slot.from + E.HR, until = from + E.INV_MIN * 60000;
-        const db = getDB(), d = db.npcDB && hasOwn(db.npcDB, inv.sp) ? db.npcDB[inv.sp] : null;
-        return { active: slot.active, from, until, map: inv.map, sp: inv.sp, name: d ? d.name : inv.sp, ids: inv.ids, n: E.INV_N, mapName: (getDB().worldData[inv.map] || {}).name || inv.map };
-    }
-    function extraMob(map, id) {   // criaturas da invasão em andamento (o servidor conhece vida e espécie delas)
-        const t = now(), slot = E.invasionSlot(t); if (!slot.active) return null; const inv = invasionFor(slot.hour); if (!inv || inv.map !== map) return null;
-        const n = Number(id); if (!Number.isInteger(n) || !inv.ids.includes(n)) return null; const db = getDB(), d = db.npcDB && hasOwn(db.npcDB, inv.sp) ? db.npcDB[inv.sp] : null;
-        return d ? { sp: inv.sp, hp: d.hp > 0 ? d.hp : 0 } : null;
-    }
-
     /* ---------- entrega pelo correio (nunca duplica: id único; só marca o resgate depois de checar a capacidade) ---------- */
     const mailRoom = (user, n) => { const m = getDB().market && getDB().market.mail; const len = m && hasOwn(m, user) ? m[user].length : 0; return len + n <= 245; };
     function deliver(user, reward, why) {
@@ -168,6 +145,8 @@ module.exports = function createEngageSrv(ctx) {
         return ok;
     }
     const fail = (error, code) => ({ ok: false, error, code });
+    /* ---------- invasão (invasaosrv.js) ---------- */
+    const invas = createInvasion({ getDB, root: db0, now, deliver, markDirty, rand: ctx.rand, persist: ctx.persist, say: ctx.say, slog: (...a) => sec.slog(...a), levelOf: (sp) => { const n = getDB().npcDB; return n && hasOwn(n, sp) ? BAL.mobLevelOf(n[sp]) : 1; } });
 
 
     /* ---------- Fendas (masmorra escalonada): o cliente joga a corrida; o servidor decide nível liberado, pontuação, recompensa e placar ---------- */
@@ -307,7 +286,7 @@ module.exports = function createEngageSrv(ctx) {
             boost: { until: s.bu > t ? s.bu : 0, pct: s.bp },
             quests: { d: quest('d'), w: quest('w'), dLeft: E.msToNextDay(t), wLeft: E.msToNextWeek(t), bonusD: E.questBonus('d', L), bonusW: E.questBonus('w', L) },
             codex: { kills: s.kc, bosses: bossFlags, maps: Object.keys(s.mv), mapsTotal: maps.length, claimed: cl, names: Object.keys(s.kc).reduce((o, k) => { o[k] = nameOfSp(k); return o; }, {}) },
-            events: E.eventsAt(t), invasion: invasion(t), legendNow: isLegend(user),
+            events: E.eventsAt(t), invasion: invas.info(), inv: invas.state(user), legendNow: isLegend(user),
             board: { week, top: board, me: { dmg: me, rank }, prev: { week: pw, top: topOf(pw, 3), mine: pm, claimed: !!(db0().bclaim[pw] && db0().bclaim[pw][user]), legend: lg }, msLeft: E.msToNextWeek(t) }
         };
     }
@@ -322,6 +301,8 @@ module.exports = function createEngageSrv(ctx) {
             case 'qbonus': return qBonus(user, b, ip);
             case 'mclaim': return mClaim(user, b, ip);
             case 'lclaim': return legendClaim(user, ip);
+            case 'iopen': return invas.open(user, b, ip);
+            case 'icraft': return invas.craft(user, b, ip);
             case 'rstate': if (rOff()) return fail('A Fenda está fechada no momento.', 'OFF'); return riftState(user);
             case 'rstart': if (rOff()) return fail('A Fenda está fechada no momento.', 'OFF'); return riftStart(user, b);
             case 'rend': return riftEnd(user, b);
@@ -330,7 +311,7 @@ module.exports = function createEngageSrv(ctx) {
         return fail('Ação desconhecida.');
     }
     const cleanEngage = (pd) => { if (pd && typeof pd === 'object' && pd.engage !== undefined) pd.engage = E.cleanClient(pd.engage, (n) => sec.knownItem(n)); };
-    return { now, state, act, onKill, onVisit, onBossDamage, invasion, extraMob, isLegend, legend, cleanEngage, riftDump, riftLoad, species, isBoss, _S: S, _db0: db0 };
+    return { now, state, act, onKill, onVisit, onBossDamage, invasion: invas.info, extraMob: invas.mob, invas, isLegend, legend, cleanEngage, riftDump, riftLoad, species, isBoss, _S: S, _db0: db0 };
 };
 module.exports.cleanDB = cleanDB;
 module.exports.cleanRift = cleanRift;

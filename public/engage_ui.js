@@ -68,6 +68,7 @@
     function badge() {
         if (!S) return 0; let n = S.daily && !S.daily.claimed ? 1 : 0;
         for (const p of ['d', 'w']) { const Q = S.quests[p]; (Q.list || []).forEach((q) => { if (q.p >= q.need && !q.done) n++; }); if (Q.list.length && Q.list.every((q) => q.done) && !Q.bonus) n++; }
+        if (S.inv) { n += S.inv.chests.length; if (S.inv.frags >= S.inv.need && S.inv.got.length < Horda.IDS.length) n++; }
         if (S.board && S.board.prev && S.board.prev.mine > 0 && !S.board.prev.claimed) n++;
         return n;
     }
@@ -78,8 +79,8 @@
         if (open && !$('eng-box')) open = false; if (open && Date.now() - lastFetch > 30000) refresh(true);
     }
     const bar = (p, n) => '<div class="hub-bar"><i style="width:' + Math.max(0, Math.min(100, n ? p / n * 100 : 0)) + '%"></i></div>';
-    const TABS = [['today', 'Hoje', 'gift'], ['codex', 'Códice', 'book'], ['mastery', 'Maestria', 'star'], ['colossus', 'Colosso', 'sword']];
-    const SUB = { today: 'Recompensa por entrar todo dia e missões do dia e da semana.', codex: 'Tudo o que você já visitou e derrotou, com prêmios por marco.', mastery: 'O que vem depois do nível 99.', colossus: 'Placar semanal de dano nos chefes.' };
+    const TABS = [['today', 'Hoje', 'gift'], ['invasion', 'Invasão', 'shield'], ['codex', 'Códice', 'book'], ['mastery', 'Maestria', 'star'], ['colossus', 'Colosso', 'sword']];
+    const SUB = { invasion: 'Toda hora cheia, dez monstros atacam um mapa.', today: 'Recompensa por entrar todo dia e missões do dia e da semana.', codex: 'Tudo o que você já visitou e derrotou, com prêmios por marco.', mastery: 'O que vem depois do nível 99.', colossus: 'Placar semanal de dano nos chefes.' };
 
     function viewToday() {
         const d = S.daily, ev = (S.events || []).map((e) => '<div class="hub-row done"><div class="g"><b>' + esc(e.name) + '</b><small>' + esc(e.desc) + '</small></div></div>').join('');
@@ -120,7 +121,7 @@
     }
     let shown = '';
     function render() {
-        if (!open) return; const body = !S ? '<div class="hub-row lock"><div class="g">Carregando…</div></div>' : tab === 'codex' ? viewCodex() : tab === 'mastery' ? viewMastery() : tab === 'colossus' ? viewColossus() : viewToday();
+        if (!open) return; const body = !S ? '<div class="hub-row lock"><div class="g">Carregando…</div></div>' : tab === 'invasion' ? Invasao.html(S) : tab === 'codex' ? viewCodex() : tab === 'mastery' ? viewMastery() : tab === 'colossus' ? viewColossus() : viewToday();
         const old = $('eng-body'), keep = old && shown === tab ? old.scrollTop : 0; shown = tab;
         openModal(UIWin.frame({ id: 'eng-box', title: 'Jornada', icon: 'gift', tabs: TABS, cur: tab, attr: 'et', sub: '<b>' + TABS.find((t) => t[0] === tab)[1] + '</b> ' + SUB[tab], body, bodyId: 'eng-body' }));
         const b = $('eng-body'); if (b) b.scrollTop = keep;
@@ -130,6 +131,7 @@
     async function openUI(t) { if (!ready() || !online()) return; if (t) tab = t; open = true; render(); await load(true); if ($('eng-box')) render(); }
     async function onClick(ev) {
         const t = ev.target.closest('[data-e],[data-et],[data-eclose]'); if (!t || !open) return; const d = t.dataset;
+        if (d.iv) return Invasao.click(t);
         if (d.eclose) return close(); if (d.et) { tab = d.et; return render(); }
         if (busy || t.disabled) return; busy = true;
         try {

@@ -23,11 +23,12 @@
         if (view === 'side') {
             if (fase === 0) for (let j = 0; j < len; j++) {   // capa caindo nas costas, abre com o passo
                 const w = 3 + (j >> 2), l = 1 - Math.round((j / len) * (sw ? 2 : 1)), last = j >= len - (d.fur ? 2 : 1);
-                for (let i = 0; i < w; i++) set(l + i - (w - 3), 9 + j, last ? hem(j) : i === 0 ? c[3] : i === w - 1 ? c[1] : c[2]);
+                for (let i = 0; i < w; i++) if (!(d.rag && last && i % 2)) set(l + i - (w - 3), 9 + j, last ? hem(j) : i === 0 ? c[3] : i === w - 1 ? c[1] : c[2]);
                 if (star && !last && j % 3 === 1) set(l - (w - 3) + 1, 9 + j, star[(j / 3 | 0) % 2]);
             }
             if (fase === 1) {
-                if (d.fur) { row(1, 8, 5, '#f6f1e6'); row(1, 9, 5, '#dcd5c6'); set(2, 9, '#2a2230'); set(4, 8, '#2a2230'); set(6, 9, t[1]); }
+                if (d.rag) { row(0, 7, 6, '#8f8070'); row(0, 8, 7, '#a89a88'); row(1, 9, 5, '#6a5c50'); set(1, 7, '#c4b8a6'); set(3, 8, '#c4b8a6'); set(5, 9, HB); set(5, 10, HB); set(4, 9, d.gem); }
+                else if (d.fur) { row(1, 8, 5, '#f6f1e6'); row(1, 9, 5, '#dcd5c6'); set(2, 9, '#2a2230'); set(4, 8, '#2a2230'); set(6, 9, t[1]); }
                 else if (o.outfit === 'nobre' || d.plain) { row(1, 8, 5, c[2]); set(1, 9, c[1]); set(5, 9, t[1]); set(5, 8, t[2]); }
                 else if (o.outfit === 'lord') { row(2, 8, 4, c[2]); for (let j = 9; j < 15; j++) set(6, j, j & 1 ? t[1] : t[2]); row(2, 14, 5, t[1]); }
                 else { row(2, 8, 4, t[1]); set(5, 10, d.gem); set(5, 11, d.gem); row(2, 14, 5, t[1]); }
@@ -38,13 +39,14 @@
             const back = view === 'back';
             if ((fase === 0 && !back) || (fase === 1 && back)) for (let j = 0; j < len; j++) {
                 const w = back ? 10 + (j >> 2 > 1 ? 2 : 0) + (j > 10 ? 2 : 0) : 12 + (j > 5 ? 2 : 0), l = 4 - (w >> 1) + (j > len - 6 ? sw : 0), last = j >= len - (d.fur ? 2 : 1);
-                for (let i = 0; i < w; i++) set(l + i, (back ? 8 : 9) + j, last ? (d.fur && j === len - 2 && i % 4 === 1 ? '#2a2230' : hem(j)) : i === 0 ? c[3] : i >= w - 2 ? c[1] : (back && (i === 4 || i === w - 5) && j > 3) ? c[1] : c[2]);
+                for (let i = 0; i < w; i++) if (!(d.rag && (last || j === len - 2) && (i + (j & 1)) % 4 === (last ? 1 : 2))) set(l + i, (back ? 8 : 9) + j, last ? (d.fur && j === len - 2 && i % 4 === 1 ? '#2a2230' : hem(j)) : i === 0 ? c[3] : i >= w - 2 ? c[1] : (back && (i === 4 || i === w - 5) && j > 3) ? c[1] : c[2]);
                 if (back && !last) { set(l, 8 + j, t[1]); set(l + w - 1, 8 + j, t[0]); }
                 if (star && !last && back) { if (j % 4 === 2) set(l + 2 + (j * 3) % (w - 4), 8 + j, star[0]); if (j % 5 === 3) set(l + 2 + (j * 5) % (w - 4), 8 + j, star[1]); }
             }
             if (fase === 1 && back) emblem(o.outfit, d, set, row);
             if (fase === 1) {
-                if (d.fur) { row(-1, 8, 10, '#f6f1e6'); row(-2, 9, 12, '#f6f1e6'); row(-2, 10, 12, '#dcd5c6'); [[-1, 9], [2, 8], [2, 10], [5, 9], [8, 8], [8, 10]].forEach((p) => set(p[0], p[1], '#2a2230')); if (!back) { row(3, 10, 2, t[1]); set(3, 11, d.gem); set(4, 11, d.gem); row(3, 12, 2, t[0]); } }
+                if (d.rag) { row(-1, 7, 10, '#8f8070'); row(-2, 8, 12, '#a89a88'); row(-2, 9, 12, '#6a5c50'); [[-1, 8], [1, 7], [3, 8], [6, 7], [8, 8]].forEach((p) => set(p[0], p[1], '#c4b8a6')); if (!back) { set(2, 9, HB); set(2, 10, HB); set(5, 9, HS); set(5, 10, HS); set(3, 9, d.gem); set(4, 9, '#d85a34'); } }
+                else if (d.fur) { row(-1, 8, 10, '#f6f1e6'); row(-2, 9, 12, '#f6f1e6'); row(-2, 10, 12, '#dcd5c6'); [[-1, 9], [2, 8], [2, 10], [5, 9], [8, 8], [8, 10]].forEach((p) => set(p[0], p[1], '#2a2230')); if (!back) { row(3, 10, 2, t[1]); set(3, 11, d.gem); set(4, 11, d.gem); row(3, 12, 2, t[0]); } }
                 else if (o.outfit === 'nobre' || d.plain) { row(-1, 8, 10, c[2]); row(-1, 9, 2, c[1]); row(7, 9, 2, c[1]); if (!back) { set(1, 9, t[1]); set(6, 9, t[1]); row(2, 10, 4, t[1]); set(3, 10, d.gem); set(4, 10, d.gem); } }
                 else if (o.outfit === 'lord') { if (!back) { row(2, 8, 4, '#f3eee2'); row(3, 9, 2, '#d6cfc0'); for (let j = 10; j < 14; j++) { set(3, j, t[j & 1 ? 1 : 2]); set(4, j, t[0]); } set(1, 10, t[1]); set(6, 10, t[1]); row(0, 14, 8, t[1]); row(3, 14, 2, t[2]); } pads(t, set, row); }
                 else { if (!back) { row(2, 9, 4, t[1]); set(3, 10, t[1]); set(4, 10, t[1]); set(3, 11, d.gem); set(4, 11, d.gem); set(3, 12, '#1e8f80'); set(4, 12, '#1e8f80'); row(0, 14, 8, t[1]); row(3, 14, 2, t[2]); } pads(t, set, row); }
@@ -114,5 +116,9 @@
         }
         T[id] = { cape: GF.PAL[b.c], trim: [r[1], r[2], r[3]], gem: r[3], plain: 1, art }; flagIds.push(id); if (flagIds.length > 80) delete T[flagIds.shift()]; return id;
     }
-    PX.Outfit = { flag, apply, draw, cloth, badge, has, hidesGear, ids: Object.keys(T) };
+    const IDS = Object.keys(T);
+    /* capa da Horda (peça da invasão, horda.js): é um item e não um traje, por isso fica fora da lista. O desenho nas costas é a cara da horda */
+    const HB = '#ece4c8', HS = '#c8b890', HK = '#3a1010', HE = '#ff8a2a';
+    T.horda = { cape: '#b23c22', trim: ['#6a2010', '#8a2a16', '#d85a34'], gem: HE, rag: 1, plain: 1, art: [[-1, 0, HB], [0, 1, HB], [8, 0, HS], [7, 1, HS], [-1, 1, HB], [8, 1, HS], [2, 0, HB], [3, 0, HB], [4, 0, HB], [5, 0, HS], [1, 1, HB], [2, 1, HB], [3, 1, HB], [4, 1, HB], [5, 1, HB], [6, 1, HS], [0, 2, HB], [1, 2, HK], [2, 2, HE], [3, 2, HB], [4, 2, HB], [5, 2, HE], [6, 2, HK], [7, 2, HS], [1, 3, HB], [2, 3, HK], [3, 3, HB], [4, 3, HB], [5, 3, HK], [6, 3, HS], [2, 4, HB], [3, 4, HB], [4, 4, HB], [5, 4, HS], [2, 5, HB], [3, 5, HK], [4, 5, HB], [5, 5, HK]] };
+    PX.Outfit = { flag, apply, draw, cloth, badge, has, hidesGear, ids: IDS };
 })(typeof window !== 'undefined' ? window : globalThis);
