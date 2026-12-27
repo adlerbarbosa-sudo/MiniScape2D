@@ -54,10 +54,13 @@ module.exports = function createSocial(ctx) {
         settle(t); markDirty();
     }
     function settle(t) { if (t.applied.a && t.applied.b && (t.st === 'done' || t.st === 'cancel')) { delete db.trades[t.id]; if (tradeOf[t.a] === t.id) delete tradeOf[t.a]; if (tradeOf[t.b] === t.id) delete tradeOf[t.b]; markDirty(); } }
-    function cleanItems(arr) {
+    /* nível e raridade da peça oferecida: vale o que o servidor marcou (itemlevelsrv.js) */
+    const lvOf = (u, name, iid) => (ctx.itemlv ? ctx.itemlv().tag(u, name, iid) : null), same = (u, x) => { const g = lvOf(u, x[0], x[2]); return !!g && (g.il || 0) === x[3] && (g.rd || 0) === x[4]; };
+    function cleanItems(u, arr) {   // [nome, quantidade] ou, na peça com nível ou raridade, [nome, 1, marca, nível, raridade]: os dois últimos quem escreve é o servidor
         if (!Array.isArray(arr)) return null; const out = [], seen = new Set();
         for (const it of arr.slice(0, 8)) {
-            if (!Array.isArray(it) || typeof it[0] !== 'string' || !ITEM_RE.test(it[0]) || seen.has(it[0])) continue;
+            if (!Array.isArray(it) || typeof it[0] !== 'string' || !ITEM_RE.test(it[0])) continue;
+            if (it[2]) { const g = seen.has(it[2]) ? null : lvOf(u, it[0], it[2]); if (g) { seen.add(it[2]); out.push([it[0], 1, g.iid, g.il || 0, g.rd || 0]); } continue; } if (seen.has(it[0])) continue;
             const q = Math.floor(Number(it[1])); if (!(q >= 1 && q <= 2147483647)) continue; seen.add(it[0]); out.push([it[0], q]);
         }
         return out;
@@ -93,8 +96,8 @@ module.exports = function createSocial(ctx) {
     /* o depósito só vale se o save do jogador (já aceito pelo servidor) o traz: id da troca + todas as peças oferecidas */
     function escrowSaved(u, t, s) {
         const pd = savedPD(u); const e = pd && pd.escrow; if (!e || typeof e !== 'object' || e.id !== t.id || !Array.isArray(e.items)) return false;
-        const have = new Map(); for (const x of e.items) if (Array.isArray(x) && typeof x[0] === 'string' && Number.isFinite(x[1])) have.set(x[0], (have.get(x[0]) || 0) + x[1]);
-        for (const x of t.offer[s]) if ((have.get(x[0]) || 0) < x[1]) return false;
+        const have = new Map(); const key = (x) => (x[2] ? x[0] + '#' + x[2] : x[0]); for (const x of e.items) if (Array.isArray(x) && typeof x[0] === 'string' && Number.isFinite(x[1])) have.set(key(x), (have.get(key(x)) || 0) + x[1]);
+        for (const x of t.offer[s]) if ((have.get(key(x)) || 0) < x[1] || (x[2] && !same(u, x))) return false;
         return true;
     }
 
@@ -158,7 +161,7 @@ module.exports = function createSocial(ctx) {
             case 'trade_accept': if (t.st !== 'invite' || t.b !== u) return err('Nada para aceitar.'); t.st = 'open'; t.t = now(); markDirty(); return { ok: true };
             case 'trade_cancel': case 'trade_decline': endTrade(t, u + ' cancelou'); return { ok: true };
             case 'trade_offer': {
-                if (t.st !== 'open') return err('A troca não está aberta.'); if (Array.isArray(b.items) && b.items.some((it) => Array.isArray(it) && MIMIC.NAMES.has(it[0]))) return err('Itens Mímicos são pessoais e não podem ser trocados.'); if (Array.isArray(b.items) && b.items.some((it) => Array.isArray(it) && RELIC_NAMES.has(it[0]))) return err('Relíquias do Rei são pessoais e não podem ser trocadas.'); if (Array.isArray(b.items) && b.items.some((it) => Array.isArray(it) && HORDA.has(it[0]))) return err('Peças da Horda são pessoais e não podem ser trocadas.'); const items = cleanItems(b.items); if (!items) return err('Oferta inválida. Confira os itens.');
+                if (t.st !== 'open') return err('A troca não está aberta.'); if (Array.isArray(b.items) && b.items.some((it) => Array.isArray(it) && MIMIC.NAMES.has(it[0]))) return err('Itens Mímicos são pessoais e não podem ser trocados.'); if (Array.isArray(b.items) && b.items.some((it) => Array.isArray(it) && RELIC_NAMES.has(it[0]))) return err('Relíquias do Rei são pessoais e não podem ser trocadas.'); if (Array.isArray(b.items) && b.items.some((it) => Array.isArray(it) && HORDA.has(it[0]))) return err('Peças da Horda são pessoais e não podem ser trocadas.'); const items = cleanItems(u, b.items); if (!items) return err('Oferta inválida. Confira os itens.');
                 t.offer[s] = items; t.ok.a = t.ok.b = false; t.t = now(); markDirty(); return { ok: true };
             }
             case 'trade_ok': {
@@ -172,7 +175,10 @@ module.exports = function createSocial(ctx) {
                 t.ready[s] = !!b.pass; t.esc[s] = !!b.pass;
                 if (t.ready[s] === true && !escrowSaved(u, t, s)) { t.ready[s] = false; t.esc[s] = true; endTrade(t, 'depósito de ' + u + ' não foi salvo (a troca foi desfeita e nada se perdeu)'); markDirty(); return { ok: true }; }   // esc=true: o cliente devolve o depósito local
                 if (t.ready[s] === false) endTrade(t, u + ' não pôde concluir');
-                else if (t.ready[o] === true) { t.st = 'done'; t.t = now(); }
+                else if (t.ready[o] === true) {
+                    if (!['a', 'b'].every((k) => t.offer[k].every((x) => !x[2] || same(t[k], x)))) endTrade(t, 'uma das peças mudou');   // confere as duas ofertas antes de mexer em qualquer marca
+                    else { for (const k of ['a', 'b']) for (const x of t.offer[k]) if (x[2]) ctx.itemlv().move(t[k], t[k === 'a' ? 'b' : 'a'], x[0], x[2]); t.st = 'done'; t.t = now(); }
+                }
                 markDirty(); return { ok: true };
             }
             case 'trade_ack': {   // o cliente já aplicou (recebeu / devolveu o depósito)

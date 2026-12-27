@@ -11,7 +11,7 @@
     const tradeOn = () => { try { const s = window.Net && Net.state && Net.state(); return !!(s && s.trade) || !!(player && player.escrow); } catch (e) { return false; } };
     const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const bankOn = () => typeof isBankOpen !== 'undefined' && isBankOpen && window.Bank && Bank.isOpen();
-    const enchanted = (it) => !!(it && (it.ench || it.enchanted));
+    const enchanted = (it) => !!(it && (it.ench || it.enchanted || (it.rar && window.ItemLv && ItemLv.has(it))));
     function blockReason() {
         if (typeof isBankOpen !== 'undefined' && isBankOpen) return 'Feche o banco antes de mover itens para fora da mochila.';
         if (modalOpen()) return 'Feche a janela aberta antes.';
@@ -27,14 +27,14 @@
         if (item.mimic || item.mimicSkin) { say('Itens Mímicos são pessoais e não podem ser jogados fora. Guarde-os no Banco.'); return false; }
         if (window.RoyalFavor && RoyalFavor.isRelic(item)) { say('Relíquias do Rei são pessoais e não podem ser jogadas fora. Guarde-a no Banco.'); return false; }
         if (window.Horda && Horda.is(item)) { say('Peças da Horda são pessoais e não podem ser jogadas fora. Guarde no Banco.'); return false; }
-        if (enchanted(item)) { say('Item encantado não pode ser jogado fora. Use Desmanchar.'); return false; }
+        if (enchanted(item)) { say('Item encantado ou reforjado não pode ser jogado fora. Use Desmanchar.'); return false; }
         const have = item.stackable ? Math.max(1, Math.floor(item.qty) || 1) : 1;
         qty = item.stackable ? Math.min(have, Math.floor(Number(qty))) : 1; if (!(qty >= 1) || !isFinite(qty)) return false;
         dropping = true;
         try {
             const m = gameMaps[currentMap]; if (!m) return false; if (!m.entities) m.entities = [];
             if (item.stackable && qty < have) item.qty = have - qty; else inv.splice(i, 1);
-            m.entities.push({ id: newEntId(), type: 'ground_item', item: item.name, qty, x: player.x + (Math.random() * 16 - 8), y: player.y + (Math.random() * 16 - 8), w: 20, h: 20, active: true, np: 1, life: 18000 });
+            m.entities.push({ id: newEntId(), type: 'ground_item', item: item.name, qty, x: player.x + (Math.random() * 16 - 8), y: player.y + (Math.random() * 16 - 8), w: 20, h: 20, active: true, np: 1, life: 18000, ...(window.ItemLv ? ItemLv.stampOf(item) : null) });
             if (player.actionToolItem === item) { player.isPerformingAction = false; player.pendingAutoAction = null; player.actionToolItem = null; }
             try { hideTooltip(); } catch (e) { }
             say('Você jogou ' + (qty > 1 ? (window.fmtNum ? fmtNum(qty) : qty) + 'x ' : '') + item.name + ' no chão. Aperte Espaço ou clique nele para pegar.', '#f1c40f');
@@ -48,7 +48,7 @@
         if (item.mimic || item.mimicSkin) { say('Itens Mímicos são pessoais e não podem ser jogados fora. Guarde-os no Banco.'); return; }
         if (window.RoyalFavor && RoyalFavor.isRelic(item)) { say('Relíquias do Rei são pessoais e não podem ser jogadas fora. Guarde-a no Banco.'); return; }
         if (window.Horda && Horda.is(item)) { say('Peças da Horda são pessoais e não podem ser jogadas fora. Guarde no Banco.'); return; }
-        if (enchanted(item)) { say('Item encantado não pode ser jogado fora. Use Desmanchar.'); return; }
+        if (enchanted(item)) { say('Item encantado ou reforjado não pode ser jogado fora. Use Desmanchar.'); return; }
         const max = item.stackable ? Math.max(1, Math.floor(item.qty) || 1) : 1;
         if (max <= 1) { doDrop(item, 1); return; }
         let ic = ''; try { ic = Icons.html(item.name, 34); } catch (e) { }

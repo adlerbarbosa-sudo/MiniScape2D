@@ -187,7 +187,7 @@
                 else if (o.type === 'portal' && (o.look === 'gate' || o.look === 'exit' || o.look === 'vault' || o.look === 'cellar' || o.look === 'shop')) glowAt(ctx, sx + ow / 2, sy + oh * 0.7, 90, WARM, 0.3 * lightK);   // porta de castelo: só a luz do salão
                 else if (o.type === 'rift_gate' || o.type === 'rift_next') glowAt(ctx, sx + ow / 2, sy + oh * 0.5, 130, tone('#a45aff'), 0.75 * lightK);
                 else if (o.type === 'portal') glowAt(ctx, sx + ow / 2, sy + oh / 2, 120, COOL, (o.look === 'up' || o.look === 'down' ? 0.4 : 0.8) * lightK);   // escada no chão: luz mais fraca, senão quem pisa nela some no clarão (a escada já tem o próprio brilho)
-                else if (o.type === 'ground_item') { const rr = window.Rarity ? Rarity.of(o.item) : 0; glowAt(ctx, sx + ow / 2, sy + oh / 2 + 4, 20 + rr * 4, ITEMGLOW[rr], (0.22 + rr * 0.07) * lightK); }   // luz da raridade no escuro
+                else if (o.type === 'ground_item') { const rr = window.Rarity ? Rarity.of(window.ItemLv ? ItemLv.face(o) : o.item) : 0; glowAt(ctx, sx + ow / 2, sy + oh / 2 + 4, 20 + rr * 4, ITEMGLOW[rr], (0.22 + rr * 0.07) * lightK); }   // luz da raridade no escuro
                 else if (o.type === 'house' && ow > 60) {   // janelas acesas
                     const a = 0.55 * lightK;
                     glowAt(ctx, sx + ow * 0.3, sy + oh * 0.72, ow * 0.34, WARM, a); glowAt(ctx, sx + ow * 0.7, sy + oh * 0.72, ow * 0.34, WARM, a);

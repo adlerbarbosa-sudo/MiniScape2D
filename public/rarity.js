@@ -1,6 +1,6 @@
 /* MiniScape 2D — RARIDADE DOS ITENS (Comum, Incomum, Raro, Épico, Lendário e, só nas selas de dragão, Mítico) e a luz do item caído no chão.
    A raridade não fica salva em lugar nenhum: sai do próprio item, então todos os jogadores veem a mesma cor e item novo criado no Dev já ganha a dele.
-   Ordem: reforja (rar) > peixe/pet/montaria (raridade que já existia) > tabela por nome > nível exigido para equipar > preço de venda. */
+   Itens de itemlevel.js têm raridade própria (rd): a mesma espada pode ser Comum ou Lendária. Para os outros, a ordem é: reforja (rar) > peixe/pet/montaria (raridade que já existia) > tabela por nome > nível exigido para equipar > preço de venda. */
 (function (root) {
     'use strict';
     const NAMES = ['Comum', 'Incomum', 'Raro', 'Épico', 'Lendário', 'Mítico'];
@@ -28,7 +28,7 @@
         const v = Number(it.value) || (Number(it.sell) || 0) * 3; return v >= 600 ? 4 : v >= 300 ? 3 : v >= 120 ? 2 : v >= 50 ? 1 : 0;
     }
     function of(item) {   // nome ou objeto do item (o da mochila pode ter `rar` da reforja)
-        const name = typeof item === 'string' ? item : item && item.name; if (!name) return 0;
+        const name = typeof item === 'string' ? item : item && item.name; if (!name) return 0; if (root.ItemLv && ItemLv.has(name)) return ItemLv.RAR[ItemLv.rdOf(item)].g;   // equipamento: a raridade é da peça (itemlevel.js), não do nome
         const it = (typeof itemDB !== 'undefined' && itemDB[name]) || (typeof item === 'object' ? item : null); if (!it) return 0;
         const b = base(name, it); return item && item.rar > 0 ? Math.max(b, clamp(item.rar)) : b;
     }

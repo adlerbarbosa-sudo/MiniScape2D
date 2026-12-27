@@ -133,7 +133,8 @@
         b = document.createElement('div'); b.id = 'npc-sell'; tab.appendChild(b);
         b.addEventListener('click', (ev) => {
             const t = ev.target.closest('[data-sell]'); if (!t) return; const idx = +t.dataset.sell, q = t.dataset.q === 'all' ? 1e9 : +t.dataset.q, total = +t.dataset.total || 0;
-            if (total >= 500 && armed !== t.dataset.sell + ':' + t.dataset.q) { armed = t.dataset.sell + ':' + t.dataset.q; t.textContent = 'Confirmar ' + fmt(total) + ' 🪙?'; setTimeout(() => { if (armed === t.dataset.sell + ':' + t.dataset.q) armed = null; sellSig = ''; renderSell(); }, 3500); return; }
+            const pc = player.inventory[idx], up = !!(pc && (pc.il || pc.rd));   // peça com nível ou raridade vale o preço da comum: sempre pede para confirmar
+            if ((total >= 500 || up) && armed !== t.dataset.sell + ':' + t.dataset.q) { armed = t.dataset.sell + ':' + t.dataset.q; t.textContent = (up ? 'Vender mesmo por ' : 'Confirmar ') + fmt(total) + ' 🪙?'; setTimeout(() => { if (armed === t.dataset.sell + ':' + t.dataset.q) armed = null; sellSig = ''; renderSell(); }, 3500); return; }
             armed = null; sell(idx, q); sellSig = ''; renderSell();
         });
         return b;
@@ -143,13 +144,13 @@
         const b = sellBox(); if (!b || !ready()) return;
         if (!shopActive()) { if (b.innerHTML) { b.innerHTML = ''; sellSig = ''; } return; }
         const rows = []; player.inventory.forEach((it, i) => { const p = sellPrice(it); if (p > 0) rows.push({ i, it, p, q: it.stackable ? Math.max(1, it.qty | 0) : 1 }); });
-        const sig = rows.map((r) => r.i + ':' + r.it.name + ':' + r.q + ':' + r.p).join('|') + '#' + (armed || '');
+        const sig = rows.map((r) => r.i + ':' + r.it.name + (r.it.il || '') + '/' + (r.it.rd || '') + ':' + r.q + ':' + r.p).join('|') + '#' + (armed || '');
         if (sig === sellSig) return; sellSig = sig;
         let h = '<h4 style="margin:12px 0 4px;color:#f39c12;border-top:1px solid #3d2e24;padding-top:8px">Vender</h4>';
         if (!rows.length) h += '<div style="opacity:.7;font-size:.8rem">Você não tem nada que este mercador compre.</div>';
         for (const r of rows) {
             const btn = (q, label) => `<button class="shop-btn" data-sell="${r.i}" data-q="${q}" data-total="${r.p * (q === 'all' ? r.q : q)}">${label}</button>`;
-            h += `<div class="shop-item"><span>${typeof Icons !== 'undefined' ? Icons.html(r.it.name, 24) : ''} ${esc2(nm(r.it.name))}${r.q > 1 ? ' ×' + fmt(r.q) : ''} <small style="opacity:.75">(${fmt(r.p)} 🪙 cada)</small></span><span>`
+            h += `<div class="shop-item"><span>${typeof Icons !== 'undefined' ? Icons.html(r.it.name, 24) : ''} ${esc2(nm(r.it.name))}${window.ItemLv ? ItemLv.badge(r.it) : ''}${r.q > 1 ? ' ×' + fmt(r.q) : ''} <small style="opacity:.75">(${fmt(r.p)} 🪙 cada)</small></span><span>`
                 + (r.q > 1 ? btn(1, 'Vender 1') + (r.q >= 10 ? btn(10, '×10') : '') + btn('all', 'Tudo (' + fmt(r.p * r.q) + ' 🪙)') : btn(1, 'Vender (' + fmt(r.p) + ' 🪙)')) + '</span></div>';
         }
         b.innerHTML = h;

@@ -104,7 +104,7 @@
     }
     function capDmg(v, mode) {   // o crítico, o conjunto Mímico, pets e marca multiplicam DEPOIS: mantém o golpe final abaixo do teto do servidor (900)
         const worst = (mode === 'crit' || (mode !== 'none' && Stats.critChance() > 0)) ? Stats.critMul() : 1;
-        const L = Math.max(lv('combat'), lv('ranged'), lv('magic')), lim = Math.floor(Balance.hitCap(L) * 0.9);   // mesmo teto de Balance.hitCap (usado pelo servidor), com folga
+        const L = Math.max(lv('combat'), lv('ranged'), lv('magic')), lim = Math.floor(Balance.hitCap(L, window.Mimic ? Mimic.topLevel() : 0) * 0.9);   // mesmo teto de Balance.hitCap (usado pelo servidor), com folga
         return Math.max(1, Math.min(v, Math.floor(lim / (worst * 1.3 * 1.5))));
     }
     function enemies() {
@@ -148,7 +148,7 @@
         let sum = 0; for (let i = 1; i < w.length; i += 2) sum += w[i];
         for (let i = 0; i < Q.length && S.tok >= 1;) {
             const h = Q[i]; if (!alive(h.t)) { Q.splice(i, 1); continue; } if (h.due > S.frame) { i++; continue; }
-            if (w.length && sum + h.dmg > Balance.clientSkillPerSec(Math.max(lv('combat'), lv('ranged'), lv('magic')))) break;
+            if (w.length && sum + h.dmg > Balance.clientSkillPerSec(Math.max(lv('combat'), lv('ranged'), lv('magic')), window.Mimic ? Mimic.topLevel() : 0)) break;
             Q.splice(i, 1); S.tok--; sum += h.dmg; w.push(S.frame, h.dmg);
             S.inSkill = true; try { if (h.mode) Stats.force(h.mode); window.applyDamage(h.t, h.dmg, h.sk, h.dmg); } catch (e) { console.error(e); } finally { Stats.force(null); S.inSkill = false; }
         }

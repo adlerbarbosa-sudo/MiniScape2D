@@ -792,7 +792,7 @@
     }
     /* item no chão: luz fraca na cor da raridade (rarity.js), sombra e o ícone boiando de leve; o que acabou de cair dá um pulinho (o id nasce do relógio: newEntId) */
     function drawGroundItem(ctx, o, t, icon) {
-        const ow = o.w || 20, oh = o.h || 20, cx = o.x + ow / 2, fy = o.y + oh / 2 + 9, R = root.Rarity, r = R && o.item ? R.of(o.item) : 0, seed = (o.x * 0.7 + o.y * 1.3) % 6.28;
+        const ow = o.w || 20, oh = o.h || 20, cx = o.x + ow / 2, fy = o.y + oh / 2 + 9, R = root.Rarity, r = R && o.item ? R.of(root.ItemLv ? ItemLv.face(o) : o.item) : 0, seed = (o.x * 0.7 + o.y * 1.3) % 6.28;
         const age = typeof o.id === 'number' && o.id > 1e14 ? (Date.now() - o.id / 100) / 420 : 9, hop = age >= 0 && age < 1 ? sin(age * PI) * 18 + (age > 0.75 ? sin((age - 0.75) * 4 * PI) * 3 : 0) : 0;
         const cy = fy - 13 + sin(t * 2.4 + seed) * 1.2 - hop, S = 28;
         if (R) R.glow(ctx, r, cx, fy - 1, t, seed);
