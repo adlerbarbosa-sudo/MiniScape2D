@@ -26,11 +26,13 @@
 
     /* ---------- texturas: um pedaço que se repete, em pixel ou liso conforme a opção do jogador ---------- */
     const tex = new Map();
-    const texId = (key, dark) => key + '|' + (root.PX && PX.on && PX.on() && PX.pixelize ? (smooth() ? 2 : 1) : 0) + '|' + (dark ? 1 : 0);
+    let away = null;   // desenhando uma peça do mapa vizinho (scenery.js): { m: mapa dela, fog: cor da névoa por cima das texturas }
+    const texId = (key, dark) => (away ? away.fog : '') + key + '|' + (root.PX && PX.on && PX.on() && PX.pixelize ? (smooth() ? 2 : 1) : 0) + '|' + (dark ? 1 : 0);
     function make(key, w, h, draw, dark, own) {   // own: textura pintada direto em pixel (pixelwall.js)
         const px = root.PX && PX.on && PX.on() && PX.pixelize, id = texId(key, dark); let t = tex.get(id); if (t) return t;
         let c; if (px) { c = own && PX.Wall ? PX.Wall.tex(own, w, h) : PX.pixelize(w, h, draw); if (smooth()) c = sharp(c, 3); } else { c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2; const g = c.getContext('2d'); g.scale(2, 2); draw(g); }
         if (dark) { const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = 'rgba(18,10,26,' + SIDE + ')'; g.fillRect(0, 0, c.width, c.height); }
+        if (away) { const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-atop'; g.fillStyle = away.fog; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'source-over'; }
         t = { c, k: c.width / w, w, h, px: !!px }; tex.set(id, t); return t;
     }
     /* na perspectiva os pixels da arte caem em posições quebradas: sem suavizar, uns saem mais largos que outros e a telha vira um risco que cintila;
@@ -79,9 +81,10 @@
 
     /* ---------- encaixes entre as paredes do mapa ---------- */
     const USE = new Set(['house', 'portal', 'bank', 'furnace', 'anvil', 'cauldron', 'enchant_table', 'farm_plot', 'house_door']);
-    let idx = null;
+    let idx = null; const others = new WeakMap();
     function index() {
-        const map = gameMaps[currentMap], E = (map && map.entities) || [], now = performance.now(), edit = typeof isDevBuildMode !== 'undefined' && isDevBuildMode;
+        if (away) { const was = idx, a = away; idx = others.get(a.m) || null; away = null; try { return index.call(a.m); } finally { others.set(a.m, idx); idx = was; away = a; } }
+        const map = this || gameMaps[currentMap], E = (map && map.entities) || [], now = performance.now(), edit = typeof isDevBuildMode !== 'undefined' && isDevBuildMode;
         if (idx && idx.E === E && idx.n === E.length && now - idx.t < (edit ? 250 : 4000)) return idx;
         const all = E.filter((o) => is(o) && o.active !== false); idx = { E, n: E.length, t: now, B: E.filter((o) => o && o.type === 'house' && o.active !== false), U: E.filter((o) => o && o.active !== false && USE.has(o.type)), H: all.filter((o) => KIND[o.kind] === 'h'), V: all.filter((o) => KIND[o.kind] === 'v'), info: new WeakMap(), sol: new WeakMap(), B2: E.filter((o) => o && o.active !== false && (o.type === 'house' || o.type === 'bank' || o.type === 'furnace' || (o.type === 'decor' && BLOCK[o.kind]))) }; return idx;
     }
@@ -129,7 +132,7 @@
 
     /* parede de lado (ou a verga da porta) na frente do próprio jogador: fica translúcida, para ele nunca sumir */
     function hides(m, ya, yb, H) {
-        const px = renderPX || player.x, py = (renderPY || player.y) + 8; if (yb <= py || ya > py + 150) return false;
+        if (away) return false; const px = renderPX || player.x, py = (renderPY || player.y) + 8; if (yb <= py || ya > py + 150) return false;
         const p = P(px, py, 0), a = P(m.x, ya, H), b = P(m.x + m.w, yb, H), c = P(m.x, yb, 0), d = P(m.x + m.w, yb, 0), r = 15 * p.f; return p.x + r > Math.min(a.x, c.x) && p.x - r < Math.max(b.x, d.x) && a.y < p.y && c.y > p.y - 56 * p.f;
     }
 
@@ -244,14 +247,14 @@
     /* desenha o volume atrás da fachada e deixa o ctx pronto para ela. Devolve false se a peça não é casa */
     function house(g, o) {
         const sp = solid(o); if (!sp) {   // moinho e torre do mago são redondos (roundtowers.js) e ficam sempre em pé; com o jogador atrás, ficam translúcidos
-            if (o.type !== 'house') return false; const px = renderPX || player.x, py = (renderPY || player.y) + 8, base = o.y + o.h; if (!o._ghost && py < base - o.w * 0.2 && py > base - o.h && Math.abs(px - o.x - o.w / 2) < o.w * 0.35) g.globalAlpha *= 0.55; return place(g, o);
+            if (o.type !== 'house') return false; const px = renderPX || player.x, py = (renderPY || player.y) + 8, base = o.y + o.h; if (!away && !o._ghost && py < base - o.w * 0.2 && py > base - o.h && Math.abs(px - o.x - o.w / 2) < o.w * 0.35) g.globalAlpha *= 0.55; return place(g, o);
         }
         if (!(root.SpellTerrain && SpellTerrain.isBroken(o.id))) {
             const d = sp.d, B = sp.b, T = sp.T, kx = B.w / d.w, ky = B.h / d.h, base = B.y + B.h, F = plane(B, base), v = o.v || 0, z = room(o, sp), foot = base - B.h * (1 - d.foot[1]), dk = d === PCT ? 1 : kx; if (!prep && (F.x < -B.w * 2 || F.x > S.LW + B.w * 2)) return place(g, o);
             const px = renderPX || player.x, py = (renderPY || player.y) + 8, ga = g.globalAlpha; g.imageSmoothingEnabled = smooth();
             /* o contorno de trás do telhado desce da cumeeira até o beiral: só esconde o jogador se os pés dele estiverem abaixo dessa linha */
             const covers = () => { const h = T[0], N = plane(B, base - z.d), p = P(px, py, 0), hi = on(N, F.cx, B.y + (h.r ? Math.min.apply(null, h.r.filter((n, i) => i % 2)) : h.p[2]) * ky).y, lo = on(N, F.cx, B.y + (h.r ? h.r[1] : h.p[2]) * ky).y; return p.y > hi + (lo - hi) * Math.min(1, Math.abs(px - F.cx) / (B.w / 2)) + 8; };
-            const hid = !o._ghost && py < foot + 2 && py > base - B.h - z.d && Math.abs(px - F.cx) < B.w / 2 && covers(); if (o._ghost || hid) g.globalAlpha = ga * 0.4;   // jogador atrás da casa: o telhado de trás não o esconde
+            const hid = !away && !o._ghost && py < foot + 2 && py > base - B.h - z.d && Math.abs(px - F.cx) < B.w / 2 && covers(); if (o._ghost || hid) g.globalAlpha = ga * 0.4;   // jogador atrás da casa: o telhado de trás não o esconde
             T.forEach((q, n) => {
                 const D = Math.max(8, Math.min(z.d, Math.round(q.d * dk / 8) * 8)), N = plane(B, base - D);
                 const key = 'h' + sp.k + n + '|' + v + '|' + Math.round(B.w) + 'x' + Math.round(B.h) + 'x' + D + '|', c = (l) => (v && l.length > 1 ? l[1 + (v - 1) % (l.length - 1)] : l[0]), X = (x) => B.x + x * kx, Y = (y) => B.y + y * ky, w = q.p;
@@ -315,5 +318,7 @@
         }
         return best;
     }
-    root.TiltWalls = { house, warm, houseAt, smooth, room, beside, is, queue, place, clip, point, info, P };
+    /* fn desenha peças do mapa m, vistas de longe */
+    function far(m, fog, fn) { const was = away; away = { m, fog }; try { return fn(); } finally { away = was; } }
+    root.TiltWalls = { far, bulk: (o) => !!solid(o), house, warm, houseAt, smooth, room, beside, is, queue, place, clip, point, info, P };
 })(typeof window !== 'undefined' ? window : globalThis);

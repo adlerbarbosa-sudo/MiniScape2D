@@ -40,6 +40,15 @@
             return VW;
         },
         rowY(sy) { const v = sy - S.cy, c = Math.cos(S.th), s = Math.sin(S.th); return v * S.d / (S.d * c + v * s); },
+        /* trava da câmera na borda do mapa: devolve o deslocamento {x, y} para o jogador em (px, py). A perspectiva mostra mais em cima e menos embaixo que a
+           câmera plana: a borda de cima para a um décimo da tela (cabe o personagem em pé com o nome), a de baixo sobra um pouco, e nos lados a câmera só
+           cede o que falta para o jogador não sair da tela (perto da borda de baixo ele sumia no canto) */
+        lock(px, py, W, H, CW, CH, view) {   // view: há o que mostrar além da borda (scenery.js); sem isso (castelo, masmorra) nada sobra embaixo nem nos lados
+            const cx = CW / 2, cy = CH * 0.56, d = CH * 1.35, s = Math.sin(S.th), c = Math.cos(S.th), row = (sy) => { const v = sy - cy; return v * d / (d * c + v * s); }, fit = (v, lo, hi) => (lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)));
+            const y = fit(CH / 2 - py, cy + row(CH * (view ? 0.955 : 1.01)) - H, cy + row(Math.max(78, CH * 0.1)));
+            const x = W <= CW ? (CW - W) / 2 : fit(cx - px, CW - W, 0); if (!view) return { x, y };
+            const f = d / (d - (py + 8 + y - cy) * s), r = (cx - 44) / f; return { x: fit(x, cx - r - px, cx + r - px), y };
+        },
         /* mundo -> tela (CSS px) */
         proj(wx, wy) {
             const X = wx + S.off.x - S.cx, Y = wy + S.off.y - S.cy, s = Math.sin(S.th), c = Math.cos(S.th);

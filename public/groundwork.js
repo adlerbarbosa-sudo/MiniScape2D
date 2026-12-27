@@ -58,10 +58,11 @@
         map(m, id) {
             const all = {}; const G = typeof gameMaps !== 'undefined' ? gameMaps : {}; for (const k in G) if (G[k]) all[k] = JSON.parse(JSON.stringify(bare(G[k])));
             const paints = []; for (const o of m.entities || []) if (o && o.type === 'paint') paints.push({ id: o.id, type: 'paint', x: o.x, y: o.y, w: o.w, h: o.h, color: o.color });
-            live.push(++gen); const drop = live.splice(0, Math.max(0, live.length - 4));
+            live.push(++gen); const drop = live.splice(0, Math.max(0, live.length - 12));
             const msg = { t: 'map', gen, id, map: JSON.parse(JSON.stringify(bare(m))), all, paints, px: !!(root.PX && PX.on && PX.on()), drop }; W.forEach((w) => w.postMessage(msg)); return gen;
         },
         free() { return W.some((w) => w.busy < 2); },
+        idle() { return W.some((w) => !w.busy); },
         tile(g, tx, ty) { let b = W[0]; W.forEach((w) => { if (w.busy < b.busy) b = w; }); b.busy++; b.postMessage({ t: 'tile', gen: g, tx, ty }); },
         set onTile(f) { onTile = f; }, _kill: kill
     };

@@ -150,5 +150,7 @@
     }
     const has = (o) => alive && live.has(o);
 
-    root.Rooted = { ground, prep, cover, has, tone, tint, is: (o) => !!typeOf(o), _look: (o) => look(o, performance.now()), _size: () => sprites.size, _front: front, _patch: patch };
+    /* o mesmo que NatGroup._swap, para as raízes */
+    function swap(s) { const was = { info, gen, live, known, alive }; ({ info, gen, live, known, alive } = s || { info: new WeakMap(), gen: null, live: new WeakSet(), known: new WeakSet(), alive: false }); return was; }
+    root.Rooted = { _swap: swap, _sync: sync, ground, prep, cover, has, tone, tint, is: (o) => !!typeOf(o), _look: (o) => look(o, performance.now()), _size: () => sprites.size, _front: front, _patch: patch };
 })(typeof window !== 'undefined' ? window : globalThis);

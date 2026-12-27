@@ -371,5 +371,7 @@
         }
     }
 
-    const NG = root.NatGroup = { frame, ground, prep, terrain: (x, y) => terrainAt(state.m, state.paints || [], x, y), flower, crate, queue, hit, touch, stand, pick, of: (o) => { const f = info.get(o); return f && f.g ? f.g.G : [o]; }, _t: 0, _state: () => state, _row: rowOf };
+    const NG = root.NatGroup = { frame, ground, prep, terrain: (x, y) => terrainAt(state.m, state.paints || [], x, y), flower, crate, queue, hit, touch, stand, pick, of: (o) => { const f = info.get(o); return f && f.g ? f.g.G : [o]; }, _t: 0, _state: () => state,
+        /* troca o mapa que está sendo lido (scenery.js desenha peças do mapa vizinho); devolve o de antes */
+        _swap(s) { const was = { info, state }; info = s ? s.info : new WeakMap(); state = s ? s.state : { m: null, sig: 0, rocks: [], beds: [], piles: [] }; return was; }, _row: rowOf };
 })(typeof window !== 'undefined' ? window : globalThis);
