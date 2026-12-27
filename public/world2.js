@@ -63,6 +63,7 @@
         library: { n: 'Biblioteca de estudos', c: 1600, w: 104, h: 54, bf: 0.55, t: 'furniture', cat: 'Treino', rot: 1, use: 'Medita e estuda: Magia' },
         hottub: { n: 'Banheira quente', c: 1800, w: 86, h: 66, t: 'furniture', cat: 'Treino', rot: 1, sym: 1, use: 'Relaxa: Vitalidade' },
         trophy_dragon: { n: 'Troféu de Dragão', c: 0, w: 60, h: 50, bf: 0.55, t: 'furniture', cat: 'Troféus', rot: 1, sym: 1, need: 'dragon_boss', needTxt: 'Derrote o Dragão Ancestral' },
+        horda_banner: { n: 'Estandarte da Horda', c: 0, w: 44, h: 60, bf: 0.32, t: 'furniture', cat: 'Troféus', own: 1 },   // prêmio da invasão (horda.js): o servidor confere quem tem
         trophy_lich: { n: 'Troféu do Lich', c: 0, w: 50, h: 56, bf: 0.55, t: 'furniture', cat: 'Troféus', rot: 1, sym: 1, need: 'lich_boss', needTxt: 'Derrote o Lich Rei' }
     };
     /* móveis de treino: sessões curtas, poucas por dia, XP pequena (bônus de rotina, não um lugar para viver) */
@@ -549,7 +550,7 @@
             let dev = false; try { dev = !!isDevBuildMode; } catch (e) {}
             const near = Math.hypot(player.x - (x + w / 2), player.y - (y + h / 2)) < 90;
             if (dev) { ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = '#f1c40f'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h); ctx.restore(); }
-            if (!o.owner && !o.adv && !o.gk && (dev || near)) {
+            if (!o.owner && !o.adv && !o.gk && !o.vago && (dev || near)) {
                 const txt = o.gb ? 'Base sem guilda' : '\u{1F3E0} Porta sem dono';
                 ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; const tw = ctx.measureText(txt).width + 12;
                 ctx.fillStyle = 'rgba(20,12,6,.78)'; ctx.fillRect(x + w / 2 - tw / 2, y - 22, tw, 16);

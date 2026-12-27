@@ -387,6 +387,50 @@
         box(13, 7, 6, 6, r[4]); [13, 15.4, 18].forEach((x) => box(x, 5.8, 1.4, 1.4, r[4])); box(15, 10, 2, 3, '#5a0e1c'); dots([[10, 7], [11, 6]], '#ff8a9a'); [[8, 24], [24, 24]].forEach((p) => ell(p[0], p[1], 1.3, 1.3, '#e0384a')); star(26, 3, r[4]);
     };
 
+    /* ---------- peças da horda (horda.js): ferro escuro, pano ferrugem, presas e brasa. Também o estilhaço, o baú e o estandarte, que não são itens de mochila ---------- */
+    const HOR = {}, H_IRON = '#77718a', H_RUST = '#b23c22', H_EMB = '#ff8a2a', H_WOOD = '#6e4630';
+    const tusk = (p, dark) => { const r = R(BONE); poly(p, (x, y) => (dark ? r[y < p[1] - 3 ? 2 : 1] : r[y < p[1] - 3 ? 4 : 3])); };
+    const ember = (cx, cy, r) => { ell(cx, cy, r + 0.9, r + 0.9, '#7a2410'); ell(cx, cy, r, r, ball(H_EMB, cx, cy, r)); };
+    HOR.capa = () => {   // capa ferrugem rasgada na barra, gola de pelo, cota de couro e duas presas no fecho
+        const c = R(H_RUST), l = R('#7a5a48'), f = R('#8f8070'); poly([10, 7, 22, 7, 22, 28, 10, 28], (x) => l[x < 13 ? 3 : x < 19 ? 2 : 1]); for (let y = 13; y < 28; y += 3) box(11, y, 10, 1, l[0]); for (let y = 14; y < 27; y += 3) { dot(13, y, l[4]); dot(16, y, l[3]); } poly([10, 22, 22, 18, 22, 21, 10, 25], R(H_WOOD)[0]); box(15, 20, 3, 3, R(H_IRON)[4]); dot(16, 21, R(H_WOOD)[0]);
+        poly([12, 5, 5, 8, 1, 19, 1.4, 28, 3.4, 26, 4.6, 31, 7, 27, 9, 30.4, 11, 25, 12.4, 14], (x, y) => (x < 3 ? c[3] : x + y < 20 ? c[4] : (x | 0) % 4 === 2 ? c[1] : x < 9 ? c[3] : c[2])); poly([20, 5, 27, 8, 31, 19, 30.6, 28, 28.6, 26, 27.4, 31, 25, 27, 23, 30.4, 21, 25, 19.6, 14], (x) => ((x | 0) % 4 === 1 ? c[0] : x > 27 ? c[1] : c[2]));
+        [[5, 9], [9, 6.4], [13, 5], [16, 4.6], [19, 5], [23, 6.4], [27, 9]].forEach((p, i) => { ell(p[0], p[1], 3.2, 2.7, f[i < 2 ? 4 : i < 4 ? 3 : i < 6 ? 2 : 1]); dot(p[0], p[1] + 1, f[1]); }); tusk([12, 9, 10, 15, 14.4, 11]); tusk([20, 9, 22, 15, 17.6, 11], 1); ember(16, 10, 2.1);
+    };
+    HOR.elmo = () => {   // elmo fechado: fenda acesa e duas presas grandes
+        const r = R(H_IRON); tusk([7, 20, 1.4, 14, 1, 4, 5, 9, 10, 14]); tusk([25, 20, 30.6, 14, 31, 4, 27, 9, 22, 14], 1);
+        poly([6, 17, 7.4, 9, 12, 4.4, 20, 4.4, 24.6, 9, 26, 17, 25, 26, 20.4, 30, 11.6, 30, 7, 26], (x, y) => (x + y < 17 ? r[4] : x < 12 ? r[3] : x < 20 ? r[2] : r[1])); poly([15, 3, 17, 3, 18, 30, 14, 30], (x) => r[x < 16 ? 4 : 1]);
+        poly([7.4, 15, 14.4, 17, 14.4, 20, 8.4, 19], '#1a0c10'); poly([24.6, 15, 17.6, 17, 17.6, 20, 23.6, 19], '#1a0c10'); box(10, 17, 4, 1, H_EMB); box(11, 18, 2, 1, '#ffd98a'); box(18, 17, 4, 1, H_EMB); box(19, 18, 2, 1, '#ffd98a');
+        [[11, 23], [11, 26], [21, 23], [21, 26]].forEach((p) => box(p[0] - 1, p[1], 3, 1, r[0])); [[8, 12], [24, 12], [9, 24], [23, 24]].forEach((p) => dot(p[0], p[1], r[4])); poly([12, 4.6, 16, 1, 20, 4.6, 19, 7, 13, 7], R(H_RUST)[2]); dot(14, 4, R(H_RUST)[4]);
+    };
+    HOR.machado = () => {   // lâmina dupla lascada, brasa no olho do ferro e pano amarrado no cabo
+        const r = R(H_IRON); handle(-20, 15, '#6e4a34'); [-17, -14, -11].forEach((u) => dpoly([u, -1.6, u + 1.4, -1.6, u + 1.4, 1.6, u, 1.6], byV('#3e2a24')));
+        const bl = (s) => { dpoly([2, s, 0, s * 5, -4.6, s * 9, -3, s * 13.4, 2.6, s * 11.4, 4.6, s * 13.4, 7.4, s * 11, 11.6, s * 12.2, 14.6, s * 8, 12.4, s * 4.4, 11, s], (x, y) => { const v = Math.abs(vOf(x, y)); return v > 10.2 ? r[s < 0 ? 4 : 3] : v > 7 ? r[s < 0 ? 3 : 2] : v > 3.6 ? r[s < 0 ? 2 : 1] : r[0]; }); dpoly([4, s * 3.4, 6, s * 3.4, 7.2, s * 8.6, 5.4, s * 7], H_EMB); dpoly([4.8, s * 3.8, 5.8, s * 3.8, 6.4, s * 6.6], '#ffd98a'); };
+        bl(-1); bl(1); dpoly([1.4, -2.4, 12, -2.4, 12, 2.4, 1.4, 2.4], byV('#4a4456')); dpoly([12, -1.6, 19, 0, 12, 1.6], byV(BONE)); ember(ux(6.4, 0), uy(6.4, 0), 2); const c = R(H_RUST); dpoly([-6, -1.8, -3, -1.8, -3, 1.8, -6, 1.8], c[3]); dpoly([-5.6, 1.6, -3.6, 1.6, -5, 8.4, -7.4, 7], c[2]); dpoly([-6, 1.6, -5, 1.6, -8.4, 5.4, -9.6, 4], c[1]);
+    };
+    HOR.anel = () => {   // aro de ferro martelado com um dente e brasas
+        const r = R(H_IRON); ring(16, 21, 10.6, 9.8, 3.7, (x, y) => { const k = (x - 16) + (y - 21); return ((x * 3 + y * 5) | 0) % 11 === 0 ? r[1] : k < -9 ? r[4] : k < 0 ? r[3] : k < 9 ? r[2] : r[1]; }); poly([8, 14, 24, 14, 22, 18, 10, 18], (x) => r[x < 14 ? 4 : x < 19 ? 2 : 1]);
+        poly([10, 14.6, 11, 8, 17, 1, 22, 2.4, 20.6, 8, 21.4, 14.6], (x, y) => R(BONE)[x + y < 18 ? 4 : x < 17 ? 3 : x < 20 ? 2 : 1]); line(14, 6, 13, 12, '#fffbe8'); box(10, 13, 12, 2, R(H_RUST)[2]); box(10, 13, 6, 1, R(H_RUST)[4]); [[8.4, 24], [23.6, 24], [16, 29.2]].forEach((p) => ember(p[0], p[1], 1.2));
+    };
+    HOR.estandarte = () => {   // pano rasgado com a cara da horda
+        const w = R(H_WOOD), c = R(H_RUST); seg(16, 3, 16, 31, 2.4, (x) => w[x < 16 ? 3 : 1]); seg(5, 6, 27, 6, 2.4, (x, y) => w[y < 6 ? 4 : 1]); tusk([6, 7, 1.6, 5, 2, 1, 5, 3.6]); tusk([26, 7, 30.4, 5, 30, 1, 27, 3.6], 1);
+        poly([6.6, 7, 25.4, 7, 25, 25, 22.6, 23, 20.4, 28.4, 18, 24.4, 15.6, 29.4, 13, 24.6, 10.6, 28, 8.6, 23.6, 7, 25.4], (x, y) => (x < 8 ? c[3] : x > 24 ? c[0] : y < 9 ? c[3] : (x | 0) % 6 === 0 ? c[1] : c[2])); hface(16, 15.4, 1);
+    };
+    const hface = (x, y, k) => { const b = R(BONE); ell(x, y - 1.4 * k, 5.4 * k, 4.6 * k, b[3]); box(Math.round(x - 3 * k), Math.round(y + 1.4 * k), Math.round(6 * k), Math.round(3 * k), b[3]); poly([x - 4.6 * k, y - 2 * k, x - 1 * k, y - 0.8 * k, x - 1.4 * k, y + 1 * k, x - 4 * k, y + 0.6 * k], '#3a1010'); poly([x + 4.6 * k, y - 2 * k, x + 1 * k, y - 0.8 * k, x + 1.4 * k, y + 1 * k, x + 4 * k, y + 0.6 * k], '#3a1010'); dot(x - 2.6 * k, y - 0.4, H_EMB); dot(x + 2.2 * k, y - 0.4, H_EMB); poly([x - 5.8 * k, y + 0.6 * k, x - 6.4 * k, y - 4.6 * k, x - 3.4 * k, y + 3.8 * k], b[4]); poly([x + 5.8 * k, y + 0.6 * k, x + 6.4 * k, y - 4.6 * k, x + 3.4 * k, y + 3.8 * k], b[2]); for (let i = -2; i < 3; i += 2) dot(x + i * k, y + 3.6 * k, '#6a4a3a'); };
+    HOR.shard = () => {   // lasca de ferro da horda com a brasa ainda acesa
+        const r = R(H_IRON); poly([7, 27, 4, 17, 11, 5, 18, 2, 21, 9, 28, 13, 25, 24, 16, 30], r[2]); poly([4, 17, 11, 5, 18, 2, 15, 13, 9, 19], (x, y) => (x + y < 17 ? r[4] : r[3])); poly([21, 9, 28, 13, 25, 24, 19, 19, 15, 13], r[1]); poly([25, 24, 16, 30, 7, 27, 9, 19, 19, 19], r[0]);
+        path([17, 4, 15, 12, 18, 17, 13, 22, 15, 28], 2.6, '#a8300e'); path([17, 5, 15, 12, 18, 17, 13, 22, 15, 27], 1.5, H_EMB); path([18, 17, 24, 18], 1.3, H_EMB); path([15, 12, 9, 15], 1.2, '#e8641a'); dots([[15, 11], [16, 15], [17, 16], [14, 21]], '#ffe6a0'); star(25, 6, '#ffb45a');
+    };
+    const chestArt = (open) => {   // baú da horda: madeira escura, ferro, presas nos cantos e fecho em brasa
+        const w = R(H_WOOD), r = R(H_IRON), plank = (x, y) => (y | 0) % 5 === 0 ? w[0] : x < 6 ? w[3] : x > 25 ? w[1] : w[2];
+        if (open) { poly([3, 13, 5, 3, 27, 3, 29, 13], (x, y) => (y < 5 ? r[3] : w[y < 8 ? 1 : 0])); box(3, 11, 26, 3, r[2]); poly([4, 14, 28, 14, 27, 19, 5, 19], '#2a0f0a'); for (let i = 0; i < 9; i++) { const x = 6 + i * 2.6, y = 16.4 - Math.sin(i * 1.9) * 1.6 - (i > 2 && i < 6 ? 1.6 : 0); ell(x, y, 2.1, 1.7, i % 2 ? '#ffd24a' : '#f0a82a'); dot(x - 0.6, y - 1, '#fff3b8'); } }
+        else { poly([2.4, 16, 3, 9, 7, 5, 25, 5, 29, 9, 29.6, 16], (x, y) => (y < 7 ? w[4] : plank(x, y))); }
+        box(3, 17, 26, 13, plank); box(3, open ? 18 : 15, 26, 3, (x, y) => r[y < (open ? 19 : 16) ? 4 : x < 16 ? 2 : 1]); box(3, 28, 26, 2, r[1]); [6, 23].forEach((x) => box(x, open ? 18 : 6, 3, open ? 12 : 24, (X) => r[X < x + 1 ? 4 : X < x + 2 ? 2 : 1]));
+        if (!open) { [[6, 9], [23, 9], [6, 22], [23, 22]].forEach((p) => dot(p[0] + 1, p[1], '#fff')); poly([12, 13, 20, 13, 20, 21, 16, 24, 12, 21], (x) => r[x < 15 ? 4 : x < 18 ? 2 : 1]); ember(16, 17.4, 2.3); } else { poly([13, 20, 19, 20, 18, 25, 14, 25], (x) => r[x < 16 ? 3 : 1]); box(15, 22, 2, 2, '#1a0c10'); }
+        tusk([4, 17, 0.6, 13, 0.6, 7, 3.4, 11]); tusk([28, 17, 31.4, 13, 31.4, 7, 28.6, 11], 1);
+    };
+    HOR.chest = () => chestArt(false); HOR.chest_open = () => chestArt(true);
+    PX.hordaArt = function (k) { if (!Object.prototype.hasOwnProperty.call(HOR, k)) return null; return PX.cached('horda|' + k, () => { B = new PX.Buf(N, N); HOR[k](); B.outline(); const o = B.canvas(); B = null; return o; }); };
+
     const WORDS = [   // itens em português (pacotes de mundo e os que o admin criar no Dev): palavra do nome -> desenho
         [/^capuz/, (c) => ['hood', c || LEATHER]], [/^cajado/, (c, g) => ['staff', g || c]], [/^(anel|amuleto) (do trovão|da tempestade|de cristal)/, (c, g, L) => [L[1] === 'n' ? 'ring' : 'amulet', '#5ac8ff']], [/^(anel|amuleto) (de cinzas|solar)/, (c, g, L) => [L[1] === 'n' ? 'ring' : 'amulet', '#ff7a2a']], [/^(anel|amuleto) abissal/, (c, g, L) => [L[1] === 'n' ? 'ring' : 'amulet', '#a05af0']],
         [/^osso/, () => ['bones', '#6a5a7a']], [/^lodo/, () => ['slime', '#5a5038']], [/^essência/, () => ['potion']], [/^presa/, () => ['tooth', '#8fa8b8']], [/^brasa/, () => ['ember']], [/^alma/, () => ['ecto']],
@@ -399,6 +443,7 @@
     PX.itemArt = function (it, pick) {
         if (it.petId || it.mountId) return petIcon(it);
         if (it.relic && Object.prototype.hasOwnProperty.call(REL, it.relic)) { B = new PX.Buf(N, N); REL[it.relic](); B.outline(); const o = B.canvas(); B = null; return o; }
+        if (it.horda && Object.prototype.hasOwnProperty.call(HOR, it.horda)) return PX.hordaArt(it.horda);
         let p = byName(it) || pick; if (p && typeof p[1] === 'string' && /^#[0-9a-f]{6}$/i.test(p[1]) && lum(p[1]) < 64) p = [p[0], mix(p[1], '#a8a0d0', 0.34)].concat(p.slice(2));   // material quase preto (obsidiana, arcano): clareia para não sumir na mochila
         const fn = p && D[p[0]]; if (!fn || p[0] === 'sack') return null;
         B = new PX.Buf(N, N); const a = p[0];

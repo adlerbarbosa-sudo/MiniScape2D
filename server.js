@@ -512,8 +512,9 @@ const sq = createSQ({ getDB: () => db, extras, sec, markDirty, giftLog: (o) => g
 const royal = createRoyal({ getDB: () => db, extras, sec, sq, markDirty, activePlayers, giftLog: (o) => giftLog(o), persist: () => persistNow(), isAdmin: (u) => hasOwn(db.users, u) && db.users[u].role === 'admin', respawnMs: (boss) => (boss ? BOSS_RESPAWN_MS : MOB_RESPAWN_MS),
     herald: (msg) => { chat.push({ sender: 'Arauto Real', msg: String(msg).slice(0, 200), color: '#ffd24a' }); } });
 try { const RY = require('./public/royalitems').ITEMS; if (db.itemDB && typeof db.itemDB === 'object') { let ch = false; for (const k of Object.keys(RY)) if (!hasOwn(db.itemDB, k)) { db.itemDB[k] = RY[k]; ch = true; } if (ch) { dbStr = JSON.stringify([db.itemDB, db.npcDB]); markDirty(); } } } catch (e) { console.error('[relíquias]', e.message); }
-eng = createEngageSrv({ getDB: () => db, extras, sec, markDirty, activePlayers });
+eng = createEngageSrv({ getDB: () => db, extras, sec, markDirty, activePlayers, persist: () => persistNow(), say: (msg) => { chat.push({ sender: 'Sistema', msg, color: '#ff9d3a' }); } });
 const gbase = createGuildBase({ getDB: () => db, extras, sec, markDirty, touch: (n) => touchUser(n), activePlayers, now: () => eng.now(), species: () => eng.species(), isBoss: (sp) => eng.isBoss(sp), guildOf: (u) => social.guildOf(u), create: (u, name) => social.act(u, { a: 'guild_create', name }), isAdmin: (u) => hasOwn(db.users, u) && db.users[u].role === 'admin' });   // base da guilda (guildbase.js)
+try { const HI = require('./public/horda.js').ITEMS; if (db.itemDB && typeof db.itemDB === 'object') { let ch = false; for (const k of Object.keys(HI)) if (!hasOwn(db.itemDB, k)) { db.itemDB[k] = HI[k]; ch = true; } if (ch) { dbStr = JSON.stringify([db.itemDB, db.npcDB]); markDirty(); } } } catch (e) { console.error('[horda]', e); }   // peças da invasão
 try { const RI = require('./public/riftitems.js'); if (db.itemDB && typeof db.itemDB === 'object') { let ch = false; for (const k of Object.keys(RI)) if (!hasOwn(db.itemDB, k)) { db.itemDB[k] = RI[k]; ch = true; } if (ch) { dbStr = JSON.stringify([db.itemDB, db.npcDB]); markDirty(); } } } catch (e) { console.error('[rift-items]', e); }   // itens das Fendas entram no catálogo do servidor (o correio só entrega itens conhecidos)
 /* aviso no chat, só para quem foi convidado para uma casa. Tirar e pôr o mesmo nome não repete o aviso por 10 minutos */
 const guestTold = new Map();
@@ -535,7 +536,8 @@ function mobSpecies(map, id) { if (String(id) === '424242') return 'wboss_golem'
 const mobLv = (k) => (k && db.npcDB && hasOwn(db.npcDB, k) ? BAL.mobLevelOf(db.npcDB[k]) : 0);
 function mobIsBoss(map, id) { const k = mobSpecies(map, id); const d = k && db.npcDB && hasOwn(db.npcDB, k) ? db.npcDB[k] : null; return !!(d && d.group === 'chefe'); }
 function respawnMs(map, id) { return mobIsBoss(map, id) ? BOSS_RESPAWN_MS : MOB_RESPAWN_MS; }
-function respawnDue(map, id, deadTime, now) { return String(id) === '424242' ? extras.bossHour(now) !== extras.bossHour(deadTime) : now - deadTime >= respawnMs(map, id); }
+function respawnDue(map, id, deadTime, now) { if (eng && eng.invas.fallen(map, id)) return false;   // invasor caído não volta nesta invasão
+    return String(id) === '424242' ? extras.bossHour(now) !== extras.bossHour(deadTime) : now - deadTime >= respawnMs(map, id); }
 const WB = '424242';
 function moveBoss(to) {   // o Colosso mudou de mapa: leva a vida (ou a morte) dele junto; to = '' (desligado) apaga
     let sm = null, dead = 0;
@@ -1112,6 +1114,7 @@ function doSync(user, b, ip) {
         for (const log of b.combatLogs.slice(0, 20)) {
             if (!log || (typeof log.id !== 'number' && typeof log.id !== 'string')) continue;
             const id = String(log.id); if (!ID_RE.test(id) || RESERVED.has(id.toLowerCase())) continue;
+            if (eng.invas.isId(id) && !eng.extraMob(map, id)) continue;   // invasor de uma invasão que já acabou
             if (id === WB && !extras.bossHere(map)) continue;   // o Colosso só apanha acordado e no mapa dele
             const rawDmg = num(log.dmg); let dmg = Math.max(0, Math.min(250000, rawDmg)); let maxHp = Math.max(1, Math.min(2000000, num(log.maxHp, 10)));
             if (sec.STRICT() && role !== 'admin') {
@@ -1127,9 +1130,11 @@ function doSync(user, b, ip) {
                 if (mobPos[map] && !mobPos[map][id]) continue;   // só existem monstros que o host do mapa reportou
                 sm = { hp: maxHp, maxHp, aggro: null, isDead: false, deadTime: 0 }; serverMobs[map][id] = sm;
             }
+            if (!sm.isDead && eng.invas.fallen(map, id)) { sm.hp = 0; sm.isDead = true; sm.deadTime = now; sm.aggro = null; }   // já tinha caído (o servidor reiniciou no meio)
             if (!sm.isDead) {
                 if (dmg === 0 && sm.aggro && sm.aggro !== user && activePlayers[sm.aggro] && activePlayers[sm.aggro].map === map) continue;   // "vi você" (dano 0) não rouba o alvo de outro jogador
                 const hp0 = sm.hp; sm.hp -= dmg; sm.aggro = user;   // o monstro foca em quem bateu por último
+                if (dmg > 0 && eng.invas.isId(id)) eng.invas.onHit(user, map, id, Math.min(dmg, Math.max(0, hp0)));   // quem ajudou na invasão
                 if (dmg > 0 && id === '424242') { try { eng.onBossDamage(user, Math.min(dmg, Math.max(0, hp0))); } catch (e) { } }   // placar semanal do Colosso (dano que o servidor aceitou)
                 if (sm.hp <= 0) { sm.hp = 0; sm.isDead = true; sm.deadTime = now; sm.aggro = null; noteDeath(map, id, now); killed.push(id); try { const spc = mobSpecies(map, id); sq.onKill(user, spc, map, id); gearDrop(user, map, id, spc, b.lk); eng.onKill(user, spc, map, id); royal.onKill(user, spc); gbase.onKill(user, spc); } catch (e) { } }
             }
@@ -1165,6 +1170,7 @@ function doSync(user, b, ip) {
     if (slim) crowd.view(user, map, b, isHost, now, out);
     if (b.chatVer !== db.chatVer) out.chat = chatFor(user);
     if (activePlayers[user] && activePlayers[user].gc) out.gc = activePlayers[user].gc;
+    { const iv = eng.invas.sig(user); if (b.iv !== iv) out.iv = iv; }   // invasão: caídos, vitória e baús (só quando muda)
     out.gv = gbase.ver();   // versão dos estandartes das guildas com base
     out.rv = royal.sig(user); if (deny) out.deny = 1; { const hr = rent.sig(user); if (hr) out.hr = hr; if (evict) out.hx = evict; }   // favores do Rei: o cliente pede o estado quando a assinatura muda
     { const g = itemlv.gems(user); if (g) out.ilg = g; }   // gemas de raridade guardadas na conta
@@ -1360,7 +1366,7 @@ app.get('/api/admin/search', auth, adminOnly, userLimit('search', 120, 60000), (
 /* engajamento: recompensa diária (/api/daily), missões, Códice, maestria e placar (/api/engage). Relógio e recompensas SEMPRE do servidor; entrega pelo correio com id único. */
 app.get('/api/daily', auth, userLimit('daily', 30, 60000), (req, res) => { const st = eng.state(req.user); res.json({ ok: true, now: st.now, daily: st.daily, boost: st.boost }); });
 app.post('/api/daily', auth, userLimit('daily', 20, 60000), (req, res) => { const r = eng.act(req.user, { a: 'daily' }, SEC_IP(req)); if (r && r.ok) persistNow(); res.json(r); });
-app.post('/api/engage', auth, userLimit('engage', 90, 60000), (req, res) => { const b = req.body; const r = eng.act(req.user, b, SEC_IP(req)); if (r && r.ok && b && (b.a === 'rstart' || b.a === 'rend')) resume.save(false); if (r && r.ok && b && ['daily', 'qclaim', 'qbonus', 'mclaim', 'lclaim', 'rend', 'rclaim'].includes(b.a)) persistNow(); res.json(r); });
+app.post('/api/engage', auth, userLimit('engage', 90, 60000), (req, res) => { const b = req.body; const r = eng.act(req.user, b, SEC_IP(req)); if (r && r.ok && b && (b.a === 'rstart' || b.a === 'rend')) resume.save(false); if (r && r.ok && b && ['daily', 'qclaim', 'qbonus', 'mclaim', 'lclaim', 'rend', 'rclaim', 'iopen', 'icraft'].includes(b.a)) persistNow(); res.json(r); });
 
 /* missões especiais: jogadores listam e resgatam; só o admin cria/edita (specialquests.js) */
 app.get('/api/specialquest/list', auth, userLimit('sqlist', 60, 60000), (req, res) => res.json({ ok: true, quests: (db.toggles && db.toggles.especiais === false) ? [] : sq.list(req.user) }));

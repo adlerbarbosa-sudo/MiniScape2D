@@ -215,6 +215,7 @@
     <script src="packauto.js"></script>
     <script src="towns.js"></script>
     <script src="royalitems.js"></script>
+    <script src="horda.js"></script>
     <script src="royalfavor.js"></script>
     <script src="innerworlds.js"></script>
     <script src="hub.js"></script>
@@ -309,6 +310,7 @@
     <script src="tiltfurn.js"></script>
     <script src="houserent.js"></script>
     <script src="guildbase.js"></script>
+    <script src="guildward.js"></script>
     <script src="vippromo.js"></script>
     <script src="scenery.js"></script>
     <script src="warm.js"></script>
@@ -613,6 +615,7 @@
             if (window.Gear) Gear.merge();
             if (window.Mimic) Mimic.merge();
             if (window.RoyalFavor) RoyalFavor.merge();
+            if (window.Invasao) Invasao.merge();
             try { Balance.applyNpcDB(npcDB); } catch (e) { console.error(e); }   // monstros salvos antes do balanceamento v2 (vida/dano por nível)
         }
         mergeCatalog();
@@ -950,7 +953,7 @@
                     else { const d = {}; let k = 0; for (const id in mp) { const l = _mpLast[id]; if (!l || l.x !== mp[id].x || l.y !== mp[id].y || l.a !== mp[id].a) { d[id] = mp[id]; k++; } } payload.mpd = 1; if (k) payload.mobD = d; }
                     _mpSnap = mp; _mpLast = mp; _mpSentMap = payload.map; _mpv = null; _mpHaveMap = '';
                 } else if (_mpv && _mpHaveMap === payload.map) { payload.mpv = _mpv; payload.mpm = _mpHaveMap; }
-                _mpWasHost = isMapHost; Wildlife.send(payload); Crowd.ask(payload);
+                _mpWasHost = isMapHost; Wildlife.send(payload); Crowd.ask(payload); if (window.Invasao) payload.iv = Invasao.sig();
                 let data;
                 try { data = await (window.Net ? Net.sync(payload) : api('/sync', payload)); if (data && data._status >= 500) throw new Error('fora do ar'); } catch(e) { if (window.Resume) Resume.failed(); Wildlife.undo(); if (window.Idle) Idle.undo(_ac); if (_mpSnap) _mpFull = true; pendingCombatLogs = sentLogs.concat(pendingCombatLogs); lastEqStr = ''; lastLookStr = ''; if (payload.tp) window._tpPending = true; throw e; }
                 if (data && data.code === 'session_replaced') { onSessionReplaced(); isSyncing = false; return; }
@@ -976,6 +979,7 @@
                 try { ItemLv.onSync(data); } catch (e) { console.error(e); }   // gemas de raridade guardadas na conta
                 try { if (window.GuildBase) GuildBase.onSync(data); } catch (e) { console.error(e); }   // estandartes e base da guilda
                 try { if (window.RoyalFavor) RoyalFavor.onSync(data); } catch (e) { console.error(e); }   // favores do Rei
+                try { if (window.Invasao) Invasao.onSync(data); } catch (e) { console.error(e); }   // invasão: quantos faltam, vitória e baús
 
                 if (window.DropSync && data.drops) { DropSync.onSync(data.drops, data.dmine); DropSync.onDep(data.dep); }
                 if (data.ver) { const _mine = window.__BUILD || window._srvVer; if (!window._srvVer) window._srvVer = data.ver; if (_mine && data.ver !== _mine && window.Resume) Resume.versionChanged(); }
@@ -1717,7 +1721,7 @@
             let _cr = false; if (window.Stats && dmg > 0) { const _r = Stats.rollAttack(dmg); dmg = _r.dmg; _cr = _r.crit; const _h = Stats.lifestealHeal(dmg); if (_h > 0 && player.stats.hp < player.stats.maxHp) { player.stats.hp = Math.min(player.stats.maxHp, player.stats.hp + _h); Fx.dmg(floatingTexts, player.x, player.y - 50, _h, 'heal'); } }
             const _hp0 = Math.max(0, Number(t.hp) || 0), _dealt = (t.type === 'enemy' && dmg > 0) ? Math.min(dmg, _hp0) : 0;   // sem overkill: o XP conta só a vida que o alvo ainda tinha
             t.hp -= dmg; t.aggroTarget = currentUser;
-            if (_dealt > 0 && (sT === 'combat' || sT === 'ranged' || sT === 'magic') && !(window.Pets && Pets._P && Pets._P.own)) { const _d = npcDB[t.dbKey]; { const _xb = Balance.mobXpFor(_d, _dealt, t.maxHp > 0 ? t.maxHp : (_d && _d.hp), _hp0); if (_xb > 0) { addXP(sT, _xb); try { if (window.partyShareXp) { const _gn = partyShareXp(sT, _xb); if (_gn > 0) addXP(sT, _xb * 0.1 * Math.min(_gn, 3)); const _gb = window.guildBonus ? guildBonus() : 0; if (_gb > 0) addXP(sT, _xb * _gb / 100); } } catch (e) { } } } }   // perícia ofensiva sobe ao CAUSAR dano: XP base da criatura x (dano efetivo / vida máxima); pet não dá XP
+            if (_dealt > 0 && (sT === 'combat' || sT === 'ranged' || sT === 'magic') && !(window.Pets && Pets._P && Pets._P.own)) { const _d = npcDB[t.dbKey]; { const _xb = (t.iv && _d ? Math.max(1, t.maxHp / _d.hp) : 1) * Balance.mobXpFor(_d, _dealt, t.maxHp > 0 ? t.maxHp : (_d && _d.hp), _hp0); if (_xb > 0) { addXP(sT, _xb); try { if (window.partyShareXp) { const _gn = partyShareXp(sT, _xb); if (_gn > 0) addXP(sT, _xb * 0.1 * Math.min(_gn, 3)); const _gb = window.guildBonus ? guildBonus() : 0; if (_gb > 0) addXP(sT, _xb * _gb / 100); } } catch (e) { } } } }   // perícia ofensiva sobe ao CAUSAR dano: XP base da criatura x (dano efetivo / vida máxima); pet não dá XP
             const crit = _cr, big = !_cr && dmg > 0 && maxHit >= 4 && dmg >= maxHit * 0.9; Fx.dmg(floatingTexts, t.x + (t.w||30)/2, t.y + 2, dmg, dmg > 0 ? (crit ? 'crit' : big ? 'big' : 'hit') : 'miss'); try { if (window.RemoteFx) RemoteFx.out('dmg', dmg > 0 ? (crit ? '#ffe27a' : big ? '#ff8a00' : '#dd3333') : '#aaaaaa', player.x, player.y, t.x + (t.w||30)/2, t.y + 2, dmg); } catch (e) { } if (dmg > 0) { Art.burst(t.x + (t.w||30)/2, t.y + (t.h||30)/2, '#d33', (crit || big) ? 12 : 6, (crit || big) ? 1.6 : 1); if (crit || big) Art.burst(t.x + (t.w||30)/2, t.y + (t.h||30)/2, '#ffe27a', 8, 1.8); }
             if (!isOfflineMode) { pendingCombatLogs.push({ id: t.id, dmg: dmg, aggro: currentUser, maxHp: t.maxHp }); if (pendingCombatLogs.length > 200) pendingCombatLogs.splice(0, pendingCombatLogs.length - 200); }
             if(t.hp <= 0) { 
@@ -2127,7 +2131,7 @@
                                 else if (o.aggroTarget === currentUser && o.attackCooldown <= 0 && !(window.Resume && Resume.shield()) && (!window.LOS || LOS.clear(cxm, cym, player.x, player.y - 8, cur))) {   // cada jogador sofre o próprio dano (e só se o bicho enxerga: nada de golpe pela parede)
                                     // golpe do monstro: acerta com chance por nível (Defesa), dano da tabela por nível, reduzido pela Defesa/armadura; só dano SOFRIDO dá XP de Vitalidade e Defesa
                                     const _ml = mobLevel(def), _dl = player.stats.skills.defence ? player.stats.skills.defence.level : 1, _hit = Math.random() < Balance.mobHitChance(_ml, _dl);
-                                    let rD = _hit ? Math.round(Balance.mobDamage(def) * (def.adm ? 1 : Balance.levelEdge(_ml, Balance.combatLevel(player.stats.skills)))) : 0, fD = 0; o.attackCooldown = 70;
+                                    let rD = _hit ? Math.round(Balance.mobDamage(def) * (o.iv && o.force > 1 ? o.force : 1) * (def.adm ? 1 : Balance.levelEdge(_ml, Balance.combatLevel(player.stats.skills)))) : 0, fD = 0; o.attackCooldown = 70;
                                     if (_hit && rD > 0) { fD = Math.max(1, Math.round(rD * (1 - Balance.dmgReduction(playerDefRating(), _ml)))); if (window.Stats) fD = Stats.reduce(fD); }
                                     if (!_hit) Fx.dmg(floatingTexts, player.x, player.y - 50, 0, 'dodge');
                                     else { Fx.dmg(floatingTexts, player.x, player.y - 50, fD, fD > 0 ? 'hurt' : 'block'); }
@@ -2195,7 +2199,7 @@
         function drawNameplate(ctx, o) {
             if (o.shy && Math.hypot(player.x - o.x - (o.w || 30) / 2, player.y - o.y - (o.h || 44)) > o.shy) return;   // nome só de perto (fileira de guardas, quem está escondido)
             const def = npcDB[o.dbKey]; const _top0 = (window.Art && Art.creatureTop) ? Art.creatureTop(o, def) : o.y; if (def && def.showName === false) { if (o.type === 'npc' && window.Quests) Quests.drawMarker(ctx, o, _top0 - 6); return; }
-            const beh = mobBehavior(def); const col = (def && def.nameColor) || BEH_COLOR[beh] || '#fff';
+            const beh = mobBehavior(def); const col = o.iv ? '#ff9d3a' : (def && def.nameColor) || BEH_COLOR[beh] || '#fff';
             const top = (window.Art && Art.creatureTop) ? Art.creatureTop(o, def) : o.y; const cx = Math.round(o.x + (o.w || 30) / 2);   // no pixel inteiro, como o boneco: senão o nome treme em cima dele
             const isMob = o.type === 'enemy'; const label = Labels.tr(o.name || (def && def.name) || '?') + (isMob ? '  Nv ' + mobLevel(def) : '');
             let y = Math.round(top - 6);

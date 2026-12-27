@@ -740,6 +740,17 @@ Continente para jogadores fortes (pensado para vitalidade/defesa ~30-40 e muito 
 ### Pesca da margem
 Vara: o jogador para na beira da água (alcance até ~270px) e lança longe. Rede: entra cerca de 30px na água, mais perto do ponto. Lógica em `Fishing.arrived` (usada no movimento de `index.html`).
 
+## Prêmio das invasões (`invasaosrv.js`, `public/horda.js`, `public/invasao.js`)
+
+Toda hora cheia, dez monstros atacam um mapa por 15 minutos. Se os dez caírem a tempo, cada jogador que tirou pelo menos 10% da vida de um invasor ganha um **baú** (no máximo 4 por dia). O invasor caído não volta naquela invasão.
+
+- **Força (`horda.js`, `FORCE`).** O invasor tem 1,5x a vida e 1,2x o dano da espécie; a espécie que já é dura para o nível dela sobe 1,2x e 1,1x. O servidor fixa a vida quando a invasão começa. O nome aparece em laranja, com "da Invasão". Contas: `node tools/sim_invasores.js`.
+- **Números (`horda.js`, `RULES`).** O baú sempre traz moedas (100 + 10 x nível do mapa) e poções. 15% trazem um *Estilhaço da Horda*, 0,1% uma peça inteira. 20 estilhaços montam uma peça à escolha.
+- **Peças da Horda (`PIECES`).** Capa, elmo, machado, anel e estandarte para a casa. Épicas, pessoais (sem venda, troca, correio ou baú da guilda) e uma de cada por jogador. `ref` é o nível de referência de cada uma.
+- **Quem decide é o servidor.** Mapa, espécie, caídos, quem ajudou, o que sai no baú e a montagem ficam em `db.engage.inv`. O sorteio é gravado na vitória. Pedir de novo devolve a mesma resposta sem entregar outra vez.
+- **Na tela.** Placar com quantos faltam, botão do baú e a aba **Invasão** na Jornada. O sync leva só um resumo curto (`iv`), quando muda.
+- `npm run test:invasion` testa regras, quedas, reinícios e tentativas de fraude; `node tools/sim_invasao.js` mostra quanto entra no jogo por mês.
+
 ## Fenda Instável (`public/fendas.js`, `riftdata.js`, `riftart.js`, `riftitems.js`, `engagesrv.js`)
 Masmorra **sem fim**: cada nível é um pedaço de mundo arrancado, flutuando no vazio, e fica mais difícil. Vale até cair ou sair.
 - **Lugar.** Em Dev > Eventos, **Ligar e colocar no mapa** prende a fenda ao mouse no Modo Construção; o clique liga o evento e a deixa ali. **Mudar de lugar** faz o mesmo com ela ligada (vale trocar de mapa antes de clicar), ou arraste-a com Selecionar. Esc cancela. O lugar fica no evento (`db.toggles.fendaEm = { m, x, y }`), não no mapa: mudar não regrava o mundo e chega a quem está jogando pelo `/sync`. Sem lugar escolhido, ela abre na Vila.

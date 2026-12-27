@@ -52,6 +52,7 @@ module.exports = function createSecurity(opts) {
         try { for (const n of JSON.parse(fs.readFileSync(path.join(ROOT, 'itemnames.json'), 'utf8'))) known.add(n); } catch (e) { }
         try { for (const n of require('./mimicnames').NAMES) known.add(n); } catch (e) { }
         try { for (const n of require('./public/royalitems').NAMES) known.add(n); } catch (e) { }
+        try { for (const n of require('./public/horda').NAMES) known.add(n); } catch (e) { }
     }
     scanClient();
     const LEARN = path.join(DATA_DIR, 'learned-items.json');
@@ -300,6 +301,10 @@ module.exports = function createSecurity(opts) {
                 const h = pd.house; if (!h || typeof h !== 'object' || Array.isArray(h)) delete pd.house; else {
                     h.items = Array.isArray(h.items) ? h.items.slice(0, 200).filter(x => x && typeof x === 'object' && typeof x.k === 'string' && /^\w{1,24}$/.test(x.k) && Number.isFinite(x.x) && Number.isFinite(x.y)).map(x => ({ k: x.k, x: Math.max(-5000, Math.min(5000, x.x)), y: Math.max(-5000, Math.min(5000, x.y)), r: (x.r | 0) & 3 })) : [];
                     if (h.stock && typeof h.stock === 'object' && !Array.isArray(h.stock)) { const st = {}; let c = 0; for (const k of Object.keys(h.stock)) { if (c >= 60) break; if (/^\w{1,24}$/.test(k) && Number.isFinite(h.stock[k]) && h.stock[k] > 0) { st[k] = Math.min(60, h.stock[k] | 0); c++; } } h.stock = st; } else delete h.stock;
+                    if (strict) {   // Estandarte da Horda: um só, e só na casa de quem o ganhou na invasão
+                        const BK = require('./public/horda').PIECES.estandarte.home, isB = (x) => x.k === BK; let left = require('./invasaosrv').ownsBanner(db, user) ? 1 : 0, cut = 0; h.items = h.items.filter((x) => !isB(x) || (left > 0 ? (left--, true) : (cut++, false)));
+                        if (h.stock && h.stock[BK]) { const q = Math.min(left, h.stock[BK]); cut += h.stock[BK] - q; if (q) h.stock[BK] = q; else delete h.stock[BK]; } if (cut) { notes.push('estandarte-sem-premio:' + cut); n++; }
+                    }
                     if (h.train && typeof h.train === 'object' && !Array.isArray(h.train)) { const tr = { d: typeof h.train.d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(h.train.d) ? h.train.d : '', n: {} }; if (h.train.n && typeof h.train.n === 'object') for (const k of Object.keys(h.train.n).slice(0, 20)) if (/^\w{1,24}$/.test(k) && Number.isFinite(h.train.n[k])) tr.n[k] = Math.max(0, Math.min(50, h.train.n[k] | 0)); h.train = tr; } else delete h.train;
                     if (h.exit && typeof h.exit === 'object' && typeof h.exit.m === 'string' && MAP_RE.test(h.exit.m) && Number.isFinite(h.exit.x) && Number.isFinite(h.exit.y)) h.exit = { m: h.exit.m, x: Math.round(h.exit.x), y: Math.round(h.exit.y) }; else delete h.exit;
                     if (typeof h.at !== 'string' || !/^[\p{L}\p{N}_.\- ]{1,20}$/u.test(h.at)) delete h.at;   // dono da casa em que o jogador entrou por último   // móveis: só {k, x, y}
@@ -356,6 +361,8 @@ module.exports = function createSecurity(opts) {
                 /* Itens Mímicos são EXCLUSIVOS DO ADMIN: só podem aparecer se já estavam na conta (save anterior) ou chegaram pelo correio (presente / missão especial). Qualquer outra "origem" é revertida. */
                 /* Relíquias do tesouro real: mesma regra (só chegam pelo correio, ao gastar um Favor do Rei) */
                 const MM = require('./mimicnames'), RY = require('./public/royalitems').NAMES, tt = totals(pd).t;
+                /* Peças da Horda: idem (só pelo correio, do baú da invasão ou montadas com estilhaços) */
+                const HO = require('./public/horda').NAMES; for (const [nm, t] of tt) if (HO.has(nm)) { const ok = (a.t.get(nm) || 0) + (cr.get(nm) || 0); if (t > ok) { trim(pd, nm, t - ok); notes.push('horda-sem-premio:' + nm); n++; } }
                 for (const [nm, t] of tt) if (RY.has(nm)) { const ok = (a.t.get(nm) || 0) + (cr.get(nm) || 0); if (t > ok) { trim(pd, nm, t - ok); notes.push('reliquia-sem-favor:' + nm); n++; } }
                 for (const [nm, t] of tt) {
                     if (!MM.NAMES.has(nm)) continue;

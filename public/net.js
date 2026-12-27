@@ -73,7 +73,7 @@
     /* ---------- troca: lógica ---------- */
     const INV = () => (typeof INV_SLOTS !== 'undefined' ? INV_SLOTS : 24), SM = () => window.STACK_MAX || 2147483647;
     function hasEnch(name) { return !ItemLv.has(name) && player.inventory.some((i) => i.name === name && (i.ench || i.enchanted)); }
-    function tradable(name) { const d = itemDB[name]; return !!d && name !== 'Untradable' && !hasEnch(name) && !d.mimic && !d.mimicBox && !d.mimicSkin && !(window.RoyalFavor && RoyalFavor.isRelic(name)); }   // Mímicos são ligados à conta
+    function tradable(name) { const d = itemDB[name]; return !!d && name !== 'Untradable' && !hasEnch(name) && !d.mimic && !d.mimicBox && !d.mimicSkin && !(window.RoyalFavor && RoyalFavor.isRelic(name)) && !(window.Horda && Horda.is(name)); }   // Mímicos são ligados à conta
     /* o que há na mochila para trocar ou vender: { chave: { name, qty, t } }. Peça com nível ou raridade é uma linha só dela (chave '#marca', t = a marca); a encantada ou reforjada não entra */
     function units() { const m = {}; player.inventory.forEach((i) => { const k = ItemLv.keyOf(i); if (!k || !tradable(i.name)) return; const u = m[k] || (m[k] = { name: i.name, qty: 0, t: ItemLv.stampOf(i) }); u.qty += i.qty || 1; }); return m; }
     const have = (k) => { const u = units()[k]; return u ? u.qty : 0; }, keyIn = (x) => (x[2] ? '#' + x[2] : x[0]), tOf = (x) => (x[2] ? { iid: x[2], il: x[3], rd: x[4] } : null);   // x = uma linha da oferta: [nome, quantidade] ou [nome, 1, marca, nível, raridade]
