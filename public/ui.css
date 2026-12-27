@@ -85,18 +85,21 @@ html.touch #falas { font-size: 12px; } html.touch .chat-h { font-size: .84em; } 
 #hover-hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 90; pointer-events: none; padding: 5px 14px; border-radius: 999px; font-size: .82rem; font-weight: 700; color: #fff; background: rgba(14, 9, 5, .82); border: 1px solid rgba(232, 196, 105, .55); text-shadow: 0 1px 2px #000; opacity: 0; transition: opacity .12s; white-space: nowrap; }
 #hover-hint.show { opacity: 1; }
 #hover-hint small { font-weight: 400; color: #cdbf9b; margin-left: 6px; }
-#quest-tracker { position: absolute; left: 12px; top: 12px; z-index: 95; width: 270px; padding: 10px 12px 10px; border-radius: var(--r); color: var(--ink); font-family: var(--serif); background: linear-gradient(160deg, #f2e6c2, #d8c391); border: 2px solid var(--gold-0); box-shadow: 0 6px 18px rgba(0, 0, 0, .55), inset 0 0 18px rgba(120, 80, 20, .25); cursor: pointer; transition: transform .15s; }
-#quest-tracker:hover { transform: translateY(-1px); }
-#quest-tracker h4 { margin: 0 0 3px; font-size: .74rem; letter-spacing: 1px; text-transform: uppercase; color: #7a5518; display: flex; align-items: center; gap: 6px; }
-#quest-tracker .q-title { font-weight: 700; font-size: .95rem; line-height: 1.2; }
-#quest-tracker .q-hint { font-size: .78rem; margin-top: 3px; color: #4a3520; line-height: 1.3; font-family: var(--sans); }
-#quest-tracker .q-bar { height: 5px; border-radius: 3px; background: rgba(60, 40, 15, .3); margin-top: 7px; overflow: hidden; }
+#quest-tracker { position: absolute; left: 12px; top: 12px; z-index: 95; width: 290px; box-sizing: border-box; border-radius: var(--r); color: var(--ink); font-family: var(--serif); background: linear-gradient(160deg, #f2e6c2, #d8c391); border: 2px solid var(--gold-0); box-shadow: 0 6px 18px rgba(0, 0, 0, .55), inset 0 0 18px rgba(120, 80, 20, .25); }
+#quest-tracker .q-top { display: flex; align-items: center; gap: 6px; width: 100%; margin: 0; padding: 7px 12px; border: 0; background: none; color: #7a5518; font: 700 .78rem var(--serif); letter-spacing: 1px; text-transform: uppercase; cursor: pointer; text-align: left; } #quest-tracker .q-top:hover { filter: brightness(1.15); }
+#quest-tracker .q-n { min-width: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: #8f2f22; color: #fff; font: 700 .7rem/18px var(--sans); text-align: center; letter-spacing: 0; }
+#quest-tracker .q-x { margin-left: auto; padding-left: 14px; font: 700 .7rem var(--sans); text-transform: none; letter-spacing: 0; text-decoration: underline; }
+#quest-tracker .q-line { display: flex; gap: 10px; justify-content: space-between; padding: 0 12px 7px; font: .76rem/1.25 var(--sans); color: #4a3520; } #quest-tracker .q-line span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #quest-tracker .q-line b { flex: none; } #quest-tracker .q-line.on span::before { content: '➤ '; color: #a06a10; }
+#quest-tracker .q-list { max-height: calc(var(--vh100) * .5); overflow-y: auto; overscroll-behavior: contain; padding: 0 8px 8px; scrollbar-width: thin; scrollbar-color: var(--gold-0) transparent; }
+#quest-tracker .q-m, #quest-tracker .q-none { padding: 7px 9px 8px; margin-top: 6px; border-radius: 6px; border: 1px solid #b8965a; background: #fff7de8c; } #quest-tracker .q-none { font: .78rem/1.35 var(--sans); color: #4a3520; margin-top: 0; } #quest-tracker .q-m:first-child { margin-top: 0; }
+#quest-tracker .q-m.on { border-color: #a06a10; box-shadow: 0 0 0 1px #a06a10; background: #ffeeb4; } #quest-tracker .q-m.ok { border-color: #4f8a3a; } #quest-tracker .q-m.ok .q-title { color: #3f6b2a; } #quest-tracker .q-m.tut { background: none; border-style: dashed; } #quest-tracker .q-m.tut:first-child { border: 0; padding: 0 4px; }
+#quest-tracker .q-title { font-weight: 700; font-size: .92rem; line-height: 1.2; } #quest-tracker .q-m small { font: .68rem var(--sans); color: #6b5230; }
+#quest-tracker .q-hint { font-size: .78rem; margin-top: 2px; color: #4a3520; line-height: 1.3; font-family: var(--sans); }
+#quest-tracker .q-bar { height: 5px; border-radius: 3px; background: rgba(60, 40, 15, .3); margin-top: 6px; overflow: hidden; }
 #quest-tracker .q-bar i { display: block; height: 100%; background: linear-gradient(#e0a93a, #b07a1a); }
-#quest-tracker.done .q-title { color: #3f6b2a; }
-#quest-tracker .q-x { margin-left: auto; opacity: .6; font-size: .66rem; text-transform: none; letter-spacing: 0; font-family: var(--sans); }
-#quest-tracker .q-go { display: block; margin-top: 7px; padding: 4px 12px; border-radius: 6px; border: 1px solid #7a5518; background: linear-gradient(#e0a93a, #b07a1a); color: #2a1804; font: 700 .74rem var(--sans); cursor: pointer; } #quest-tracker .q-go.on { background: #6b5a3a; color: #f2e6c2; } #quest-tracker.min .q-go { display: none; } html.touch #quest-tracker .q-go { margin-top: 3px; padding: 5px 10px; font-size: .62rem; }
-#quest-tracker.min { width: auto; padding: 6px 12px; }
-#quest-tracker.min .q-hint, #quest-tracker.min .q-bar, #quest-tracker.min .q-title { display: none; }
+#quest-tracker .q-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 7px; font: .72rem var(--sans); color: #6b5230; }
+#quest-tracker .q-go { flex: none; min-width: 70px; min-height: 26px; padding: 4px 12px; border-radius: 6px; border: 1px solid #7a5518; background: linear-gradient(#e0a93a, #b07a1a); color: #2a1804; font: 700 .76rem var(--sans); cursor: pointer; } #quest-tracker .q-go:hover { filter: brightness(1.1); } #quest-tracker .q-go.on { background: #8f2f22; border-color: #5a1a12; color: #fff; }
+#quest-tracker.min { width: auto; max-width: 290px; }
 #env-badge { position: absolute; right: 12px; top: 12px; z-index: 85; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; font-size: .78rem; color: var(--gold-3); text-shadow: 0 1px 2px #000; pointer-events: none; }
 #env-badge .eb-main { pointer-events: auto; cursor: pointer; display: flex; align-items: center; gap: 7px; padding: 4px 12px 4px 8px; border-radius: 999px; background: rgba(12, 8, 4, .72); border: 1px solid rgba(232, 196, 105, .45); }
 #env-badge .eb-main:hover { border-color: rgba(232, 196, 105, .8); }
@@ -413,8 +416,9 @@ html.touch #m-hud { display: flex; flex-direction: column; gap: 3px; position: a
 .mh-b { position: relative; height: 13px; border-radius: 999px; background: rgba(8, 5, 2, .7); border: 1px solid rgba(232, 196, 105, .45); overflow: hidden; }
 .mh-b i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; border-radius: 999px; } .mh-b.hp i { background: linear-gradient(#e0584a, #8f2118); } .mh-b.mp i { background: linear-gradient(#5aa4f0, #1f4f94); }
 .mh-b span { position: absolute; inset: 0; text-align: center; font: 700 .58rem/12px var(--sans); color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
-html.touch #quest-tracker { top: calc(max(6px, env(safe-area-inset-top)) + 36px); left: max(8px, env(safe-area-inset-left)); width: auto; max-width: 36vw; padding: 4px 10px; z-index: 94; }
-html.touch #quest-tracker .q-hint, html.touch #quest-tracker .q-bar { display: none; } html.touch #quest-tracker .q-title { font-size: .7rem; } html.touch #quest-tracker h4 { font-size: .6rem; margin: 0; }
+html.touch #quest-tracker { top: calc(max(6px, env(safe-area-inset-top)) + 36px); left: max(8px, env(safe-area-inset-left)); width: min(300px, 74vw); z-index: 121; } html.touch #quest-tracker.min { width: auto; max-width: 36vw; z-index: 94; }
+html.touch #quest-tracker .q-top { position: relative; padding: 5px 10px; font-size: .64rem; } html.touch #quest-tracker.min .q-top::after { content: ''; position: absolute; inset: -4px -4px -26px; } html.touch #quest-tracker .q-x { font-size: .62rem; padding-left: 8px; } html.touch #quest-tracker .q-n { font-size: .6rem; line-height: 15px; }
+html.touch #quest-tracker .q-line { padding: 0 10px 4px; font-size: .64rem; } html.touch #quest-tracker .q-list { max-height: calc(var(--vh100) - 90px); padding: 0 6px 6px; } html.touch #quest-tracker .q-title { font-size: .8rem; } html.touch #quest-tracker .q-hint { font-size: .7rem; } html.touch #quest-tracker .q-go { min-height: 32px; }
 
 /* canto superior direito: chat, tela cheia, Diário, menu */
 html.touch #m-top { display: flex; align-items: center; gap: 6px; position: absolute; right: max(8px, env(safe-area-inset-right)); top: max(6px, env(safe-area-inset-top)); z-index: 120; }

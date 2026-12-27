@@ -1172,6 +1172,7 @@ function doSync(user, b, ip) {
     if (activePlayers[user] && activePlayers[user].gc) out.gc = activePlayers[user].gc;
     { const iv = eng.invas.sig(user); if (b.iv !== iv) out.iv = iv; }   // invasão: caídos, vitória e baús (só quando muda)
     out.gv = gbase.ver();   // versão dos estandartes das guildas com base
+    if (b.gm !== undefined) { const gm = gbase.active(user); if (gm.s !== b.gm) out.gm = gm; }   // missões da guilda aceitas (só quando mudam)
     out.rv = royal.sig(user); if (deny) out.deny = 1; { const hr = rent.sig(user); if (hr) out.hr = hr; if (evict) out.hx = evict; }   // favores do Rei: o cliente pede o estado quando a assinatura muda
     { const g = itemlv.gems(user); if (g) out.ilg = g; }   // gemas de raridade guardadas na conta
     if (killed.length) out.kills = killed; if (still) out.idle = still;

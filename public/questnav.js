@@ -1,33 +1,25 @@
-/* MiniScape 2D — navegação da missão ativa (a primeira do painel de missões).
+/* MiniScape 2D — navegação da missão em destaque no menu (missoes.js).
    Mostra no minimapa onde está o alvo (NPC para entregar/conversar ou monstros a derrotar). Se o alvo estiver em outro mapa,
-   acha o caminho mais curto pelos portais e passagens de borda e aponta a saída certa; o painel diz para qual mapa ir. */
+   acha o caminho mais curto pelos portais e passagens de borda e aponta a saída certa; o menu diz em qual mapa é. */
 (function () {
     'use strict';
     const G = () => (typeof gameMaps !== 'undefined' ? gameMaps : null);
     const curMap = () => (typeof currentMap !== 'undefined' ? currentMap : '');
-    let cache = { k: '', v: null };
+    const cache = new Map();
 
-    function targetKeys(q) {
-        if (!q || !q.obj) return null;
-        const Q = window.Quests; const isReady = Q && Q.ready && Q.ready(q);
-        if (q.obj.type === 'talk') return [q.obj.npc];
-        if (isReady) return [q.giver];
-        if (q.obj.type === 'kill') return [q.obj.mob];
-        return null;   // 'have' ainda coletando: o item pode vir de vários lugares
-    }
     function exitsOf(k) {   // saídas do mapa k: [{to, x, y}]
         const maps = G(), m = maps && maps[k]; if (!m) return [];
         const W = m.width || 800, H = m.height || 600, out = [];
-        (m.entities || []).forEach((o) => { if (o && o.destMap && o.active !== false) out.push({ to: o.destMap, x: o.x + (o.w || 40) / 2, y: o.y + (o.h || 40) / 2 }); });
+        (m.entities || []).forEach((o) => { if (o && o.destMap && o.active !== false) out.push({ to: o.gout && player.gat && maps[player.gat.m] ? player.gat.m : o.destMap, x: o.x + (o.w || 40) / 2, y: o.y + (o.h || 40) / 2 }); });
         (Array.isArray(m.edges) ? m.edges : []).forEach((e) => {
             if (!e || !e.to) return; const c = ((e.a || 0) + (e.b || 0)) / 2;
             out.push({ to: e.to, x: e.d === 'w' ? 0 : e.d === 'e' ? W : c, y: e.d === 'n' ? 0 : e.d === 's' ? H : c });
         });
         return out;
     }
-    function mapsWith(keys) {
+    function mapsWith(hit) {
         const maps = G(), out = new Set(); if (!maps) return out;
-        for (const k of Object.keys(maps)) { if (/^casa/.test(k)) continue; const m = maps[k]; if (m && (m.entities || []).some((o) => o && keys.includes(o.dbKey))) out.add(k); }
+        for (const k of Object.keys(maps)) { if (/^casa/.test(k)) continue; const m = maps[k]; if (m && (m.entities || []).some((o) => o && hit(o, k))) out.add(k); }
         return out;
     }
     function route(from, goals) {   // BFS: próximo mapa e a saída para ele
@@ -43,17 +35,13 @@
         }
         return null;
     }
-    function info() {
-        const Q = window.Quests; if (!Q || !Q.summary || typeof player === 'undefined') return null;
-        const s = Q.summary(); if (!s.length) return null;
-        const q = (Q.QUESTS || []).find((x) => x.id === s[0].id); const keys = targetKeys(q); if (!keys) return null;
-        const k = s[0].id + '|' + curMap() + '|' + (Q.ready(q) ? 1 : 0) + '|' + (typeof currentMapVersion !== 'undefined' ? currentMapVersion : 0);
-        if (cache.k === k) return cache.v;
-        const goals = mapsWith(keys); const r = goals.size ? route(curMap(), goals) : null;
-        cache = { k, v: r ? Object.assign({ keys }, r) : null }; return cache.v;
+    /* onde está o alvo da missão m (missoes.js): { here } ou { next, exit, goal }, sempre com hit. Sem m: a que o menu destaca, menos árvore, rocha e estação, que estão por toda parte */
+    function info(m, t) {
+        if (typeof player === 'undefined' || !player || !window.Missoes) return null; if (!m) { m = Missoes.focus(); t = Missoes.target(m); if (t && t.what) return null; } if (!t || !t.hit) return null;
+        const k = t.sig + '|' + curMap() + '|' + (typeof currentMapVersion !== 'undefined' ? currentMapVersion : 0); if (cache.has(k)) return cache.get(k);
+        const goals = mapsWith(t.hit), r = goals.size ? route(curMap(), goals) : null, v = r ? Object.assign({ hit: t.hit }, r) : null; if (cache.size > 60) cache.clear(); cache.set(k, v); return v;
     }
     const guiding = () => !!(window.Guia && Guia.on());   // guia até um mapa ligado (guia.js): a seta e o "siga para" da missão esperam ele acabar, para não haver dois caminhos na tela
-    const mapName = (k) => { const m = G() && G()[k]; return (m && m.name) || k; };
 
     /* minimapa: anel dourado piscando nos alvos deste mapa, ou seta na borda apontando para a saída do caminho */
     function drawMini(g, sx, sy) {
@@ -63,7 +51,7 @@
         g.save(); g.globalAlpha = a; g.strokeStyle = '#ffd54a'; g.fillStyle = '#ffd54a'; g.lineWidth = 1.5;
         if (r.here) {
             const m = G()[curMap()]; let n = 0;
-            (m.entities || []).forEach((o) => { if (n > 12 || !o || !r.keys.includes(o.dbKey) || o.active === false) return; n++; g.beginPath(); g.arc((o.x + (o.w || 30) / 2) * sx, (o.y + (o.h || 30) / 2) * sy, 3.2 * big, 0, Math.PI * 2); g.stroke(); });
+            (m.entities || []).forEach((o) => { if (n > 12 || !o || o.active === false || !r.hit(o, curMap())) return; n++; g.beginPath(); g.arc((o.x + (o.w || 30) / 2) * sx, (o.y + (o.h || 30) / 2) * sy, 3.2 * big, 0, Math.PI * 2); g.stroke(); });
         } else {
             const x = Math.max(4 * big, Math.min(g.canvas.width - 4 * big, r.exit.x * sx)), y = Math.max(4 * big, Math.min(g.canvas.height - 4 * big, r.exit.y * sy));
             const px = player.x * sx, py = player.y * sy, ang = Math.atan2(y - py, x - px);
@@ -71,11 +59,5 @@
         }
         g.restore();
     }
-    /* texto curto para o painel de missões */
-    function hint() {
-        const r = info(); if (!r || guiding()) return '';
-        if (r.here) return '';
-        return 'Caminho: siga para ' + mapName(r.next) + (r.goal !== r.next ? ' (destino: ' + mapName(r.goal) + ')' : '');
-    }
-    window.QuestNav = { info, guiding, drawMini, hint, _route: route };
+    window.QuestNav = { info, guiding, drawMini, _route: route };
 })();
