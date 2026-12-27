@@ -126,14 +126,15 @@
     const ITEMGLOW = ['rgba(232,228,216,0.8)', 'rgba(111,240,154,0.8)', 'rgba(90,174,255,0.85)', 'rgba(192,122,255,0.9)', 'rgba(255,176,46,0.9)', 'rgba(255,106,138,0.9)'];   // mesmas cores de rarity.js
     /* luzes juntas somam até um teto: por mais que se empilhem, o lugar fica claro mas nunca vira um borrão branco */
     const GLOW_MAX = 1; let lit = [];
+    let scrW = 1e9, scrH = 1e9;
     function glowAt(ctx, x, y, r, color, a) {
         let sum = 0; for (let i = 0; i < lit.length && sum < GLOW_MAX; i++) { const q = lit[i], dx = x - q[0], dy = y - q[1], d = dx * dx + dy * dy; if (d < q[2] * q[2]) sum += q[3] * (1 - Math.sqrt(d) / q[2]); }
-        a = Math.min(a, GLOW_MAX - sum); if (!(a > 0.02)) return; lit.push([x, y, r, a]); ctx.globalAlpha = a; ctx.drawImage(lightSprite(color), x - r, y - r, r * 2, r * 2); }
+        a = Math.min(a, GLOW_MAX - sum); if (!(a > 0.02)) return; lit.push([x, y, r, a]); if (x + r < 0 || y + r < 0 || x - r > scrW || y - r > scrH) return; ctx.globalAlpha = a; ctx.drawImage(lightSprite(color), x - r, y - r, r * 2, r * 2); }
 
     /* ---------- desenho principal (espaço da tela, depois do mundo) ---------- */
     let Dk = null, Kd = 0, Op = 1, initDone = false, nextFlash = 0, flash = 0, splash = [], lastMapId = '';
     function draw(ctx, canvas, offset, mapObj, view, player, T) {
-        const cw = canvas._lw || canvas.width, ch = canvas._lh || canvas.height, kind = mapKind(mapObj);
+        const cw = canvas._lw || canvas.width, ch = canvas._lh || canvas.height, kind = mapKind(mapObj); scrW = cw; scrH = ch;
         const dt = clamp(T - lastT, 0, 0.1); lastT = T; const mapKey = (mapObj && mapObj.id) || ''; curKind = kind; lastMapKey = mapKey;
         // --- alvos: clima da região (mais o vizinho perto da borda), escuridão e "tipo de lugar" ---
         const px0 = player.renderX != null ? player.renderX : player.x, py0 = player.renderY != null ? player.renderY : player.y;

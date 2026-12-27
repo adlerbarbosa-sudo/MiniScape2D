@@ -47,13 +47,13 @@
             if (hue) { p.g.fillStyle = hue; p.g.fillRect(p.x + 1, p.y + 1, w, h); cols.set(hue, { p, n: ++p.n, x: p.x + 2, y: p.y + 2 }); } else { p.g.drawImage(im, p.x + 1, p.y + 1); im._at = { gen, p, n: ++p.n, x: p.x + 1, y: p.y + 1, w, h }; } p.x += w + 2; p.h = Math.max(p.h, h + 2); st.packed++;
         }
     }
-    let main = null;
+    const mains = new Set();   // telas em que a folha vale: a do jogo e a do chão da câmera inclinada (tilt.js)
     function rect(g, hue, x, y, w, h) {
-        if (g === main && on) { const q = cols.get(hue); if (q && !paused && q.n <= q.p.ok) { st.used++; proto.drawImage.call(g, q.p.bmp, q.x, q.y, 2, 2, x, y, w, h); return; } if (q === undefined && cols.size < 600 && typeof createImageBitmap === 'function') { if (!want.length) since = performance.now(); cols.set(hue, null); want.push({ hue, width: 4, height: 4 }); } }
+        if (on && mains.has(g)) { const q = cols.get(hue); if (q && !paused && q.n <= q.p.ok) { st.used++; proto.drawImage.call(g, q.p.bmp, q.x, q.y, 2, 2, x, y, w, h); return; } if (q === undefined && cols.size < 600 && typeof createImageBitmap === 'function') { if (!want.length) since = performance.now(); cols.set(hue, null); want.push({ hue, width: 4, height: 4 }); } }
         g.fillStyle = hue; g.fillRect(x, y, w, h);
     }
     function wrap(ctx) {
-        main = ctx; ctx.drawImage = function (im, a, b, c, d, e, f, g, h) {
+        mains.add(ctx); ctx.drawImage = function (im, a, b, c, d, e, f, g, h) {
             const r = im._at, draw = proto.drawImage;
             if (r && r.gen === gen && r.n <= r.p.ok && !paused) { const s = r.p.bmp; st.used++;
                 if (c === undefined) draw.call(this, s, r.x, r.y, r.w, r.h, a, b, r.w, r.h); else if (e === undefined) draw.call(this, s, r.x, r.y, r.w, r.h, a, b, c, d);

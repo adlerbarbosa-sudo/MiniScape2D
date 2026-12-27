@@ -39,6 +39,12 @@
             VW.x = S.cx - S.Xh - off.x; VW.w = S.Xh * 2; VW.y = S.cy + S.Ytop - off.y; VW.h = S.Ybot - S.Ytop;
             return VW;
         },
+        /* a peça pode aparecer na tela? A área do mundo visível é um retângulo com a largura do fundo da cena; perto da câmera cabe bem menos, e o que sobrava dos lados
+           era desenhado fora da tela. m = folga em volta dela, como na câmera plana; deep = quanto a peça vai para trás dos pés */
+        sees(o, m, deep) {
+            const w = o.w || 30, a = o.x - w * 0.6 - m + S.off.x - S.cx, b = o.x + w * 1.6 + m + S.off.x - S.cx, s = Math.sin(S.th); let y = o.y + (o.h || 30) + S.off.y - S.cy;
+            for (let i = deep ? 2 : 1; i--; y -= deep) { const f = S.d / Math.max(S.d * 0.25, S.d - y * s); if (S.cx + b * f > 0 && S.cx + a * f < S.LW) return true; } return false;
+        },
         rowY(sy) { const v = sy - S.cy, c = Math.cos(S.th), s = Math.sin(S.th); return v * S.d / (S.d * c + v * s); },
         /* trava da câmera na borda do mapa: devolve o deslocamento {x, y} para o jogador em (px, py). A perspectiva mostra mais em cima e menos embaixo que a
            câmera plana: a borda de cima para a um décimo da tela (cabe o personagem em pé com o nome), a de baixo sobra um pouco, e nos lados a câmera só
@@ -62,7 +68,7 @@
         /* chão: draw(g) desenha o chão em coordenadas do mundo; aqui vira perspectiva */
         ground(ctx, draw) {
             const w = Math.ceil(S.Xh * 2), h = Math.ceil(S.Ybot - S.Ytop) + 5;
-            if (!S.G || S.G.width !== w || S.G.height !== h) { S.G = document.createElement('canvas'); S.G.width = w; S.G.height = h; S.g = S.G.getContext('2d', { alpha: false }); }
+            if (!S.G || S.G.width !== w || S.G.height !== h) { if (!S.G) { S.G = document.createElement('canvas'); S.G.width = w; S.G.height = h; S.g = S.G.getContext('2d', { alpha: false }); if (root.Atlas) Atlas.wrap(S.g); } else { S.G.width = w; S.G.height = h; } }
             const g = S.g; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
             /* o chão entra em pixel inteiro (nítido e leve) e a fração do passo vai para o recorte das faixas: com fração nos dois, cada pixel do chão
                era misturado duas vezes e a textura cintilava ao andar */
