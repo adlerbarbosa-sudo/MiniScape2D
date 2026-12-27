@@ -6,6 +6,8 @@
    • Arca e doação: o cliente tira o item da mochila e GRAVA o pendente (playerData.mkt.gild, com nonce) antes de pedir. Aqui vale o que está no save, uma vez só (done).
      Quem retira recebe pelo correio do mercado, que já entrega uma vez só.
    • Missões: sorteadas por guilda e por dia, contadas pelas mortes que o servidor decide, pagas pelo correio uma vez por pessoa.
+   • Treino: é da guilda e só dela. O XP de cada membro em cada treino fica em g.tr, nunca no save do jogador; treinar aqui não mexe nas perícias, e treinar em casa não mexe aqui.
+     O líder abre e fecha cada treino e escolhe o foco, que rende o dobro (g.tc). Cada nível que alguém sobe rende XP para a guilda.
    Tudo da guilda fica em db.guilds[id]; o que é da conta ou do pedido fica em db.gbase. */
 const GF = require('./public/guildflag.js');
 const E = require('./public/engage.js');
@@ -20,6 +22,9 @@ const RANKS = [
     { r: 'F', lv: [1, 9], n: 10, coins: 100, xp: 15 }, { r: 'E', lv: [6, 17], n: 12, coins: 160, xp: 25 }, { r: 'D', lv: [14, 27], n: 14, coins: 240, xp: 40 }, { r: 'C', lv: [24, 38], n: 15, coins: 340, xp: 60 },
     { r: 'B', lv: [34, 52], n: 16, coins: 460, xp: 85, items: [['Greater Health Potion', 1]] }, { r: 'A', lv: [44, 80], n: 18, coins: 620, xp: 120, items: [['Greater Health Potion', 2]] }, { r: 'S', boss: 1, n: 2, coins: 900, xp: 180, items: [['Greater Health Potion', 3], ['Isca Dourada', 1]] }];
 const TOP = [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 6];   // posto mais alto por nível da guilda (índice = nível)
+/* treino da guilda: chave = móvel. Nível n pede 100 x n de XP para o próximo; subir para o nível n rende 5 x n de XP à guilda */
+const TRAIN = { dummy: 'Espada', punchbag: 'Luta', archery: 'Arco', library: 'Estudo', hottub: 'Descanso' }, TR = { xp: 10, secs: 8, max: 50 }, trAt = (n) => 50 * n * (n - 1), trLvl = (x) => { let n = 1; while (n < TR.max && x >= trAt(n + 1)) n++; return n; };
+const trView = (x) => { const lv = trLvl(x); return { lv, xp: x, at: x - trAt(lv), need: lv >= TR.max ? 0 : 100 * lv }; };
 const pay = (rank, lvl) => Math.round(RANKS[rank].coins * (1 + 0.05 * (lvl - 1)) / 5) * 5;   // +5% por nível da guilda
 const int = (v, a, b, d) => { v = Math.floor(Number(v)); return Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : d; };
 const cleanDesc = (s) => (typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, DESC) : '');
@@ -31,9 +36,12 @@ function cleanGuild(g, out) {   // campos da base dentro da guilda; out já tem 
     if (Array.isArray(g.log)) out.log = g.log.filter((e) => e && typeof e === 'object' && /^(in|out|don|mis)$/.test(e.a)).slice(-LOG).map((e) => ({ t: int(e.t, 0, 4e12, 0), u: String(e.u || '').slice(0, 20), a: e.a, n: String(e.n || '').slice(0, 60), q: int(e.q, 0, MAXQ, 0) }));
     for (const f of ['don', 'mis', 'gxp']) { const o = nul(); if (g[f] && typeof g[f] === 'object') for (const u of Object.keys(g[f]).slice(0, 200)) if (!BAD.has(u) && u.length <= 20 && Number.isFinite(g[f][u]) && g[f][u] > 0) o[u] = Math.min(4e12, g[f][u]); out[f] = o; }
     if (g.q && DAY_RE.test(g.q.d) && Array.isArray(g.q.l)) out.q = { d: g.q.d, l: g.q.l.slice(0, 8).map(cleanMission).filter(Boolean) };
+    const tr = nul(); if (g.tr && typeof g.tr === 'object') for (const u of Object.keys(g.tr).slice(0, 200)) { const e = g.tr[u]; if (BAD.has(u) || u.length > 20 || !e || typeof e !== 'object') continue; const o = nul(); for (const k of Object.keys(TRAIN)) if (Number.isFinite(e[k]) && e[k] > 0) o[k] = int(e[k], 0, 1e9, 0); if (Object.keys(o).length) tr[u] = o; } out.tr = tr;
+    if (g.tc && typeof g.tc === 'object') out.tc = cleanTC(g.tc);
     const p = nul(); if (g.p && typeof g.p === 'object') for (const u of Object.keys(g.p).slice(0, 60)) { const e = g.p[u]; if (BAD.has(u) || !e || !DAY_RE.test(e.d)) continue; const a = nul(), c = nul(); for (const [src, dst, mx] of [[e.a, a, 1000], [e.c, c, 1]]) if (src && typeof src === 'object') for (const k of Object.keys(src).slice(0, 8)) if (/^m\d$/.test(k)) dst[k] = int(src[k], 0, mx, 0); p[u] = { d: e.d, a, c }; } out.p = p;
     return out;
 }
+function cleanTC(c) { const off = nul(); if (c.off && typeof c.off === 'object') for (const k of Object.keys(TRAIN)) if (hasOwn(c.off, k) && c.off[k]) off[k] = 1; return { off, f: typeof c.f === 'string' && hasOwn(TRAIN, c.f) ? c.f : '' }; }
 function cleanMission(q) { if (!q || !/^m\d$/.test(q.id) || !(q.r >= 0 && q.r < RANKS.length)) return null; const o = { id: q.id, r: q.r | 0, need: int(q.need, 1, 1000, 1), coins: int(q.coins, 0, 100000, 0), xp: int(q.xp, 0, 10000, 0) }; if (typeof q.sp === 'string' && /^[\w\-]{1,40}$/.test(q.sp)) { o.sp = q.sp; o.nm = String(q.nm || q.sp).slice(0, 40); } else o.boss = 1; return o; }
 function cleanDB(d) {
     const out = { done: nul(), ask: nul(), day: nul() }; if (!d || typeof d !== 'object') return out;
@@ -143,6 +151,21 @@ function createGuildBase(ctx) {
         const why = 'Missão da guilda ' + g.name; extras.pushMail(user, 'Coins', m.coins, why); for (const it of RANKS[m.r].items || []) extras.pushMail(user, it[0], it[1], why); markDirty(); return { ok: true, save: 1, coins: m.coins, xp: m.xp };
     }
 
+    /* ---------- treino da guilda ---------- */
+    const lastTr = nul(), tcOf = (g) => g.tc || (g.tc = cleanTC({}));
+    function training(user, g) {
+        const c = tcOf(g), mine = (g.tr && g.tr[user]) || {}, all = nul(); for (const k of Object.keys(TRAIN)) { all[k] = 0; for (const u of g.members) all[k] += (g.tr && g.tr[u] && g.tr[u][k]) || 0; }
+        const out = { secs: TR.secs, per: TR.xp, lead: g.leader === user, off: Object.assign({}, c.off), f: c.f, list: Object.keys(TRAIN).map((k) => Object.assign({ k, n: TRAIN[k], all: all[k] }, trView(mine[k] || 0))) };
+        out.who = g.members.map((u) => ({ u, l: Object.keys(TRAIN).map((k) => trLvl((g.tr && g.tr[u] && g.tr[u][k]) || 0)), now: inside(u, g) && activePlayers[u].tr ? activePlayers[u].tr.k : '' })); return out;
+    }
+    /* uma sessão terminada: quem está mesmo treinando, na sala, e no ritmo certo (o relógio é o do servidor) */
+    function train(user, g, k) {
+        if (!hasOwn(TRAIN, k)) return err('Não foi possível concluir. Tente de novo.'); const c = tcOf(g), a = activePlayers[user], n = now(); if (c.off[k]) return err('O líder fechou este treino por enquanto.', 'OFF');
+        if (!a || !a.tr || a.tr.k !== k || n - (lastTr[user] || 0) < TR.secs * 1000 - 1200) return err('Continue treinando.', 'WAIT'); lastTr[user] = n;
+        const T = g.tr || (g.tr = nul()), e = T[user] || (T[user] = nul()), b = trLvl(e[k] || 0), x = TR.xp * (c.f === k ? 2 : 1); e[k] = Math.min(trAt(TR.max), (e[k] || 0) + x); const v = trView(e[k]); let gx = 0;
+        if (v.lv > b) { gx = 5 * v.lv; g.xp = Math.min(2e9, (g.xp || 0) + gx); add(g, 'gxp', user, gx); } markDirty(); return Object.assign({ ok: true, k, n: TRAIN[k], x, up: v.lv > b ? 1 : 0, gx }, v);
+    }
+
     /* ---------- quadro de honra ---------- */
     function hall(g) { const top = (f) => g.members.map((u) => ({ u, v: Math.floor((g[f] && g[f][u]) || 0) })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v || (a.u < b.u ? -1 : 1)).slice(0, 5); return { don: top('don'), mis: top('mis'), gxp: top('gxp') }; }
     function info(user, g) { const l = lvlOf(g), at = (n) => 3000 * n * n; return { k: keyOf(g), name: g.name, desc: g.desc || '', b: g.b || null, leader: g.leader, lead: g.leader === user, lvl: l, xp: Math.floor(g.xp || 0), base: at(l - 1), next: l >= 11 ? 0 : at(l), bonus: l - 1, hasBase: hasBase(g), asked: !!S().ask[g.k], rate: COINS_PER_XP, members: g.members.slice(), hall: hall(g) }; }
@@ -164,6 +187,11 @@ function createGuildBase(ctx) {
                 if (!g) return err(REFUSE.none); if (!hasBase(g) || !inside(user, g)) return err('Fale com a recepcionista, dentro da base da sua guilda.'); keyOf(g);
                 const r = b.a === 'accept' ? accept(user, g, b.id) : b.a === 'claim' ? claim(user, g, b.id) : b.a === 'drop' ? (delete prog(g, user).a[prog(g, user).c[b.id] ? '-' : b.id], markDirty(), { ok: true }) : { ok: true }; return Object.assign(r, { m: missions(user, g) });
             }
+            case 'trinfo': case 'train': case 'trset': {
+                if (!g) return err('Só os membros da guilda treinam aqui.'); if (!hasBase(g) || (b.a !== 'trinfo' && !inside(user, g))) return err('Entre na base da sua guilda para treinar.'); if (b.a === 'train') return train(user, g, String(b.k));
+                if (b.a === 'trset') { if (g.leader !== user) return err('Só o líder controla os treinos.'); g.tc = cleanTC({ off: b.off, f: b.f }); if (g.tc.off[g.tc.f]) g.tc.f = ''; markDirty(); }
+                return { ok: true, t: training(user, g) };
+            }
             /* ---- Admin ---- */
             case 'all': if (role !== 'admin') return err('Apenas administradores.'); return { ok: true, list: Object.values(G()).map((x) => ({ k: keyOf(x), name: x.name, desc: x.desc || '', leader: x.leader, n: x.members.length, lvl: lvlOf(x), b: x.b || null, at: doors().m[x.k] || '', ask: S().ask[x.k] || null })).sort((p, q) => !!q.ask - !!p.ask || p.name.localeCompare(q.name)) };
             case 'askdone': if (role !== 'admin') return err('Apenas administradores.'); delete S().ask[String(b.k)]; markDirty(); return { ok: true };
@@ -182,4 +210,4 @@ function createGuildBase(ctx) {
     const gained = (g, user, x) => add(g, 'gxp', user, x);
     return { act, allowed, roomOf, ver, cape, guard, onKill, leaveBlock, left, createBlock, gained, active, rebind: () => { keys = null; door = { w: null, m: nul(), hall: false }; pubAt = 0; }, _t: { board, byKey, doors } };
 }
-module.exports = createGuildBase; Object.assign(createGuildBase, { cleanGuild, cleanDB, RANKS, TOP, pay, COINS_PER_XP, PER_DAY, SLOTS, INNER, HALL });
+module.exports = createGuildBase; Object.assign(createGuildBase, { cleanGuild, cleanDB, RANKS, TOP, pay, COINS_PER_XP, PER_DAY, SLOTS, INNER, HALL, TRAIN, TR, trLvl, trAt });

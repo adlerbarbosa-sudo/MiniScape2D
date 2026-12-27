@@ -23,7 +23,7 @@
     const pal = (o, l) => l[((o.v || 1) - 1) % l.length];
 
     /* ---------- peças: cada função devolve as partes, de trás para a frente ----------
-       B: bloco [x0, y0, x1, y1, z0, z1, frente, lado, tampo] · S: figura em pé [x0, x1, y, z0, z1, desenho] · F: deitado [x0, y0, x1, y1, z, desenho] · Q: quadrilátero solto [pontos, cor] · legs: pernas
+       B: bloco [x0, y0, x1, y1, z0, z1, frente, lado, tampo] · S: figura em pé [x0, x1, y, z0, z1, desenho] · F: deitado [x0, y0, x1, y1, z, desenho] · Q: quadrilátero solto [pontos, cor] · P3: desenho livre · legs: pernas
        cut(x0, y0, x1, y1[, quadros]): recorte do desenho original */
     const M = {
         bookcase: (o, D, cut) => [B(0, 0, 72, D, 0, 86, cut(0, 1, 72, 88), planks('#6a3f22'), boards('#94602f'))],
@@ -40,7 +40,7 @@
         treasure_chest: (o, D, cut) => [S(2, 46, 3, 18, 33, cut(2, 0, 46, 14)), B(2, 1, 46, D, 0, 20, cut(2, 20, 46, 40), planks('#7a4828'), gold)],
         guild_desk: (o, D, cut) => [B(3, 0, 187, D, 0, 28, cut(3, 28, 187, 58), planks('#6a3f22'), null), B(0, -1, 190, D + 1, 28, 34, boards('#b07a45'), boards('#9a6838'), boards('#c08a52')), S(14, 64, D * 0.6, 34, 48, cut(14, 4, 64, 25)), S(128, 182, D * 0.6, 34, 48, cut(128, 6, 182, 24))],
         don_box: (o, D, cut) => [B(8, 2, 38, D, 0, 22, cut(8, 36, 38, 58), planks('#6a4326'), null), B(3, 0, 43, D, 22, 44, cut(3, 14, 43, 36), plain('#22397a')), B(1, -1, 45, D + 1, 44, 50, plain(GOLD), plain(GOLDD), (g, w, h) => { plain('#f0c860')(g, w, h); box(g, w * 0.3, h * 0.4, w * 0.4, h * 0.2, '#1c120a'); })],
-        guild_chest: (o, D, cut) => [B(2, 1, 82, D, 0, 28, cut(2, 30, 82, 59), planks('#22397a'), null), B(2, 2, 82, D - 1, 28, 50, cut(2, 6, 82, 30), plain('#2b4c9b'), (g, w, h) => { plain('#3a5aa8')(g, w, h); [0.09, 0.45, 0.81].forEach((k) => { box(g, w * k, 0, w * 0.1, h, GOLDD); box(g, w * k + 1.5, 0, w * 0.1 - 3, h, GOLD); }); edge(g, w, h); })],
+        guild_chest: (o, D, cut) => [B(2, 1, 82, D, 0, 27, cut(2, 32, 82, 59), arkSide, null), P3(arkLid(D)), S(31, 53, D + 1.2, 8, 34, cut(31, 26, 53, 52))],
         dollhouse: (o, D, cut) => [B(5, 0, 43, D, 0, 32, cut(5, 21, 43, 53), plain('#e8d6bc'), plain('#c05080')), Q([[1, 0, 31], [24, 0, 50], [24, D + 1, 50], [1, D + 1, 31]], '#e07aa2'), Q([[47, 0, 31], [24, 0, 50], [24, D + 1, 50], [47, D + 1, 31]], '#b84a78'), S(0, 48, D + 1, 30, 51, cut(0, 2, 48, 23))],
         bust: (o, D, cut) => [B(3, -2, 29, 18, 0, 6, plain('#a89c88'), plain('#8f8474'), plain('#b8ad9a')), B(6, 0, 26, 16, 6, 31, cut(6, 34, 26, 59), plain('#8f8474'), null), B(3, -2, 29, 18, 31, 36, plain('#d8cfbf'), plain('#b8ad9a'), plain('#e4dccd')), S(2, 30, 10, 36, 67, cut(2, -1, 30, 30))],
         /* ---- loja do Ferreiro (forgeart.js) ---- */
@@ -76,6 +76,7 @@
     function S(x0, x1, y, z0, z1, f) { return { s: [x0, x1, y, z0, z1], f }; }
     function F(x0, y0, x1, y1, z, f) { return { p: [x0, y0, x1, y1, z], f }; }
     function Q(q, c) { return { q, c }; }
+    function P3(d) { return { d }; }   // desenho livre em 3D: d(quad, lado), com quad([[x, y, z], ...], cor, contorno, largura) e lado = 1 (vê-se a direita), -1 (a esquerda) ou 0
     /* pernas: cada par é um desenho só, em pé e vazado no meio; só o que aparece debaixo do tampo */
     function legs(x0, x1, y0, y1, h, c, back) { const f = (g, w, H) => [0, w - 5].forEach((x) => { box(g, x, 0, 5, H, OUT); box(g, x + 1.5, 0, 2, H - 1.5, c); }); return (back ? [y0] : []).concat(y1 - 1).map((y) => S(x0, x1, y, 0, h, f)); }
     function flag(x, y, c) { return S(x - 2, x + 12, y, 31, 46, (g, w, h) => { box(g, 1, 0, 2, h, '#5a3a20'); g.fillStyle = OUT; g.beginPath(); g.moveTo(3, 0); g.lineTo(w, h * 0.27); g.lineTo(3, h * 0.55); g.fill(); g.fillStyle = c; g.beginPath(); g.moveTo(3, 1.6); g.lineTo(w - 4, h * 0.27); g.lineTo(3, h * 0.46); g.fill(); }); }
@@ -104,6 +105,23 @@
     const valance = (p) => (g, w, h) => { box(g, 0, 0, w, h, p[2]); box(g, 0, h - 4, w, 3, GOLD); box(g, 0, 0, w, 2, shade(p[2], 0.25)); edge(g, w, h); };
     const scallops = (p) => (g, w, h) => { const n = Math.round(w / 17), s = w / n; for (let i = 0; i < n; i++) { g.fillStyle = OUT; g.beginPath(); g.arc((i + 0.5) * s, 0, s / 2, 0, Math.PI); g.fill(); g.fillStyle = i % 2 ? p[1] : p[0]; g.beginPath(); g.arc((i + 0.5) * s, 0, s / 2 - 1.6, 0, Math.PI); g.fill(); } };
     const footboard = (g, w, h) => { boards('#8a5430')(g, w, h); box(g, 6, 6, w - 12, h - 12, OUT); box(g, 8, 8, w - 16, h - 16, '#a86a3a'); crown(g, w / 2, h / 2 + 1, 1.1); };
+    /* arca da guilda: lateral de tábuas com cantoneiras e tampa redonda de verdade (meio cilindro deitado), com três cintas de ouro e rebites */
+    function arkSide(g, w, h) { planks('#2b4c9b')(g, w, h); [0, w - 6].forEach((x) => { box(g, x, 0, 6, h, OUT); box(g, x + 1.4, 0, 3.4, h, GOLD); }); box(g, 0, h - 5, w, 5, OUT); box(g, 0, h - 4, w, 2.6, GOLDD); box(g, w / 2 - 5, h * 0.36, 10, 2.4, OUT); box(g, w / 2 - 4, h * 0.36, 8, 1.4, '#ffe08a'); }
+    function arkLid(D) {
+        const N = 9, Z = 29, R = 21, cy = (D + 1) / 2, ry = (D + 1) / 2 + 0.8, at = (i) => { const a = Math.PI * i / N; return [cy + Math.cos(a) * ry, Z + Math.sin(a) * R]; };   // i = 0 na frente, N atrás
+        const LIT = [-0.2, -0.04, 0.12, 0.27, 0.36, 0.22, 0.06, -0.1, -0.24];
+        return (quad, side) => {
+            const strip = (x0, x1, i, c, lift) => { const p = at(i), q = at(i + 1), k = lift || 0; quad([[x0, p[0], p[1] + k], [x1, p[0], p[1] + k], [x1, q[0], q[1] + k], [x0, q[0], q[1] + k]], c, c, 0.8); };
+            const cap = (x) => { const L = []; for (let i = 0; i <= N; i++) { const p = at(i); L.push([x, p[0], p[1]]); } quad(L, '#1f3a80', OUT, 2.2); quad(L.map((p) => [x, cy + (p[1] - cy) * 0.78, Z + (p[2] - Z) * 0.78]), '#e8c04a', '#6a4410', 1); quad(L.map((p) => [x, cy + (p[1] - cy) * 0.62, Z + (p[2] - Z) * 0.62]), '#2b4c9b', '#6a4410', 1); };
+            const edgeL = []; for (let i = 0; i <= N; i++) edgeL.push([0, at(i)[0], at(i)[1]]); for (let i = N; i >= 0; i--) edgeL.push([84, at(i)[0], at(i)[1]]); quad(edgeL, OUT, OUT, 4);
+            for (let i = N - 1; i >= 0; i--) strip(0, 84, i, shade('#3358b4', LIT[i]));
+            for (let i = N - 1; i > 0; i--) { const p = at(i); [[1, 9], [19, 37], [47, 65], [75, 83]].forEach((q) => quad([[q[0], p[0], p[1]], [q[1], p[0], p[1]]], null, 'rgba(12,22,60,.45)', 1.2)); }   // emendas das tábuas
+            [[9, 19], [37, 47], [65, 75]].forEach((q) => { for (let i = N - 1; i >= 0; i--) { strip(q[0] - 1.3, q[1] + 1.3, i, OUT, 0.4); } for (let i = N - 1; i >= 0; i--) { strip(q[0], q[1], i, shade(GOLD, LIT[i] * 0.9), 0.9); strip(q[0] + 1, q[0] + 2.8, i, shade('#fff0b0', LIT[i] * 0.6), 1); } [1, 3, 5].forEach((i) => { const p = at(i), n = at(i + 1), y = (p[0] + n[0]) / 2, z = (p[1] + n[1]) / 2 + 1.2, x = (q[0] + q[1]) / 2; quad([[x - 1.7, y + 1, z - 1], [x + 1.7, y + 1, z - 1], [x + 1.7, y - 1, z + 1], [x - 1.7, y - 1, z + 1]], '#fff6d0', '#7a5414', 1); }); });
+            quad([[4, at(3)[0], at(3)[1] + 0.6], [8, at(3)[0], at(3)[1] + 0.6]], null, 'rgba(220,235,255,.8)', 2); quad([[21, at(3)[0], at(3)[1] + 0.6], [33, at(3)[0], at(3)[1] + 0.6]], null, 'rgba(220,235,255,.8)', 2);
+            const f = at(0)[0] + 0.8; quad([[-0.5, f, 26], [84.5, f, 26], [84.5, f, 32.5], [-0.5, f, 32.5]], GOLD, OUT, 2); quad([[1, f, 31], [83, f, 31]], null, '#fff0b0', 1.4); quad([[1, f, 27.4], [83, f, 27.4]], null, GOLDD, 1.6);   // friso de ouro onde a tampa encosta
+            if (side) { const x = side > 0 ? 84 : 0; cap(x); quad([[x, 0, 26], [x, D + 1.6, 26], [x, D + 1.6, 32.5], [x, 0, 32.5]], GOLDD, OUT, 1.6); }
+        };
+    }
     function disc(c) { return (g, w, h) => oval(g, w / 2, h / 2, w / 2, h / 2, c, OUT); }
     function teaTop(g, w, h) { oval(g, w / 2, h / 2, w / 2, h / 2, '#f4ecdc', OUT); oval(g, w / 2, h / 2, w * 0.38, h * 0.38, '#ffffff', '#d8b0c4'); [[0.2, 0.42], [0.78, 0.4]].forEach((q) => { oval(g, w * q[0], h * q[1], 6, 5.4, '#e8e0f0', OUT); oval(g, w * q[0], h * q[1], 3, 2.6, '#a8642a'); }); oval(g, w * 0.44, h * 0.8, 8, 6, GOLD, OUT); [['#e58ab4', -4], ['#fff0b0', 0], ['#a8d8a0', 4]].forEach((q) => oval(g, w * 0.44 + q[1], h * 0.8, 2.2, 2.2, q[0])); }
     function basin(g, w, h) { plain('#ffffff')(g, w, h); oval(g, w / 2, h * 0.52, w * 0.32, h * 0.32, '#7ad0ee', '#8a90a8'); box(g, w / 2 - 2, 2, 4, h * 0.3, GOLD); box(g, w * 0.4, h * 0.44, w * 0.14, 2, '#d8f4ff'); }
@@ -140,7 +158,7 @@
             if (p.b) { const b = p.b, W = b[2] - b[0], E = b[3] - b[1], H = b[5] - b[4]; p.F = T(i + 'F', W, H, p.f); p.S = T(i + 'S', E, H, p.s); p.T = T(i + 'T', W, E, p.t) || (() => null); }
             else if (p.s) p.F = T(i + 'F', p.s[1] - p.s[0], p.s[4] - p.s[3], p.f); else if (p.p) p.F = T(i + 'F', p.p[2] - p.p[0], p.p[3] - p.p[1], p.f); else if (p.c && !p.q) p.F = T(i + 'F', p.c[2] - p.c[1], p.c[4] - p.c[3], p.f);
         });
-        m = { px: pxOn(), s, d, parts, jobs, D: D * s, tall: Math.max(...parts.map((p) => (p.b ? p.b[5] : p.s ? p.s[4] : 0))) * s, n: PER[o.kind] || 1, foot: f, h }; built.set(id, m); return m;
+        m = { px: pxOn(), s, d, parts, jobs, D: D * s, tall: Math.max(...parts.map((p) => (p.b ? p.b[5] : p.s ? p.s[4] : p.d ? 50 : 0))) * s, n: PER[o.kind] || 1, foot: f, h }; built.set(id, m); return m;
     }
     /* termina as texturas dentro do tempo dado (ms); true = tudo pronto */
     function finish(m, ms) { const t = performance.now(); while (m.jobs.length) { m.jobs.shift()(); if (performance.now() - t > ms) break; } return !m.jobs.length; }
@@ -171,6 +189,7 @@
             if (p.b) { const b = p.b; block(g, [x + b[0] * s, y + b[1] * s, x + b[2] * s, y + b[3] * s, b[4] * s, b[5] * s], (q) => (q[0] === 'F' ? p.F(k) : q[0] === 'T' ? p.T(k) : p.S(k))); }
             else if (p.s) { const b = p.s; front(g, p.F(k), x + b[0] * s, x + b[1] * s, y + b[2] * s, b[3] * s, b[4] * s); }
             else if (p.p) { const b = p.p, r = m.h / (m.d.h * s); top(g, p.F(k), x + b[0] * s, x + b[2] * s, y + b[1] * s * (FLOOR[o.kind] ? r : 1), y + b[3] * s * (FLOOR[o.kind] ? r : 1), b[4] * s); }
+            else if (p.d) { g.lineJoin = 'round'; p.d((pts, c, line, lw) => poly(g, pts.map((q) => [x + q[0] * s, y + q[1] * s, q[2] * s]), c, line, lw), x + o.w < midX() ? 1 : x > midX() ? -1 : 0); }
             else if (!p.q) { const b = p.c; HR.K.side(g, p.F(k), x + b[0] * s, y + b[1] * s, y + b[2] * s, b[3] * s, b[4] * s, false); }
             else poly(g, p.q.map((c) => [x + c[0] * s, y + c[1] * s, c[2] * s]), p.c, OUT, 1.6);
         }
