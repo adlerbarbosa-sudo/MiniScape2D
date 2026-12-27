@@ -31,7 +31,8 @@ function rules() {
 /* segue as setas como quem clica no chão um pouco à frente; na porta, aperta Espaço */
 function follow() {
     clearInterval(window._fw); window._fw = setInterval(() => {
-        const L = Guia._.leg(); player.stats.hp = player.stats.maxHp; if (!L || L.map !== currentMap || performance.now() - L.t < 200) return; let i = L.i; while (i < L.P.length - 1 && L.s[L.i] - L.s[i] < 80) i++; const p = L.P[i];
+        const L = Guia._.leg(); player.stats.hp = player.stats.maxHp; gameMaps[currentMap].entities.forEach((o) => { if (o && o.type === 'enemy' && Math.hypot(o.x - player.x, o.y - player.y) < 260) o.active = false; });   // sem bicho em volta: o Espaço atacaria ele em vez de abrir a porta
+        if (!L || L.map !== currentMap || performance.now() - L.t < 200) return; let i = L.i; while (i < L.P.length - 1 && L.s[L.i] - L.s[i] < 80) i++; const p = L.P[i];
         if (i === L.P.length - 1 && L.ex.o && Math.hypot(p[0] - player.x, p[1] - player.y) < 12) { if (!window._sp) { window._sp = 1; setTimeout(() => { window._sp = 0; }, 900); document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true })); document.dispatchEvent(new KeyboardEvent('keyup', { key: ' ', code: 'Space', bubbles: true })); } return; }
         player.destX = i === L.P.length - 1 && L.ex.e ? L.ex.x : p[0]; player.destY = i === L.P.length - 1 && L.ex.e ? p[1] : p[1];
     }, 90);
