@@ -746,7 +746,7 @@ Vara: o jogador para na beira da água (alcance até ~270px) e lança longe. Red
 
 ## Prêmio das invasões (`invasaosrv.js`, `public/horda.js`, `public/invasao.js`)
 
-Toda hora cheia, dez monstros atacam um mapa por 15 minutos. Se os dez caírem a tempo, cada jogador que tirou pelo menos 10% da vida de um invasor ganha um **baú** (no máximo 4 por dia). O invasor caído não volta naquela invasão.
+Toda hora cheia, dez monstros atacam um mapa por 15 minutos. Se os dez caírem a tempo, cada jogador que tirou pelo menos 10% da vida de um invasor ganha um **baú** (no máximo 4 por dia). O invasor caído não volta naquela invasão. O aviso no alto some segundos depois da vitória, e o baú fica no botão até ser aberto.
 
 - **Força (`horda.js`, `FORCE`).** O invasor tem 1,5x a vida e 1,2x o dano da espécie; a espécie que já é dura para o nível dela sobe 1,2x e 1,1x. O servidor fixa a vida quando a invasão começa. O nome aparece em laranja, com "da Invasão". Contas: `node tools/sim_invasores.js`.
 - **Números (`horda.js`, `RULES`).** O baú sempre traz moedas (100 + 10 x nível do mapa) e poções. 15% trazem um *Estilhaço da Horda*, 0,1% uma peça inteira. 20 estilhaços montam uma peça à escolha.
