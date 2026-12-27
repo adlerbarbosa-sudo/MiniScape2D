@@ -54,7 +54,7 @@
     function spawn(i) {
         const m = gameMaps[i.map], d = npcDB[i.sp]; if (!m || !d) return; if (!m.entities) m.entities = [];
         const sp = spots(m, d, i.ids);
-        i.ids.forEach((id, k) => { if (m.entities.some((o) => o && o.id === id)) return; m.entities.push({ id, type: 'enemy', dbKey: i.sp, name: d.name, x: sp[k].x, y: sp[k].y, w: d.w || 30, h: d.h || 30, hp: d.hp, maxHp: d.hp, attackCooldown: 0, active: true, wb: true, iv: true, homeX: sp[k].x, homeY: sp[k].y }); });
+        i.ids.forEach((id, k) => { if (m.entities.some((o) => o && o.id === id)) return; m.entities.push({ id, type: 'enemy', dbKey: i.sp, name: d.name + ' da Invasão', force: i.dmg || 1, x: sp[k].x, y: sp[k].y, w: d.w || 30, h: d.h || 30, hp: i.hp || d.hp, maxHp: i.hp || d.hp, attackCooldown: 0, active: true, wb: true, iv: true, homeX: sp[k].x, homeY: sp[k].y }); });
     }
     function clear() { for (const k in gameMaps) { const m = gameMaps[k]; if (m && m.entities) { for (let j = m.entities.length - 1; j >= 0; j--) if (m.entities[j] && m.entities[j].iv) m.entities.splice(j, 1); } } spawnedFor = -1; }
 
