@@ -191,7 +191,8 @@
     /* traje por cima da armadura: as formas dos Mímicos das peças cobertas não aparecem */
     function wornEquip(equip, L) { const h = equip && L && L.of && PX.Outfit ? PX.Outfit.hidesGear(L.of) : 0; return h ? Object.assign({}, equip, { head: null }, h > 1 ? { body: null } : null) : equip; }
     Art.drawPlayer = function (ctx, px, py, facing, anim, equip, name, isMain, extra) {
-        if (!PX.on()) return orig.drawPlayer.apply(this, arguments);
+        const gcape = root.GuildBase && !(extra && extra.look && extra.look.of) ? GuildBase.capeOf(name, isMain) : null;   // capa da guilda (o traje VIP, que já tem capa, fica por cima)
+        if (!PX.on()) return orig.drawPlayer.call(this, ctx, px, py, facing, anim, equip, name, isMain, gcape ? Object.assign({}, extra, { look: Object.assign({}, (extra && extra.look) || Art.defaultLook(), { gcape: GuildFlag.PAL[gcape.b.c] }) }) : extra);
         extra = extra || {}; const key = name || '_'; const now = performance.now() / 1000;
         const st = Art.pstate(key);   // estado do desenho antigo (para outros módulos que leem pstate)
         const p = _pst[key] || (_pst[key] = { x: px, y: py, mv: 0, ph: 0, view: null, vc: 0, face: 1, fc: 0 });
@@ -205,7 +206,7 @@
         if (extra.sit) { ctx.save(); ctx.beginPath(); ctx.rect(px - 70, py + 8 - 320, 140, 320 - 12); ctx.clip(); }
         else if (!(seat && seat.sit) && !ride) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(px, py + 8, 10 * D.sx, 3.4, 0, 0, TAU); ctx.fill(); }
         root.__rodOut = !!(isMain && root.Fishing && root.Fishing.rodOut && root.Fishing.rodOut());
-        equip = wornEquip(equip, L); const o = personOpts(view, walkFrame(p.mv, p.ph), anim, equip, L); o.step = walkStep(p.mv, p.ph); if (seat) { o.frame = 0; o.step = -1; o.sit = seat.sit ? 2 : 0; o.lift = seat.lift; o.sink = seat.sink; }
+        equip = wornEquip(equip, L); const o = personOpts(view, walkFrame(p.mv, p.ph), anim, equip, L); if (gcape && PX.Outfit) PX.Outfit.apply(o, PX.Outfit.flag(gcape.k, gcape.b)); o.step = walkStep(p.mv, p.ph); if (seat) { o.frame = 0; o.step = -1; o.sit = seat.sit ? 2 : 0; o.lift = seat.lift; o.sink = seat.sink; }
         // batida das asas: contador contínuo por jogador (mudar de parado para correndo não dá pulo na asa)
         const wt = Math.min(0.1, p.wt ? now - p.wt : 0), run = p.mv > 0.35 && !extra.sit && (isMain ? !!(root.Stats && root.Stats.running) : !!(root.Pets && root.Pets.runningOf && root.Pets.runningOf(key))); p.wt = now;
         const wm = p.mv > 0.35 && !extra.sit ? (run ? 'fly' : 'walk') : 'idle'; p.wp = (p.wp || 0) + wt * WBEAT[wm]; o.wg = { u: p.wp, mode: wm };

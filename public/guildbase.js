@@ -98,9 +98,10 @@
     setInterval(() => { try { if (typeof player === 'undefined' || !currentUser) return; if (currentMap !== onMap) { onMap = currentMap; if (!inBase()) here = null; else if (!here && first) resume(); first = false; } } catch (e) { } }, 300);
 
     /* ---------- estandartes (só os das guildas com base) ---------- */
+    let myCape = null; const capeOf = (name, me) => { const k = me ? myCape : typeof otherPlayers !== 'undefined' && otherPlayers[name] && otherPlayers[name].gc, f = k && flags[k]; return f ? { k, b: f.b } : null; };
     let flags = {}, gv = null, asked = null, askAt = 0;
     async function loadFlags(v) { if (asked === v && Date.now() - askAt < 5000) return; asked = v; askAt = Date.now(); const r = await call('flags'); if (!r.ok) return; gv = v; const f = {}; r.list.forEach((x) => { const b = GF.clean(x.b); if (b) f[x.k] = { name: x.name, b }; }); flags = f; if (here && f[here.k]) { here.b = f[here.k].b; here.name = f[here.k].name; } }
-    function onSync(d) { if (d.gv !== undefined && d.gv !== gv) loadFlags(d.gv); if (d.hx === 3 && inBase() && Date.now() - back > 3000) { back = Date.now(); leave('Você não pode mais ficar nesta base.'); } }
+    function onSync(d) { myCape = d.gc || null; if (d.gv !== undefined && d.gv !== gv) loadFlags(d.gv); if (d.hx === 3 && inBase() && Date.now() - back > 3000) { back = Date.now(); leave('Você não pode mais ficar nesta base.'); } }
     const flag = (k) => (flags[k] ? flags[k].b : null), gname = (k) => (flags[k] ? flags[k].name : ''), hereFlag = () => (inBase() && here ? flag(here.k) || here.b : null);
 
     /* ============================ JANELAS ============================ */
@@ -138,7 +139,7 @@
     const HALL = [['don', 'Melhor doador', 'moedas doadas'], ['mis', 'Mais missões feitas', 'missões entregues'], ['gxp', 'Quem mais treinou a guilda', 'XP trazido em lutas e missões']];
     const honorHtml = () => HALL.map((h) => `<div class="gb-h">${h[1]}</div>` + (G.hall[h[0]].map((x, i) => `<div class="gb-row ${i ? '' : 'ok'}" style="padding:5px 10px"><b style="width:26px;color:${['#ffd24a', '#d6dbe2', '#d08a4a'][i] || '#cbb98a'}">${i + 1}º</b><div class="g"><b>${esc(x.u)}</b>${i ? '' : ' <span style="color:#ffd24a">♛ ' + h[1] + '</span>'}</div><small>${fn(x.v)} ${h[2]}</small></div>`).join('') || '<i style="font-size:.8rem">Ainda sem ninguém. O posto está livre.</i>')).join('');
     function meHtml() {
-        const cp = player.gcape !== false; return lvBox() + (G.desc ? `<p style="font-size:.86rem;margin:8px 2px">“${esc(G.desc)}”</p>` : '') + `<div class="gb-row"><div class="g"><b>Capa da guilda</b><small>${G.hasBase ? 'Com as cores e o desenho do estandarte. Todos veem.' : 'Libera quando a guilda tiver uma base.'}</small></div>${G.hasBase ? `<button class="hb" data-gcape="1">${cp ? 'Tirar a capa' : 'Vestir a capa'}</button>` : ''}</div>` +
+        const cp = player.gcape !== false; return lvBox() + (G.desc ? `<p style="font-size:.86rem;margin:8px 2px">“${esc(G.desc)}”</p>` : '') + `<div class="gb-row"><div class="g"><b>Capa da guilda</b><small>${G.hasBase ? 'Com as cores e o desenho do estandarte. Todos veem. Se você usa um traje VIP, ele fica por cima.' : 'Libera quando a guilda tiver uma base.'}</small></div>${G.hasBase ? `<button class="hb" data-gcape="1">${cp ? 'Tirar a capa' : 'Vestir a capa'}</button>` : ''}</div>` +
             (G.lead ? `<div class="gb-row"><div class="g"><b>Estandarte e descrição</b><small>${G.b ? 'Mude o desenho quando quiser.' : 'Sua guilda ainda não tem desenho.'}</small></div><button class="hb go" data-gedit="1">Desenhar</button></div>` : '') + baseBox();
     }
     const baseBox = () => (G.hasBase ? '<div class="gb-row ok"><div class="g"><b>Base da guilda</b><small>O estandarte de vocês está pendurado nela.</small></div></div>' : `<div class="gb-row"><div class="g"><b>Deseja comprar uma base?</b><small>${G.asked ? 'Pedido enviado. O Admin vai falar com você para combinar.' : 'Entre em contato com o Admin. O seu pedido aparece para ele, e vocês combinam.'}</small></div>${G.asked || !G.lead ? '' : '<button class="hb go" data-gask="1">Quero uma base</button>'}</div>`);
@@ -228,5 +229,6 @@
             return oi.apply(this, arguments);
         };
     });
-    root.GuildBase = { IN, AD, NPCS, run, build: { base, hall }, enter, leave, key, inBase, here: hereFlag, flag, gname, onSync, open, editor, editDoor, adminList, is, room: () => here, cape: () => (player.gcape === false ? 0 : 1), _flags: () => flags };
+    const hasHall = () => { try { return !!gameMaps[AD.id] && Object.keys(gameMaps).some((k) => (gameMaps[k].entities || []).some((o) => o && o.type === 'house_door' && o.adv && o.active !== false)); } catch (e) { return false; } };
+    root.GuildBase = { hasHall, capeOf, IN, AD, NPCS, run, build: { base, hall }, enter, leave, key, inBase, here: hereFlag, flag, gname, onSync, open, editor, editDoor, adminList, is, room: () => here, cape: () => (player.gcape === false ? 0 : 1), _flags: () => flags };
 })(window);

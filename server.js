@@ -1150,6 +1150,7 @@ function doSync(user, b, ip) {
     const out = { t: now, ver: CLIENT_VER, boot: resume.BOOT, cl: resume.closing ? 1 : undefined, drops: dropsView(user, map), dmine: dropsMine(user, map), dep: depView(user, map), toggles: db.toggles, boss: extras.bossInfo(), players, mapVersion: db.mapVersion, serverMobs: serverMobs[map], isHost, chatVer: db.chatVer, social: social.view(user) };
     if (slim) crowd.view(user, map, b, isHost, now, out);
     if (b.chatVer !== db.chatVer) out.chat = chatFor(user);
+    if (activePlayers[user] && activePlayers[user].gc) out.gc = activePlayers[user].gc;
     out.gv = gbase.ver();   // versão dos estandartes das guildas com base
     out.rv = royal.sig(user); if (deny) out.deny = 1; { const hr = rent.sig(user); if (hr) out.hr = hr; if (evict) out.hx = evict; }   // favores do Rei: o cliente pede o estado quando a assinatura muda
     if (killed.length) out.kills = killed; if (still) out.idle = still;

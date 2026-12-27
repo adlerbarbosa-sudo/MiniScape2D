@@ -979,7 +979,7 @@
                             otherPlayers[u] = Object.assign({}, data.players[u]); otherPlayers[u].displayX = data.players[u].x; otherPlayers[u].displayY = data.players[u].y; netPush(otherPlayers[u], data.players[u].x, data.players[u].y, age);
                         } else {
                             netPush(otherPlayers[u], data.players[u].x, data.players[u].y, age); otherPlayers[u].x = data.players[u].x; otherPlayers[u].y = data.players[u].y; otherPlayers[u].map = data.players[u].map;
-                            otherPlayers[u].facing = data.players[u].facing; otherPlayers[u].tr = data.players[u].tr || null; otherPlayers[u].st = data.players[u].st || 0; otherPlayers[u].actionAnim = data.players[u].actionAnim; otherPlayers[u].equipment = data.players[u].equipment; if (data.players[u].look) otherPlayers[u].look = data.players[u].look;
+                            otherPlayers[u].facing = data.players[u].facing; otherPlayers[u].tr = data.players[u].tr || null; otherPlayers[u].st = data.players[u].st || 0; otherPlayers[u].gc = data.players[u].gc; otherPlayers[u].actionAnim = data.players[u].actionAnim; otherPlayers[u].equipment = data.players[u].equipment; if (data.players[u].look) otherPlayers[u].look = data.players[u].look;
                         }
                     });
                     Object.keys(otherPlayers).forEach(u => { if(!data.players[u]) delete otherPlayers[u]; });
