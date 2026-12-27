@@ -102,7 +102,7 @@
         cottage:  { name: 'Casinha de Sapê', w: 104, h: 96,  foot: [0.06, 0.6, 0.94, 1], desc: 'Casa simples de camponês, com telhado de palha e chaminé.' },
         townhouse:{ name: 'Sobrado de Madeira', w: 116, h: 132, foot: [0.04, 0.64, 0.96, 1], desc: 'Casa de dois andares com estrutura de madeira e telhado de telhas.' },
         tavern:   { name: 'Taverna', w: 160, h: 128, foot: [0.03, 0.58, 0.97, 1], desc: 'Ponto de encontro da vila: placa pendurada, chaminé fumegando e luz quente nas janelas.' },
-        smithy:   { name: 'Ferraria', w: 138, h: 108, foot: [0.04, 0.55, 0.96, 1], desc: 'Forja aberta com chaminé em brasa. Combina com fornalha e bigorna.' },
+        smithy:   { name: 'Ferraria', old: 1, w: 138, h: 108, foot: [0.04, 0.55, 0.96, 1], desc: 'Forja aberta com chaminé em brasa. Combina com fornalha e bigorna.' },
         church:   { name: 'Igreja', w: 150, h: 178, foot: [0.05, 0.62, 0.95, 1], desc: 'Nave de pedra com torre do sino e vitral.' },
         wizard_tower: { name: 'Torre do Mago', w: 86, h: 190, foot: [0.14, 0.74, 0.86, 1], desc: 'Torre torta de pedra azul com telhado pontudo e estrelas.' },
         watchtower:   { name: 'Torre de Vigia', w: 76, h: 150, foot: [0.1, 0.7, 0.9, 1], desc: 'Torre de pedra com ameias e bandeira.' },
