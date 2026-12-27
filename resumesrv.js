@@ -75,10 +75,12 @@ module.exports = function createResume(ctx) {
     /* ---------------- live.json: o que só existia na memória ---------------- */
     const FILE = path.join(dataDir, 'live.json'), TAKEN = path.join(dataDir, 'live.taken'); let parts = [];
     const add = (name, get, set) => { parts.push({ name, get, set }); };
+    let sealed = false;   // o retrato do fechamento é o último: a cópia de rotina (a cada 15 s, sem os itens do chão) não passa por cima dele nos instantes até o servidor sair
     function save(clean) {
+        if (sealed && !clean) return;
         try {
             const now = Date.now(), o = { v: 1, t: now, clean: clean ? 1 : 0, n: Math.max(Object.keys(activePlayers).length, clean ? C.n : 0) }; for (const p of parts) { const v = p.get(!!clean); if (v !== undefined) o[p.name] = v; }
-            fs.mkdirSync(dataDir, { recursive: true }); fs.writeFileSync(FILE + '.tmp', JSON.stringify(o), 'utf8'); fs.renameSync(FILE + '.tmp', FILE);
+            fs.mkdirSync(dataDir, { recursive: true }); fs.writeFileSync(FILE + '.tmp', JSON.stringify(o), 'utf8'); fs.renameSync(FILE + '.tmp', FILE); if (clean) sealed = true;
         } catch (e) { console.error('[volta] live.json:', e.message); }
     }
     /* itens do chão já pegos (sid): se o servidor cair sem aviso, quem largou publica de novo o que ainda está no chão dele, e o que alguém pegou não volta */
