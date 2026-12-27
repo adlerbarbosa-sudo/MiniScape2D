@@ -228,7 +228,7 @@
     let box = null, shown = '';
     const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     function step() {   // o que fazer agora, em uma linha
-        if (!leg) return gone() ? 'Espere o alvo voltar' : isOut() ? 'Procurando o caminho' : 'Saia daqui para o guia continuar'; const n = leg.r.n, o = leg.ex.o, more = n > 1 ? ', faltam ' + n + ' mapas' : ''; if (leg.ex.aim) return go.door ? 'Entre em ' + leg.ex.aim.name : 'Vá até ' + (go.what || leg.ex.aim.name || 'o alvo');
+        if (!leg) return gone() ? 'Espere o alvo voltar' : isOut() ? 'Procurando o caminho' : 'Saia daqui para o guia continuar'; const n = leg.r.n, o = leg.ex.o, more = n > 1 ? ', faltam ' + n + ' mapas' : ''; if (leg.ex.aim) return go.door ? 'Entre na base da sua guilda' : 'Vá até ' + (go.what || leg.ex.aim.name || 'o alvo');
         return (o ? (/^(exit|up)$/.test(o.look || '') || (window.Inner && Inner.is(currentMap)) ? 'Saia para ' : 'Entre em ') + nameOf(leg.ex.to) : 'Siga para ' + nameOf(leg.ex.to)) + (leg.ex.to === go.to ? '' : more);
     }
     function hud() {
