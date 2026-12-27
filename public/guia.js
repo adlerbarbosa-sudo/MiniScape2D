@@ -57,17 +57,17 @@
        Árvore cortada continua contando: a trilha não muda a cada machadada */
     const SKIP = new Set(['ground_item', 'fishing_spot', 'farm_plot', 'rift_gate', 'rift_next', 'portal', 'house_door', 'fire', 'paint', 'enemy']);
     function solids(m) {
-        const C = Math.ceil((m.width || 800) / Z), R = Math.ceil((m.height || 600) / Z), g = new Uint8Array(C * R), v = new Uint8Array(C * R).fill(3), pad = 11; let sum = 0;
+        const C = Math.ceil((m.width || 800) / Z), R = Math.ceil((m.height || 600) / Z), g = new Uint8Array(C * R), v = new Uint8Array(C * R).fill(3), pad = 11, near = []; let sum = 0;
         const area = (o, up, f) => { const x1 = Math.min(C, Math.round((o.x + (o.w || 40)) / Z)), y1 = Math.min(R, Math.round((o.y + (o.h || 40)) / Z)); for (let y = Math.max(0, Math.round((o.y - up) / Z)); y < y1; y++) for (let x = Math.max(0, Math.round(o.x / Z)); x < x1; x++) v[y * C + x] = f(v[y * C + x]); };   // v: o quanto custa a mais passar ali
         for (const o of m.entities || []) {
             if (o && o.type === 'paint' && o.color !== '#27ae60' && o.color !== '#3498db') area(o, 0, () => 0);   // estrada, rua e piso: a trilha prefere
             if (!o || !o.type || SKIP.has(o.type) || (o.active === false && o.type !== 'tree' && !String(o.type).startsWith('rock'))) continue; const h = getHitbox(o); if (!h) continue;
-            if (o.type !== 'npc') sum = (sum + h.x * 3 + h.y * 7 + h.w + h.h) % 1e9;
+            const npc = o.type === 'npc'; if (!npc) sum = (sum + h.x * 3 + h.y * 7 + h.w + h.h) % 1e9;
             const x0 = Math.max(0, Math.floor((h.x - pad) / Z)), x1 = Math.min(C - 1, Math.floor((h.x + h.w + pad) / Z)), y0 = Math.max(0, Math.floor((h.y - pad) / Z)), y1 = Math.min(R - 1, Math.floor((h.y + h.h + pad) / Z));
-            for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) g[y * C + x] = 1;
+            for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (npc) near.push(y * C + x); else g[y * C + x] = 1;   // morador anda: a trilha desvia dele, mas ele não fecha uma passagem
         }
         for (const o of m.entities || []) if (o && o.type === 'house') area(o, 90, (k) => k + 14); else if (o && o.type === 'tree') area(o, 0, (k) => Math.min(20, k + 5));   // atrás de casa e de copa de árvore as setas ficariam escondidas
-        return { C, R, g, v, sum };
+        for (const i of near) v[i] = 60; return { C, R, g, v, sum };
     }
     const FEET = [[0, 0], [-9, 0], [9, 0], [0, -6], [0, 12]];   // os mesmos de Art.leavesDeck (artworld.js); tests/guia.js confere
     const mid = (v) => v * Z + Z / 2;
@@ -132,10 +132,10 @@
         L.i = b; L.left = L.s[b]; return Math.hypot(P[b][0] - x, P[b][1] - y);
     }
     function enter() {   // novo trecho: chamado ao começar, ao trocar de mapa e se algo sólido mudou de lugar
-        leg = null; const k = currentMap, m = G()[k]; if (!go || !m) return false; const S = solids(m);
+        const t0 = leg && leg.map === currentMap ? leg.t : performance.now(); leg = null; const k = currentMap, m = G()[k]; if (!go || !m) return false; const S = solids(m);
         for (let tries = 0; tries < 8; tries++) {
             const r = route(k, go.to, player.x, player.y); if (!r) return false;
-            for (const slack of r.ex.e ? [0] : [1.2, 5, 14]) { const L = { map: k, m, S, ex: r.ex, r, F: field(m, S, seeds(m, S, r.ex, slack)) }; if (trace(L, player.x, player.y)) { L.t = performance.now(); leg = L; return true; } }
+            for (const slack of r.ex.e ? [0] : [1.2, 5, 14]) { const L = { map: k, m, S, ex: r.ex, r, F: field(m, S, seeds(m, S, r.ex, slack)) }; if (trace(L, player.x, player.y)) { L.t = t0; leg = L; return true; } }
             ban.add(r.ex.id);   // existe, mas não dá para chegar nela andando daqui: tenta por outra
         }
         return false;
