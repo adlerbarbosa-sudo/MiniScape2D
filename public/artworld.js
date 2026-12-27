@@ -560,7 +560,14 @@
         g.drawImage(baseTile, 0, 0); g.translate(-ox, -oy);
         paintInto(g, m, cur, W, H, ox, oy, c); return pxPost(c);
     }
+    /* rio que para rente à borda segue além dela (só no desenho): do outro lado o terreno continua (scenery.js) e a água não acaba num barranco */
+    function flow(m, cur, W, H) {
+        if (!scenic(m)) return cur; const G = 36, L = (m.edges || []), open = (d, a, b) => L.some((e) => e && e.d === d && a < e.b + 40 && b > e.a - 40);
+        return cur.map((o) => { if (!o || o.type !== 'paint' || PAINT_KIND[o.color] !== 'water') return o; let x = o.x, y = o.y, r = x + (o.w || 40), b = y + (o.h || 40); const X = x, Y = y, R = r, B = b;
+            if (x <= G && !open('w', Y, B)) x = -80; if (r >= W - G && !open('e', Y, B)) r = W + 80; if (y <= G && !open('n', X, R)) y = -80; if (b >= H - G && !open('s', X, R)) b = H + 80; return x === X && y === Y && r === R && b === B ? o : Object.assign({}, o, { x, y, w: r - x, h: b - y }); });
+    }
     function paintInto(g, m, cur, W, H, ox, oy, c) {   // toda a pintura que toca o pedaço c, já com g deslocado para (ox, oy)
+        cur = flow(m, cur, W, H);
         for (const o of cur) { if (!o || o.type !== 'paint' || PAINT_KIND[o.color] || A.terrainTile) continue; const ow = o.w || 40, oh = o.h || 40; if (o.x > ox + c.width + 30 || o.x + ow < ox - 30 || o.y > oy + c.height + 30 || o.y + oh < oy - 30) continue; try { drawPaint(g, o, 0, true); } catch (er) { } }   // pinturas sem espécie (ex.: o piso da casa)
         if (A.terrainTile) { try { A.terrainTile(g, cur, ox, oy, c.width, c.height, (cx, kind) => kind.charAt(1) === ':' ? patternOf(cx, 'ground', kind.slice(2)) : patternOf(cx, kind, PAINT_BASE[kind]), W, H); } catch (er) { console.error('[terreno]', er); } }
         else for (const o of cur) { if (!o || o.type !== 'paint' || !PAINT_KIND[o.color]) continue; try { drawPaint(g, o, 0, true); } catch (er) { } }
