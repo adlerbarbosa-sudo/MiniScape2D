@@ -52,11 +52,12 @@
         const goals = mapsWith(keys); const r = goals.size ? route(curMap(), goals) : null;
         cache = { k, v: r ? Object.assign({ keys }, r) : null }; return cache.v;
     }
+    const guiding = () => !!(window.Guia && Guia.on());   // guia até um mapa ligado (guia.js): a seta e o "siga para" da missão esperam ele acabar, para não haver dois caminhos na tela
     const mapName = (k) => { const m = G() && G()[k]; return (m && m.name) || k; };
 
     /* minimapa: anel dourado piscando nos alvos deste mapa, ou seta na borda apontando para a saída do caminho */
     function drawMini(g, sx, sy) {
-        const r = info(); if (!r) return;
+        const r = info(); if (!r || (!r.here && guiding())) return;
         const big = window.Mobile && Mobile.on() ? 1.8 : 1;   // no celular a marca é maior
         const t = performance.now() / 1000, a = (big > 1 ? 0.75 : 0.55) + (big > 1 ? 0.25 : 0.45) * Math.sin(t * 5);
         g.save(); g.globalAlpha = a; g.strokeStyle = '#ffd54a'; g.fillStyle = '#ffd54a'; g.lineWidth = 1.5;
@@ -72,9 +73,9 @@
     }
     /* texto curto para o painel de missões */
     function hint() {
-        const r = info(); if (!r) return '';
+        const r = info(); if (!r || guiding()) return '';
         if (r.here) return '';
         return 'Caminho: siga para ' + mapName(r.next) + (r.goal !== r.next ? ' (destino: ' + mapName(r.goal) + ')' : '');
     }
-    window.QuestNav = { info, drawMini, hint, _route: route };
+    window.QuestNav = { info, guiding, drawMini, hint, _route: route };
 })();
