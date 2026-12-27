@@ -185,6 +185,7 @@
     <script src="balance.js"></script>
     <script src="econ.js"></script>
     <script src="itemlevel.js"></script>
+    <script src="legivel.js"></script>
     <script src="labels.js"></script>
     <script src="catalog.js"></script>
     <script src="content.js"></script>
@@ -529,7 +530,10 @@
             if (item.defBonus) html += `<div class="tt-stat">🛡️ Defesa: +${String(Math.round(item.defBonus * Balance.ARMOR_W * 10) / 10).replace('.', ',')}</div>`; 
             if (item.heal) html += `<div class="tt-stat">❤️ Cura: +${Balance.healOf(item.heal)}</div>`; 
             if (item.stackable && item.qty > 1) html += `<div class="tt-stat">Quantidade: ${fmtNum(item.qty)}</div>`; html += `<div class="tt-weight">⚖️ Peso: ${String(Number(item.weight)||0).replace(".", ",")} kg</div>`; 
-            if (window.Stats) html += Stats.tipHtml(item); tooltip.innerHTML = html; tooltip.style.display = 'block'; placeTip(); 
+            if (window.Stats) html += Stats.tipHtml(item); tooltip.innerHTML = html; tooltip.style.display = 'block'; placeTip(); queueMicrotask(tipReady); 
+        }
+        function tipReady() {   // depois que raridade, reforja e nível escreveram a parte deles: letras legíveis; dica mais alta que a tela (celular deitado) fica mais larga
+            if (window.Legivel) Legivel.paint(tooltip); tooltip.style.maxWidth = ''; for (const w of [340, 440]) if (tooltip.offsetHeight * UIWin.z() > document.documentElement.clientHeight - 16) tooltip.style.maxWidth = w + 'px'; placeTip();
         }
         function placeTip() {   // a dica nunca sai da tela: perto da borda direita/inferior ela abre para a esquerda/para cima do cursor
             const w = tooltip.offsetWidth * UIWin.z(), h = tooltip.offsetHeight * UIWin.z(), vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;

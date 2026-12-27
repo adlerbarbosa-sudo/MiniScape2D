@@ -72,7 +72,7 @@
     }
     /* ---------- raridade ---------- */
     /* p = quanto a mais a peça dá, em % do dano, da defesa ou dos atributos dela (base + nível, antes do encantamento e da reforja). c = cor no jogo · t = cor sobre o pergaminho das dicas · g = brilho no chão (Rarity.COLORS) */
-    const RAR = [{ n: 'Comum', p: 0, c: '#e8e4d8', t: '#6b4210', g: 0 }, { n: 'Raro', p: 4, c: '#5aaeff', t: '#1c5fa8', g: 2 }, { n: 'Épico', p: 7, c: '#c07aff', t: '#7a2fc0', g: 3 }, { n: 'Lendário', p: 10, c: '#ffb02e', t: '#a85a00', g: 4 }];
+    const RAR = [{ n: 'Comum', p: 0, c: '#e8e4d8', t: '#633b0d', g: 0 }, { n: 'Raro', p: 4, c: '#5aaeff', t: '#1c5fa8', g: 2 }, { n: 'Épico', p: 7, c: '#c07aff', t: '#7a2fc0', g: 3 }, { n: 'Lendário', p: 10, c: '#ffb02e', t: '#a85a00', g: 4 }];
     const ROLL = [60, 20, 15, 5];        // roleta do Ferreiro, em %: vale o que sair, para cima ou para baixo
     const DROP = [72, 20, 7, 1];         // peça que cai de monstro, em %
     const GEM = 'Gema de Raridade', GEM_PRICE = 10000, GEM_MAX = 999, GEM_DROP = { chefe: 1 / 150, elite: 1 / 2000, common: 1 / 5000 };
@@ -272,10 +272,8 @@
                 try { const L = $('npc-shop-list'), old = $('il-smith'); if (old) old.remove(); if (isSmith(d) && L) { const q = document.createElement('button'); q.type = 'button'; q.id = 'il-smith'; q.innerHTML = Icons.html('Iron Sword', 30) + '<span><b>Melhorar equipamento</b><small>Nível, raridade e encantamento</small></span>'; q.onclick = () => open(); L.parentNode.insertBefore(q, L); } } catch (e) { console.error(e); }
                 return r;
             };
-            /* a dica é um pergaminho claro: cor clara de texto (feita para fundo escuro) vira a mesma cor em tom escuro, para dar para ler */
-            const ink = (tip) => tip.querySelectorAll('[style*="color"]').forEach((e) => { const m = /rgba?\((\d+), (\d+), (\d+)/.exec(getComputedStyle(e).color); if (!m) return; let [r, g, b] = [+m[1], +m[2], +m[3]]; const y = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; let k = 0; while (0.2126 * y(r) + 0.7152 * y(g) + 0.0722 * y(b) > 0.085 && k++ < 30) { r *= 0.9; g *= 0.9; b *= 0.9; } if (k) e.style.color = 'rgb(' + [r, g, b].map(Math.round) + ')'; });
             const ot = window.showTooltip; if (typeof ot === 'function') window.showTooltip = function (it) {
-                ot.apply(this, arguments); queueMicrotask(() => { try { ink($('tooltip')); } catch (e) { } });
+                ot.apply(this, arguments);
                 try {
                     const t = row(it); if (!t) return; const tip = $('tooltip'), d = tip.querySelector('.tt-desc'), h = tip.querySelector('.tt-title'), R = RAR[rdOf(it)], x = TXT[it.name]; if (h) h.style.color = R.t; if (!d) return;
                     if (x && (it.desc || '') === x[0]) d.textContent = x[1]; d.insertAdjacentHTML('beforebegin', '<div class="tt-il"><b style="color:' + R.t + '">' + R.n + '</b><span>Nível do item <b>' + levelOf(it) + '</b> <small>(vai até ' + t.b + ')</small></span></div>'); placeTip();
@@ -284,7 +282,7 @@
         }
         window.addEventListener('load', () => setTimeout(wire, 0));
         const css = document.createElement('style'); css.textContent =
-            '.tt-il{margin:4px 0;padding:3px 7px;border-radius:6px;background:rgba(107,66,16,.14);color:#6b4210;display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:.76rem}.tt-il small{opacity:.8}' +
+            '.tt-il{margin:4px 0;padding:3px 7px;border-radius:6px;background:rgba(107,66,16,.05);box-shadow:inset 0 0 0 1px rgba(107,66,16,.16);color:#5a3609;display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:.76rem}.tt-il small{font-weight:400}' +
             '.il-rg{position:absolute;inset:2px;border:2px solid var(--c);pointer-events:none;background:radial-gradient(color-mix(in srgb,var(--c) 26%,transparent),transparent 75%)}.equip-slot-box .il-rg{inset:0}.il-lv{position:absolute;right:3px;bottom:2px;color:#ffe2a0;font-weight:700;font-size:.62rem;line-height:1;text-shadow:0 1px 1px #000,0 0 2px #000;font-family:var(--sans);pointer-events:none}.equip-slot-box .il-lv{right:6px;bottom:5px}' +
             '#il-smith{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 10px;padding:9px 12px;text-align:left;cursor:pointer;font-family:inherit;color:#f4e3b0;background:linear-gradient(#4a3018,#2a1a0c);border:1px solid #e8c469;border-radius:12px}#il-smith:hover{filter:brightness(1.15)}#il-smith span{display:flex;flex-direction:column;gap:2px}#il-smith small{color:#cdb98a;font-size:.72rem}' +
             '' +
