@@ -40,10 +40,10 @@
                     if (o.type !== 'ground_item' || o.wi || o.sh || o.sid || o.active === false || typeof o.item !== 'string') continue;
                     if (late(o)) { hold = true; continue; }
                     if (out.drops.length >= 6) break; o.sid = DropSync.mark(o); mine[o.sid] = o;
-                    out.drops.push({ s: o.sid, item: o.item, qty: Math.max(1, Math.floor(o.qty || 1)), x: Math.round(o.x), y: Math.round(o.y), ttl: Math.max(5, Math.min(300, Math.round((o.life || 3000) / 60))) });
+                    out.drops.push({ s: o.sid, item: o.item, iid: o.iid, qty: Math.max(1, Math.floor(o.qty || 1)), x: Math.round(o.x), y: Math.round(o.y), ttl: Math.max(5, Math.min(300, Math.round((o.life || 3000) / 60))) });
                 }
                 if (hold) settle();
-                if (redo.length) for (const k of redo.splice(0, 6)) { const o = mine[k]; if (o && o.active !== false && o.type === 'ground_item' && m.entities.indexOf(o) >= 0) out.drops.push({ s: k, item: o.item, qty: Math.max(1, Math.floor(o.qty || 1)), x: Math.round(o.x), y: Math.round(o.y), ttl: Math.max(5, Math.min(300, Math.round((o.life || 3000) / 60))) }); }
+                if (redo.length) for (const k of redo.splice(0, 6)) { const o = mine[k]; if (o && o.active !== false && o.type === 'ground_item' && m.entities.indexOf(o) >= 0) out.drops.push({ s: k, item: o.item, iid: o.iid, qty: Math.max(1, Math.floor(o.qty || 1)), x: Math.round(o.x), y: Math.round(o.y), ttl: Math.max(5, Math.min(300, Math.round((o.life || 3000) / 60))) }); }
                 for (const k of Object.keys(mine)) { const o = mine[k]; if (!o || o.active === false || m.entities.indexOf(o) < 0) { if (out.drel.length < 20) { out.drel.push(k); delete mine[k]; } } }
             } catch (e) { }
             return out;
@@ -61,7 +61,7 @@
                 for (let i = m.entities.length - 1; i >= 0; i--) { const o = m.entities[i]; if (o && o.sh && o.sid) { if (want[o.sid] && o.active !== false) have[o.sid] = 1; else m.entities.splice(i, 1); } }
                 for (const k of Object.keys(want)) { if (have[k]) continue; const d = want[k]; if (d.k !== 'fire' && (typeof d.item !== 'string' || !(typeof itemDB !== 'undefined' && itemDB[d.item]))) continue;
                     if (d.k === 'fire') { m.entities.push({ id: (typeof newEntId === 'function' ? newEntId() : 'sd_' + k), type: 'fire', name: 'Fire', x: +d.x, y: +d.y, w: 30, h: 30, active: true, sh: 1, sid: k, np: 1, life: Math.max(300, (d.ttl | 0) * 60 + 60) }); continue; }
-                    m.entities.push({ id: (typeof newEntId === 'function' ? newEntId() : 'sd_' + k), type: 'ground_item', item: d.item, qty: Math.max(1, d.qty | 0), x: +d.x, y: +d.y, w: 20, h: 20, active: true, np: 1, sh: 1, sid: k, life: Math.max(300, (d.ttl | 0) * 60 + 60) }); }
+                    m.entities.push({ id: (typeof newEntId === 'function' ? newEntId() : 'sd_' + k), type: 'ground_item', item: d.item, il: d.il, rd: d.rd, qty: Math.max(1, d.qty | 0), x: +d.x, y: +d.y, w: 20, h: 20, active: true, np: 1, sh: 1, sid: k, life: Math.max(300, (d.ttl | 0) * 60 + 60) }); }
             } catch (e) { }
         },
         /* o servidor reiniciou com a página aberta: publica de novo, com a mesma marca, o que ainda está no chão (o que alguém já pegou o servidor recusa) */
@@ -76,7 +76,7 @@
         adopt(list) {
             for (const d of Array.isArray(list) ? list : []) {
                 const m = d && gameMaps[d.map]; if (!m || (d.k !== 'fire' && !itemDB[d.item])) continue; if (!m.entities) m.entities = []; if (m.entities.some((o) => o && o.sid === d.s) || (d.k === 'fire' && fireAt(m, d))) continue;
-                const o = d.k === 'fire' ? { id: newEntId(), type: 'fire', name: 'Fire', x: +d.x, y: +d.y, w: 30, h: 30, active: true, np: 1, sid: d.s, _ack: 1, life: Math.max(300, (d.ttl | 0) * 60) } : { id: newEntId(), type: 'ground_item', item: d.item, qty: Math.max(1, d.qty | 0), x: +d.x, y: +d.y, w: 20, h: 20, active: true, np: 1, sid: d.s, _ack: 1, life: Math.max(300, (d.ttl | 0) * 60) };
+                const o = d.k === 'fire' ? { id: newEntId(), type: 'fire', name: 'Fire', x: +d.x, y: +d.y, w: 30, h: 30, active: true, np: 1, sid: d.s, _ack: 1, life: Math.max(300, (d.ttl | 0) * 60) } : { id: newEntId(), type: 'ground_item', item: d.item, il: d.il, rd: d.rd, qty: Math.max(1, d.qty | 0), x: +d.x, y: +d.y, w: 20, h: 20, active: true, np: 1, sid: d.s, _ack: 1, life: Math.max(300, (d.ttl | 0) * 60) };
                 m.entities.push(o); if (d.map === currentMap) mine[d.s] = o;
             }
         },
@@ -85,8 +85,8 @@
         /* confirma a coleta no servidor: Promise<'ok' | 'gone' (alguém pegou antes) | 'far' | 'net'> (offline ou nunca publicado: sempre 'ok') */
         async take(o) {
             if (!o || !o.sid || offline()) return 'ok'; let r = null;
-            try { r = await api('/drop', { a: 'take', s: o.sid, own: o.sh ? undefined : 1 }); } catch (e) { return 'net'; }
-            if (r && r.ok) { delete mine[o.sid]; return 'ok'; } if (r && r.gone) { o.active = false; return 'gone'; } return r && r.far ? 'far' : 'net';
+            try { r = await api('/drop', { a: 'take', s: o.sid, own: o.sh ? undefined : 1, item: o.iid && !o.sh ? o.item : undefined, iid: o.sh ? undefined : o.iid }); } catch (e) { return 'net'; }
+            if (r && r.ok) { delete mine[o.sid]; o.il = r.il; o.rd = r.rd; o.iid = r.iid; return 'ok'; } if (r && r.gone) { o.active = false; return 'gone'; } return r && r.far ? 'far' : 'net';
         },
         /* pegar um item do chão, para todos os jeitos de pegar. Devolve false se nem dá para tentar */
         pick(o) {
@@ -94,7 +94,8 @@
             if (!invSpaceFor(item, qty)) { say('Mochila cheia!', '#e74c3c'); return false; }
             const done = () => {
                 o.active = false; if (window.onGroundTaken) onGroundTaken(o);
-                if (addInvItem(item, qty)) { addPickupText(item, qty); updateUI(); saveDataLogic(); return true; }
+                if (window.ItemLv ? ItemLv.give(item, qty, o) : addInvItem(item, qty)) { addPickupText(item, qty); updateUI(); saveDataLogic(); return true; }
+                if (window.ItemLv && ItemLv.toBank(o)) return true;   // peça com marca não volta para o chão
                 const m = gameMaps[currentMap]; if (m && m.entities) m.entities.push({ id: newEntId(), type: 'ground_item', item, qty, x: player.x - 10, y: player.y - 10, w: 20, h: 20, active: true, np: 1, life: 18000 });   // a mochila encheu enquanto o servidor confirmava: volta para o chão
                 say('Mochila cheia!', '#e74c3c'); return false;
             };

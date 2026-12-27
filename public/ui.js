@@ -184,7 +184,7 @@
     function renderGuide() {
         const b = $('guide-body'); if (!b) return;
         b.innerHTML = `<div class="book-page"><h3>Guia do Aventureiro</h3><p>Tudo o que você precisa para começar no reino. Cumpra o diário de missões no canto da tela para aprender na prática.</p>` +
-            GUIDE.map((g) => `<h4>${IC(g[0])} ${TT(g[1])}</h4>${TT(g[2])}`).join('') + `<button class="btn-craft" onclick="resetQuestTracker()">Reiniciar diário de missões</button></div>`;
+            GUIDE.map((g) => `<h4>${IC(g[0])} ${TT(g[1])}</h4>${TT(g[2])}`).join('') + `<button class="btn-craft" onclick="resetQuestTracker()">Reiniciar diário de missões</button></div>`; if (window.Legivel) Legivel.paint(b);
     }
 
     /* ================= DIÁRIO DE MISSÕES (tutorial) ================= */
@@ -253,7 +253,7 @@
         if (o.type === 'bank') return ['Banco', 'Botão direito: abrir banco'];
         if (o.type === 'fire') return ['Fogueira', 'Espaço: cozinhar carne ou peixe crus'];
         if (o.type === 'portal') return [o.name || 'Portal', 'Clique para entrar, ou chegue perto e aperte Espaço'];
-        if (o.type === 'ground_item') return [(typeof o.item === 'string' ? o.item : (o.item && o.item.name)) || 'Item', (window.Rarity ? Rarity.name(o.item) + ' · ' : '') + 'Espaço: pegar'];
+        if (o.type === 'ground_item') return [(typeof o.item === 'string' ? o.item : (o.item && o.item.name)) || 'Item', (o.il ? 'Nível ' + o.il + ' · ' : '') + (window.Rarity ? Rarity.name(window.ItemLv ? ItemLv.face(o) : o.item) + ' · ' : '') + 'Espaço: pegar'];
         if (o.type === 'enemy') { const d = npcDB[o.dbKey] || {}; const bc = behChip(d); return [`${o.name || d.name} (${bc[1]})`, 'Ctrl: atacar']; }
         if (o.type === 'npc') return [o.name, 'Botão direito: falar'];
         return null;
