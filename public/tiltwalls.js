@@ -173,6 +173,7 @@
         longhouse: [G(10, 142, 44, 96, [-4, 50, 76, 10, 156, 50], { d: 78, t: 'thatch', m: 'plank', w: ['#94703f'], c: ['#c9a24c', '#b5843f', '#9aa35a', '#a8764a'] })],
         barn: [G(10, 138, 56, 114, [-4, 60, 22, 22, 74, 6, 126, 22, 152, 60], { d: 104, m: 'plank', w: ['#9a2c22'], c: ['#5a5560'] })],
         smithy: [G(8, 130, 46, 106, [-4, 50, 26, 20, 136, 20, 142, 50], { d: 60, t: 'plank', m: 'brick', w: ['#7b7e85'], c: ['#64421f'] })],
+        smithy_shop: [G(8, 130, 48, 106, [-5, 51, 20, 10, 118, 10, 143, 51], { d: 60, m: 'brick', w: ['#8d919b'], c: ['#8c3b30'] })],
         church: [G(20, 130, 98, 174, [10, 100, 38, 74, 112, 74, 140, 100], { d: 132, m: 'brick', w: ['#cfc6b0'], c: ['#4a5f8a'] }), G(52, 98, 28, 76, [46, 30, 75, 2, 104, 30], { d: 46, m: 'brick', w: ['#d8cfb8'], c: ['#3f5580'], blind: 1 })],
         manor: [G(6, 72, 84, 148, [0, 86, 38, 52, 78, 86], { d: 96, m: 'plaster', w: ['#f0e4c8'], c: ['#6a4a3a', '#a8452f', '#3f6fa8', '#4f7a5a'] }), G(112, 178, 84, 148, [106, 86, 146, 52, 184, 86], { d: 96, m: 'plaster', w: ['#f0e4c8'], c: ['#6a4a3a', '#a8452f', '#3f6fa8', '#4f7a5a'] }), G(66, 118, 54, 100, [58, 56, 92, 6, 126, 56], { d: 56, m: 'plaster', w: ['#f4e8cc'], c: ['#4e3a5a', '#8a3428', '#2f4f7a', '#3a5f45'], blind: 1 })],
         watchtower: [G(14, 62, 42, 148, null, { d: 48, m: 'brick', w: ['#a8a49a'], blind: 1 }), G(8, 68, 17, 45, [8, 17, 68, 17], { d: 54, t: 'flat', m: 'brick', w: ['#b8b4aa'], c: ['#8a867c'], blind: 1 })],
@@ -280,7 +281,7 @@
     function warm(g, o, lim) { if (!S.LW || !solid(o)) return true; prep = { lim, ok: true }; g.save(); try { house(g, o); return prep.ok; } catch (e) { return true; } finally { g.restore(); prep = null; } }
 
     /* ---------- o que fica preso na frente de uma parede ---------- */
-    const LOOKS = new Set(['door', 'gate', 'vault', 'cellar']);
+    const LOOKS = new Set(['door', 'gate', 'vault', 'cellar', 'shop']);
     /* [linha do chão da parede, quanto o desenho sobe, escala da altura] ou null */
     function hung(o) {
         if (o.type === 'decor' && o.kind === 'castle_door') return [o.y + o.h, 0, 0.8];   // o batente era mais alto para cobrir o topo deitado da parede

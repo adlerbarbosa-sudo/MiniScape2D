@@ -65,6 +65,7 @@
     }
 
     /* ---------------- criaturas e NPCs ---------------- */
+    PX.npcLook = (sp, def, o) => npcLook(sp, def, Art.NPCLOOK[sp], o);   // para quem desenha o morador fora do mapa (vitrine da loja, forgeart.js)
     const NPCMAP = { cap: 'cap', hood: 'hood', helmet: 'open', fisher: 'fisher', mitre: 'mitre', wizard: 'wizard', straw: 'straw', chef: 'chef', crown: 'crown' };
     /* o = morador no mapa: o nome dele diz se é homem ou mulher (npclook.js). Guardado por ficha + nome, para não montar de novo a cada quadro */
     const _npc = new Map();
@@ -120,10 +121,10 @@
         if (look) {
             let view = a.view || 'front'; if (o.sit || (view === 'back' && a.mv < 0.35)) view = 'front';
             const hid = o.hide && typeof player !== 'undefined' && player ? Math.min(1, Math.max(0.16, 1.35 - Math.hypot(player.x - fx, player.y - fy) / 170)) : 1;   // escondido nas sombras: aparece aos poucos para quem chega perto
-            const s = ow / 30;
+            const s = ow / 30, wk = o.work && root.SmithShop ? SmithShop.work(o, now, fx, fy) : null; if (wk) view = wk.view;   // morador trabalhando (smithshop.js)
             if (shadowsOn()) { ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(fx, fy - 1, 11 * s, 3.2 * s, 0, 0, TAU); ctx.fill(); }
-            const L = Object.assign({}, npcLook(sp, def, look, o), { view, frame: o.sit ? 0 : walkFrame(a.mv, a.ph), step: o.sit ? -1 : walkStep(a.mv, a.ph), atk: 0, sit: !!o.sit });
-            blit(ctx, { cv: PX.Hum.frameCanvas(L), fx: PX.Hum.FX, fy: PX.Hum.FY, alpha: hid }, fx, fy, s, view === 'side' && a.face < 0, a.hurt);
+            const L = Object.assign({}, npcLook(sp, def, look, o), { view, frame: o.sit ? 0 : walkFrame(a.mv, a.ph), step: o.sit ? -1 : walkStep(a.mv, a.ph), atk: 0, sit: !!o.sit }, wk ? { frame: 0, step: 0, atk: wk.atk, prop: null, wpn: 'hammer', wpnCol: '#aab2be' } : null);
+            blit(ctx, { cv: PX.Hum.frameCanvas(L), fx: PX.Hum.FX, fy: PX.Hum.FY, alpha: hid }, fx, fy, s, view === 'side' && (wk ? wk.face : a.face) < 0, a.hurt); if (wk) SmithShop.drawSparks(ctx);
             if (hid < 0.7 || (o.shy && typeof player !== 'undefined' && player && Math.hypot(player.x - fx, player.y - fy + 20) > o.shy)) return;   // balão de conversa só de perto
             const bounce = sin(now * 3 + a.seed) * 1.5 - Math.max(0, PX.Hum.grow(L)) * U * s; ctx.fillStyle = '#f1c40f'; ctx.font = 'bold 12px Arial'; ctx.textAlign = 'center'; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 3;
             const bx = fx + 15 * s, by = fy - oh + 4 + bounce; ctx.strokeText('💬', bx, by); ctx.fillText('💬', bx, by);   // ao lado da cabeça: em cima, tapava o cabelo ctx.textAlign = 'start';

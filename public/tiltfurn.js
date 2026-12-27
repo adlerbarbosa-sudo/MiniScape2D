@@ -43,6 +43,11 @@
         guild_chest: (o, D, cut) => [B(2, 1, 82, D, 0, 28, cut(2, 30, 82, 59), planks('#22397a'), null), B(2, 2, 82, D - 1, 28, 50, cut(2, 6, 82, 30), plain('#2b4c9b'), (g, w, h) => { plain('#3a5aa8')(g, w, h); [0.09, 0.45, 0.81].forEach((k) => { box(g, w * k, 0, w * 0.1, h, GOLDD); box(g, w * k + 1.5, 0, w * 0.1 - 3, h, GOLD); }); edge(g, w, h); })],
         dollhouse: (o, D, cut) => [B(5, 0, 43, D, 0, 32, cut(5, 21, 43, 53), plain('#e8d6bc'), plain('#c05080')), Q([[1, 0, 31], [24, 0, 50], [24, D + 1, 50], [1, D + 1, 31]], '#e07aa2'), Q([[47, 0, 31], [24, 0, 50], [24, D + 1, 50], [47, D + 1, 31]], '#b84a78'), S(0, 48, D + 1, 30, 51, cut(0, 2, 48, 23))],
         bust: (o, D, cut) => [B(3, -2, 29, 18, 0, 6, plain('#a89c88'), plain('#8f8474'), plain('#b8ad9a')), B(6, 0, 26, 16, 6, 31, cut(6, 34, 26, 59), plain('#8f8474'), null), B(3, -2, 29, 18, 31, 36, plain('#d8cfbf'), plain('#b8ad9a'), plain('#e4dccd')), S(2, 30, 10, 36, 67, cut(2, -1, 30, 30))],
+        /* ---- loja do Ferreiro (forgeart.js) ---- */
+        great_forge: (o, D, cut) => [B(58, 0, 118, D * 0.6, 108, 176, cut(58, 0, 118, 62), brick('#6f6a70'), plain('#4a4650')), B(8, 0, 168, D, 0, 70, cut(8, 104, 168, 174, 8), brick('#8a868e'), null), B(12, -1, 164, D + 2, 70, 79, cut(12, 96, 164, 105), plain('#4a4e5a'), plain('#5a5f6c')), S(18, 158, D * 0.72, 78, 117, cut(18, 59, 158, 98))],
+        workbench: (o, D, cut) => [legs(6, 110, 3, D - 1, 24, '#6a4022'), B(2, 0, 114, D, 22, 34, cut(2, 22, 114, 34), boards('#8a5a30'), boards('#b07a45')), S(12, 114, D * 0.56, 34, 53, cut(12, 5, 114, 24))].flat(),
+        shop_counter: (o, D, cut) => [B(4, 1, 144, D, 0, 27, cut(4, 32, 144, 59), planks('#754522'), null), B(1, -1, 147, D + 2, 27, 35, cut(1, 24, 147, 33), boards('#a06a38'), boards('#c08a50')), S(10, 144, D * 0.55, 35, 65, cut(10, -6, 144, 25))],
+        sword_case: (o, D, cut) => [B(4, 1, 100, D, 0, 24, cut(4, 39, 100, 63), planks('#63381c'), null), B(2, -1, 102, D + 1, 24, 28, plain('#5e1826'), plain('#4a1020'), cut(4, 14, 100, 37))],
         /* ---- mesas ---- */
         royal_desk: (o, D, cut) => [B(5, 1, 73, D, 0, 23, cut(5, 26, 73, 49), planks('#6a3a20'), null), B(1, -1, 77, D + 1, 23, 28, boards('#9a5e34'), boards('#8a5230'), deskTop), B(8, 6, 22, 16, 28, 39, cut(8, 8, 22, 21), plain('#e9dfc4'), plain('#3a8a5a')), S(54, 68, D * 0.45, 28, 46, cut(54, 3, 68, 22))],
         feast_table: (o, D, cut) => [legs(8, 168, 4, D - 2, 14, '#6a3f20'), B(2, 0, 174, D, 14, 30, cut(2, 43, 174, 57), cloth('#d8cbb6', GOLD), feastTop), S(34, 58, D * 0.52, 30, 45, cut(34, 18, 58, 33)), S(69, 107, D * 0.56, 30, 51, cut(69, 15, 107, 36)), S(118, 142, D * 0.52, 30, 43, cut(118, 20, 142, 33))].flat(),
@@ -122,7 +127,7 @@
     function sofaArm(c) { return (g, w, h) => { box(g, 0, 0, w, h, shade(c, 0.04)); box(g, 3, 4, w - 6, h - 10, shade(c, -0.18)); edge(g, w, h, shade(c, -0.65)); }; }
 
     /* ---------- montagem ---------- */
-    const built = new Map(), PER = { nightstand: 6, kitchen_stove: 6, fireplace: 6 };
+    const built = new Map(), PER = { nightstand: 6, kitchen_stove: 6, fireplace: 6, great_forge: 8 };
     const has = (o) => !!o && o.type === 'decor' && Object.prototype.hasOwnProperty.call(M, o.kind) && !!Art.D[o.kind];
     function build(o) {
         const d = C.DECOR[o.kind], w = o.w || d.w, h = o.h || d.h, seed = o.kind === 'bookcase' ? (typeof o.id === 'number' ? Math.abs(o.id) % 5 : 1) : 0, id = o.kind + '|' + (o.v || 0) + '|' + Math.round(w) + 'x' + Math.round(h) + '|' + seed; let m = built.get(id); if (m && m.px === pxOn()) return m;

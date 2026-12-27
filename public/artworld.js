@@ -63,6 +63,8 @@
     /* parte móvel de um prédio (placa pendurada, sino, pás do moinho, estandarte): fn(g, t) desenha dentro de box = [x, y, w, h].
        per = duração do ciclo em segundos, fr = quadros por ciclo no pixel art (pixelbuild.js). Nos caches, só é anotada e redesenhada ao vivo */
     function live(g, t, box, per, fr, fn) { if (_rec) { _rec.push({ f: fn, a: [t], ti: 0, k: 'live', box, per, fr, m: g.getTransform() }); return; } fn(g, t); }
+    /* vidraça por onde se vê o lado de dentro (loja): fn(g, w, h, t) pinta em pixels da arte, sem conversão, com os mesmos bonecos e peças do interior (forgeart.js) */
+    function glass(g, t, box, per, fr, fn) { if (_rec) _rec.push({ k: 'glass', f: fn, box, per, fr, m: g.getTransform() }); }
     /* luz da janela: clareia e esmaece devagar, cada janela no seu ritmo. Devolve 0 (quase apagada) a 1 (acesa) */
     function winLevel(x, y, t, seed) { const p = hash(x * 1.7 + y * 3.1 + (seed || 0)) * TAU; return max(0, min(1, 0.56 + 0.4 * sin(t * (0.55 + (p % 0.5)) + p) + 0.09 * sin(t * 7.3 + p * 5) * sin(t * 2.1 + p))); }
     function litWin(g, x, y, w, h, t) { const k = winLevel(x, y, t); g.fillStyle = 'rgba(46,20,14,' + (0.42 * (1 - k)).toFixed(2) + ')'; g.fillRect(x, y, w, h); glow(g, x + w / 2, y + h / 2, w * 1.5, '#ffc05a', 0.3 * k); }
@@ -955,5 +957,5 @@
 
     function tickAll() { A.nextTick(); fxStep(); }   // uma vez por passo do jogo
 
-    Object.assign(A, { groundPeek, groundAsk, groundWaiting, groundListen, scenic, _KIND: KIND, recBuild, winLevel, kit: { bricks, plaster, beam, tilesRoof, thatch, win, door, shadowBase, live, flag, pick }, isWater, nearestLand, drawSubmerged, cam, camPos: _cam, paintsBaked, drawWaterAnim, drawBuilding: drawBuildingC, drawDecor: drawDecorC, hitboxFor, drawGround, buildTile, drawVeil, veilFor, veiled, groundMissing: () => _missing, drawPaint, groundRegion, patchGround, paintSig, paintAdjacency, drawTree: drawTreeC, drawStump, drawRock, drawGroundItem, drawStation, burst, poof, puff, fxDraw, tickAll, drawAmbient, B, D });
+    Object.assign(A, { groundPeek, groundAsk, groundWaiting, groundListen, scenic, _KIND: KIND, recBuild, winLevel, kit: { bricks, plaster, beam, tilesRoof, thatch, win, door, shadowBase, live, glass, flag, pick, smoke }, isWater, nearestLand, drawSubmerged, cam, camPos: _cam, paintsBaked, drawWaterAnim, drawBuilding: drawBuildingC, drawDecor: drawDecorC, hitboxFor, drawGround, buildTile, drawVeil, veilFor, veiled, groundMissing: () => _missing, drawPaint, groundRegion, patchGround, paintSig, paintAdjacency, drawTree: drawTreeC, drawStump, drawRock, drawGroundItem, drawStation, burst, poof, puff, fxDraw, tickAll, drawAmbient, B, D });
 })(typeof window !== 'undefined' ? window : globalThis);
