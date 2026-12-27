@@ -359,6 +359,10 @@
     function tipPos(len) {   // ponta da vara (ou do cabo da rede) acompanhando a mão do desenho do personagem
         const L = player.look || (Art.defaultLook && Art.defaultLook()) || { sex: 'm', race: 'human' }, D = Art.dimsOf(L.sex, L.race), f = player.facing || { x: 0, y: 1 };
         const view = f.y < 0 ? 'back' : f.y > 0 ? 'front' : 'side', flip = f.x < 0 ? -1 : 1, an = player.actionAnim > 0 ? player.actionAnim : 0, sw = an > 0 ? Math.sin((an / 15) * Math.PI) : 0;
+        if (window.PX && PX.on && PX.on() && PX.Hum && PX.Hum.handOf) {   // pixel art: a mão e o ângulo são os do desenho (1 px da arte = 2 do mundo; vara com 15 px, rede com 8,5)
+            const h = PX.Hum.handOf({ view, sex: L.sex, race: L.race, wpn: len > 30 ? 'rod' : 'net', frame: 0, step: -1, at: an ? Math.max(0.02, Math.min(0.98, 1 - an / 15)) : 0 }), n = len > 30 ? 15 : 8.5;
+            return { x: player.x + (view === 'side' ? flip : 1) * (h.x + Math.sin(h.ang) * n) * 2, y: player.y + 8 + (h.y - Math.cos(h.ang) * n) * 2 };
+        }
         let hx, hy, rot, sg = 1;
         if (view === 'side') { const a = -0.25 + sw * 1.7; hx = 1 + 2 * Math.cos(a) - 12 * Math.sin(a); hy = -29 + 2 * Math.sin(a) + 12 * Math.cos(a); rot = 0.72 + a * 0.45 + sw * 0.7; }
         else if (view === 'back') { hx = -(D.sh + 2.4) - sw * 1.2; hy = -14.6 - sw * 3.6; rot = 0.34 + sw * 0.5; sg = -1; }
