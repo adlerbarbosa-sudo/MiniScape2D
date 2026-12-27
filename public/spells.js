@@ -26,6 +26,7 @@
 
     /* ============================ MAGIAS COMUNS ============================ */
     D('cast', (o, F) => {   // o cajado acende na ponta
+        const nm = o.remote ? o.by : null; if (window.Draco && (nm || !o.remote) && Draco.inForm(nm)) { const e = el(o); F.after(Draco.OPEN_MS, () => { const m = Draco.mouthAt(nm); if (!m) return; F.light(m.x, m.y, 70, ramp(e), 180, 0.8); F.top(170, (c, u) => { const q = Draco.mouthAt(nm) || m; A.blast(c, e, q.x, q.y, 18, u, 1); }); F.spark(m.x, m.y, { n: 4, a: Math.atan2(o.ty - m.y, o.tx - m.x), w: 0.7, c: ramp(e), sp: 110 }); }); return; }   // dragão: sai da boca
         const e = el(o), a = Math.atan2(o.ty - o.y, o.tx - o.x), x = o.x + Math.cos(a) * 14, y = o.y - 14 + Math.sin(a) * 10; F.light(x, y, 60, ramp(e), 180, 0.8); F.top(170, (c, u) => A.blast(c, e, x, y, 16, u, 1)); F.spark(x, y, { n: 4, a, w: 0.7, c: ramp(e), sp: 110 });
     });
     D('hit', (o, F) => {   // acerto pequeno; a forma muda com o elemento
@@ -123,7 +124,7 @@
     D('p_slash', (o, F) => { const e = el(o, 'metal'), a = Math.atan2(o.ty - o.y, o.tx - o.x), r = o.r || 38; F.top(o.ms || 270, (c, u) => A.slash(c, e, o.x, o.y, r * 1.15, a, u)); F.spark(o.x + Math.cos(a) * r, o.y + Math.sin(a) * r, { n: 5, a, w: 0.9, c: ramp(e), sp: 150 }); });
     D('p_bolt', (o, F) => { const e = el(o, 'storm'), b = A.bolt(o.x, o.y, o.tx, o.ty, (R() * 9999) | 0); F.light(o.tx, o.ty, 90, ramp(e), 220, 0.9); F.top(o.ms || 280, (c, u) => A.drawBolt(c, e, b, u, 1)); F.spark(o.tx, o.ty, { n: 6, c: ramp(e) }); });
     D('p_beam', (o, F) => { const P = ramp(el(o)); F.light(o.tx, o.ty, 90, P, 220, 0.9); F.top(o.ms || 260, (c, u) => { const w = Math.max(1, Math.round((1 - u) * 5)); c.globalAlpha = 0.5; F.pline(c, [o.x, o.y], [o.tx, o.ty], P[3], w + 2); c.globalAlpha = 1; F.pline(c, [o.x, o.y], [o.tx, o.ty], P[1], w); }); });
-    D('p_cone', (o, F) => F.cone(o.x, o.y, Math.atan2(o.ty - o.y, o.tx - o.x), o.r || 120, { c: ramp(el(o, 'fire')), ms: 520, w: o.w || 0.6 }));
+    D('p_cone', (o, F) => (window.Draco && Draco.jet && Draco.jet(F, o, { tx: o.tx, ty: o.ty, long: 1, ms: 620, w: Math.min(0.42, o.w || 0.42), c: ramp(el(o, 'fire')), rate: 170, s: 1.25, min: 110 })) || F.cone(o.x, o.y, Math.atan2(o.ty - o.y, o.tx - o.x), o.r || 120, { c: ramp(el(o, 'fire')), ms: 520, w: o.w || 0.6 }));
     D('p_burst', (o, F) => bits(F, el(o), o.x, o.y, clamp(o.r || 8, 3, 16), 80));
     D('p_arrow', (o, F) => { const x = o.x, y1 = o.ty; F.stand(y1, 300, (c, u) => { const y = o.y + (y1 - o.y) * Math.min(1, u * 1.7); c.globalAlpha = u < 0.6 ? 1 : (1 - u) * 2.5; const e = o.c && A.elOf(o.c) === 'wind', px = Math.round(x / 2) * 2, py = Math.round(y / 2) * 2; c.fillStyle = e ? '#bdf2e0' : '#8a6238'; c.fillRect(px, py - 20, 2, 18); c.fillStyle = e ? '#ffffff' : '#e8eef4'; c.fillRect(px - 2, py - 6, 6, 2); c.fillRect(px, py - 4, 2, 4); c.fillStyle = e ? '#86d6c4' : '#d84a3a'; c.fillRect(px - 2, py - 22, 2, 6); c.fillRect(px + 2, py - 22, 2, 6); }); F.after(175, () => F.dust(x, y1, { n: 2, sp: 24, s: 2 })); });
 
