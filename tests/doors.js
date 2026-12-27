@@ -9,7 +9,7 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FALHOU ') + m); if (!c) f
 function setup() {   // uma casa de cada estilo ganha porta com dono; metade das portas vem antes da parede na lista
     const list = [], seen = new Set();
     for (const id of Object.keys(gameMaps)) { const m = gameMaps[id]; if (!m.entities || id === 'casa') continue; for (const h of m.entities.slice()) {
-        if (!h || h.type !== 'house' || !h.active || h.sign || h.style === 'market' || h.style === 'smithy' || seen.has(h.style) || m.entities.some((o) => o && o.type === 'portal' && o.x + o.w > h.x && o.x < h.x + h.w && o.y + o.h > h.y && o.y < h.y + h.h + 20)) continue; seen.add(h.style);
+        if (!h || h.type !== 'house' || !h.active || h.sign || h.style === 'market' || h.style === 'smithy' || seen.has(h.style) || m.entities.some((o) => o && (o.type === 'portal' || o.type === 'house_door') && o.x + o.w > h.x && o.x < h.x + h.w && o.y + o.h > h.y && o.y < h.y + h.h + 20)) continue; seen.add(h.style);
         const d = { id: 'td' + list.length, type: 'house_door', name: 'Casa de Admin', owner: 'Admin', x: Math.round(h.x + h.w / 2 - 22), y: Math.round(h.y + h.h - 44), w: 44, h: 44, active: true };
         m.entities.splice(m.entities.indexOf(h) + (list.length % 2), 0, d); list.push({ map: id, id: d.id, style: h.style, h: [h.x, h.y, h.w, h.h] });
     } } return list;
