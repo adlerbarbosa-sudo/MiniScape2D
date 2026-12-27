@@ -139,7 +139,7 @@
         const view = a.view || 'side';
         const s = ow / D.w, g = mobGait(a, D, s * U * (D.big || 1)), act = mobAct(o, a, now, tx, ty);
         const r = D.own ? D.fly(o, a, { view, g, act, now, dead: !!DIE, c1: (def && def.c1) || '#8e44ad', c2: (def && def.c2) || '#f1c27d' })   // dragões (dragonkin.js): andam, correm, pulam, voam e pousam
-            : PX.Mob.frame(sp, { view, w: g, run: a.run, act, c1: (def && def.c1) || '#8e44ad', c2: (def && def.c2) || '#f1c27d', v: kind ? kind.v : '', t: now + a.seed, gz: w ? w.gz : 0 });
+            : PX.Mob.frame(sp, { view, w: g, run: a.run, act, c1: (def && def.c1) || '#8e44ad', c2: (def && def.c2) || '#f1c27d', v: kind ? kind.v : '', t: now + a.seed, gz: w ? w.gz : 0, br: D.hum && !DIE ? BREATH[Math.floor((now * 0.42 + Math.abs(a.seed || 0) % 1) * 6) % 6] : 0 });
         const fly = D.own ? r.z * s : (D.fly || 0) * s * (1 + sin(now * 2 + a.seed) * 0.12);
         if (shadowsOn()) { const sw = Math.max(8, (D.shw || r.cv.width) * U * s * (r.scale || 1) * 0.3); ctx.fillStyle = 'rgba(0,0,0,0.26)'; ctx.beginPath(); ctx.ellipse(fx, fy - 1, D.hum ? 10 * s * (r.scale || 1) : sw, (D.hum ? 3 : 3.4) * s, 0, 0, TAU); ctx.fill(); }
         const side = r.view === 'side';   // o avanço do golpe já está desenhado no sprite (corpo inteiro), por isso não se desloca a figura aqui
@@ -247,13 +247,13 @@
     const WBEAT = { idle: 0.42, walk: 1.05, fly: 1.7 };   // batidas por segundo
     function drawWings(layer, ctx, x, y, sc, view, flip, equip, o, now) {
         const W = PX.Wings; if (!W) return; const w = root.Mimic && root.Mimic.wingsOf ? root.Mimic.wingsOf(equip, now) : null; if (!w && !o.draco) return;
-        const g = o.wg || { u: now * WBEAT.idle, mode: 'idle' }, back = view === 'back', side = view === 'side', bob = ((o.frame === 1 || o.frame === 3) ? 2 : 0) + PX.Hum.grow(o) * U;
+        const g = o.wg || { u: now * WBEAT.idle, mode: 'idle' }, back = view === 'back', side = view === 'side', q = PX.Hum.handOf(o), G = PX.Hum.grow(o) * U, bob = G - q.by * U, bx = q.bx * U;   // as asas vão com o tronco: na passada, no golpe e ao respirar
         ctx.save(); ctx.translate(RX(x), RY(y)); ctx.scale((side && flip < 0 ? -1 : 1) * sc, sc);
         if ((layer === 'over') === back) {
             let k = null; if (w && w.body) { const dg = w.body === 'dragon'; k = { kind: w.body, R: dg ? 24 : 23, c1: w.bodyC[dg ? 0 : 1], c2: w.bodyC[dg ? 1 : 0] }; } else if (o.draco) { const Q = PX.dracoPal(o.draco); k = { kind: 'dragon', R: 17, c1: Q.c, c2: Q.h }; }
-            if (k) W.pair(ctx, side ? -4 : 0, -30 - bob, Object.assign(k, { view, u: g.u, mode: g.mode }));
+            if (k) W.pair(ctx, (side ? -4 : 0) + bx, -30 - bob, Object.assign(k, { view, u: g.u, mode: g.mode }));
         }
-        if (layer === 'over' && w && w.head) W.pair(ctx, side ? -4 : 0, -46 - bob, { kind: 'feather', R: 9, gap: 5, view, u: g.u, mode: 'idle', c1: w.headC[1], c2: w.headC[0], only: side ? 1 : 0 });
+        if (layer === 'over' && w && w.head) W.pair(ctx, (side ? -4 : 0) + q.dx * U, -46 - G + q.dy * U, { kind: 'feather', R: 9, gap: 5, view, u: g.u, mode: 'idle', c1: w.headC[1], c2: w.headC[0], only: side ? 1 : 0 });
         ctx.restore();
     }
 
@@ -261,7 +261,7 @@
        "info" traduz as posições do sprite (mãos, cabeça, tronco) para o mesmo sistema do desenho antigo (pés em 0,0; unidades do mundo). */
     function mimicInfo(view, o) {
         const h = PX.Hum.handOf(o), nr = o.sex === 'f' ? U : 0, bob = -h.dy * U + PX.Hum.grow(o) * U, hand = { x: h.x * U, y: h.y * U }, back = view === 'back';   // a mão é a do desenho: anda junto no golpe e na passada
-        return { sx: 1, sy: 1.1, bob, hy: -40 - bob, hand, handL: view === 'side' ? { x: -2, y: -19 - bob } : { x: back ? -11 + nr : 12 - nr, y: -19 - bob } };
+        return { sx: 1, sy: 1.1, bob, hy: -40 - bob, dx: h.dx, bx: h.bx, hand, handL: view === 'side' ? { x: -2, y: -19 - bob } : { x: back ? -11 + nr : 12 - nr, y: -19 - bob } };
     }
     function mimicFx(kind, ctx, x, y, sc, view, flip, equip, o, now) {
         try { drawWings(kind === 'under' ? 'under' : 'over', ctx, x, y, sc, view, flip, equip, o, now); } catch (e) { console.error('[asas]', e); }
@@ -272,15 +272,15 @@
         // formas do Mímico em pixel: desenhadas numa tela de meia resolução (1 px = 1 pixel de arte), limpas e ampliadas sem suavizar
         if (Mi.forms && (has(equip.head) || has(equip.body))) {
             const g = _mfx.g; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, _MFX.w / 2, _MFX.h / 2);
-            g.setTransform(fl * 0.5, 0, 0, 0.5, _MFX.ox / 2, _MFX.oy / 2);
-            let drew = false; try { Mi.forms(g, view, equip, info, now, kind === 'under' ? 'under' : 'over'); drew = true; } catch (e) { }
+            const layer = kind === 'under' ? 'under' : 'over', part = (e, dx) => { g.setTransform(fl * 0.5, 0, 0, 0.5, _MFX.ox / 2 + fl * dx, _MFX.oy / 2); Mi.forms(g, view, e, info, now, layer); };   // cada forma acompanha a sua parte: peito com o tronco, elmo com a cabeça
+            let drew = false; try { if (has(equip.body)) part({ body: equip.body }, info.bx); if (has(equip.head)) part({ head: equip.head }, info.dx); drew = true; } catch (e) { }
             if (drew) { _mfxClean(g); ctx.save(); ctx.translate(mine ? RX(x) : x, mine ? RY(y) : y); ctx.scale(sc, sc); ctx.imageSmoothingEnabled = false; ctx.drawImage(_mfx.cv, -_MFX.ox, -_MFX.oy, _MFX.w, _MFX.h); ctx.restore(); }
             info.noForms = !!drew;
         }
         if (kind === 'under') { if (!Mi.forms) { ctx.save(); ctx.translate(x, y); ctx.scale(fl * sc, sc); try { Mi.under(ctx, view, equip, info, now); } catch (e) { } ctx.restore(); } return; }
         // brilho, halo, runas e partículas: também em meia resolução, com a transparência em degraus (aura em "camadas" de pixel), somados por cima como luz
         const g = _mfx.g; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, _MFX.w / 2, _MFX.h / 2);
-        g.setTransform(fl * 0.5, 0, 0, 0.5, _MFX.ox / 2, _MFX.oy / 2);
+        g.setTransform(fl * 0.5, 0, 0, 0.5, _MFX.ox / 2 + fl * info.dx, _MFX.oy / 2); info.hand = { x: info.hand.x - info.dx * U, y: info.hand.y };   // olhos e runas vão com a cabeça; a mão já está no lugar
         try { Mi.overlay(g, view, equip, info, now); } catch (e) { }
         _mfxLight(g);
         ctx.save(); ctx.translate(mine ? RX(x) : x, mine ? RY(y) : y); ctx.scale(sc, sc); ctx.imageSmoothingEnabled = false; ctx.globalCompositeOperation = 'lighter';
