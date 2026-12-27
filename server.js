@@ -29,6 +29,7 @@ const BAL = require('./public/balance.js');        // balanceamento v2 (XP, vida
 const SKILLNODES = require('./public/skillnodes.js');
 const createSQ = require('./specialquests');
 const PETD = require('./public/petdata');   // pets e montarias: níveis, bônus e troca feita pelo admin
+const createItemLevel = require('./itemlevelsrv');   // nível do item: marcas, Ferreiro e queda (itemlevelsrv.js + public/itemlevel.js)
 const createDraco = require('./dracosrv');   // raça draconiana: quem ascendeu e o reset do personagem (dracosrv.js + public/draconic.js)
 const createEngageSrv = require('./engagesrv');   // engajamento: recompensa diária, missões, Códice, maestria, eventos (engagesrv.js + public/engage.js)
 const { cleanSQ } = createSQ;
@@ -161,6 +162,8 @@ function normalizeDB(d) {
     out.gbase = createGuildBase.cleanDB(d.gbase);
     if (d.guilds && typeof d.guilds === 'object') for (const id of Object.keys(d.guilds).slice(0, 2000)) { const g = d.guilds[id]; if (!g || typeof g !== 'object' || typeof g.name !== 'string' || !Array.isArray(g.members)) continue; const ms = g.members.filter((m) => typeof m === 'string' && hasOwn(out.users, m)).slice(0, 20); if (!ms.length) continue; out.guilds[String(id).slice(0, 40)] = createGuildBase.cleanGuild(g, { name: g.name.slice(0, 16), leader: ms.includes(g.leader) ? g.leader : ms[0], members: ms, xp: Math.max(0, Math.min(2e9, Math.floor(Number(g.xp) || 0))), t: Number(g.t) || 0 }); }
     out.draco = createDraco.cleanDB(d.draco, out.users);   // contas draconianas
+    out.ilg = createItemLevel.cleanGems(d.ilg, out.users);   // gemas de raridade
+    out.ilv = createItemLevel.cleanDB(d.ilv, out.users);   // nível e raridade de cada peça
     out.engage = createEngageSrv.cleanDB(d.engage);   // estado de engajamento por conta (diária, missões, Códice, placar)
     out.royal = createRoyal.cleanDB(d.royal);   // favores do Rei: desafios, andamento e o que cada jogador já ganhou
     out.vip = createVip.cleanDB(d.vip, out.users);   // VIP com prazo: quando a conta nasceu e até quando vale
@@ -529,6 +532,7 @@ const MOB_RESPAWN_MS = Math.max(500, +process.env.MOB_RESPAWN_MS || 15000);
 const BOSS_RESPAWN_MS = Math.max(500, +process.env.BOSS_RESPAWN_MS || MOB_RESPAWN_MS);
 function mobEntity(map, id) { const m = db.worldData && hasOwn(db.worldData, map) ? db.worldData[map] : null; return m && Array.isArray(m.entities) ? m.entities.find(o => o && String(o.id) === String(id)) : null; }
 function mobSpecies(map, id) { if (String(id) === '424242') return 'wboss_golem'; const e = mobEntity(map, id); if (e) return typeof e.dbKey === 'string' ? e.dbKey : ''; const x = eng ? eng.extraMob(map, id) : null; return x ? x.sp : ''; }   // invasão: a espécie vem do relógio do servidor
+const mobLv = (k) => (k && db.npcDB && hasOwn(db.npcDB, k) ? BAL.mobLevelOf(db.npcDB[k]) : 0);
 function mobIsBoss(map, id) { const k = mobSpecies(map, id); const d = k && db.npcDB && hasOwn(db.npcDB, k) ? db.npcDB[k] : null; return !!(d && d.group === 'chefe'); }
 function respawnMs(map, id) { return mobIsBoss(map, id) ? BOSS_RESPAWN_MS : MOB_RESPAWN_MS; }
 function respawnDue(map, id, deadTime, now) { return String(id) === '424242' ? extras.bossHour(now) !== extras.bossHour(deadTime) : now - deadTime >= respawnMs(map, id); }
@@ -916,6 +920,7 @@ app.post('/api/save', (req, res) => {
         sec.checkCollections(req.user, req.role, pd, u.playerData, ip);
         { const cut = sq.checkTake(req.user, pd); if (cut) { sec.slog('SQ-TAKE', req.user, ip, cut + ' item(ns) da entrega da missão especial retirados pelo servidor', true); } }
         { const irev = invRev(u); if (irev) pd.irev = irev; else delete pd.irev; }
+        r.notes.push(...itemlv.check(req.user, req.role, pd, u.playerData));   // nível e dano das espadas: vale o que o servidor marcou
         rent.guard(req.user, pd, u.playerData);   // casa apagada por falta de aluguel não volta de uma aba antiga
         u.playerData = pd; lastSaveAt[req.user] = now; vip.check(req.user, pd);
         if (r.notes.length) adjusted = r.notes.slice(0, 12);   // o cliente deve avisar: o servidor corrigiu parte do progresso enviado
@@ -973,6 +978,9 @@ function savedLook(user) { const u = hasOwn(db.users, user) ? db.users[user] : n
 const draco = createDraco({ getDB: () => db, sec, invRev, persistNow, playerAt: (user) => (hasOwn(activePlayers, user) ? activePlayers[user] : null), hasVault: (user) => { try { return typeof royal !== 'undefined' && !!royal.hasVault(user); } catch (e) { return false; } },
     say: (msg, color) => { chat.push({ sender: 'Sistema', msg, color }); } });
 const dracoReply = (res, r) => (r.ok ? res.json(r) : res.status(r.status).json({ error: r.error }));
+const itemlv = createItemLevel({ getDB: () => db, sec, invRev, persistNow, markDirty, playerAt: (user) => (hasOwn(activePlayers, user) ? activePlayers[user] : null) });
+try { itemlv.migrate(); } catch (e) { console.error('[raridade]', e); }   // uma vez só: espadas já reforjadas ganham a raridade que mostravam
+app.post('/api/forge', auth, userLimit('forge', 40, 60000), (req, res) => { if (sec.lockedUntil(req.user)) return res.status(423).json({ error: 'Seu progresso está em pausa por alguns minutos. Tente mais tarde.' }); const r = itemlv.act(req.user, req.role, req.body, SEC_IP(req)); if (r.status) return res.status(r.status).json({ error: r.error }); res.json(r); });
 app.post('/api/ascend', auth, userLimit('ascend', 6, 60000), (req, res) => { if (sec.lockedUntil(req.user)) return res.status(423).json({ error: 'Seu progresso está em pausa por alguns minutos. Tente mais tarde.' }); dracoReply(res, draco.ascend(req.user, req.role, req.body, SEC_IP(req))); });
 app.post('/api/ascend/undo', auth, adminOnly, userLimit('ascend', 6, 60000), (req, res) => dracoReply(res, draco.undo(req.user, SEC_IP(req))));
 /* casa_<dono>: só o dono, convidados e admin entram (o mesmo critério de /api/house) */
@@ -1003,7 +1011,7 @@ function takeDrop(user, s, own) {
     const map = dropMap(s, a.map), d = map && groundDrops[map][s];
     if (!d || (d.by !== user && (map !== a.map || d.exp < Date.now())) || d.k === 'fire') { if (d || !own) return { ok: false, gone: 1 }; resume.noteTaken(s); return { ok: true }; }
     if (map === a.map && Math.hypot(d.x - a.x, d.y - a.y) > 420) return { ok: false, far: 1 };   // longe demais do item
-    delete groundDrops[map][s]; resume.noteTaken(s); return { ok: true };
+    delete groundDrops[map][s]; resume.noteTaken(s); return itemlv.taken(user, d, s);
 }
 /* itens no chão guardados no save da pessoa (act.gi) que ela traz de volta ao recarregar: só os que ninguém pegou e que não estão publicados. Fora de casa, só enquanto o servidor ainda lembra o que foi pego */
 function backItems(pd) {
@@ -1022,9 +1030,15 @@ function pubDrops(user, map, list) {
         if (Object.keys(m).length > 400) break;
     }
 }
+/* espada que o monstro solta: item, nível e raridade saem daqui, e a peça já nasce no chão do servidor, para todos verem a mesma. luck: a sorte de quem matou, como na queda comum (teto de Stats.CAPS) */
+function swordDrop(user, map, id, spc, luck) {
+    const def = db.npcDB && hasOwn(db.npcDB, spc) ? db.npcDB[spc] : null, l = itemlv.onKill(user, def, mobLv(spc), 1 + Math.max(0, Math.min(100, num(luck, 0))) / 100); if (!l.length || INST_RE.test(map)) return;
+    const p = (mobPos[map] && mobPos[map][id]) || mobEntity(map, id) || activePlayers[user], m = dropsOf(map); if (!p || Object.keys(m).length > 400) return;
+    for (const d of l) m[crypto.randomBytes(5).toString('hex')] = { item: d.item, il: d.il, rd: d.rd, qty: 1, x: coord(p.x + Math.random() * 24 - 12, 0), y: coord(p.y + 6, 0), by: '', exp: Date.now() + 120000 };
+}
 function dropsView(user, map) {
     const m = groundDrops[map]; if (!m) return []; const now = Date.now(), out = [];
-    for (const k of Object.keys(m)) { const d = m[k]; if (d.exp < now) { delete m[k]; continue; } if (d.by !== user) out.push({ s: k, k: d.k, item: d.item, qty: d.qty, x: d.x, y: d.y, ttl: Math.round((d.exp - now) / 1000) }); }
+    for (const k of Object.keys(m)) { const d = m[k]; if (d.exp < now) { delete m[k]; continue; } if (d.by !== user) out.push({ s: k, k: d.k, item: d.item, il: d.il, rd: d.rd, qty: d.qty, x: d.x, y: d.y, ttl: Math.round((d.exp - now) / 1000) }); }
     return out.slice(0, 120);
 }
 const depleted = Object.create(null);   // mapa -> id -> { exp, by }  (árvores/rochas esgotadas: todos veem o toco)
@@ -1033,7 +1047,7 @@ function pubDep(user, map, list) {
     for (const d of list.slice(0, 8)) { if (!d || typeof d.i !== 'string' || !/^[A-Za-z0-9_\-]{1,30}$/.test(d.i)) continue; if (Object.keys(m).length >= 300) break; m[d.i] = { exp: now + Math.max(4, Math.min(120, num(d.s, 10))) * 1000, by: user }; }
 }
 function depView(user, map) { const m = depleted[map]; if (!m) return []; const now = Date.now(), out = []; for (const k of Object.keys(m)) { const d = m[k]; if (d.exp < now) { delete m[k]; continue; } if (d.by !== user) out.push({ i: k, s: Math.round((d.exp - now) / 1000) }); } return out.slice(0, 150); }
-function dropsOwn(user) { const now = Date.now(), out = []; for (const map of Object.keys(groundDrops)) for (const s of Object.keys(groundDrops[map])) { const d = groundDrops[map][s]; if (d.by === user && d.exp > now && out.length < 80) out.push({ s, map, k: d.k, item: d.item, qty: d.qty, x: d.x, y: d.y, ttl: Math.round((d.exp - now) / 1000) }); } return out; }   // quem recarregou a página volta a ver o que largou
+function dropsOwn(user) { const now = Date.now(), out = []; for (const map of Object.keys(groundDrops)) for (const s of Object.keys(groundDrops[map])) { const d = groundDrops[map][s]; if (d.by === user && d.exp > now && out.length < 80) out.push({ s, map, k: d.k, item: d.item, il: d.il, rd: d.rd, qty: d.qty, x: d.x, y: d.y, ttl: Math.round((d.exp - now) / 1000) }); } return out; }   // quem recarregou a página volta a ver o que largou
 function dropsMine(user, map) { const m = groundDrops[map]; if (!m) return []; const now = Date.now(); return Object.keys(m).filter(k => m[k].by === user && m[k].exp >= now).slice(0, 60); }
 let lastTick = 0;
 function doSync(user, b, ip) {
@@ -1117,7 +1131,7 @@ function doSync(user, b, ip) {
                 if (dmg === 0 && sm.aggro && sm.aggro !== user && activePlayers[sm.aggro] && activePlayers[sm.aggro].map === map) continue;   // "vi você" (dano 0) não rouba o alvo de outro jogador
                 const hp0 = sm.hp; sm.hp -= dmg; sm.aggro = user;   // o monstro foca em quem bateu por último
                 if (dmg > 0 && id === '424242') { try { eng.onBossDamage(user, Math.min(dmg, Math.max(0, hp0))); } catch (e) { } }   // placar semanal do Colosso (dano que o servidor aceitou)
-                if (sm.hp <= 0) { sm.hp = 0; sm.isDead = true; sm.deadTime = now; sm.aggro = null; noteDeath(map, id, now); killed.push(id); try { const spc = mobSpecies(map, id); sq.onKill(user, spc, map, id); eng.onKill(user, spc, map, id); royal.onKill(user, spc); gbase.onKill(user, spc); } catch (e) { } }
+                if (sm.hp <= 0) { sm.hp = 0; sm.isDead = true; sm.deadTime = now; sm.aggro = null; noteDeath(map, id, now); killed.push(id); try { const spc = mobSpecies(map, id); sq.onKill(user, spc, map, id); swordDrop(user, map, id, spc, b.lk); eng.onKill(user, spc, map, id); royal.onKill(user, spc); gbase.onKill(user, spc); } catch (e) { } }
             }
         }
     }
@@ -1153,6 +1167,7 @@ function doSync(user, b, ip) {
     if (activePlayers[user] && activePlayers[user].gc) out.gc = activePlayers[user].gc;
     out.gv = gbase.ver();   // versão dos estandartes das guildas com base
     out.rv = royal.sig(user); if (deny) out.deny = 1; { const hr = rent.sig(user); if (hr) out.hr = hr; if (evict) out.hx = evict; }   // favores do Rei: o cliente pede o estado quando a assinatura muda
+    { const g = itemlv.gems(user); if (g) out.ilg = g; }   // gemas de raridade guardadas na conta
     if (killed.length) out.kills = killed; if (still) out.idle = still;
     const lk = sec.lockedUntil(user); if (lk) out.lock = lk;
     { const ir = invRev(hasOwn(db.users, user) ? db.users[user] : null); if (ir) out.irev = ir; }   // o admin mexeu no inventário: o cliente recarrega mochila/banco/equipamento do servidor   // salvamento suspenso: o cliente deve avisar o jogador
@@ -1414,7 +1429,7 @@ app.post('/api/restore', auth, adminOnly, userLimit('restore', 4, 60000), (req, 
     const restored = normalizeDB(dbData); restored.sessions = db.sessions; restored.chat = db.chat; restored.adminEnv = db.adminEnv; restored.secV = 1; restored.toggles.fundador = db.toggles.fundador;
     if (!hasOwn(restored.users, req.user)) restored.users[req.user] = db.users[req.user]; else restored.users[req.user].password = db.users[req.user].password;   // quem restaura não perde o acesso
     restored.users[req.user].role = 'admin';
-    tidyFires(restored.worldData, true); db = restored; try { balanceMigrate(); } catch (e) { console.error('[balanceamento] restauração:', e.message); } social.rebind(db); extras.rebind(db); gbase.rebind(); rent.rebind(); for (const m of Object.keys(serverMobs)) delete serverMobs[m]; hydrateDeaths(); worldStr = db.worldData ? JSON.stringify(db.worldData) : ''; dbStr = JSON.stringify([db.itemDB, db.npcDB]);
+    tidyFires(restored.worldData, true); db = restored; try { itemlv.migrate(); } catch (e) { console.error('[raridade] restauração:', e.message); } try { balanceMigrate(); } catch (e) { console.error('[balanceamento] restauração:', e.message); } social.rebind(db); extras.rebind(db); gbase.rebind(); rent.rebind(); for (const m of Object.keys(serverMobs)) delete serverMobs[m]; hydrateDeaths(); worldStr = db.worldData ? JSON.stringify(db.worldData) : ''; dbStr = JSON.stringify([db.itemDB, db.npcDB]);
     db.mapVersion = Math.max(Date.now(), db.mapVersion + 1); db.chatVer++; markDirty(); flushDB();
     res.json({ success: true, mapVersion: db.mapVersion });
 });
@@ -1438,7 +1453,7 @@ const PORT = process.env.PORT || 3000, HOST = process.env.HOST || undefined;   /
     resume.add('mobs', () => { const o = {}; for (const m of Object.keys(serverMobs)) for (const id of Object.keys(serverMobs[m])) { const s = serverMobs[m][id]; if (!s.isDead && s.hp < s.maxHp) (o[m] || (o[m] = {}))[id] = [s.hp, s.maxHp, s.h]; } return o; },
         (d) => each(d, (m, ids) => { if (okMap(m)) each(ids, (id, v) => { if (!ID_RE.test(id) || !Array.isArray(v) || !(v[0] > 0) || (serverMobs[m] && serverMobs[m][id])) return; const mx = sec.expectedMaxHp(m, id) || v[1]; if (!(mx > 0)) return; const s = { hp: Math.min(v[0], mx), maxHp: mx, aggro: null, isDead: false, deadTime: 0 }; if (Number.isFinite(v[2])) s.h = v[2]; (serverMobs[m] || (serverMobs[m] = Object.create(null)))[id] = s; }); }));
     resume.add('pos', () => mobPos, (d) => each(d, (m, ids) => { if (!okMap(m)) return; const o = Object.create(null); each(ids, (id, v) => { const p = ID_RE.test(id) && cleanMP(v); if (p) o[id] = p; }); mobPos[m] = o; }));
-    resume.add('drops', (clean) => (clean ? groundDrops : undefined), (d, off) => each(d, (m, l) => { if (okMap(m)) each(l, (s, v) => { if (U.SID_RE.test(s) && U.isObj(v) && typeof v.by === 'string' && Number.isFinite(v.exp) && (v.k === 'fire' || (sec.knownItem(v.item) && v.qty >= 1)) && !resume.wasTaken(s) && !(v.k === 'fire' && mapFireAt(m, v))) dropsOf(m)[s] = { k: v.k === 'fire' ? 'fire' : undefined, item: v.item, qty: v.qty, x: coord(v.x, 0), y: coord(v.y, 0), by: v.by, exp: v.exp + off }; }); }));   // sem aviso (queda): quem largou publica de novo (drops.js)
+    resume.add('drops', (clean) => (clean ? groundDrops : undefined), (d, off) => each(d, (m, l) => { if (okMap(m)) each(l, (s, v) => { if (U.SID_RE.test(s) && U.isObj(v) && typeof v.by === 'string' && Number.isFinite(v.exp) && (v.k === 'fire' || (sec.knownItem(v.item) && v.qty >= 1)) && !resume.wasTaken(s) && !(v.k === 'fire' && mapFireAt(m, v))) dropsOf(m)[s] = { k: v.k === 'fire' ? 'fire' : undefined, item: v.item, qty: v.qty, x: coord(v.x, 0), y: coord(v.y, 0), by: v.by, exp: v.exp + off, ...createItemLevel.okDrop(v.item, v) }; }); }));   // sem aviso (queda): quem largou publica de novo (drops.js)
     resume.add('dep', () => depleted, (d, off) => each(d, (m, l) => { if (okMap(m)) each(l, (id, v) => { if (ID_RE.test(id) && U.isObj(v) && Number.isFinite(v.exp)) (depleted[m] || (depleted[m] = Object.create(null)))[id] = { exp: v.exp + off, by: String(v.by || '') }; }); }));
     resume.add('party', () => social.partyDump(), (d) => social.partyLoad(d));
     resume.add('rift', () => eng.riftDump(), (d, off) => eng.riftLoad(d, off));

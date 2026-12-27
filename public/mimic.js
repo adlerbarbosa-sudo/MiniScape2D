@@ -38,7 +38,7 @@
     const LIST = [
         P('guerreiro', 'Elmo Mímico do Guerreiro', 'head', '⛑️', 'Um elmo que pisca quando ninguém olha.', { defBonus: [2, 16], dr: [0.5, 3], cdr: [0.5, 4] }, { hat: 'helmet', w: 2.0 }),
         P('guerreiro', 'Peitoral Mímico do Guerreiro', 'body', '🦺', 'Armadura viva: range os dentes a cada golpe que você recebe.', { defBonus: [4, 30], dr: [1, 5] }, { w: 6.0 }),
-        P('guerreiro', 'Espada Mímica do Guerreiro', 'weapon', '🗡️', 'Lâmina faminta: quanto mais você luta, mais afiada ela fica.', { bonusDmg: [5, 26], crit: [1, 5], critDmg: [0, 25] }, { w: 2.4 }),
+        P('guerreiro', 'Espada Mímica do Guerreiro', 'weapon', '🗡️', 'Lâmina faminta: quanto mais você luta, mais afiada ela fica.', { bonusDmg: [5, 50], crit: [1, 15], critDmg: [0, 65] }, { w: 2.4 }),   // no 50 passa de qualquer arma comum no máximo (nível, Lendária, +3 e reforja perfeita): a mais forte é o Machado do Abismo
         P('guerreiro', 'Escudo Mímico do Guerreiro', 'shield', '🛡️', 'Um escudo com um olho no meio que vigia o seu flanco.', { defBonus: [3, 22], dr: [0.5, 4] }, { w: 3.2 }),
         P('guerreiro', 'Anel Mímico do Guerreiro', 'ring', '💍', 'Anel de dentes miúdos: morde o inimigo e cura o dono.', { crit: [1, 4], lifesteal: [0.5, 3], cdr: [1, 5] }, { w: 0.1 }),
         P('guerreiro', 'Amuleto Mímico do Guerreiro', 'amulet', '📿', 'Amuleto que ronrona quando você está em perigo.', { dr: [1, 5], atkSpd: [1, 6], cdr: [1, 6] }, { w: 0.2 }),
@@ -315,7 +315,8 @@
         return h;
     }
     const bonusText = (cls, b) => ORDER.filter((k) => b[k] > 0).map((k) => KEYLBL(cls, k) + ' ' + FMT[k](b[k])).join(', ');
-    function wrapTip() { try { if (window.Stats && Stats.tipHtml && !Stats.tipHtml._mimic) { const o = Stats.tipHtml; Stats.tipHtml = function (it) { let h = ''; try { h = o.apply(this, arguments); } catch (e) { } try { h += tipHtml(it); } catch (e) { } return h; }; Stats.tipHtml._mimic = 1; } } catch (e) { } }
+    let tipOn = 0;   // uma vez só: outros arquivos também embrulham a dica depois deste, e o bloco do Mímico saía repetido
+    function wrapTip() { try { if (window.Stats && Stats.tipHtml && !tipOn) { const o = Stats.tipHtml; Stats.tipHtml = function (it) { let h = ''; try { h = o.apply(this, arguments); } catch (e) { } try { h += tipHtml(it); } catch (e) { } return h; }; tipOn = 1; } } catch (e) { } }
 
     /* ============================ ÍCONE E DESENHO ============================ */
     const hsl2rgb = (h, s, l) => { h = ((h % 360) + 360) % 360; const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2; let r = 0, g = 0, b = 0; if (h < 60) { r = c; g = x; } else if (h < 120) { r = x; g = c; } else if (h < 180) { g = c; b = x; } else if (h < 240) { g = x; b = c; } else if (h < 300) { r = x; b = c; } else { r = c; b = x; } return Math.round((r + m) * 255) + ',' + Math.round((g + m) * 255) + ',' + Math.round((b + m) * 255); };

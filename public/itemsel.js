@@ -32,7 +32,7 @@
         return null;
     }
     function info(item) {
-        const a = [];
+        const a = []; if (window.ItemLv && ItemLv.has(item)) a.push(ItemLv.RAR[ItemLv.rdOf(item)].n + ', nível ' + ItemLv.levelOf(item) + ' de ' + ItemLv.row(item).b);
         if (item.bonusDmg) { if (item.slot === 'weapon' && typeof playerRange === 'function') { const r = playerRange(item.tool === 'magic' ? 'magic' : item.tool === 'ranged' ? 'ranged' : 'melee', item); a.push('Dano ' + r.lo + '-' + r.hi); } else a.push('Dano +' + Math.round(Balance.RATING_W * 100 * item.bonusDmg) + '%'); } if (item.defBonus) a.push('Defesa +' + item.defBonus * Balance.ARMOR_W); if (item.heal) a.push('Cura ' + Balance.healOf(item.heal) + ' HP'); if (item.mp) a.push('+' + Balance.mpOf(item.mp) + ' MP'); if (item.ench) a.push('Encantado +' + item.ench); if (item.mimic && window.Mimic) { const mb = Mimic.brief(item); if (mb) a.push(mb); } if (window.Stats) Stats.KEYS.forEach((k) => { if (item[k] > 0) a.push(Stats.LABEL[k] + ' ' + (k === 'critDmg' || k === 'moveSpd' || k === 'atkSpd' || k === 'luck' ? '+' : '') + item[k] + (k === 'spellDmg' ? '' : '%')); });
         return a.join(' · ');
     }
@@ -60,7 +60,7 @@
             if (c.slot) { const el = $('eq-' + c.slot); if (el && el.parentElement) el.parentElement.classList.add('isel-on'); }
             else { const g = $('inv-grid'); if (g && g.children[c.idx]) g.children[c.idx].classList.add('isel-on'); }
             const bk = !c.slot && bankOpen(), p = c.slot ? { label: 'Desequipar' } : bk ? { label: 'Depositar' } : primary(c.item);
-            const rcy = !c.slot && !bk && !!window.Recycle && Recycle.can(c.item), sig = [c.item.name, c.item.qty || 1, p ? p.label : '-', c.slot || 'i', bk ? 'B' : '', rcy ? 'R' : '', c.item.ench || 0].join('|');
+            const rcy = !c.slot && !bk && !!window.Recycle && Recycle.can(c.item), sig = [c.item.name, c.item.qty || 1, p ? p.label : '-', c.slot || 'i', bk ? 'B' : '', rcy ? 'R' : '', c.item.ench || 0, c.item.il || 0, c.item.rd || 0].join('|');
             if (bar._sig !== sig || bar.style.display === 'none') {
                 bar._sig = sig; let ic = ''; try { ic = Icons.html(c.item.name, 34); } catch (e) { }
                 const q = c.item.stackable && c.item.qty > 1 ? '×' + (window.fmtNum ? fmtNum(c.item.qty) : c.item.qty) : '', inf = info(c.item);
