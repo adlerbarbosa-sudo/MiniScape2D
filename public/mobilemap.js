@@ -10,7 +10,7 @@
         const cap = document.createElement('span'); cap.id = 'm-map-to'; box.appendChild(cv); box.appendChild(cap); gc.appendChild(box);
         box.addEventListener('click', () => { const big = box.classList.toggle('big'); cv.width = big ? 220 : 110; cv.height = big ? 160 : 80; });
         setInterval(() => {
-            let t = ''; try { const r = window.QuestNav && QuestNav.info(); if (r && !r.here) { const m = gameMaps[r.next]; t = 'Siga para ' + ((m && m.name) || r.next); } else if (r) t = 'Alvo neste mapa'; } catch (e) { }
+            let t = ''; try { const r = window.QuestNav && QuestNav.info(); if (r && !r.here && QuestNav.guiding()) t = ''; else if (r && !r.here) { const m = gameMaps[r.next]; t = 'Siga para ' + ((m && m.name) || r.next); } else if (r) t = 'Alvo neste mapa'; } catch (e) { }
             if (cap.textContent !== t) cap.textContent = t;
         }, 700);
     }

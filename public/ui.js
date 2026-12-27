@@ -211,17 +211,19 @@
         const nq = (qAllDone && window.Quests) ? window.Quests.summary() : [];
         if (qAllDone && !nq.length) { el.style.display = 'none'; return; }   // tutorial concluído e sem missões de NPC: o painel some de vez
         el.style.display = '';
-        el.innerHTML = qAllDone && nq.length
-            ? `<h4>${IC('flag')} Missões de NPC (${nq.length}) <span class="q-x">${qMin ? 'expandir' : 'minimizar'}</span></h4><div class="q-title">${esc(nq[0].title)}</div><div class="q-hint">${nq[0].ready ? 'Pronta! Volte ao ' + esc(nq[0].giverName) + ' para entregar.' : esc(nq[0].text) + ' <b>(' + nq[0].cur + '/' + nq[0].need + ')</b>'}${(window.QuestNav && QuestNav.hint()) ? '<div class="q-hint" style="color:#ffd54a">' + esc(QuestNav.hint()) + '</div>' : ''}</div><div class="q-bar"><i style="width:${Math.round(nq[0].cur / nq[0].need * 100)}%"></i></div>`
+        const can = !!(window.Guia && qAllDone && nq.length && QuestNav.info()), onq = can && Guia.kind() === 'missao', go = can ? `<button type="button" class="q-go${onq ? ' on' : ''}">${onq ? 'Parar' : 'Mostrar caminho'}</button>` : '';
+        const html = qAllDone && nq.length
+            ? `<h4>${IC('flag')} Missões de NPC (${nq.length}) <span class="q-x">${qMin ? 'expandir' : 'minimizar'}</span></h4><div class="q-title">${esc(nq[0].title)}</div><div class="q-hint">${nq[0].ready ? 'Pronta! Volte ao ' + esc(nq[0].giverName) + ' para entregar.' : esc(nq[0].text) + ' <b>(' + nq[0].cur + '/' + nq[0].need + ')</b>'}${(window.QuestNav && QuestNav.hint()) ? '<div class="q-hint" style="color:#ffd54a">' + esc(QuestNav.hint()) + '</div>' : ''}</div>${go}<div class="q-bar"><i style="width:${Math.round(nq[0].cur / nq[0].need * 100)}%"></i></div>`
             : qAllDone
             ? `<h4>${IC('flag')} Diário do Aventureiro <span class="q-x">ocultar</span></h4><div class="q-title">Você aprendeu o básico!</div><div class="q-hint">Fale com os NPCs da vila: quem tem um <b style="color:#b07a1a">!</b> sobre a cabeça oferece uma missão. Consulte o Guia (tecla H) quando precisar.</div><div class="q-bar"><i style="width:100%"></i></div>`
             : `<h4>${IC('flag')} Missão ${qStep + 1}/${STEPS.length} <span class="q-x">${qMin ? 'expandir' : 'minimizar'}</span></h4><div class="q-title">${esc(STEPS[qStep].t)}</div><div class="q-hint">${TT(STEPS[qStep].h)}${vp ? '<br><b>' + esc(vp) + '</b>' : ''}</div><div class="q-bar"><i style="width:${pct}%"></i></div>`;
+        if (el._h !== html) { el._h = html; el.innerHTML = html; }   // só refaz se mudou: senão o botão some debaixo do clique
     }
     window.refreshQuestTracker = function () { renderQuest(); };
     window.resetQuestTracker = function () { qStep = 0; qMin = false; $('quest-tracker').style.display = ''; renderQuest(); };
     document.addEventListener('DOMContentLoaded', () => {
         const el = $('quest-tracker');
-        if (el) el.addEventListener('click', (e) => { if (e.target.classList.contains('q-x')) { if (qAllDone && !(window.Quests && window.Quests.summary().length)) el.style.display = 'none'; else { qMin = !qMin; renderQuest(); } } else openTab('guide'); });
+        if (el) el.addEventListener('click', (e) => { if (e.target.classList.contains('q-go')) { Guia.mission(); renderQuest(); } else if (e.target.classList.contains('q-x')) { if (qAllDone && !(window.Quests && window.Quests.summary().length)) el.style.display = 'none'; else { qMin = !qMin; renderQuest(); } } else openTab('guide'); });
     });
     ['keydown', 'mousedown', 'touchstart'].forEach((ev) => document.addEventListener(ev, () => { if (ev !== 'keydown') return; }, { passive: true }));
     setInterval(() => {
