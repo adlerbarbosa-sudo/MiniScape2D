@@ -1183,7 +1183,7 @@
             let mapObj = gameMaps[currentMap]; if (!mapObj) return { x: 0, y: 0 };
             let mapW = mapObj.width || 800; let mapH = mapObj.height || 600;
             const CW = canvas._lw || canvas.width, CH = canvas._lh || canvas.height; const _cx = renderPX || player.x, _cy = renderPY || player.y; let camX = (CW / 2) - _cx; let camY = (CH / 2) - _cy;
-            if (window.Tilt && Tilt.on() && currentMap !== 'casa' && !mapObj.isHome && !isNaN(camX) && !isNaN(camY)) return Tilt.lock(_cx, _cy, mapW, mapH, CW, CH);
+            if (window.Tilt && Tilt.on() && currentMap !== 'casa' && !mapObj.isHome && !isNaN(camX) && !isNaN(camY)) return Tilt.lock(_cx, _cy, mapW, mapH, CW, CH, Scenery.on(mapObj));
             if (mapW > CW) { if (camX > 0) camX = 0; if (camX < CW - mapW) camX = CW - mapW; } else { camX = (CW - mapW) / 2; }
             if (mapH > CH) { if (camY > 0) camY = 0; if (camY < CH - mapH) camY = CH - mapH; } else { camY = (CH - mapH) / 2; }
             return { x: isNaN(camX) ? 0 : camX, y: isNaN(camY) ? 0 : camY };

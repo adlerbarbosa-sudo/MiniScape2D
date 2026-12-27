@@ -12,7 +12,7 @@
    ============================================================ */
 (function (root) {
     'use strict';
-    const TS = 512, HALF = TS / 2, CELL = 16, N = TS / CELL, REACH = 1100, AHEAD = 220, KEEP = 2, BLEND = 80;
+    const TS = 512, HALF = TS / 2, CELL = 16, N = TS / CELL, REACH = 560, AHEAD = 220, KEEP = 2, BLEND = 80;
     const max = Math.max, min = Math.min, floor = Math.floor, rnd = Math.round, clamp = (v, a, b) => max(a, min(b, v)), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
     const h2 = (x, y) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - floor(n); };
     const vn = (x, y) => { const i = floor(x), j = floor(y), u = smooth(0, 1, x - i), v = smooth(0, 1, y - j); return (h2(i, j) * (1 - u) + h2(i + 1, j) * u) * (1 - v) + (h2(i, j + 1) * (1 - u) + h2(i + 1, j + 1) * u) * v; };
@@ -162,7 +162,7 @@
 
     /* ---------- a cada quadro ---------- */
     let sigT = 0, seenC = [], seenP = [], wantC = [], wantP = [];
-    const depth = () => (root.Quality && Quality.level === 0 ? 260 : REACH);   // gráficos em Baixo: só as peças mais perto da borda
+    const depth = () => [260, 400, 540][root.Quality ? Quality.level : 2];   // mais longe que isso a névoa já cobre; nos gráficos Médio e Baixo, menos peças
     function frame(m, vw) {
         S = null; if (!on(m)) return; const now = performance.now(), s0 = scenes.get(m.id); V = vw; tilted = !!(root.Tilt && Tilt.on()); frameNo++;
         if (!s0 || s0.m !== m || now - sigT > 2000) { sigT = now; S = scene(m); } else S = s0;
