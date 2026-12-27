@@ -59,7 +59,7 @@
     function clear() { for (const k in gameMaps) { const m = gameMaps[k]; if (m && m.entities) { for (let j = m.entities.length - 1; j >= 0; j--) if (m.entities[j] && m.entities[j].iv) m.entities.splice(j, 1); } } spawnedFor = -1; }
 
     /* ---------- na tela: placar da invasão e botão do baú ---------- */
-    function ann(t) { try { if (window.Life && Life.ann) return Life.ann(t); } catch (e) { } say(t, '#e67e22'); }
+    let note = '', noteTill = 0; function ann(t) { note = t; noteTill = NOW() + 7000; hud(); }   // o aviso ocupa o lugar do placar por alguns segundos, inteiro (sem cortar o nome do mapa)
     let box = null, btn = null, last = '';
     function build() {
         const gc = $('game-container'); if (!gc) return false; css(); box = document.createElement('div'); box.id = 'inv-hud'; box.style.display = 'none'; gc.appendChild(box);
@@ -67,7 +67,7 @@
     }
     function hud() {
         if (!box && !build()) return; const show = (h) => { if (h !== last) { last = h; box.innerHTML = h; } box.style.display = h ? '' : 'none'; };
-        if (!info || !inGame()) return show('');
+        if (!inGame()) return show(''); const talk = NOW() < noteTill; box.classList.toggle('talk', talk); if (talk) return show('<span>' + esc(note) + '</span>'); if (!info) return show('');
         const left = info.active ? info.until - SN() : info.from - SN(), t = Math.max(0, Math.floor(left / 1000)), tt = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'), here = S.h === Math.floor(info.from / 3600000);
         if (!info.active) return show(left > 300000 ? '' : `Invasão de <b>${esc(info.name)}</b> em ${esc(info.mapName)} começa em ${tt}`);
         if (here && S.won) return show(t > 0 ? `<b>Invasão vencida</b> em ${esc(info.mapName)}` + (S.mine && !S.full ? '<em>Baú garantido</em>' : '') : '');
@@ -81,7 +81,7 @@
     function tick() {
         if (!ready()) return; fetchInfo();
         if (info && info.active && info.until > SN()) {
-            if (announced !== info.from) { announced = info.from; if (!S.won) ann(`Invasão! ${info.name} atacam ${info.mapName}. Se os dez caírem, quem ajudou ganha um baú.`); }
+            if (announced !== info.from) { announced = info.from; if (!S.won) ann(`Invasão de ${info.name} em ${info.mapName}! Se os dez caírem, quem ajudou ganha um baú.`); }
             if (spawnedFor !== info.from && npcDB[info.sp] && gameMaps[info.map]) { spawn(info); spawnedFor = info.from; }
         } else {
             if (spawnedFor !== -1) clear();
@@ -109,7 +109,7 @@
     const clock = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
     function html(st) {
         const v = (st && st.inv) || inv; if (!v) return '<div class="hub-row lock"><div class="g">Carregando…</div></div>'; if (st && st.inv) inv = st.inv;
-        const live = info && info.active, now = !info ? 'A próxima começa na hora cheia.' : live ? (v.won ? '<b>Invasão vencida</b> em ' + esc(info.mapName) + '.' : '<b>' + esc(info.name) + '</b> em ' + esc(info.mapName) + ': ' + v.down + ' de ' + N + ' caíram. Acaba em <span data-ivt="' + info.until + '">' + clock(info.until - SN()) + '</span>.') : '<b>' + esc(info.name) + '</b> atacam ' + esc(info.mapName) + ' em <span data-ivt="' + info.from + '">' + clock(info.from - SN()) + '</span>.';
+        const live = info && info.active, now = !info ? 'A próxima começa na hora cheia.' : live ? (v.won ? '<b>Invasão vencida</b> em ' + esc(info.mapName) + '.' : '<b>' + esc(info.name) + '</b> em ' + esc(info.mapName) + ': ' + v.down + ' de ' + N + ' já caíram. Acaba em <span data-ivt="' + info.until + '">' + clock(info.until - SN()) + '</span>.') : 'Invasão de <b>' + esc(info.name) + '</b> em ' + esc(info.mapName) + ' começa em <span data-ivt="' + info.from + '">' + clock(info.from - SN()) + '</span>.';
         const help = live && !v.won ? '<small>' + (v.helped ? 'Você já ajudou o bastante para ganhar o baú.' : 'Para ganhar o baú, tire ' + fn(v.goal) + ' de vida dos invasores. Você tirou ' + fn(Math.min(v.goal, v.mine)) + '.') + '</small>' : '<small>Derrubem os dez invasores em 15 minutos. Todo mundo que ajudou ganha um baú.</small>';
         let h = '<div class="hub-row"><div class="g">' + now + help + '</div></div>';
         h += '<div class="iv-two"><div class="iv-card">' + art('shard', 52) + '<div class="g"><b>Estilhaços da Horda</b><div class="hub-bar"><i style="width:' + Math.min(100, v.frags / v.need * 100) + '%"></i></div><small>' + (v.frags >= v.need ? 'Você tem ' + fn(v.frags) + '. Cada peça gasta ' + v.need + '.' : v.frags + ' de ' + v.need + ' para montar uma peça') + '</small></div></div>' +
@@ -151,7 +151,7 @@
     function css() {
         if ($('inv-css')) return; const s = document.createElement('style'); s.id = 'inv-css'; s.textContent = `
         #inv-hud{position:absolute;left:50%;top:132px;transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:7px;padding:4px 12px;border-radius:10px;font:600 .78rem sans-serif;color:#ffe9c9;background:linear-gradient(#5a2a14ee,#2c1209ee);border:2px solid #e67e22;box-shadow:0 2px 8px #0009;pointer-events:none;white-space:nowrap}#inv-hud b{color:#ffc98a}#inv-hud em{font-style:normal;padding:0 7px;border-radius:7px;background:#2f6a3a;color:#d8ffd8;font-size:.7rem}
-        .iv-pips{display:inline-flex;gap:3px}.iv-pips i{width:7px;height:10px;background:#ff8a2a;border:1px solid #2c1209;box-shadow:inset 0 2px 0 #ffd08a}.iv-pips i.x{background:#6a5046;box-shadow:none}
+        #inv-hud.talk{white-space:normal;width:max-content;max-width:430px;text-align:center;line-height:1.35}html.touch #inv-hud.talk{white-space:normal;max-width:300px!important}.iv-pips{display:inline-flex;gap:3px}.iv-pips i{width:7px;height:10px;background:#ff8a2a;border:1px solid #2c1209;box-shadow:inset 0 2px 0 #ffd08a}.iv-pips i.x{background:#6a5046;box-shadow:none}
         #inv-chest{position:absolute;right:14px;top:112px;z-index:58;display:flex;align-items:center;gap:8px;padding:3px 14px 3px 8px;border-radius:12px;border:2px solid #ff9d3a;background:linear-gradient(#6a2f16,#30140a);color:#ffe9c9;font:700 .82rem sans-serif;cursor:pointer;box-shadow:0 3px 14px #000a}#inv-chest:hover{filter:brightness(1.2)}#inv-chest b{margin-left:7px;padding:0 7px;border-radius:8px;background:#ff9d3a;color:#2c1209}#inv-chest .iv-art{animation:ivHop 2.6s ease-in-out infinite}
         html:not(.touch) :is(#inv-hud,#inv-chest){zoom:var(--ui)}html.touch #inv-hud{font-size:.6rem;gap:5px;padding:2px 8px;max-width:none!important}html.touch #inv-hud em{display:none}html.touch .iv-pips i{width:4px;height:7px}html.touch .iv-grid{grid-template-columns:1fr}html.touch #inv-chest{right:auto;left:8px;top:88px;font-size:.66rem;padding:1px 10px 1px 5px}html.touch #inv-chest .iv-art{width:28px!important;height:28px!important}
         .iv-art{image-rendering:pixelated;flex:none}.iv-two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.iv-card{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;border:1px solid #a8562a;background:linear-gradient(100deg,#4a2010,#2a140c)}.iv-card .g{flex:1;min-width:0}.iv-card small{display:block;font-size:.74rem;opacity:.85;margin-top:3px}.iv-card .hb{margin-top:5px}
