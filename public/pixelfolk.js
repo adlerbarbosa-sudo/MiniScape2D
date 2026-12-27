@@ -23,7 +23,7 @@
         x = x || {};
         SP[name] = {
             hum: true, w, cyc: PX.Hum.cycOf(gait), big: x.big, alpha: x.alpha, draw(st) {
-                const o = Object.assign({ sex: 'm', race: 'human', hairStyle: 0, hair: '#3a2618', skin: '#dba878', shirt: st.c1, pants: '#4a3a2c' }, opt(st), { view: st.view, gait, oid: name, mob: { w: st.w, run: st.run, act: st.act } });
+                const o = Object.assign({ sex: 'm', race: 'human', hairStyle: 0, hair: '#3a2618', skin: '#dba878', shirt: st.c1, pants: '#4a3a2c' }, opt(st), { view: st.view, gait, oid: name, br: st.br | 0, mob: { w: st.w, run: st.run, act: st.act } });
                 if (x.over) o.over = (k) => x.over(k, st); return PX.Hum.frameCanvas(o);
             }
         };
