@@ -77,12 +77,12 @@
             const flat = typeof isFlat === 'function' && isFlat(o); L.push({ o, src, x, y, w, h, d, flat, wall: !!(root.TiltWalls && TiltWalls.is(o)), c: null, t: 0, bad: 0, q: null });
         };
         /* logo abaixo da borda não cabe árvore (taparia quem anda na beira): entra um arbusto do lugar */
-        const low = (o, X, Y, r) => { if (!root.Biomes || !Biomes.nativeAt) return; const K = Biomes.nativeAt(s.m, o.x, o.y).low.filter((k) => !/flowers|mushrooms|bones/.test(k)); if (!K.length || r(4) > 0.8) return; const n = Biomes.become({ id: floor(r(5) * 9e5) + 1, x: 0, y: 0, w: 40, h: 40, active: true }, K[floor(r(6) * K.length)]); Y = s.H + 44 + r(7) * 80; n.x = rnd(X - n.w / 2); n.y = rnd(Y - n.h); put(n, s.m, n.x, n.y); };
+        const low = (o, X, Y, r) => { if (!root.Biomes || !Biomes.nativeAt) return; const K = Biomes.nativeAt(s.m, o.x, o.y).low.filter((k) => !/flowers|mushrooms|bones/.test(k)); if (!K.length || r(4) > 0.8) return; const n = Biomes.become({ id: floor(r(5) * 9e5) + 1, x: 0, y: 0, w: 40, h: 40, active: true }, K[floor(r(6) * K.length)]); Y = s.H + 44 + r(7) * 80; n.x = rnd(X - n.w / 2); n.y = rnd(Y - n.h); if (Art.isWater && Art.isWater(s.m, X, s.H - 44)) return; put(n, s.m, n.x, n.y); };
         for (const p of s.near) for (const o of p.m.entities || []) { if (!shown(o)) continue; const x = o.x + p.dx, y = o.y + p.dy; if (owner(s, x + (o.w || 30) / 2, y + (o.h || 30)) === p) put(o, p.m, x, y); }
         for (const o of s.m.entities || []) {   // o próprio terreno, espelhado: umas peças ficam de fora e o resto sai do lugar, para não parecer espelho
             if (!shown(o) || !grow(o)) continue; const w = o.w || 76, h = o.h || 96, cx = o.x + w / 2, fy = o.y + h;
             for (const ix of [-1, 0, 1]) for (const iy of [-1, 0, 1]) {
-                if (!ix && !iy) continue; const r = (k) => h2(o.x * 0.37 + ix * 7 + k * 3.1, o.y * 0.53 + iy * 5 + k), X = (ix < 0 ? -cx : ix ? 2 * s.W - cx : cx) + (r(1) - 0.5) * 46, Y = (iy < 0 ? -fy : iy ? 2 * s.H - fy : fy) + (r(2) - 0.5) * 36; if (r(3) > (o.type === 'tree' ? 0.86 : 0.6)) continue;
+                if (!ix && !iy) continue; const r = (k) => h2(o.x * 0.37 + ix * 7 + k * 3.1, o.y * 0.53 + iy * 5 + k), X = (ix < 0 ? -cx : ix ? 2 * s.W - cx : cx) + (r(1) - 0.5) * 46, Y = (iy < 0 ? min(-8 - r(8) * 24, o.type === 'tree' ? h * 0.75 - fy : -fy) : iy ? 2 * s.H - fy : fy) + (r(2) - 0.5) * 36; if (r(3) > (o.type === 'tree' ? 0.86 : 0.6)) continue;
                 if (ix < 0 ? X + w * 0.5 > 4 : ix > 0 ? X - w * 0.5 < s.W - 4 : false) continue; if (iy < 0 ? Y > -2 : iy > 0 ? Y < s.H + 4 : false) continue; if (owner(s, X, Y)) continue;
                 if (iy > 0 && !ix && Y - h - 34 < s.H) { low(o, X, Y, r); continue; } put(o, s.m, X - w / 2, Y - h);
             }
