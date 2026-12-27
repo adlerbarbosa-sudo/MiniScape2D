@@ -102,6 +102,7 @@
         cv._rec.forEach((r, i) => {   // o que se mexe na casa, por cima do desenho parado
             if (r.k === 'win') windowLight(ctx, X, Y, r, t, seed);
             else if (r.k === 'smoke') smoke(ctx, X + (r.m.a * r.a[0] + r.m.e) * U, Y + (r.m.d * r.a[1] + r.m.f) * U, t, seed + i);
+            else if (r.k === 'glass') glassPart(ctx, X, Y, r, base + '|' + i, t);
             else if (r.k === 'live') movingPart(ctx, X, Y, r, base + '|' + i, t + seed * 0.37);
         });
         if (style === 'smithy') forgeFire(ctx, o.x + 35 * sx, o.y + 105 * sy, t, sx);
@@ -122,6 +123,14 @@
         if (cv) { lastPart.set(key, cv); if (lastPart.size > 400) lastPart.delete(lastPart.keys().next().value); } else cv = lastPart.get(key);
         if (cv) blit(ctx, cv, X + px * U, Y + py * U);
     }
+    /* vidraça de loja: fn pinta em pixels da arte e devolve false enquanto uma peça ainda não ficou pronta (fica o quadro anterior) */
+    function glassPart(ctx, X, Y, r, key, t) {
+        const m = r.m, b = r.box, n = r.fr, f = ((Math.floor(t / r.per * n) % n) + n) % n, px = rnd(m.a * b[0] + m.e), py = rnd(m.d * b[1] + m.f), w = rnd(m.a * b[2]), h = rnd(m.d * b[3]);
+        let cv = cached(key + '|' + f, () => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; return r.f(g, w, h, f / n * r.per) === false ? null : root.Atlas ? Atlas.still(c) : c; });
+        if (cv) lastPart.set(key, cv); else cv = lastPart.get(key); if (cv) front(ctx, cv, X + px * U, Y + py * U);
+    }
+    /* uma peça da decoração já em pixel, na medida w x h (unidades do mundo), com 8 px de folga em volta */
+    PX.piece = (kind, w, h, t, v) => cached('p|' + kind + '|' + w + 'x' + h + '|' + (v || 0) + '|' + t, () => (PX.crisp || pixelize)(w + 32, h + 32, (g) => { g.translate(16, 16); callOrig('drawDecor', null, [g, { type: 'decor', kind, id: 1, v, x: 0, y: 0, w, h }, t]); }));
     function forgeFire(ctx, cx, by, t, k) {   // fogo da forja da ferraria, ao vivo e em pixel (é a fornalha do kit)
         const W = root.PX && PX.World; if (!W || !W.flames) return;
         const g = ctx.createRadialGradient(cx, by - 8 * k, 0, cx, by - 8 * k, 34 * k); g.addColorStop(0, 'rgba(255,130,50,' + (0.42 + Math.sin(t * 9) * 0.06).toFixed(2) + ')'); g.addColorStop(1, 'rgba(255,130,50,0)');

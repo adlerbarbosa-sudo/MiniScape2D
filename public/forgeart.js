@@ -8,7 +8,7 @@
 (function (root) {
     'use strict';
     const A = root.Art, C = root.CATALOG, K = root.CastleArt && root.CastleArt.kit; if (!A || !A.kit || !C || !K) return;
-    const { hash, shade, ell, poly, rrect, limb, lg, glow, tri, paint, OUT, PI, TAU } = A, { bricks, beam, tilesRoof, shadowBase, live, smoke } = A.kit, { add, wood, flame, shadow, GOLD, GOLDD } = K, sin = Math.sin, cos = Math.cos;
+    const { hash, shade, ell, poly, rrect, limb, lg, glow, tri, paint, OUT, PI, TAU } = A, { bricks, beam, tilesRoof, shadowBase, live, glass, smoke } = A.kit, { add, wood, flame, shadow, GOLD, GOLDD } = K, sin = Math.sin, cos = Math.cos;
     const METAL = ['#c47a38', '#8f96a2', '#d3dce6', '#6f95e0', '#e6b43c', '#b5343c'], PLUME = ['#3f8f62', '#a3243a', '#2b56b8', '#f4f4f4', '#a3243a', '#22202a'];
     const mt = (o, d) => METAL[((o && o.v ? o.v : d || 3) - 1) % METAL.length], mg = (g, x0, x1, c) => lg(g, x0, 0, x1, 0, [[0, shade(c, 0.36)], [0.45, c], [1, shade(c, -0.4)]]);
     const rect = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
@@ -23,17 +23,21 @@
 
     /* ============================ FACHADA ============================
        Mesma medida da ferraria antiga (138 x 108) e a mesma porta (meio em x = 105): a rua e a entrada continuam no lugar. */
-    if (C.BUILDINGS) C.BUILDINGS.smithy_shop = { name: 'Loja do Ferreiro', w: 138, h: 108, foot: [0.04, 0.55, 0.96, 1], desc: 'Ferraria fechada, de entrar: o ferreiro trabalha atrás da vidraça e atende lá dentro.' };
-    /* ferreiro atrás da vidraça: braço que sobe e desce sobre a bigorna, com faísca na batida. p = 0..1 */
-    function atWork(g, p) {
-        const up = p < 0.55 ? 0.5 - 0.5 * cos(p / 0.55 * PI) : p < 0.68 ? 1 - (p - 0.55) / 0.13 : 0, hit = p >= 0.66 && p < 0.86, k = 0.5 + 0.5 * sin(p * TAU * 2), DK = '#2a120c';
-        g.save(); g.beginPath(); g.rect(19, 61, 50, 31); g.clip();
-        ell(g, 26, 90, 13 + k * 2, 13 + k * 3, '#ffb347', null); ell(g, 26, 92, 8, 8 + k * 2, '#ffec9e', null);
-        poly(g, [38, 80, 54, 80, 54, 83, 49, 85, 50, 92, 42, 92, 43, 85, 38, 82], DK, null); rect(g, 41, 78, 9, 2.2, hit ? '#ffffff' : '#ffd24a');   // bigorna e o ferro em brasa
-        rect(g, 56, 79, 11, 13, '#c4602a'); rect(g, 56, 79, 6, 13, '#4a2a1c'); rect(g, 57, 69, 9, 9, '#e8b07c'); rect(g, 57, 67, 10, 4, '#3a2014'); rect(g, 64, 68, 3, 8, '#3a2014'); rect(g, 56, 74, 7, 5, '#4a2a18'); rect(g, 58, 72, 2, 1.8, '#1a0a08');
-        const a = -0.3 - up * 1.5, hx = 59 - cos(a) * 11, hy = 82 + sin(a) * 11; limb(g, 60, 82, hx, hy, 3.6, '#e8b07c'); limb(g, hx, hy, hx - 2, hy - 6 + (1 - up) * 3, 2, '#8a5a30'); rrect(g, hx - 7, hy - 9 + (1 - up) * 3, 10, 5, 0.6, '#cfd6e0', DK, 1);
-        if (hit) { const q = (p - 0.66) / 0.2; for (let i = 0; i < 7; i++) { const b = -PI * (0.08 + 0.84 * i / 6); rect(g, 45 + cos(b) * (4 + q * 12), 78 + sin(b) * (2 + q * 12), 2.2, 2.2, i % 2 ? '#ffffff' : '#ffe27a'); } }
-        g.restore(); rect(g, 35, 60, 1.7, 33, '#3a2212'); rect(g, 19, 65, 50, 1.7, '#3a2212');   // caixilho por cima
+    if (C.BUILDINGS) C.BUILDINGS.smithy_shop = { name: 'Loja do Ferreiro', w: 138, h: 108, foot: [0.04, 0.55, 0.96, 1], desc: 'Ferraria fechada, de entrar: pela vidraça se vê o Ferreiro trabalhando, e ele atende lá dentro.' };
+    /* o que se vê pela vidraça é a própria loja: a mesma forja, a mesma armadura, as mesmas paredes e o mesmo Ferreiro do interior (smithshop.js), do mesmo lado.
+       Pintado em pixels da arte (1 = 2 unidades do mundo); w x h = vidro */
+    function inside(g, w, h, t) {
+        const X = root.PX, S = root.SmithShop, H = X && X.Hum; if (!X || !X.piece || !X.npcLook || !H || !S) return false;
+        const tk = Math.floor(t / S.BEAT * 8) / 8, forge = X.piece('great_forge', 80, 80, tk), wallA = X.piece('castle_wall', 96, 104, 0, 2), wallB = X.piece('castle_wall', 96, 104, 0, 8), arm = X.piece('armor_display', 34, 66, 0, 3), db = typeof npcDB !== 'undefined' && npcDB.smith_npc;
+        const p = t / S.BEAT, me = H.frameCanvas(Object.assign({}, X.npcLook('smith', db, { name: 'Ferreiro', dbKey: 'smith_npc' }), { view: 'side', frame: 0, step: 0, atk: S.swing(p), sit: false, prop: null, wpn: 'hammer', wpnCol: '#aab2be' })), an = X.World.stationCv('anvil');
+        if (!forge || !wallA || !wallB || !arm || !me || !an) return false;
+        const at = (c, x, y) => g.drawImage(c, Math.round(x) - 8, Math.round(y) - 8), px = (x, y, a, b, c) => rect(g, x, y, a, b, c), split = 39;
+        at(wallB, split, -16); g.save(); g.beginPath(); g.rect(0, 0, split, h); g.clip(); at(wallA, -4, -16); g.restore(); px(split - 1, 0, 1, h, 'rgba(20,10,18,0.55)');
+        at(forge, -4, h - 39); at(arm, w - 15, h - 31);
+        const fx = 29, fy = h + 9; g.drawImage(me, fx - H.FX, fy - H.FY); const ax = fx + 7, ay = h - 9; px(ax + 4, ay + 8, 9, 8, '#5a3a20'); px(ax + 4, ay + 8, 2, 8, '#7a5230'); g.drawImage(an, ax, ay);
+        px(ax + 6, ay, 5, 1, '#ffd24a'); const q = p - S.HIT; if (q >= 0 && q < 0.3) for (let i = 0; i < 7; i++) { const b = -PI * (0.1 + 0.8 * i / 6), r = 3 + q * 30; px(Math.round(ax + 8 + cos(b) * r), Math.round(ay + sin(b) * r * 0.8 + q * 14), 1, 1, i % 2 ? '#fff2a8' : '#ffae4a'); }
+        px(0, 0, w, 1, 'rgba(16,8,16,0.55)'); px(0, 1, w, 1, 'rgba(16,8,16,0.28)');   // sombra do beiral e o reflexo do vidro
+        g.fillStyle = 'rgba(230,244,255,0.13)'; for (let y = 0; y < h; y++) { g.fillRect(w - 8 - Math.round(y * 0.6), y, 4, 1); g.fillRect(w - 2 - Math.round(y * 0.6), y, 1, 1); }
     }
     A.B.smithy_shop = (g, t, o) => {
         shadowBase(g, 2, 107, 134, 5);
@@ -42,10 +46,9 @@
         /* paredes: pedra embaixo, reboco e madeira em cima */
         bricks(g, 8, 46, 122, 60, '#8d919b', 14, 8); [[8, 0], [122, 1]].forEach(([x]) => { for (let y = 48, i = 0; y < 104; y += 9, i++) rrect(g, x - (i % 2 ? 0 : 1.5), y, i % 2 ? 8 : 11, 8, 1, i % 2 ? '#b4b7bf' : '#a5a9b3', OUT, 0.9); });
         rect(g, 8, 98, 122, 8, 'rgba(20,20,34,0.28)');
-        /* vitrine da forja */
-        rrect(g, 13, 55, 62, 41, 2, '#6b4527', OUT, 1.5); rect(g, 15, 57, 58, 2, '#96653c'); rect(g, 19, 61, 50, 31, '#c4581c'); g.fillStyle = lg(g, 0, 61, 0, 92, [[0, '#5a2010'], [0.55, '#c85a1e'], [1, '#ffa63e']]); g.fillRect(19, 61, 50, 31);
-        live(g, t, [18, 60, 52, 33], 1.5, 15, (g, t) => atWork(g, (t / 1.5) % 1));
-        glow(g, 44, 78, 40, '#ff9a3a', 0.2); rrect(g, 10, 95, 68, 5, 1.2, '#7a5230', OUT, 1.2); [18, 30, 44, 58, 70].forEach((x, i) => { limb(g, x, 100, x, 102, 1, '#22242c'); ell(g, x, 104, 2.6, 2.8, null, i % 2 ? '#c8a04a' : '#c2c9d4', 1.7); });
+        /* vidraça grande: por ela se vê a loja */
+        rrect(g, 10, 51, 73, 44, 2, '#6b4527', OUT, 1.5); rect(g, 12, 93, 69, 1.6, '#96653c'); rect(g, 13, 55, 67, 37, '#3a2212'); rect(g, 14, 56, 65, 35, '#7a4a30'); glass(g, t, [14, 56, 65, 35], 1.15, 16, inside);
+        rrect(g, 8, 95, 76, 5, 1.2, '#7a5230', OUT, 1.2); [18, 32, 46, 60, 74].forEach((x, i) => { limb(g, x, 100, x, 102, 1, '#22242c'); ell(g, x, 104, 2.6, 2.8, null, i % 2 ? '#c8a04a' : '#c2c9d4', 1.7); });
         /* porta: arco de pedra, folhas reforçadas e o degrau */
         g.beginPath(); g.moveTo(87, 106); g.lineTo(87, 76); g.arc(105, 76, 18, PI, 0); g.lineTo(123, 106); g.closePath(); paint(g, '#b9bcc4', OUT, 1.5); for (let i = 0; i <= 6; i++) { const a = PI + PI * i / 6; g.strokeStyle = 'rgba(30,30,44,0.5)'; g.lineWidth = 1; g.beginPath(); g.moveTo(105 + cos(a) * 13, 76 + sin(a) * 13); g.lineTo(105 + cos(a) * 18, 76 + sin(a) * 18); g.stroke(); }
         g.save(); g.beginPath(); g.moveTo(92, 106); g.lineTo(92, 77); g.arc(105, 77, 13, PI, 0); g.lineTo(118, 106); g.closePath(); g.fillStyle = lg(g, 92, 0, 118, 0, [[0, '#9a6234'], [1, '#6a3d1e']]); g.fill(); g.strokeStyle = OUT; g.lineWidth = 2; g.stroke(); g.clip();
@@ -60,8 +63,6 @@
         poly(g, [80, 52, 105, 16, 130, 52], '#d8c39a', OUT, 1.5); g.strokeStyle = '#5a3a20'; g.lineWidth = 3; g.beginPath(); g.moveTo(92, 52); g.lineTo(105, 34); g.lineTo(118, 52); g.stroke();
         [[76, 54, 105, 13], [134, 54, 105, 13]].forEach((q) => limb(g, q[0], q[1], q[2], q[3], 5.4, '#6b3f20')); g.strokeStyle = 'rgba(255,220,170,0.35)'; g.lineWidth = 1; g.beginPath(); g.moveTo(78, 51); g.lineTo(105, 12); g.stroke();
         g.beginPath(); g.moveTo(94, 28); g.lineTo(116, 28); g.lineTo(116, 41); g.quadraticCurveTo(115, 50, 105, 54); g.quadraticCurveTo(95, 50, 94, 41); g.closePath(); paint(g, lg(g, 94, 0, 116, 0, [[0, '#c23a3a'], [1, '#8a1f2a']]), OUT, 1.6); hammer(g, 109, 32, 0.75, 0.62); anvilIcon(g, 105, 45, 0.62, GOLD);
-        /* placa pendurada entre a vitrine e a porta */
-        limb(g, 81, 57, 81, 62, 1.5, '#2a2d36'); live(g, t, [70, 58, 22, 22], TAU / 1.4, 12, (g, t) => { g.save(); g.translate(81, 60); g.rotate(sin(t * 1.4) * 0.12); limb(g, -5, 0, -5, 4, 1, '#c2c9d4'); limb(g, 5, 0, 5, 4, 1, '#c2c9d4'); rrect(g, -8.4, 4, 16.8, 12, 1.6, '#4a2c16', OUT, 1.1); g.strokeStyle = GOLD; g.lineWidth = 0.9; g.strokeRect(-6.8, 5.6, 13.6, 8.8); anvilIcon(g, 0, 10.4, 0.56, '#dfe6ee'); g.restore(); });
         /* barril de espadas na frente, à esquerda */
         [[-1.5, -0.12, '#d3dce6'], [2.5, 0.02, '#c47a38'], [6, 0.14, '#d3dce6']].forEach((q) => { g.save(); g.translate(1 + q[0], 78); g.rotate(q[1]); rrect(g, -1, 0, 2, 5, 0.6, '#5a3420', OUT, 0.7); rrect(g, -4, 5, 8, 2.2, 0.8, GOLD, OUT, 0.7); rect(g, -1.4, 7, 2.8, 10, q[2]); g.restore(); });
         rrect(g, -6, 90, 18, 17, 3, lg(g, -6, 0, 12, 0, [[0, '#a4713a'], [1, '#5a3a1a']]), OUT, 1.2); [94, 102].forEach((y) => rect(g, -6, y, 18, 1.8, '#2e323c'));

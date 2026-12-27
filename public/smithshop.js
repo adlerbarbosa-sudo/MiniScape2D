@@ -88,16 +88,17 @@
     /* ============================ O FERREIRO TRABALHANDO ============================
        Morador com work: 1 martela a bigorna virado para ela; quando alguém chega perto ou abre a loja, ele para e olha para a pessoa. Só desenho: nada é salvo. */
     const BEAT = 1.15, HIT = 0.5; let sparks = [], lastHit = 0;
+    const swing = (p) => (p < HIT - 0.12 ? 0.06 + p / (HIT - 0.12) * 0.28 : p < HIT ? 0.35 + (p - HIT + 0.12) / 0.12 * 0.65 : p < HIT + 0.16 ? 1 : 0);   // p = 0 a 1 de uma martelada
     function work(o, now, fx, fy) {
         const pl = typeof player !== 'undefined' && player, dist = pl ? Math.hypot(player.x - fx, player.y - fy + 10) : 1e9; if (dist < 66 || (typeof isNPCOpen !== 'undefined' && isNPCOpen && dist < 160)) return null;
         const p = (now / BEAT) % 1, k = Math.floor(now / BEAT); if (p >= HIT && lastHit !== k) { lastHit = k; if (p < HIT + 0.3) { const s = o.face0 < 0 ? -1 : 1; for (let i = 0; i < 9; i++) { const a = -Math.PI * (0.12 + Math.random() * 0.76), v = 50 + Math.random() * 70; sparks.push({ x: fx + s * 40, y: fy - 32, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: now, l: 0.25 + Math.random() * 0.3 }); } try { if (window.Sfx && Sfx.def.anvil && dist < 520) Sfx.play('anvil', Math.max(0.12, 0.5 - dist / 1100)); } catch (e) { } } }
-        return { view: 'side', face: o.face0 < 0 ? -1 : 1, atk: p < HIT - 0.12 ? 0.06 + p / (HIT - 0.12) * 0.28 : p < HIT ? 0.35 + (p - HIT + 0.12) / 0.12 * 0.65 : p < HIT + 0.16 ? 1 : 0 };
+        return { view: 'side', face: o.face0 < 0 ? -1 : 1, atk: swing(p) };
     }
     function drawSparks(g) {
         if (!sparks.length) return; const now = performance.now() / 1000; sparks = sparks.filter((s) => now - s.t < s.l && now >= s.t);
         for (const s of sparks) { const q = now - s.t, x = s.x + s.vx * q, y = s.y + s.vy * q + 190 * q * q; g.fillStyle = q < s.l * 0.5 ? '#fff2a8' : '#ff9a3a'; g.fillRect(Math.round(x / 2) * 2, Math.round(y / 2) * 2, 2, 2); }
     }
-    window.SmithShop = { VER, SHOPS, apply, run, follow, work, drawSparks };
+    window.SmithShop = { VER, SHOPS, apply, run, follow, work, swing, BEAT, HIT, drawSparks };
 
     /* ============================ PORTA ============================
        A folha da porta é da fachada; o portal só acende a soleira e diz o nome */

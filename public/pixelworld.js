@@ -349,5 +349,5 @@
         const q = bankGroup(o); if (!q) return null; const W = Math.max(30, rnd(q.w / U)), H = bankCv(W).H * U; return { x: q.x + q.w / 2 - W * U / 2, y: by - H, w: W * U, h: H };
     };
     Object.assign(Art, { drawTree, drawStump, drawRock, drawStation });
-    PX.World = { buildTree, buildRock, kindOf, LEAF, flames, kitOf };
+    PX.World = { stationCv, buildTree, buildRock, kindOf, LEAF, flames, kitOf };
 })(typeof window !== 'undefined' ? window : globalThis);

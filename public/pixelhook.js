@@ -65,6 +65,7 @@
     }
 
     /* ---------------- criaturas e NPCs ---------------- */
+    PX.npcLook = (sp, def, o) => npcLook(sp, def, Art.NPCLOOK[sp], o);   // para quem desenha o morador fora do mapa (vitrine da loja, forgeart.js)
     const NPCMAP = { cap: 'cap', hood: 'hood', helmet: 'open', fisher: 'fisher', mitre: 'mitre', wizard: 'wizard', straw: 'straw', chef: 'chef', crown: 'crown' };
     function npcLook(sp, def, look) {
         return {

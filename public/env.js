@@ -191,6 +191,7 @@
                     const a = 0.55 * lightK;
                     glowAt(ctx, sx + ow * 0.3, sy + oh * 0.72, ow * 0.34, WARM, a); glowAt(ctx, sx + ow * 0.7, sy + oh * 0.72, ow * 0.34, WARM, a);
                     glowAt(ctx, sx + ow * 0.5, sy + oh * 0.97, ow * 0.2, TORCH, a * 0.8);
+                    if (o.style === 'smithy_shop') glowAt(ctx, sx + ow * 0.26, sy + oh * 0.76, ow * 0.4, FIRE, 0.75 * lightK * flick(o.x));   // a forja vista pela vidraça
                 }
             }
             if (window.HouseRoom && mapObj.id === 'casa') HouseRoom.glow((x, y, r, c, a) => glowAt(ctx, x, y, r, c, a), lightK, T);   // lareira e velas da sala
