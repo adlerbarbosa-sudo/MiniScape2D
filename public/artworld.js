@@ -935,7 +935,7 @@
         ctx.drawImage(sp.c, snapX(ox - mL * sx), snapY(oy - mT * sy));
         if (sp.rec) {   // fumaça/bandeiras ao vivo, na mesma posição em que foram anotadas
             const tt = performance.now() / 1000;
-            for (const r of sp.rec) {
+            for (const r of sp.rec) { if (r.k === 'glass') continue;   // vidraça: só no desenho em pixels (pixelbuild.js)
                 ctx.save(); ctx.translate(ox - mL * sx, oy - mT * sy);
                 ctx.transform(r.m.a, r.m.b, r.m.c, r.m.d, r.m.e, r.m.f);
                 const a = r.a.slice(); a[r.ti] = tt; r.f(ctx, ...a); ctx.restore();
