@@ -549,7 +549,7 @@
             let dev = false; try { dev = !!isDevBuildMode; } catch (e) {}
             const near = Math.hypot(player.x - (x + w / 2), player.y - (y + h / 2)) < 90;
             if (dev) { ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = '#f1c40f'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h); ctx.restore(); }
-            if (!o.owner && !o.adv && !o.gk && (dev || near)) {
+            if (!o.owner && !o.adv && !o.gk && !o.vago && (dev || near)) {
                 const txt = o.gb ? 'Base sem guilda' : '\u{1F3E0} Porta sem dono';
                 ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; const tw = ctx.measureText(txt).width + 12;
                 ctx.fillStyle = 'rgba(20,12,6,.78)'; ctx.fillRect(x + w / 2 - tw / 2, y - 22, tw, 16);
