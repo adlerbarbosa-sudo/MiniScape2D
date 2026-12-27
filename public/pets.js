@@ -296,7 +296,7 @@
 
     /* ============================ MONTARIA ============================ */
     function mountBlock(onPet) {
-        if (!gameOn()) return 'x'; ensure();
+        if (!gameOn()) return 'x'; ensure(); if (window.Draco && Draco.inForm()) return 'Na forma de dragão não dá para montar. Espere ela acabar.';
         if (onPet) { if (!player.pet || !PETS[player.pet.id]) return 'Você não tem pet equipado.'; if (!petRide(player.pet.id)) return PETS[player.pet.id][0] + ' não é montável: só pets raros, épicos e lendários.'; if (player.pet.lvl < PET_MLVL) return 'Só dá para montar pets a partir do nível ' + PET_MLVL + '.'; }
         else if (!player.mount) return 'Você não tem montaria.';
         if (player.stats.hp <= 0) return 'Você está sem vida.';

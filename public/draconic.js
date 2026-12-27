@@ -115,7 +115,7 @@
     function setForm(name, ms, c) { forms[name] = { until: performance.now() + ms, c }; }
     const formOf = (item) => { if (item.isMain) { const S = window.SkillTree && SkillTree.api.S, b = S && S.pl === player && S.buffs.find((x) => x.id === 'd_forma' && x.until > S.frame); return b ? { c: col() } : null; } const f = forms[item.name]; return f && f.until > performance.now() ? f : null; };
     function drawForm(ctx, item, T) {   // devolve true quando desenhou o dragão no lugar do personagem
-        const f = formOf(item); if (!f || !window.PX || !PX.Mob) return false; const k = item.name, q = wk[k] || (wk[k] = { x: item.px, y: item.py, w: 0, face: 1 }), dx = item.px - q.x, dy = item.py - q.y, sp = Math.hypot(dx, dy); q.x = item.px; q.y = item.py; if (Math.abs(dx) > 0.1) q.face = dx > 0 ? 1 : -1; else if (item.op.facing && item.op.facing.x) q.face = item.op.facing.x; if (sp < 60) q.w += sp * 0.09;
+        const f = formOf(item); if (!f || !window.PX || !PX.Mob) return false; const k = item.name, q = wk[k] || (wk[k] = { x: item.px, y: item.py, w: 0, face: 1 }), dx = item.px - q.x, dy = item.py - q.y, sp = Math.hypot(dx, dy); q.x = item.px; q.y = item.py; if (Math.abs(dx) > 0.1) q.face = dx > 0 ? 1 : -1; else if (item.op.facing && item.op.facing.x) q.face = item.op.facing.x; { const a = aims[item.isMain ? '' : k]; if (a && a.until > performance.now()) q.face = a.f; } if (sp < 60) q.w += sp * 0.09;
         if (PX.DragonForm) return drawNew(ctx, item, T, f, q, sp);   // o desenho antigo fica só de reserva
         const an = item.op.actionAnim | 0, fr = PX.Mob.frame('dragon', { view: 'side', w: sp > 0.1 ? Math.floor(q.w) : -1, run: sp > 3, act: an > 0 ? Math.max(1, Math.min(10, Math.round((15 - an) / 1.5))) : 0, c1: f.c, c2: '#f2d9a0', t: T }); if (!fr) return false; const U = 1.5, x = item.px, y = item.py + 6;
         ctx.save(); ctx.imageSmoothingEnabled = false; ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(x, y, 40, 11, 0, 0, TAU); ctx.fill(); ctx.translate(Math.round(x), Math.round(y)); ctx.scale(q.face < 0 ? -U : U, U); ctx.drawImage(fr.cv, -fr.fx, -fr.fy); ctx.restore();
@@ -124,21 +124,52 @@
 
     /* o Ancião de dragonforms.js: 1 pixel da arte = 2 do mundo. No chão a passada anda junto com o terreno; correndo ele dá uma corridinha, pula, abre as asas e voa até ficar parado um bom tempo (PX.DragonAir) */
     const FORMA = 'anciao', breath = Object.create(null), WALK_PX = 44, RUN_PX = 104, BREATH_MS = 1050;
-    const inForm = (name) => { if (!window.PX || !PX.DragonForm) return false; if (name) { const f = forms[name]; return !!f && f.until > performance.now(); } return !!formOf({ isMain: true }); };
+    const riding = (name) => { try { return !!window.Pets && (name ? !!Pets.mountOf({ name, isMain: false }) : Pets.isMounted() || Pets.isPetMounted()); } catch (e) { return false; } };
+    const inForm = (name) => { if (!window.PX || !PX.DragonForm) return false; if (name) { const f = forms[name]; return !!f && f.until > performance.now() && !riding(name); } return !!formOf({ isMain: true }) && !riding(); };
     const skyOf = (key) => { const q = wk[key]; return q && q.sky && performance.now() - (q.sky.t || 0) < 400 ? q.sky : null; };
     const skyNet = () => { const s = inForm() && skyOf(mainKey); return s ? s.net | 0 : 0; };   // vai para os outros jogadores junto com a posição
-    /* boca do dragão em relação aos pés de quem se transformou (o sopro sai daqui) */
-    function mouthOf(name, dir) { breath[name || ''] = performance.now(); const s = skyOf(name || mainKey), h = s ? (s.alt || 0) / PX.DragonAir.AIR.ALT : 0, r = s && s.ph === 'air' ? s.r : 0; return { x: (dir < 0 ? -1 : 1) * (112 + 14 * r), y: -78 - (s ? s.alt || 0 : 0) - 14 * h + 22 * r }; }
+    /* A BOCA: tudo o que se lança na forma de dragão sai daqui, com a boca aberta. Só o desenho: mira, alcance, tempo e dano seguem o personagem, como sempre.
+       name = null para o próprio jogador, ou o nome de outro. O ponto vem do quadro que está na tela (dragonforms.js, mouth), então vale parado, andando e voando. */
+    const OPEN_MS = 35, SPIT_MS = 340, spits = Object.create(null), aims = Object.create(null);
+    const aim = (k, dx, ms) => { if (Math.abs(dx) > 6) aims[k] = { f: dx < 0 ? -1 : 1, until: performance.now() + ms }; };   // olha para o alvo enquanto ataca, mesmo andando para o outro lado
+    function breathe(name, dx) { const k = name || ''; breath[k] = performance.now(); aim(k, dx, BREATH_MS); }   // sopro: puxa o ar e solta
+    function spit(name, dx, ms) { const k = name || ''; spits[k] = { t: performance.now(), ms: ms || SPIT_MS }; aim(k, dx, ms || SPIT_MS); }   // cuspe: a boca abre na hora
+    const posOf = (name) => { if (!name) return [(typeof renderPX === 'number' && renderPX) || player.x, (typeof renderPY === 'number' && renderPY) || player.y]; const p = typeof otherPlayers !== 'undefined' && otherPlayers[name]; return p ? [p.displayX !== undefined ? p.displayX : p.x, p.displayY !== undefined ? p.displayY : p.y] : null; };
+    const place = (face, alt, mo) => [(face < 0 ? -2 : 2) * mo[0], 8 - alt + 2 * mo[1]];
+    function openMouth(k, q) {   // acabou de cuspir e a tela ainda mostra a boca fechada: usa o quadro de boca aberta que vem agora
+        const st = spits[k], now = performance.now(); if (!st || !q || !q.sky || q.open >= st.t || now - st.t > 150 || (breath[k] && now - breath[k] < 800)) return null; const a = aims[k], s = q.sky, air = s.ph === 'air';
+        const fr = s.ph === 'air' || s.ph === 'ground' ? PX.DragonForm.frame(FORMA, { mode: air ? 'airatk' : 'atk', f: air ? q.mf : 0.6, r: air ? q.mr : 0, a: 1, c1: q.c1 }) : null; return fr && fr.mouth ? place(a && a.until > now ? a.f : q.face, q.alt, fr.mouth) : null;
+    }
+    function mouthAt(name) {   // boca agora, no mundo
+        const p = posOf(name), q = wk[name || mainKey]; if (!p) return null; const m = openMouth(name || '', q) || (q && q.mouth && performance.now() - q.mT < 300 ? q.mouth : [(q && q.face < 0 ? -1 : 1) * 112, -70]); let x = p[0] + m[0], y = p[1] + m[1];
+        if (name && window.Tilt && Tilt.on()) {   // câmera inclinada: os efeitos são desenhados na profundidade de quem joga, e o dragão do outro jogador na dele
+            const S = Tilt.S, me = posOf(null)[1], a = Tilt.proj(S.cx - S.off.x, p[1]), b = Tilt.proj(S.cx - S.off.x, me), k = a.f / b.f, c = S.cx - S.off.x; x = c + (x - c) * k; y = me + (a.y + (y - p[1]) * a.f - b.y) / b.f;
+        }
+        return { x, y };
+    }
+    /* projétil lançado na forma: guarda de quem é a boca (p.dg). fly(p, ...) diz onde desenhar: nasce na boca e encontra o caminho de verdade no alvo. null = a boca ainda está abrindo */
+    const hue = (name) => (name && forms[name] && forms[name].c) || col();   // cor das escamas de quem lançou
+    function launch(name, tx, ty, blend) {
+        if (!inForm(name)) return null; const p = posOf(name); spit(name, p ? tx - p[0] : 0); if (p && !blend && Math.hypot(tx - p[0], ty - p[1]) < 95) Draco.near(name, tx, ty);   // alvo colado: o tiro acerta antes de a boca abrir, então uma labareda curta liga a boca ao alvo
+        return { n: name || null, t: performance.now(), b: blend || 0, m: 0, x0: 0, y0: 0, ox: 0, oy: 0, u: 0, a: 0, q: { x: 0, y: 0, a: 0 } }; }
+    function fly(p, tx, ty, near, vx, vy) {   // tx, ty: alvo (near = a que distância dele o acerto conta). Tiro reto: sem alvo, com a direção vx, vy
+        const g = p.dg; if (!g.m) { if (performance.now() - g.t < OPEN_MS) return null; const m = mouthAt(g.n) || p; g.m = 1; g.x0 = p.x; g.y0 = p.y; g.ox = m.x - p.x; g.oy = m.y - p.y; if (window.SpellFx) SpellFx.F.fire(m.x, m.y, { n: 4, r: 5, s: 2.6, c: hue(g.n) }); }
+        const run = Math.hypot(p.x - g.x0, p.y - g.y0), to = tx !== undefined, b = g.b || 160, left = to ? Math.max(0, Math.hypot(tx - p.x, ty - p.y) - (near || 0)) : Math.max(0, b - run); g.u = Math.max(g.u, run + left > 0 ? run / (run + left) : 1);
+        const k = 1 - g.u, r = g.q; r.x = p.x + g.ox * k; r.y = p.y + g.oy * k; if (to) { if (Math.hypot(tx - r.x, ty - r.y) > 8) g.a = Math.atan2(ty - r.y, tx - r.x); } else { const v = Math.hypot(vx, vy) || 1; g.a = Math.atan2(vy / v - (k > 0 ? g.oy / b : 0), vx / v - (k > 0 ? g.ox / b : 0)); } r.a = g.a; return r;
+    }
+    function reach(x, y, a, L) {   // tiro reto: distância até o primeiro inimigo na linha, para o desenho já estar no caminho certo quando acertar
+        let b = Math.min(160, L || 160); try { const A = SkillTree.api, c = Math.cos(a), s = Math.sin(a); for (const o of A.enemies()) { if (!A.alive(o)) continue; const dx = A.ex(o) - x, dy = A.ey(o) - y, d = dx * c + dy * s; if (d > 0 && d < b && Math.abs(dy * c - dx * s) < A.er(o) + 14) b = d; } } catch (e) { } return Math.max(40, b);
+    }
     let mainKey = '';
     function drawNew(ctx, item, T, f, q, sp) {
-        const now = performance.now(), k = item.isMain ? '' : item.name, an = item.op.actionAnim | 0, b = now - (breath[k] || -1e9), R = window.Pets && Pets._P && Pets._P.others[item.name], A = PX.DragonAir, x = Math.round(item.px), y = Math.round(item.py + 8), U = 2; if (item.isMain) mainKey = item.name;
+        const now = performance.now(), k = item.isMain ? '' : item.name, an = item.op.actionAnim | 0, b0 = now - (breath[k] || -1e9), st = spits[k], sb = st ? now - st.t : 1e9, sg = !!st && sb < st.ms && !(b0 < 800), b = sg ? 1e9 : b0, R = window.Pets && Pets._P && Pets._P.others[item.name], A = PX.DragonAir, x = Math.round(item.px), y = Math.round(item.py + 8), U = 2; if (item.isMain) mainKey = item.name;
         if (sp > 0.1 && sp < 60) q.mvT = now; const mv = now - (q.mvT || -1e9) < 130, run = item.isMain ? !!(window.Stats && Stats.running) : !!(R && R.rn) || sp > 4.6;   // telas rápidas desenham quadros sem passo no meio: não pode piscar para parado
-        if (!q.sky || now - (q.sky.t || 0) > 400) q.sky = { }; const S = q.sky, dt = S.t ? Math.min(0.1, (now - S.t) / 1000) : 0, act = b < BREATH_MS || an > 0; if (sp < 60) q.d = (q.d || 0) + Math.min(sp / (run ? RUN_PX : WALK_PX), dt * (run ? 3 : 2.6));   // quem acabou de se transformar começa no chão
+        if (!q.sky || now - (q.sky.t || 0) > 400) q.sky = { }; const S = q.sky, dt = S.t ? Math.min(0.1, (now - S.t) / 1000) : 0, act = b < BREATH_MS || sg || an > 0; if (sp < 60) q.d = (q.d || 0) + Math.min(sp / (run ? RUN_PX : WALK_PX), dt * (run ? 3 : 2.6));   // quem acabou de se transformar começa no chão
         A.step(S, { mv, run, act, air: item.isMain ? undefined : (R && R.fl) | 0, flap: [0.7, 0.9, 1.2] });
         if (S.ev) { if (S.ev !== 'land' && window.Art && Art.puff) { const n = S.ev === 'jump' ? 9 : 7; for (const s of [-1, 0, 1]) Art.puff(x + s * 26, y - 2, 'rgba(205,195,170,', n, 6, 0.6); } S.ev = null; }
-        const fa = b < BREATH_MS ? (b < 170 ? 0.3 + b / 170 * 0.2 : b < 850 ? 0.5 + (b - 170) / 680 * 0.29 : 0.8 + (b - 850) / 200 * 0.19) : Math.max(0, 15 - an) / 15.01, m = A.mode(S, { mv, run, d: q.d, t: T });
+        const fa = b < BREATH_MS ? (b < 170 ? 0.3 + b / 170 * 0.2 : b < 850 ? 0.5 + (b - 170) / 680 * 0.29 : 0.8 + (b - 850) / 200 * 0.19) : sg ? (sb < 28 ? 0.45 : sb < st.ms - 110 ? 0.5 + 0.29 * (sb - 28) / (st.ms - 138) : 0.8 + 0.19 * (sb - st.ms + 110) / 110) : Math.max(0, 15 - an) / 15.01, m = A.mode(S, { mv, run, d: q.d, t: T });
         if (act && S.ph === 'ground') { m.mode = 'atk'; m.f = fa; } else if (act && S.ph === 'air') { m.mode = 'airatk'; m.a = fa < 0.35 ? -fa / 0.35 : fa < 0.5 ? -1 + 2 * (fa - 0.35) / 0.15 : fa < 0.8 ? 1 : (1 - fa) / 0.2; } else if (m.mode === 'run') m.mode = 'gal';
-        const fr = PX.DragonForm.frame(FORMA, { mode: m.mode, f: m.f, r: m.r, a: m.a, c1: f.c }), alt = Math.round((S.alt || 0) / U) * U, w = 58 - 12 * alt / A.AIR.ALT;
+        const fr = PX.DragonForm.frame(FORMA, { mode: m.mode, f: m.f, r: m.r, a: m.a, c1: f.c }), alt = Math.round((S.alt || 0) / U) * U, sh = act && fa >= 0.5 && fa < 0.8; q.mouth = place(q.face, alt, fr.mouth || [60, -39]); q.mT = now; q.alt = alt; q.mf = m.f; q.mr = m.r; q.c1 = f.c; if (sh) q.open = now; const w = 58 - 12 * alt / A.AIR.ALT;
         ctx.save(); ctx.imageSmoothingEnabled = false; ctx.fillStyle = 'rgba(0,0,0,.30)'; ctx.beginPath(); ctx.ellipse(x, y - 1, w, w * 0.225, 0, 0, TAU); ctx.fill(); ctx.translate(x, y - alt); ctx.scale(q.face < 0 ? -U : U, U); ctx.drawImage(fr.cv, -fr.fx, -fr.fy); ctx.restore();
         ctx.save(); ctx.font = 'bold 12px Arial'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.fillStyle = '#ffb45a'; ctx.strokeText(item.name, x, y + 22); ctx.fillText(item.name, x, y + 22); ctx.restore(); if (window.Fala) Fala.mark(ctx, item.name, x + (q.face < 0 ? -62 : 62), y - alt - 180); return true;
     }
@@ -253,8 +284,11 @@
         const oh = Stats.tipHtml; Stats.tipHtml = function (it) { let h = oh.apply(this, arguments); try { if (on() && it) h += tip(it); } catch (e) { } return h; };
         const or = Stats.reduce; Stats.reduce = function (d) { const v = or.apply(this, arguments); try { const th = on() && d > 0 ? itemBonus().thorns : 0; if (th) { const o = A.aoe(player.x, player.y, 70, 1, false)[0]; if (o) A.hit(o, Math.max(1, d * th / 100), 'combat', 'none', 1); } } catch (e) { } return v; };
         const oa = window.applyDamage; window.applyDamage = function (t, dmg, sT) { const r = oa.apply(this, arguments); try { if (on() && dmg > 0 && !A.S.inSkill) { const b = itemBonus().burn; if (b && A.alive(t)) burn(t, dmg * b / 100, sT); } } catch (e) { } return r; };
-        const oi = window.tryInteract; window.tryInteract = function (t) { if (isAltar(t)) { openAltar(); return; } return oi.apply(this, arguments); };
+        const oi = window.tryInteract; window.tryInteract = function (t) {
+            if (isAltar(t)) { openAltar(); return; } const foe = on() && t && t.type === 'enemy' && !(player.attackCooldown > 0) && inForm(), w = foe && player.equipment && player.equipment.weapon, hand = foe && !(w && (w.tool === 'magic' || w.tool === 'ranged')), r = oi.apply(this, arguments);
+            if (hand && player.attackCooldown > 0) play('d_bafo', { x: player.x, y: player.y, tx: A.ex(t), ty: A.ey(t), c: col(), net: true }); return r;   // golpe corpo a corpo na forma de dragão: uma labareda curta da boca até o alvo
+        };
     }
     window.addEventListener('load', () => setTimeout(wire, 80));
-    window.Draco = { on, col, claw, manaMul, fireMul, own, burn, capPre, capLines, adopt, apply, inForm, mouthOf, skyNet, _wk: () => skyOf(mainKey), isAltar, approach, openAltar, closeAltar, isOpen, busy: () => working, passives, itemBonus, tip, setForm, wrap, leap, sound, setWise: (f) => { wise = f; }, isWise: () => wise > SkillTree.api.S.frame, SCALES, _ascend: ascend, _pick: (c) => { pick = c; } };
+    window.Draco = { on, col, claw, manaMul, fireMul, own, burn, capPre, capLines, adopt, apply, inForm, riding, breathe, spit, mouthAt, hue, launch, fly, reach, OPEN_MS, skyNet, _wk: () => skyOf(mainKey), isAltar, approach, openAltar, closeAltar, isOpen, busy: () => working, passives, itemBonus, tip, setForm, wrap, leap, sound, setWise: (f) => { wise = f; }, isWise: () => wise > SkillTree.api.S.frame, SCALES, _ascend: ascend, _pick: (c) => { pick = c; } };
 })();

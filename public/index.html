@@ -1653,7 +1653,7 @@
                     } else if (!(window.Stats && Stats.saves())) Object.keys(spell.req).forEach(rk => removeInvItem(rk, spell.req[rk]));
                     rg = playerRange('magic', wp, spell); d = Balance.rollDmg(rg); sT = 'magic';
                     const _tx = tObj.x + (tObj.w||30)/2, _ty = tObj.y + (tObj.h||30)/2, _el = window.SpellCast && SpellCast.elOfSpell(spell);
-                    projectiles.push({ x: player.x, y: player.y, target: tObj, tx: _tx, ty: _ty, dmg: d, speed: 6, type: 'magic', color: spell.color, el: _el }); if (window.SpellFx) SpellFx.play('cast', { x: player.x, y: player.y, tx: _tx, ty: _ty, c: spell.color, el: _el }); try { Sfx.play('magic'); } catch (e) { } if (window.RemoteFx) RemoteFx.out('magic', spell.color, player.x, player.y, _tx, _ty);
+                    projectiles.push({ x: player.x, y: player.y, target: tObj, tx: _tx, ty: _ty, dmg: d, speed: 6, type: 'magic', color: spell.color, el: _el, dg: window.Draco ? Draco.launch(null, _tx, _ty) : null }); if (window.SpellFx) SpellFx.play('cast', { x: player.x, y: player.y, tx: _tx, ty: _ty, c: spell.color, el: _el }); try { Sfx.play('magic'); } catch (e) { } if (window.RemoteFx) RemoteFx.out('magic', spell.color, player.x, player.y, _tx, _ty, projectiles[projectiles.length - 1].dg ? 1 : 0);
                     updateUI(); return;
                 } 
                 else if (wp && wp.tool === 'ranged') {
@@ -1661,7 +1661,7 @@
                     if(ammo && ammo.qty >= 1) {
                         if (!(window.Stats && Stats.saves())) ammo.qty--; if(ammo.qty <= 0) { if(player.equipment) player.equipment.ammo = null; }
                         rg = playerRange('ranged', wp); d = Balance.rollDmg(rg); sT = 'ranged';
-                        projectiles.push({ x: player.x, y: player.y, target: tObj, tx: tObj.x + (tObj.w||30)/2, ty: tObj.y + (tObj.h||30)/2, dmg: d, speed: 8, type: 'ranged' }); try { Sfx.play('bow'); } catch (e) { } if (window.RemoteFx) RemoteFx.out('ranged', '#795548', player.x, player.y, tObj.x + (tObj.w||30)/2, tObj.y + (tObj.h||30)/2);
+                        projectiles.push({ x: player.x, y: player.y, target: tObj, tx: tObj.x + (tObj.w||30)/2, ty: tObj.y + (tObj.h||30)/2, dmg: d, speed: 8, type: 'ranged', dg: window.Draco ? Draco.launch(null, tObj.x + (tObj.w||30)/2, tObj.y + (tObj.h||30)/2) : null }); try { Sfx.play('bow'); } catch (e) { } if (window.RemoteFx) RemoteFx.out('ranged', '#795548', player.x, player.y, tObj.x + (tObj.w||30)/2, tObj.y + (tObj.h||30)/2, projectiles[projectiles.length - 1].dg ? 1 : 0);
                         updateUI(); return;
                     } else { setActionText("Sem flechas equipadas!", "#e74c3c"); return; }
                 } else { rg = playerRange('melee', wp); d = Balance.rollDmg(rg); }
