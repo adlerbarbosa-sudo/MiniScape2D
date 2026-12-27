@@ -6,7 +6,9 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="theme-color" content="#120c07">
-    <title>MiniScape 2D</title>
+    <title>Dragonmoor: As Terras do Dragão</title>
+    <meta name="application-name" content="Dragonmoor">
+    <meta name="apple-mobile-web-app-title" content="Dragonmoor">
     <link rel="stylesheet" href="ui.css">
     <script src="atalhos.js"></script>
     <script src="resume.js"></script>
@@ -53,7 +55,7 @@
     <div id="login-overlay" data-cena="1">
         <canvas id="login-scene" aria-hidden="true"></canvas>
         <div class="login-wrap">
-            <div class="login-logo"><h1>MiniScape<span>2D</span></h1></div>
+            <div class="login-logo"><h1><picture><source media="(max-height: 560px), (max-height: 740px) and (max-aspect-ratio: 21/20)" srcset="login/marca-baixa.png" width="796" height="208"><img src="login/marca.png" width="796" height="524" alt="Dragonmoor: As Terras do Dragão" draggable="false"></picture></h1></div>
             <form class="login-box" onsubmit="event.preventDefault(); LoginTela.send();" autocomplete="on" data-tab="entrar">
                 <div class="login-tabs" role="tablist" aria-label="Conta">
                     <button type="button" role="tab" id="tab-conta" aria-controls="login-panel" aria-selected="true" data-tab="entrar">Já tenho conta</button>
@@ -1367,7 +1369,7 @@
         }
 
         async function changeUserRole(tUser, selEl) { let nRole = selEl ? selEl.value : ''; try { let r = await api('/users/role', { targetUser: tUser, newRole: nRole }); if(r.error) { setActionText(r.error, '#e74c3c'); return; } setActionText(`Cargo de ${tUser} alterado!`); loadDevPlayers(); } catch(e) {} }
-        async function downloadServerBackup() { try { let data = await api('/backup'); if(data.error) { setActionText(data.error, '#e74c3c'); return; } delete data._status; let dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(data)); let dlAnchorElem = document.createElement('a'); dlAnchorElem.setAttribute("href", dataStr); dlAnchorElem.setAttribute("download", "miniscape_backup.json"); dlAnchorElem.click(); setActionText("Backup baixado!", "#3498db"); } catch(e) { setActionText("Erro no backup.", "#e74c3c"); } }
+        async function downloadServerBackup() { try { let data = await api('/backup'); if(data.error) { setActionText(data.error, '#e74c3c'); return; } delete data._status; let dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(data)); let dlAnchorElem = document.createElement('a'); dlAnchorElem.setAttribute("href", dataStr); dlAnchorElem.setAttribute("download", "dragonmoor_backup.json"); dlAnchorElem.click(); setActionText("Backup baixado!", "#3498db"); } catch(e) { setActionText("Erro no backup.", "#e74c3c"); } }
         async function restoreServerBackup() { let code = document.getElementById('db-restore-code').value.trim(); if(!code) return; try { let parsed = JSON.parse(code); let data = await api('/restore', { dbData: parsed }); if(data.error) { setActionText(data.error, '#e74c3c'); return; } if(data.success) { setActionText("DB Restaurado com Sucesso!"); setTimeout(()=>location.reload(), 1500); } } catch(e) { setActionText("JSON inválido.", "#e74c3c"); } }
 
         /* Injetor de Expansão: pacotes de conteúdo (packs.js). "dry" = só pré-visualiza; sem dry aplica, salva no servidor (que valida de novo) e permite desfazer. */

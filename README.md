@@ -1,4 +1,6 @@
-# MiniScape 2D
+# Dragonmoor
+
+*As Terras do Dragão* (antes MiniScape 2D; o repositório, as pastas do servidor e o que fica salvo no navegador continuam com o nome antigo, para ninguém perder conta nem progresso).
 
 MMO 2D estilo RuneScape: servidor Node/Express + cliente em canvas (`public/index.html`).
 Editor de mapas, itens e NPCs integrado (aba **DEV**, só para admin).

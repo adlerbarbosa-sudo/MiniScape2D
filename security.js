@@ -486,7 +486,7 @@ module.exports = function createSecurity(opts) {
     setInterval(() => { const n = Date.now(); for (const [u, s] of chatState) if (n - s.last > 300000) chatState.delete(u); }, 300000).unref();
 
     /* ---------------- senhas ---------------- */
-    const TRIVIAL = new Set(['123456', '1234567', '12345678', '123456789', '1234567890', 'password', 'senha', 'senha123', 'qwerty', 'qwerty123', 'abc123', 'abcdef', '111111', '000000', '123123', 'iloveyou', 'admin', 'admin123', 'minecraft', 'miniscape', 'runescape', 'teste123', 'password1', 'letmein']);
+    const TRIVIAL = new Set(['123456', '1234567', '12345678', '123456789', '1234567890', 'password', 'senha', 'senha123', 'qwerty', 'qwerty123', 'abc123', 'abcdef', '111111', '000000', '123123', 'iloveyou', 'admin', 'admin123', 'minecraft', 'miniscape', 'dragonmoor', 'runescape', 'teste123', 'password1', 'letmein']);
     function weakPassword(pw, user) {
         if (pw.length < 6) return 'A senha deve ter de 6 a 100 caracteres.';
         const l = pw.toLowerCase(); if (TRIVIAL.has(l) || /^(.)\1+$/.test(pw) || l === String(user || '').toLowerCase()) return 'Essa senha é fácil demais. Escolha outra.';
