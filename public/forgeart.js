@@ -26,16 +26,17 @@
     if (C.BUILDINGS) C.BUILDINGS.smithy_shop = { name: 'Loja do Ferreiro', w: 138, h: 108, foot: [0.04, 0.55, 0.96, 1], desc: 'Ferraria fechada, de entrar: pela vidraça se vê o Ferreiro trabalhando, e ele atende lá dentro.' };
     /* o que se vê pela vidraça é a própria loja: a mesma forja, a mesma armadura, as mesmas paredes e o mesmo Ferreiro do interior (smithshop.js), do mesmo lado.
        Pintado em pixels da arte (1 = 2 unidades do mundo); w x h = vidro */
-    function inside(g, w, h, t) {
+    const smithOf = (o) => { const n = root.SmithShop && SmithShop.smithOf(o); return n === undefined ? { name: 'Ferreiro', dbKey: 'smith_npc' } : n; }, who = (o) => { const n = smithOf(o); return n ? n.dbKey + ':' + n.name : '-'; };   // o ferreiro que está dentro desta loja; null = ninguém
+    function inside(g, w, h, t, o) {
         const X = root.PX, S = root.SmithShop, H = X && X.Hum; if (!X || !X.piece || !X.npcLook || !H || !S) return false;
-        const tk = Math.floor(t / S.BEAT * 8) / 8, forge = X.piece('great_forge', 80, 80, tk), wallA = X.piece('castle_wall', 96, 104, 0, 2), wallB = X.piece('castle_wall', 96, 104, 0, 8), arm = X.piece('armor_display', 34, 66, 0, 3), db = typeof npcDB !== 'undefined' && npcDB.smith_npc;
-        const p = t / S.BEAT, me = H.frameCanvas(Object.assign({}, X.npcLook('smith', db, { name: 'Ferreiro', dbKey: 'smith_npc' }), { view: 'side', frame: 0, step: 0, atk: S.swing(p), sit: false, prop: null, wpn: 'hammer', wpnCol: '#aab2be' })), an = X.World.stationCv('anvil');
-        if (!forge || !wallA || !wallB || !arm || !me || !an) return false;
+        const tk = Math.floor(t / S.BEAT * 8) / 8, forge = X.piece('great_forge', 80, 80, tk), wallA = X.piece('castle_wall', 96, 104, 0, 2), wallB = X.piece('castle_wall', 96, 104, 0, 8), arm = X.piece('armor_display', 34, 66, 0, 3), npc = smithOf(o), db = npc && typeof npcDB !== 'undefined' && npcDB[npc.dbKey];
+        const p = t / S.BEAT, me = npc && H.frameCanvas(Object.assign({}, X.npcLook(A.speciesOf(npc.dbKey, db), db, npc), { view: 'side', frame: 0, step: 0, atk: S.swing(p), sit: false, prop: null, wpn: 'hammer', wpnCol: '#aab2be' })), an = X.World.stationCv('anvil');
+        if (!forge || !wallA || !wallB || !arm || (npc && !me) || !an) return false;
         const at = (c, x, y) => g.drawImage(c, Math.round(x) - 8, Math.round(y) - 8), px = (x, y, a, b, c) => rect(g, x, y, a, b, c), split = 39;
         at(wallB, split, -16); g.save(); g.beginPath(); g.rect(0, 0, split, h); g.clip(); at(wallA, -4, -16); g.restore(); px(split - 1, 0, 1, h, 'rgba(20,10,18,0.55)');
         at(forge, -4, h - 39); at(arm, w - 15, h - 31);
-        const fx = 29, fy = h + 9; g.drawImage(me, fx - H.FX, fy - H.FY); const ax = fx + 7, ay = h - 9; px(ax + 4, ay + 8, 9, 8, '#5a3a20'); px(ax + 4, ay + 8, 2, 8, '#7a5230'); g.drawImage(an, ax, ay);
-        px(ax + 6, ay, 5, 1, '#ffd24a'); const q = p - S.HIT; if (q >= 0 && q < 0.3) for (let i = 0; i < 7; i++) { const b = -PI * (0.1 + 0.8 * i / 6), r = 3 + q * 30; px(Math.round(ax + 8 + cos(b) * r), Math.round(ay + sin(b) * r * 0.8 + q * 14), 1, 1, i % 2 ? '#fff2a8' : '#ffae4a'); }
+        const fx = 29, fy = h + 9; if (me) g.drawImage(me, fx - H.FX, fy - H.FY); const ax = fx + 7, ay = h - 9; px(ax + 4, ay + 8, 9, 8, '#5a3a20'); px(ax + 4, ay + 8, 2, 8, '#7a5230'); g.drawImage(an, ax, ay);
+        px(ax + 6, ay, 5, 1, '#ffd24a'); const q = p - S.HIT; if (me && q >= 0 && q < 0.3) for (let i = 0; i < 7; i++) { const b = -PI * (0.1 + 0.8 * i / 6), r = 3 + q * 30; px(Math.round(ax + 8 + cos(b) * r), Math.round(ay + sin(b) * r * 0.8 + q * 14), 1, 1, i % 2 ? '#fff2a8' : '#ffae4a'); }
         px(0, 0, w, 1, 'rgba(16,8,16,0.55)'); px(0, 1, w, 1, 'rgba(16,8,16,0.28)');   // sombra do beiral e o reflexo do vidro
         g.fillStyle = 'rgba(230,244,255,0.13)'; for (let y = 0; y < h; y++) { g.fillRect(w - 8 - Math.round(y * 0.6), y, 4, 1); g.fillRect(w - 2 - Math.round(y * 0.6), y, 1, 1); }
     }
@@ -47,7 +48,7 @@
         bricks(g, 8, 46, 122, 60, '#8d919b', 14, 8); [[8, 0], [122, 1]].forEach(([x]) => { for (let y = 48, i = 0; y < 104; y += 9, i++) rrect(g, x - (i % 2 ? 0 : 1.5), y, i % 2 ? 8 : 11, 8, 1, i % 2 ? '#b4b7bf' : '#a5a9b3', OUT, 0.9); });
         rect(g, 8, 98, 122, 8, 'rgba(20,20,34,0.28)');
         /* vidraça grande: por ela se vê a loja */
-        rrect(g, 10, 51, 73, 44, 2, '#6b4527', OUT, 1.5); rect(g, 12, 93, 69, 1.6, '#96653c'); rect(g, 13, 55, 67, 37, '#3a2212'); rect(g, 14, 56, 65, 35, '#7a4a30'); glass(g, t, [14, 56, 65, 35], 1.15, 16, inside);
+        rrect(g, 10, 51, 73, 44, 2, '#6b4527', OUT, 1.5); rect(g, 12, 93, 69, 1.6, '#96653c'); rect(g, 13, 55, 67, 37, '#3a2212'); rect(g, 14, 56, 65, 35, '#7a4a30'); glass(g, t, [14, 56, 65, 35], 1.15, 16, inside, who);
         rrect(g, 8, 95, 76, 5, 1.2, '#7a5230', OUT, 1.2); [18, 32, 46, 60, 74].forEach((x, i) => { limb(g, x, 100, x, 102, 1, '#22242c'); ell(g, x, 104, 2.6, 2.8, null, i % 2 ? '#c8a04a' : '#c2c9d4', 1.7); });
         /* porta: arco de pedra, folhas reforçadas e o degrau */
         g.beginPath(); g.moveTo(87, 106); g.lineTo(87, 76); g.arc(105, 76, 18, PI, 0); g.lineTo(123, 106); g.closePath(); paint(g, '#b9bcc4', OUT, 1.5); for (let i = 0; i <= 6; i++) { const a = PI + PI * i / 6; g.strokeStyle = 'rgba(30,30,44,0.5)'; g.lineWidth = 1; g.beginPath(); g.moveTo(105 + cos(a) * 13, 76 + sin(a) * 13); g.lineTo(105 + cos(a) * 18, 76 + sin(a) * 18); g.stroke(); }

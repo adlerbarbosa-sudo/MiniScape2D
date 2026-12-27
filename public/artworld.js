@@ -63,8 +63,8 @@
     /* parte móvel de um prédio (placa pendurada, sino, pás do moinho, estandarte): fn(g, t) desenha dentro de box = [x, y, w, h].
        per = duração do ciclo em segundos, fr = quadros por ciclo no pixel art (pixelbuild.js). Nos caches, só é anotada e redesenhada ao vivo */
     function live(g, t, box, per, fr, fn) { if (_rec) { _rec.push({ f: fn, a: [t], ti: 0, k: 'live', box, per, fr, m: g.getTransform() }); return; } fn(g, t); }
-    /* vidraça por onde se vê o lado de dentro (loja): fn(g, w, h, t) pinta em pixels da arte, sem conversão, com os mesmos bonecos e peças do interior (forgeart.js) */
-    function glass(g, t, box, per, fr, fn) { if (_rec) _rec.push({ k: 'glass', f: fn, box, per, fr, m: g.getTransform() }); }
+    /* vidraça por onde se vê o lado de dentro (loja): fn(g, w, h, t, casa) pinta em pixels da arte, sem conversão, com os mesmos bonecos e peças do interior (forgeart.js) */
+    function glass(g, t, box, per, fr, fn, key) { if (_rec) _rec.push({ k: 'glass', f: fn, box, per, fr, key, m: g.getTransform() }); }
     /* luz da janela: clareia e esmaece devagar, cada janela no seu ritmo. Devolve 0 (quase apagada) a 1 (acesa) */
     function winLevel(x, y, t, seed) { const p = hash(x * 1.7 + y * 3.1 + (seed || 0)) * TAU; return max(0, min(1, 0.56 + 0.4 * sin(t * (0.55 + (p % 0.5)) + p) + 0.09 * sin(t * 7.3 + p * 5) * sin(t * 2.1 + p))); }
     function litWin(g, x, y, w, h, t) { const k = winLevel(x, y, t); g.fillStyle = 'rgba(46,20,14,' + (0.42 * (1 - k)).toFixed(2) + ')'; g.fillRect(x, y, w, h); glow(g, x + w / 2, y + h / 2, w * 1.5, '#ffc05a', 0.3 * k); }
@@ -935,7 +935,7 @@
         ctx.drawImage(sp.c, snapX(ox - mL * sx), snapY(oy - mT * sy));
         if (sp.rec) {   // fumaça/bandeiras ao vivo, na mesma posição em que foram anotadas
             const tt = performance.now() / 1000;
-            for (const r of sp.rec) {
+            for (const r of sp.rec) { if (r.k === 'glass') continue;   // vidraça: só no desenho em pixels (pixelbuild.js)
                 ctx.save(); ctx.translate(ox - mL * sx, oy - mT * sy);
                 ctx.transform(r.m.a, r.m.b, r.m.c, r.m.d, r.m.e, r.m.f);
                 const a = r.a.slice(); a[r.ti] = tt; r.f(ctx, ...a); ctx.restore();
