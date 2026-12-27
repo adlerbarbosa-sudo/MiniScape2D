@@ -979,7 +979,7 @@
        Uma conta só para o corpo inteiro: o tronco inclina, o joelho e o cotovelo dobram, o peso passa de um pé para o outro.
        Lado: ombro e quadril fixos no tronco; mão e pé dizem para onde o osso vai. Frente e costas: mão da arma + balanço.
        o.step 0..7 = passada; o.at 0..1 = golpe do começo ao fim (o.atk sozinho, 0..1, vale a ida: ferreiro da loja); o.br 0..2 = respiração; o.bl = piscada. */
-    const STYLE = { face: 'a' };
+    const STYLE = { face: 'b' };
     const skinRamp = (c) => [PX.mix(c, '#3a1a2a', 0.5), PX.mix(c, '#8a3f4a', 0.26), c, PX.mix(c, '#fff2dc', 0.38)];   // sombra rosada: a rampa comum deixava manchas laranja no rosto
     const lerp = (a, b, k) => a + (b - a) * k;
     const HOLD = { bow: [3.4, 3.4, PI / 2], staff: [4.4, 2.8, 0.06], spear: [4.4, 3, 0.06], rod: [3.4, 3.8, 0.6], net: [3.2, 4, 0.7], axe: [2.8, 4.8, 1.05], pickaxe: [2.8, 4.8, 1.05], hammer: [2.8, 4.8, 1.05], mace: [2.8, 4.8, 1.05], horda: [3.2, 3.8, 0.7], great: [3, 4, 0.8] };
@@ -1035,12 +1035,12 @@
         return q;
     }
     /* mão da arma e quanto o corpo andou, em px de arte a partir do pé: para brilho e formas dos itens Mímicos (pixelhook.js) */
-    function handOf(o) { const q = pose(o); return { x: q.H[0] - FX, y: q.H[1] - FY, ang: q.ang, dx: q.hx - X0, dy: q.hy - (q.legTop - 15) }; }
+    function handOf(o) { const q = pose(o); const sd = o.view === 'side'; return { x: (sd ? q.H[0] : Math.round(q.H[0]) + (o.view === 'back' ? 0 : 1)) - FX, y: (sd ? q.H[1] : Math.round(q.H[1])) - FY, ang: q.ang, dx: q.hx - X0, dy: q.hy - (q.legTop - 15) }; }
 
     function build(o) {
         const B = new PX.Buf(W, H), R = Math.round, q = pose(o);
         const view = o.view || 'front', kid = !!o.kid, F = o.sex === 'f', nar = F || kid, race = o.race || 'human', big = race === 'orc' && !nar, n1 = nar ? 1 : 0;
-        const shirt = o.armor || o.shirt || '#3b7dd8', skin = o.skin || '#f1c27d', SKN = skinRamp(skin), FC = HEAD_N[STYLE.face] || HEAD_N.a;
+        const shirt = o.armor || o.shirt || '#3b7dd8', skin = o.skin || '#f1c27d', SKN = skinRamp(skin), FC = HEAD_N[STYLE.face] || HEAD_N.b;
         const P = PX.pal({ skin, hair: o.hair || '#6b4a2a', c1: shirt, c2: o.pants || '#4a3a2a', metal: o.armor || o.helmCol || '#aab3bd', leather: '#5a3a24', iris: o.iris || '#4a3020', extra: { K: SKN[0], k: SKN[1], s: SKN[2], S: SKN[3], '1': PX.mix(skin, '#f06a5a', F || kid ? 0.32 : 0.2), w: PX.mix('#ffffff', skin, 0.12), '2': PX.mix('#ffffff', SKN[2], 0.45), E: '#2b1d2a', m: PX.mix('#c0485a', skin, F ? 0.15 : 0.4) } });
         const LEGGAP = PX.mix(P.Q, '#140a16', 0.5);
         const mr = PX.ramp(o.armor || o.helmCol || '#aab3bd'); const PM = PX.pal({ metal: o.armor || '#aab3bd' });
@@ -1098,7 +1098,7 @@
             if (o.apron) { const pa = PX.ramp(o.apron); B.rect(x + 5, y + 10, 1, 4, pa[2]); B.set(x + 6, y + 10, pa[1]); for (let j = 0; j < Math.min(6, legN - 1); j++) { const e = x + 5 + (F ? Math.min(2, (j + 2) >> 1) : 0); B.set(e, y + 14 + j, pa[3]); B.set(e + 1, y + 14 + j, pa[j === 5 ? 0 : 1]); } }
             for (let i = 0; i < 3; i++) B.set(hx + 3 + i, y + 8, i === 2 ? P.K : P.k);   // pescoço
             B.map(FC.s, hx, hy, P); blink(hx, hy, true);
-            if (F) B.set(hx + (STYLE.face === 'a' ? 7 : 7), hy + 4, PX.mix('#2b1d2a', skin, 0.25));   // cílio
+            if (F) B.set(hx + 7, hy + 4, PX.mix('#2b1d2a', skin, 0.25));   // cílio
             B.set(hx + 2, hy + 4, P.s); B.set(hx + 3, hy + 4, P.k); B.set(hx + 2, hy + 5, P.k); B.set(hx + 3, hy + 5, P.k);   // orelha
             if (race === 'elf') { B.set(hx + 2, hy + 3, P.s); B.set(hx + 1, hy + 2, P.s); B.set(hx + 1, hy + 3, P.k); }
             if (race === 'orc') B.set(hx + 7, hy + 6, P.W);
