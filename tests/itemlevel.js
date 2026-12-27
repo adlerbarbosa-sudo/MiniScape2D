@@ -1,5 +1,5 @@
 'use strict';
-/* Nível e raridade do item (public/itemlevel.js + itemlevelsrv.js). Uso: node tests/itemlevel.js [contas] [servidor] [dono] [telas] [jogo]   (jogo precisa do playwright, como o smoke.js)
+/* Nível e raridade do item (public/itemlevel.js + itemlevelsrv.js). Uso: node tests/itemlevel.js [contas] [servidor] [dono] [queda] [telas] [jogo]   (jogo precisa do playwright, como o smoke.js)
    contas: a curva, o custo e a queda; ninguém no teto alcança a espada seguinte; Mímico no topo passa de qualquer arma comum.
    servidor: nível, raridade e dano forjados, marca copiada, pagamento, roleta, gema, espadas reforjadas antigas e save atrasado. jogo: Ferreiro e roleta de verdade, queda de monstro, pegar do chão, banco, recarregar, troca e venda. */
 const IL = require('../public/itemlevel.js'), BAL = require('../public/balance.js'), { world, players, until, ok: _ok, sleep } = require('./resume.js');
@@ -169,4 +169,29 @@ async function jogo(errs) {
         ok(!errs.length, 'sem erro na página ' + errs.slice(0, 3).join(' | '));
     } finally { await P.browser.close(); await W.end(); }
 }
-(async () => { const errs = []; if (want('contas')) { contas(); antigas(); } if (want('servidor')) await servidor(errs); if (want('dono')) await dono(errs); if (want('telas')) await telas(errs); if (want('jogo')) await jogo(errs); console.log(failed ? failed + ' falha(s)' : 'tudo certo'); process.exit(failed ? 1 : 0); })().catch((e) => { console.error(e); process.exit(1); });
+/* o servidor cai (kill -9) no meio de uma melhoria, de uma gema ou de um giro: ao voltar, ou nada aconteceu ou aconteceu inteiro */
+async function queda(errs) {
+    for (const store of ['sqlite', '']) {
+        const W = await world(store), P = await players(W, ['Lia'], errs), L = P.Lia, N = 'Iron Sword', t = { antes: 0, inteiro: 0 };
+        try {
+            await until(P.admin, () => !!gameMaps.loja_ferreiro, null, 20000); await P.admin.evaluate(() => saveDataLogic(true, true)); await sleep(800); const A = await reg(W, 'Cai'); await A.save({ inventory: [st('Coins', 150000), st('Iron Bar', 95), sw(N), sw(N)] }); await A.sync(); await sleep(400);
+            const see = async () => { const m = await A.me(), q = (n) => m.inventory.reduce((a, x) => a + (x.name === n ? x.qty || 1 : 0), 0), s = m.inventory.filter((x) => x.name === N); return { c: q('Coins'), b: q('Iron Bar'), n: s.length, il: IL.levelOf(s[0]), rd: IL.rdOf(s[0]), g: (await W.api('/forge', { a: 'info' }, A.tok)).gems, d: s[0].bonusDmg, ok2: !s[1].il && !s[1].rd }; };
+            const seq = ['up', 'gem', 'up', 'rar', 'gem', 'rar', 'up', 'rar'], wait = [0, 2, 4, 7, 12, 25, 60, 1], bad = []; let a = await see();
+            for (let k = 0; k < seq.length; k++) {
+                const w = seq[k] === 'rar' && (a.g < 1 || a.rd > 2) ? 'gem' : seq[k], inv = (await A.me()).inventory, i = inv.findIndex((x) => x.name === N), to = a.il + 1, c = IL.cost(N, a.il, to), req = W.api('/forge', w === 'gem' ? { a: 'gem', q: 1 } : { a: w, w: 'inv', i, name: N, il: a.il, rd: a.rd, to }, A.tok).then((r) => !!r.ok, () => false);
+                await sleep(wait[k]); await W.down('SIGKILL'); const said = await req; await W.up(); A.tok = (await W.api('/login', { username: 'Cai', password: PASS })).token; await A.sync(); const z = await see(), same = ['c', 'b', 'n', 'il', 'rd', 'g'].every((q) => z[q] === a[q]);
+                const full = z.n === 2 && z.ok2 && z.d === IL.power(BASE[N], N, z.il, z.rd) && (w === 'up' ? z.il === to && z.c === a.c - c.coins && z.b === a.b - c.mats[0][1] && z.rd === a.rd && z.g === a.g : w === 'gem' ? z.g === a.g + 1 && z.c === a.c - IL.GEM_PRICE && z.il === a.il && z.b === a.b && z.rd === a.rd : z.g === a.g - 1 && z.c === a.c && z.b === a.b && z.il === a.il);
+                if (full) t.inteiro++; else if (same && !said) t.antes++; else bad.push(w + ' ' + said + JSON.stringify([a, z])); a = z;
+            }
+            ok(!bad.length, (store || 'json') + ': ' + seq.length + ' quedas no meio do Ferreiro: ' + t.inteiro + ' vezes já valia inteiro, ' + t.antes + ' vezes nada tinha acontecido, nunca pela metade ' + bad.join(' ; '));
+            /* pela tela: a resposta se perde, e o jogo fica com o que o servidor gravou */
+            await L.evaluate(() => { closeMenus(); player.ach = Object.assign(player.ach || {}, { a_rich: 1 }); player.inventory = []; addInvItem('Coins', 60000); addInvItem('Iron Bar', 60); addInvItem('Iron Sword', 1); switchMap('loja_ferreiro', 300, 420); }); await sleep(1500); await L.evaluate(() => saveDataNow(true));
+            for (const w of ['up', 'gem']) {
+                await L.route('**/api/forge', async (r) => { try { await r.fetch(); } catch (e) { } await W.down('SIGKILL'); await r.abort().catch(() => 0); }, { times: 1 }); const p = L.evaluate((w) => (w === 'up' ? ItemLv.up(player.inventory.find((i) => i.name === 'Iron Sword'), 14) : ItemLv.buy(1)), w).catch(() => null); await sleep(2500); await W.up(); await p; await sleep(9000);
+                const r = await L.evaluate(async () => { const s = await saveDataNow(true), f = (l) => JSON.stringify([l.filter((i) => i.name === 'Coins').reduce((a, i) => a + i.qty, 0), l.filter((i) => i.name === 'Iron Bar').reduce((a, i) => a + i.qty, 0), l.filter((i) => i.name === 'Iron Sword').map((i) => [i.il | 0, i.bonusDmg])]), m = await api('/me'), g = await api('/forge', { a: 'info' }); return { s, here: f(player.inventory), srv: m.playerData ? f(m.playerData.inventory) : '', g: g && g.gems }; });
+                const c = IL.cost(N, 10, 14), want = JSON.stringify([60000 - c.coins - (w === 'gem' ? IL.GEM_PRICE : 0), 60 - c.mats[0][1], [[14, IL.power(7, N, 14, 0)]]]); ok(r.here === r.srv && r.srv === want && r.g === (w === 'gem' ? 1 : 0), (store || 'json') + ': resposta perdida e servidor caído em "' + w + '": a tela volta igual ao servidor, cobrado uma vez ' + (r.srv === want ? '' : JSON.stringify(r) + ' ' + want));
+            }
+        } finally { await P.browser.close(); await W.end(); }
+    }
+}
+(async () => { const errs = []; if (want('contas')) { contas(); antigas(); } if (want('servidor')) await servidor(errs); if (want('dono')) await dono(errs); if (want('queda')) await queda(errs); if (want('telas')) await telas(errs); if (want('jogo')) await jogo(errs); console.log(failed ? failed + ' falha(s)' : 'tudo certo'); process.exit(failed ? 1 : 0); })().catch((e) => { console.error(e); process.exit(1); });
