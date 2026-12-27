@@ -223,11 +223,13 @@
 
     /* ============================ TETOS DO SERVIDOR (generosos: nunca punir jogo limpo) ============================ */
     const ratingMax = (L) => Math.min(34, 6 + 0.4 * lv1(L));
-    // maior golpe teórico de um acerto: faixa máxima (melhor arma do nível) x habilidade (até x4,2) x bônus % da árvore (até x2,2) x crítico (1,5 + até 200%) x conjunto/marca/pet (x1,3 x1,5)
+    // maior golpe teórico de um acerto: faixa máxima (melhor arma do nível) x habilidade (até x4,2) x bônus % da árvore (até x2,2) x crítico (1,5 + até 200%) x conjunto/marca/pet (x1,3 x1,5) x nível e raridade do item (x1,15)
     const critMax = (L) => 1.5 + Math.min(2, 0.02 * lv1(L));
-    const hitCap = (L) => { L = lv1(L); const skill = L < 5 ? 1 : 4.2, pct = 1 + Math.min(1.2, 0.025 * Math.floor((L - 1) / 2)); return Math.ceil(rangeOf(dmgBase(L, ratingMax(L))).hi * skill * pct * critMax(L) * 1.3 * 1.5); };   // habilidades ativas só existem a partir do nível 5 (2 pontos); dano % da árvore cresce com os pontos
-    const dmgPerSecCap = (L) => Math.ceil(hitCap(L) * 3.3);   // orçamento de dano por segundo no servidor
-    const clientSkillPerSec = (L) => Math.round(dmgPerSecCap(L) * 0.4);   // o próprio cliente limita a fila de habilidades bem abaixo disso
+    /* m = nível (0 a 50) do Mímico mais alto que a pessoa está usando: com o conjunto no 50, o poder passa de 100 e o crítico de x3 */
+    const mimic01 = (m) => Math.max(0, Math.min(50, Number(m) || 0)) / 50;
+    const hitCap = (L, m) => { L = lv1(L); const skill = L < 5 ? 1 : 4.2, pct = 1 + Math.min(1.2, 0.025 * Math.floor((L - 1) / 2)); return Math.ceil(rangeOf(dmgBase(L, Math.max(ratingMax(L), 105 * mimic01(m)))).hi * skill * pct * Math.max(critMax(L), 1.5 + 1.7 * mimic01(m)) * 1.3 * 1.5 * 1.15); };   // habilidades ativas só existem a partir do nível 5 (2 pontos); dano % da árvore cresce com os pontos
+    const dmgPerSecCap = (L, m) => Math.ceil(hitCap(L, m) * 3.3);   // orçamento de dano por segundo no servidor
+    const clientSkillPerSec = (L, m) => Math.round(dmgPerSecCap(L, m) * 0.4);   // o próprio cliente limita a fila de habilidades bem abaixo disso
     const MAX_TREE_HP = 3000, MAX_TREE_MP = 1500;           // limite de segurança dos bônus da árvore se o servidor não souber calcular
     const maxHpAllowed = (vit, tree) => HP_BASE + HP_PER_LEVEL * (lv1(vit) - 1) + 70 + Math.max(0, Number(tree) || 0) + 40;
     const maxMpAllowed = (mag, tree) => MP_BASE + MP_PER_LEVEL * (lv1(mag) - 1) + 60 + Math.max(0, Number(tree) || 0) + 40;

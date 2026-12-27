@@ -13,7 +13,7 @@
     'use strict';
     /* nome: [tipo, nível inicial, teto, ganho do inicial ao teto, material, cai de qualquer monstro do nível?]
        tipo: w corpo a corpo · r arco · m cajado (ganho em dano) · h cabeça · b tronco · s escudo (ganho em defesa) · j anel e amuleto (todos os atributos crescem até 20%)
-       nível inicial = o que o jogo pede para equipar. O teto passa um pouco do começo da peça seguinte, mas a força nunca alcança a dela.
+       nível inicial = o que o jogo pede para equipar. O teto passa um pouco do começo da peça seguinte, mas a força no máximo empata com a dela (só a Espada de Ferro passa da de Ouro, que vale pelo crítico).
        0 no fim = a peça continua só onde já caía */
     const G = {
         'Bronze Sword': ['w', 1, 15, 2.5, 'Bronze Bar', 1], 'Iron Sword': ['w', 10, 25, 2.5, 'Iron Bar', 1], 'Steel Sword': ['w', 20, 40, 3.5, 'Steel Bar', 1], 'Gold Sword': ['w', 25, 40, 3, 'Gold Bar', 0.35],
@@ -28,7 +28,7 @@
         'Bronze Helmet': ['h', 1, 15, 0.5, 'Bronze Bar', 1], 'Leather Hood': ['h', 1, 15, 0.5, 'Cowhide', 1], 'Apprentice Hat': ['h', 1, 15, 0.5, 'Wool', 1], 'Iron Helmet': ['h', 10, 25, 0.5, 'Iron Bar', 1],
         'Studded Hood': ['h', 10, 25, 0.5, 'Cowhide', 1], 'Steel Helmet': ['h', 20, 40, 0.5, 'Steel Bar', 1], 'Wolf Hood': ['h', 20, 40, 0.5, 'Wolf Pelt', 1], 'Adept Hat': ['h', 20, 40, 0.5, 'Wool', 1],
         'Capuz de Esporos': ['h', 22, 40, 0.5, 'Cowhide', 0], 'Gold Helmet': ['h', 25, 40, 0.5, 'Gold Bar', 1], 'Mithril Helmet': ['h', 40, 60, 1, 'Mithril Bar', 1], 'Ranger Hood': ['h', 40, 60, 1, 'Deer Hide', 1],
-        'Mystic Hat': ['h', 40, 60, 0.5, 'Spider Silk', 1], 'Elmo Solar': ['h', 45, 60, 0.5, 'Gold Bar', 0], 'Coroa de Cristal': ['h', 55, 70, 1.5, 'Mithril Bar', 0], 'Arcane Hat': ['h', 60, 75, 1, 'Ectoplasm', 1],
+        'Mystic Hat': ['h', 40, 60, 0.5, 'Spider Silk', 1], 'Elmo Solar': ['h', 45, 60, 0.5, 'Gold Bar', 0], 'Coroa de Cristal': ['h', 55, 70, 1, 'Mithril Bar', 0], 'Arcane Hat': ['h', 60, 75, 1, 'Ectoplasm', 1],
         'Elmo de Obsidiana': ['h', 65, 80, 0.5, 'Lasca de Obsidiana', 0], 'Dragonscale Helmet': ['h', 75, 99, 1.5, 'Dragon Scale', 0], 'Dragonhide Hood': ['h', 75, 99, 1.5, 'Dragon Scale', 0], 'Coroa do Rei Lich': ['h', 75, 99, 1.5, 'Ectoplasm', 0],
         'Lich Crown': ['h', 85, 99, 2.5, 'Ectoplasm', 0],
         /* anéis e amuletos */
@@ -37,8 +37,8 @@
         'Anel do Trovão': ['j', 40, 60, 0, 'Mithril Bar', 0], 'Amulet of Warding': ['j', 45, 60, 0, 'Gold Bar', 1], 'Amulet of Time': ['j', 45, 60, 0, 'Gold Bar', 1], 'Amuleto de Cristal': ['j', 50, 65, 0, 'Mithril Bar', 0],
         'Soul Pendant': ['j', 60, 75, 0, 'Soul Gem', 1], 'Anel de Cinzas': ['j', 60, 75, 0, 'Brasa Eterna', 0], 'Amuleto Abissal': ['j', 65, 80, 0, 'Presa Abissal', 0],
         /* cajados */
-        'Staff': ['m', 1, 15, 2, 'Logs', 1], 'Air Staff': ['m', 5, 15, 1.5, 'Logs', 1], 'Water Staff': ['m', 20, 40, 1.5, 'Spider Silk', 1], 'Earth Staff': ['m', 40, 60, 2.5, 'Spider Silk', 1],
-        'Cajado Solar': ['m', 55, 70, 2.5, 'Gold Bar', 0], 'Fire Staff': ['m', 60, 75, 2.5, 'Ectoplasm', 1], 'Cajado das Cinzas': ['m', 65, 80, 3.5, 'Brasa Eterna', 0], 'Mystic Staff': ['m', 70, 85, 3, 'Ectoplasm', 1],
+        'Staff': ['m', 1, 15, 2, 'Logs', 1], 'Air Staff': ['m', 5, 15, 1.5, 'Logs', 1], 'Water Staff': ['m', 20, 40, 1.5, 'Spider Silk', 1], 'Earth Staff': ['m', 40, 60, 2, 'Spider Silk', 1],
+        'Cajado Solar': ['m', 55, 70, 2, 'Gold Bar', 0], 'Fire Staff': ['m', 60, 75, 2.5, 'Ectoplasm', 1], 'Cajado das Cinzas': ['m', 65, 80, 3.5, 'Brasa Eterna', 0], 'Mystic Staff': ['m', 70, 85, 3, 'Ectoplasm', 1],
         'Archmage Staff': ['m', 80, 99, 3, 'Ectoplasm', 0],
         /* arcos */
         'Shortbow': ['r', 1, 15, 2, 'Logs', 1], 'Longbow': ['r', 10, 25, 2, 'Logs', 1], 'Composite Bow': ['r', 30, 50, 2.5, 'Spider Silk', 1], 'Arco do Lago': ['r', 30, 50, 2.5, 'Spider Silk', 0],
@@ -48,7 +48,7 @@
         'Gold Shield': ['s', 25, 40, 1, 'Gold Bar', 1], 'Escudo de Escamas': ['s', 28, 40, 1.5, 'Steel Bar', 0], 'Mithril Shield': ['s', 40, 60, 0.5, 'Mithril Bar', 1], 'Escudo da Tempestade': ['s', 60, 75, 2, 'Mithril Bar', 0],
         'Escudo do Abismo': ['s', 70, 85, 2.5, 'Presa Abissal', 0], 'Dragonscale Shield': ['s', 75, 99, 2, 'Dragon Scale', 0],
         /* outras armas corpo a corpo */
-        'Lâmina das Colinas': ['w', 12, 27, 0.5, 'Iron Bar', 0], 'Martelo do Trovão': ['w', 50, 65, 1.5, 'Mithril Bar', 0], 'Lâmina da Tempestade': ['w', 60, 75, 3.5, 'Mithril Bar', 0], 'Lâmina de Obsidiana': ['w', 65, 80, 3.5, 'Lasca de Obsidiana', 0],
+        'Lâmina das Colinas': ['w', 12, 27, 0.5, 'Iron Bar', 0], 'Martelo do Trovão': ['w', 50, 65, 1.5, 'Mithril Bar', 0], 'Lâmina da Tempestade': ['w', 60, 75, 1, 'Mithril Bar', 0], 'Lâmina de Obsidiana': ['w', 65, 80, 3.5, 'Lasca de Obsidiana', 0],
         'Machado do Abismo': ['w', 72, 87, 1, 'Presa Abissal', 0]
     };
     const PART = { w: 1, r: 1, m: 1, s: 1, h: 0.7, b: 1.3, j: 0.5 };   // quanto do custo cheio cada tipo paga
@@ -207,8 +207,10 @@
         const num1 = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
         /* o que a peça dá, em linhas [nome, valor]: arma = dano · armadura e escudo = defesa · anel e amuleto = cada atributo */
         const stats = (it, l, rd) => { const t = row(it), x = as(it, l, rd); return isArm(t) ? [['Seu dano', range(it, l, rd)], ['Força', pct(it, l, rd)]] : t.k === 'j' ? fieldsOf(it).filter((f) => x[f] > 0).map((f) => [Stats.LABEL[f] || f, Stats.show(f, x[f])]) : [['Defesa', '+' + num1((x.defBonus || 0) * Balance.ARMOR_W)]]; };
-        const first = (it, l, rd) => (stats(it, l, rd)[0] || ['', ''])[1], what = (it) => (isArm(row(it)) ? 'Dano' : row(it).k === 'j' ? 'Atributos' : 'Defesa');
+        const first = (it, l, rd) => (stats(it, l, rd)[0] || ['', ''])[1];
         const pct = (it, l, rd) => '+' + Math.round(Balance.RATING_W * 100 * as(it, l, rd).bonusDmg) + '%';
+        /* o que a peça de outra pessoa dá, em uma linha (mercado) */
+        API.gives = (name, t) => { if (!has(name) || !itemDB[name]) return ''; const it = Object.assign({}, itemDB[name]); return (isArm(row(it)) ? [['Força', pct(it, (t && t.il) || 0, (t && t.rd) || 0)]] : stats(it, (t && t.il) || 0, (t && t.rd) || 0)).map((x) => x[0] + ' ' + x[1]).join(', '); };
         const bar = (t, l, to) => { let h = ''; for (let i = t.a; i <= t.b; i++) h += '<i class="' + (i <= l ? 'on' : i <= to ? 'nx' : '') + '"></i>'; return '<div class="il-bar">' + h + '</div>'; };
         const rname = (rd) => '<span style="color:' + RAR[rd].c + '">' + RAR[rd].n + '</span>', line = (n, a, b) => '<div class="il-rw"><span>' + n + '</span><b>' + a + '</b><em>' + (b === '' ? '' : '▸') + '</em><b class="up">' + b + '</b></div>';
         const foot = (go) => '</div><div class="il-ms' + (S.good ? ' good' : '') + '">' + esc(S.msg) + '</div><div class="il-bt"><button type="button" class="il-no" data-il="x">Fechar</button>' + go + '</div>';
@@ -226,7 +228,7 @@
         function rarHtml(it) {
             const l = levelOf(it), rd = S.spin ? S.from : rdOf(it), top = rd >= 3, coins = getInvCount('Coins');
             let h = '<div id="il-reel" class="il-reel">' + '<div class="il-strip still">' + [0, 1, 2, 3].map((r) => '<i style="--c:' + RAR[r].c + '">' + Icons.html(it.name, 30) + '<b>' + RAR[r].n + '</b></i>').join('') + '</div></div>';
-            h += '<div class="il-tb"><div class="hd"><span>Pode sair</span><span>Chance</span><span>' + what(it) + '</span><span>' + ((stats(it, l, 0)[0] || ['Valor'])[0]) + '</span></div>' + RAR.map((R, r) => '<div class="' + (r === rd ? 'me' : '') + '"><span style="color:' + R.c + '">' + R.n + (r === rd ? ' <small>agora</small>' : '') + '</span><b>' + ROLL[r] + '%</b><b>' + (R.p ? '+' + R.p + '%' : 'normal') + '</b><b>' + first(it, l, r) + '</b></div>').join('') + '</div>';
+            h += '<div class="il-tb"><div class="hd"><span>Pode sair</span><span>Chance</span><span>A mais</span><span>' + ((stats(it, l, 0)[0] || ['Valor'])[0]) + '</span></div>' + RAR.map((R, r) => '<div class="' + (r === rd ? 'me' : '') + '"><span style="color:' + R.c + '">' + R.n + (r === rd ? ' <small>agora</small>' : '') + '</span><b>' + ROLL[r] + '%</b><b>' + (R.p ? '+' + R.p + '%' : 'normal') + '</b><b>' + first(it, l, r) + '</b></div>').join('') + '</div>';
             if (top) h += '<p class="il-ok">Esta peça já é Lendária. Não tem o que melhorar aqui.</p>';
             else {
                 const bad = ROLL.slice(0, rd).reduce((a, b) => a + b, 0), good = ROLL.slice(rd + 1).reduce((a, b) => a + b, 0);
@@ -239,13 +241,13 @@
             const P = pieces(); let h = '<h3 class="il-h">Ferreiro</h3><div class="il-tabs">' + [['nv', 'Nível'], ['rar', 'Raridade'], ['en', 'Encantar']].map((t) => '<button type="button" class="' + (S.tab === t[0] ? 'on' : '') + '" data-iltab="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>';
             if (!P.length) return h + '<p class="il-p">Traga uma arma, armadura, escudo, anel ou amuleto, no corpo ou na mochila, e eu dou um jeito.</p><div class="il-bt"><button type="button" class="il-no" data-il="x">Fechar</button></div>';
             if (!P.some((p) => p.it === S.item)) { S.item = P[0].it; S.to = 0; S.sure = false; }
-            h += '<div class="il-ls">' + P.map((p, i) => { const r = S.spin && p.it === S.item ? S.from : rdOf(p.it); return '<button type="button" class="il-pc' + (p.it === S.item ? ' on' : '') + '" data-ils="' + i + '">' + Icons.html(p.it.name, 34) + '<b>' + esc(nm(p.it.name)) + '</b><small><span style="color:' + RAR[r].c + '">' + RAR[r].n + '</span>, nível ' + levelOf(p.it) + (p.where === 'eq' ? ', em uso' : '') + '</small></button>'; }).join('') + '</div>';
+            h += '<div class="il-ls' + (S.tab === 'rar' ? ' sh' : '') + '">' + P.map((p, i) => { const r = S.spin && p.it === S.item ? S.from : rdOf(p.it); return '<button type="button" class="il-pc' + (p.it === S.item ? ' on' : '') + '" data-ils="' + i + '">' + Icons.html(p.it.name, 34) + '<b>' + esc(nm(p.it.name)) + '</b><small><span style="color:' + RAR[r].c + '">' + RAR[r].n + '</span>, nível ' + levelOf(p.it) + (p.where === 'eq' ? ', em uso' : '') + '</small></button>'; }).join('') + '</div>';
             const it = S.item, rq = window.Stats && Stats.reqOf(it), rd = S.spin ? S.from : rdOf(it);
             h += '<div class="il-cd"><div class="il-tp">' + Icons.html(it.name, 44) + '<div><b>' + esc(nm(it.name)) + (it.ench ? ' <span class="il-en">+' + it.ench + '</span>' : '') + '</b><small>' + rname(rd) + ' · equipa com ' + (rq ? (Stats.skillLabel ? Stats.skillLabel(rq.skill) : 'nível') + ' ' + rq.lvl : 'nível 1') + '</small></div></div>';
             return h + (S.tab === 'rar' ? rarHtml(it) : lvHtml(it));
         }
         const isOpen = () => { const b = $('custom-modal-box'), o = $('custom-modal-overlay'); return !!b && b.dataset.il === '1' && o && o.style.display !== 'none'; };
-        function draw() { const b = $('custom-modal-box'); if (!isOpen()) return; if (S.spin && b.querySelector('.il-strip:not(.still)')) return; const st = b.querySelector('.il-ls'), sc = st ? [st.scrollTop, st.scrollLeft] : [0, 0], sb = b.scrollTop; b.innerHTML = html(); const s2 = b.querySelector('.il-ls'); if (s2) { s2.scrollTop = sc[0]; s2.scrollLeft = sc[1]; } b.scrollTop = sb; }
+        function draw() { const b = $('custom-modal-box'); if (!isOpen()) return; if (S.spin && b.querySelector('.il-strip:not(.still)')) return; const st = b.querySelector('.il-ls'), sc = st ? [st.scrollTop, st.scrollLeft] : [0, 0], sb = b.scrollTop; b.innerHTML = html(); const s2 = b.querySelector('.il-ls'); if (s2) { s2.scrollTop = sc[0]; s2.scrollLeft = sc[1]; const on = s2.querySelector('.on'); if (on && (on.offsetTop - s2.offsetTop < s2.scrollTop || on.offsetTop - s2.offsetTop + on.offsetHeight > s2.scrollTop + s2.clientHeight + 4)) s2.scrollTop = on.offsetTop - s2.offsetTop; if (on && s2.scrollWidth > s2.clientWidth) { const x = on.offsetLeft - s2.offsetLeft; if (x < s2.scrollLeft || x + on.offsetWidth > s2.scrollLeft + s2.clientWidth) s2.scrollLeft = x; } } b.scrollTop = sb; }
         async function info() { if (offline()) return; try { const r = await api('/forge', { a: 'info' }); if (r && r.ok && !S.busy && !S.spin) { S.gems = r.gems; draw(); } } catch (e) { } }
         function open(it, tab) {
             S.item = it || null; S.to = 0; S.msg = ''; S.sure = false; S.tab = tab || 'nv'; try { hideTooltip(); } catch (e) { } openModal('<div></div>'); const b = $('custom-modal-box'); b.style.cssText = ''; b.dataset.il = '1'; b._esc = close;
@@ -287,7 +289,7 @@
             '#il-smith{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 10px;padding:9px 12px;text-align:left;cursor:pointer;font-family:inherit;color:#f4e3b0;background:linear-gradient(#4a3018,#2a1a0c);border:1px solid #e8c469;border-radius:12px}#il-smith:hover{filter:brightness(1.15)}#il-smith span{display:flex;flex-direction:column;gap:2px}#il-smith small{color:#cdb98a;font-size:.72rem}' +
             '' +
             '.il-bd{color:#cdb98a;font-weight:400;white-space:nowrap}.il-bd b{font-weight:700}.il-h{margin:0 0 8px;color:#f1c40f}.il-p{margin:6px 0 12px}#custom-modal-box[data-il="1"]{width:380px}#custom-modal-box[data-il="1"]>*{flex:none}.il-tabs{display:flex;gap:6px;margin-bottom:10px}.il-tabs button{flex:1;min-height:38px;cursor:pointer;font-family:inherit;font-size:.84rem;color:#cdb98a;background:#24180e;border:1px solid #5a4020;border-radius:9px}.il-tabs button.on{color:#ffe9b0;background:#4a3018;border-color:#e8c469}' +
-            '.il-ls{display:flex;gap:6px;flex-wrap:wrap;max-height:190px;overflow:auto;margin-bottom:10px}.il-pc{display:flex;flex-direction:column;align-items:center;gap:2px;width:calc((100% - 12px)/3);min-width:78px;box-sizing:border-box;padding:7px 3px;cursor:pointer;font-family:inherit;color:#e9dcc0;background:rgba(0,0,0,.3);border:1px solid #5a4020;border-radius:10px}html.touch .il-ls{flex-wrap:nowrap}html.touch .il-pc{flex:none;width:112px}.il-pc b{font-size:.74rem;font-weight:600;line-height:1.15;text-align:center}.il-pc small{font-size:.68rem;color:#cdb98a;text-align:center}.il-pc.on{border-color:#f1c40f;background:rgba(241,196,15,.14)}' +
+            '.il-ls{display:flex;gap:6px;flex-wrap:wrap;max-height:192px;overflow:auto;margin-bottom:10px}.il-ls.sh{max-height:92px}html.touch .il-ls{max-height:none}.il-pc{display:flex;flex-direction:column;align-items:center;gap:2px;width:calc((100% - 12px)/3);min-width:78px;box-sizing:border-box;padding:7px 3px;cursor:pointer;font-family:inherit;color:#e9dcc0;background:rgba(0,0,0,.3);border:1px solid #5a4020;border-radius:10px}html.touch .il-ls{flex-wrap:nowrap}html.touch .il-pc{flex:none;width:112px}.il-pc b{font-size:.74rem;font-weight:600;line-height:1.15;text-align:center}.il-pc small{font-size:.68rem;color:#cdb98a;text-align:center}.il-pc.on{border-color:#f1c40f;background:rgba(241,196,15,.14)}' +
             '.il-cd{background:rgba(0,0,0,.3);border:1px solid #5a4020;border-radius:12px;padding:10px 12px}.il-tp{display:flex;gap:10px;align-items:center;margin-bottom:8px}.il-tp div{display:flex;flex-direction:column;gap:2px;text-align:left}.il-tp small{color:#cdb98a;font-size:.74rem}.il-en{color:#c9a6ff}' +
             '.il-nv{display:flex;align-items:center;gap:8px;font-size:.74rem;color:#cdb98a;margin-bottom:8px;white-space:nowrap}.il-bar{flex:1;display:flex;gap:2px}.il-bar i{flex:1;height:10px;background:#1a110a;border:1px solid #000}.il-bar i.on{background:#d99a1e}.il-bar i.nx{background:#6fbf6a}' +
             '.il-rw{display:grid;grid-template-columns:1.3fr 1fr 18px 1fr;gap:6px;padding:3px 0;font-size:.86rem;text-align:left;align-items:center}.il-rw span{color:#cdb98a}.il-rw em{font-style:normal;color:#8a7650}.il-rw .up{color:#8fe39f}.il-cs{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}.il-mt{display:flex;align-items:center;gap:5px;font-size:.78rem;padding:4px 9px;border-radius:9px;background:rgba(0,0,0,.35);color:#d9f0d2}.il-mt small{opacity:.7}.il-mt.no{color:#ff9a8a}' +

@@ -199,6 +199,6 @@
     document.addEventListener('visibilitychange', () => { if (document.hidden) E.shift = false; });
     setInterval(renderHud, 250);
 
-    window.Stats = { force: (m) => { force = m || null; }, KEYS, CAPS, LABEL, FMT, show, addSource, removeSource, hasSource: (n) => !!sources[n], invalidate, get, critChance, critMul, rollAttack, lifestealHeal, reduce, cd, luckMul, spellDmg, saves, cdrPct, cdTime, CD_MIN, reqOf, canEquip, tipHtml, tick, spd, moveBonus, itemMove, energy, breath: () => E.breath, setRun, isRunToggled: () => E.toggle,
+    window.Stats = { force: (m) => { force = m || null; }, KEYS, CAPS, LABEL, FMT, show, addSource, removeSource, hasSource: (n) => !!sources[n], invalidate, get, critChance, critMul, rollAttack, lifestealHeal, reduce, cd, luckMul, spellDmg, saves, cdrPct, cdTime, CD_MIN, reqOf, skillLabel, canEquip, tipHtml, tick, spd, moveBonus, itemMove, energy, breath: () => E.breath, setRun, isRunToggled: () => E.toggle,
         get running() { return E.running; }, get exhausted() { return E.exhausted; }, E_MAX, RUN_BONUS, TOTAL_CAP, state: () => ({ ride: E.ride, breath: E.breath, winded: E.winded,  running: E.running, want: E.want, exhausted: E.exhausted, toggle: E.toggle, shift: E.shift, energy: energy() }), _setShift: (v) => { E.shift = !!v; } };
 })();

@@ -5,6 +5,7 @@
    derruba a conta, nunca apaga nada. Admin é isento. SECURITY_STRICT=0 desliga as correções (continua só registrando no log). */
 const fs = require('fs');
 const path = require('path');
+const { PIECES: MIMIC_PIECES } = require('./mimicnames');
 const { okDrop } = require('./itemlevelsrv.js');   // marca de nível e raridade de uma peça
 
 const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -453,8 +454,12 @@ module.exports = function createSecurity(opts) {
         return L;
     }
     // teto de UM golpe e de dano por segundo (Balance.hitCap / dmgPerSecCap: melhor arma do nível x habilidade x crítico x bônus, com folga); admin é isento no chamador
-    const hitCap = (user) => BAL.hitCap(topCombat(user));
-    const dmgPerSec = (user) => BAL.dmgPerSecCap(topCombat(user));
+    const topMimic = (user) => {   // nível do Mímico mais alto que está equipado no save (0 = nenhum)
+        const u = getDB().users, pd = u && hasOwn(u, user) && u[user].playerData, eq = pd && pd.equipment, lv = pd && pd.mimic; let m = 0; if (!eq || !lv || typeof lv !== 'object') return 0;
+        for (const s of SLOTS) { const it = eq[s]; if (it && MIMIC_PIECES.has(it.name) && hasOwn(lv, it.name) && lv[it.name]) m = Math.max(m, num(lv[it.name].lvl, 0, 50, 0)); } return m;
+    };
+    const hitCap = (user) => BAL.hitCap(topCombat(user), topMimic(user));
+    const dmgPerSec = (user) => BAL.dmgPerSecCap(topCombat(user), topMimic(user));
     const dmgRate = new Map();
     function dmgOk(user, now) {   // no máximo 20 relatórios de dano por segundo
         let r = dmgRate.get(user); if (!r || now - r.t > 1000) { r = { t: now, n: 0 }; dmgRate.set(user, r); } return ++r.n <= 20;
