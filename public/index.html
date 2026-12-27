@@ -214,6 +214,7 @@
     <script src="packauto.js"></script>
     <script src="towns.js"></script>
     <script src="royalitems.js"></script>
+    <script src="horda.js"></script>
     <script src="royalfavor.js"></script>
     <script src="innerworlds.js"></script>
     <script src="hub.js"></script>
@@ -612,6 +613,7 @@
             if (window.Gear) Gear.merge();
             if (window.Mimic) Mimic.merge();
             if (window.RoyalFavor) RoyalFavor.merge();
+            if (window.Invasao) Invasao.merge();
             try { Balance.applyNpcDB(npcDB); } catch (e) { console.error(e); }   // monstros salvos antes do balanceamento v2 (vida/dano por nível)
         }
         mergeCatalog();
@@ -949,7 +951,7 @@
                     else { const d = {}; let k = 0; for (const id in mp) { const l = _mpLast[id]; if (!l || l.x !== mp[id].x || l.y !== mp[id].y || l.a !== mp[id].a) { d[id] = mp[id]; k++; } } payload.mpd = 1; if (k) payload.mobD = d; }
                     _mpSnap = mp; _mpLast = mp; _mpSentMap = payload.map; _mpv = null; _mpHaveMap = '';
                 } else if (_mpv && _mpHaveMap === payload.map) { payload.mpv = _mpv; payload.mpm = _mpHaveMap; }
-                _mpWasHost = isMapHost; Wildlife.send(payload); Crowd.ask(payload);
+                _mpWasHost = isMapHost; Wildlife.send(payload); Crowd.ask(payload); if (window.Invasao) payload.iv = Invasao.sig();
                 let data;
                 try { data = await (window.Net ? Net.sync(payload) : api('/sync', payload)); if (data && data._status >= 500) throw new Error('fora do ar'); } catch(e) { if (window.Resume) Resume.failed(); Wildlife.undo(); if (window.Idle) Idle.undo(_ac); if (_mpSnap) _mpFull = true; pendingCombatLogs = sentLogs.concat(pendingCombatLogs); lastEqStr = ''; lastLookStr = ''; if (payload.tp) window._tpPending = true; throw e; }
                 if (data && data.code === 'session_replaced') { onSessionReplaced(); isSyncing = false; return; }
@@ -974,6 +976,7 @@
                 try { if (window.HouseRent) HouseRent.onSync(data); } catch (e) { console.error(e); }   // aluguel da casa
                 try { if (window.GuildBase) GuildBase.onSync(data); } catch (e) { console.error(e); }   // estandartes e base da guilda
                 try { if (window.RoyalFavor) RoyalFavor.onSync(data); } catch (e) { console.error(e); }   // favores do Rei
+                try { if (window.Invasao) Invasao.onSync(data); } catch (e) { console.error(e); }   // invasão: quantos faltam, vitória e baús
 
                 if (window.DropSync && data.drops) { DropSync.onSync(data.drops, data.dmine); DropSync.onDep(data.dep); }
                 if (data.ver) { const _mine = window.__BUILD || window._srvVer; if (!window._srvVer) window._srvVer = data.ver; if (_mine && data.ver !== _mine && window.Resume) Resume.versionChanged(); }

@@ -11,6 +11,7 @@ const GF = require('./public/guildflag.js');
 const E = require('./public/engage.js');
 const MIMIC = require('./mimicnames');
 const RELIC_NAMES = require('./public/royalitems').NAMES;
+const HORDA = require('./public/horda').NAMES;   // peças da invasão: também são pessoais
 const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k), nul = () => Object.create(null);
 const KEY_RE = /^[a-z0-9]{6}$/, NONCE_RE = /^[\w\-]{6,40}$/, ITEM_RE = /^[\p{L}\p{N}_.'’()+%!:\- ]{1,40}$/u, DAY_RE = /^\d{4}-\d{2}-\d{2}$/, BAD = new Set(['__proto__', 'constructor', 'prototype']);
 const INNER = 'base_guilda', HALL = 'aventureiros', SLOTS = 120, LOG = 80, DESC = 140, COINS_PER_XP = 10, PER_DAY = 3, MAXQ = 2147483647, MAIL_SOFT = 200;
@@ -94,7 +95,7 @@ function createGuildBase(ctx) {
         if (!hasBase(g) || !inside(user, g)) return no(REFUSE.out);
         if (donate) { add(g, 'don', user, qty); g.xp = Math.min(2e9, Math.round(((g.xp || 0) + qty / COINS_PER_XP) * 100) / 100); note(g, user, 'don', 'Coins', qty); }
         else {
-            if (!ITEM_RE.test(item) || MIMIC.NAMES.has(item) || RELIC_NAMES.has(item) || item === 'Untradable' || !sec.knownItem(item)) return no(REFUSE.no);
+            if (!ITEM_RE.test(item) || MIMIC.NAMES.has(item) || RELIC_NAMES.has(item) || HORDA.has(item) || item === 'Untradable' || !sec.knownItem(item)) return no(REFUSE.no);
             const c = g.chest || (g.chest = []), st = sec.stackable(item) !== false, e = st && c.find((x) => x.item === item && x.qty + qty <= MAXQ);
             if (e) { e.qty += qty; e.by = user; e.t = now(); } else { const need = st ? 1 : qty; if (need > 200 || c.length + need > SLOTS) return no(REFUSE.chest); for (let i = 0; i < need; i++) c.push({ id: 'c' + now().toString(36) + rnd(), item, qty: st ? qty : 1, by: user, t: now() }); }
             note(g, user, 'in', item, qty);

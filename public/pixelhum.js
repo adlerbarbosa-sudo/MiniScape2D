@@ -445,6 +445,10 @@
         if (kind === 'spear') { L(-6, 14, wr[1]); const p = at(15); B.line(p[0] - nx, p[1] - ny, p[0] + nx, p[1] + ny, mr[1]); L(15, 18, mr[3]); L(16, 17, mr[2], 1); return; }
         if (kind === 'rod') { L(-3, 15, wr[1]); L(-3, 2, lr[0]); return; }
         if (kind === 'net') { L(-3, 5, wr[1]); const p = at(8.5); for (let i = 0; i < 20; i++) { const th = i / 20 * 2 * PI; B.set(Math.round(p[0] + cos(th) * 3.2), Math.round(p[1] + sin(th) * 3.2), '#d8cfb0'); } B.set(Math.round(p[0]), Math.round(p[1]), '#b8ad8c'); return; }
+        if (kind === 'horda') {   // machado da horda: lâmina dupla, brasa no meio e ponta de osso
+            L(-4, 12, wr[1]); L(-4, 12, wr[0], -1); L(-1, 1, '#b23c22'); for (const s of [-1, 1]) { const o = s < 0 ? -1 : 0; for (let i = 1; i <= 4; i++) { const h = i < 2 ? 1 : i < 4 ? 2 : 3; L(10 - h, 10 + h, i > 3 ? mr[3] : i > 2 ? mr[2] : mr[1], s * i + o); } }
+            const e = at(10, -0.5); B.set(Math.round(e[0]), Math.round(e[1]), '#ff8a2a'); L(13, 15, '#ece4c8'); return;
+        }
         if (kind === 'axe') { L(-2, 10, wr[1]); L(-2, 10, wr[0], -1); for (let k = 7; k <= 10; k++) { L(k, k, mr[2], 1); L(k, k, mr[2], 2); L(k, k, k < 9 ? mr[3] : mr[1], 3); } return; }
         if (kind === 'pickaxe') { L(-2, 10, wr[1]); for (let o = -4; o <= 4; o++) { const k = 10 - Math.abs(o) * 0.45; const p = at(k, o); B.set(Math.round(p[0]), Math.round(p[1]), Math.abs(o) > 2 ? mr[1] : mr[2]); } const tp = at(10, 0); B.set(Math.round(tp[0]), Math.round(tp[1]), mr[3]); return; }
         if (kind === 'hammer') { L(-2, 8, wr[1]); for (let o = -2; o <= 2; o++) L(8, 11, o < 0 ? mr[3] : mr[1], o); return; }
@@ -460,7 +464,7 @@
 
     function wkind(wp) {
         if (!wp) return null; const n = String(wp.name || '').toLowerCase();
-        if (wp.tool === 'ranged') return 'bow'; if (wp.tool === 'magic') return 'staff'; if (wp.tool === 'axe') return 'axe'; if (wp.tool === 'pickaxe') return 'pickaxe'; if (wp.tool === 'net') return 'net'; if (wp.tool === 'rod') return 'rod';
+        if (wp.name === 'Machado da Horda') return 'horda'; if (wp.tool === 'ranged') return 'bow'; if (wp.tool === 'magic') return 'staff'; if (wp.tool === 'axe') return 'axe'; if (wp.tool === 'pickaxe') return 'pickaxe'; if (wp.tool === 'net') return 'net'; if (wp.tool === 'rod') return 'rod';
         if (/dagger|knife|shiv|dirk/.test(n)) return 'dagger'; if (/mace|club|hammer|flail|maul/.test(n)) return 'mace'; if (/^machado/.test(n)) return 'axe'; if (/^presa|scimitar|sabre|saber|katana|cutlass|curved/.test(n)) return 'curved'; if (/great|claymore|2h|zweih|executioner/.test(n)) return 'great';
         if (/steel|mithril|gold|dragon|bone|lich|long/.test(n)) return 'long';
         return 'short';
@@ -1183,6 +1187,12 @@
             B.map(side ? H0.s : back ? H0.b : H0.f, x - 1, y - 2, PH);
             if (k === 'visor') B.map(side ? PLUME_S : PLUME_F, x + (side ? 1 : 2), y - 4, PX.pal({}));
             if (k === 'skull' && !back && !side) { B.set(x + 2, y + 4, '#ff4a3a'); B.set(x + 5, y + 4, '#ff4a3a'); }
+            return;
+        }
+        if (k === 'horda') {   // elmo da horda: fechado, crista ferrugem, presas para cima e fenda acesa
+            const T1 = '#fff6da', T2 = '#d8c79a', T3 = '#a08a62', E = '#ff8a2a', set = (a, b, c) => B.set(x + a, y + b, c), H0 = HELM.visor; B.map(side ? H0.s : back ? H0.b : H0.f, x - 1, y - 2, PH);
+            if (side) { [[1, 3, T3], [0, 3, T2], [-1, 2, T2], [-2, 1, T1], [-2, 0, T1], [-2, -1, T1], [-1, -2, T1]].forEach((p) => set(p[0] + 2, p[1], p[2])); set(5, 4, E); set(6, 4, E); set(7, 4, '#ffd98a'); for (let i = 1; i < 6; i++) set(i, i < 2 || i > 4 ? -2 : -3, i & 1 ? '#d85a34' : '#a8341f'); set(0, -1, '#8a2616'); }
+            else { for (const s of [0, 1]) [[-1, 3, T3], [-2, 3, T2], [-3, 2, T2], [-3, 1, T1], [-3, 0, T1], [-2, -1, T1], [-2, -2, T1]].forEach((p) => set(s ? 7 - p[0] : p[0], p[1], p[2])); if (!back) { [1, 2, 5, 6].forEach((a) => set(a, 4, E)); set(2, 4, '#ffd98a'); set(5, 4, '#ffd98a'); set(3, 5, PH.n || '#4a4456'); } [2, 3, 4, 5].forEach((a) => { set(a, -3, a & 1 ? '#d85a34' : '#a8341f'); }); set(3, -4, '#d85a34'); set(4, -4, '#a8341f'); }
             return;
         }
         if (k === 'crown') { B.map(CROWN, x, y - 3, P); return; }
