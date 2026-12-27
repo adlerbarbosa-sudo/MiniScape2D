@@ -56,16 +56,16 @@ module.exports = function createInvasion(ctx) {   // { getDB, root(): db.engage,
     function cur() {   // a invasão que está acontecendo agora (ou null)
         const slot = E.invasionSlot(now()); if (!slot.active) return null; const g = D(); if (g.cur && g.cur.h === slot.hour && good(g.cur)) return g.cur;
         const p = pickFor(slot.hour); if (!p) return null;
-        g.cur = { h: slot.hour, map: p.map, sp: p.sp, lv: Math.max(1, Math.min(99, ctx.levelOf(p.sp))), hp: npc(p.sp).hp, dead: [], part: nul(), won: 0, full: [] }; markDirty(); return g.cur;
+        g.cur = { h: slot.hour, map: p.map, sp: p.sp, lv: Math.max(1, Math.min(99, ctx.levelOf(p.sp))), hp: H.force(npc(p.sp)).maxHp, dead: [], part: nul(), won: 0, full: [] }; markDirty(); return g.cur;
     }
     function info() {
         const t = now(), slot = E.invasionSlot(t); if (!slot.active && slot.nextIn > 120000) return null; const p = slot.active ? cur() : pickFor(slot.hour + 1); if (!p) return null;
-        const from = slot.active ? slot.from : slot.from + E.HR, d = npc(p.sp); return { active: slot.active, from, until: from + E.INV_MIN * 60000, map: p.map, sp: p.sp, name: d.name || p.sp, ids: E.invIds(p.h), n: E.INV_N, mapName: (getDB().worldData[p.map] || {}).name || p.map };
+        const from = slot.active ? slot.from : slot.from + E.HR, d = npc(p.sp); return { active: slot.active, from, until: from + E.INV_MIN * 60000, map: p.map, sp: p.sp, name: d.name || p.sp, hp: slot.active ? p.hp : H.force(d).maxHp, dmg: H.force(d).dmg, ids: E.invIds(p.h), n: E.INV_N, mapName: (getDB().worldData[p.map] || {}).name || p.map };
     }
     /* índice do invasor (0..9) ou -1 se este id não é da invasão de agora neste mapa */
     function idx(map, id) { const n = Number(id); if (!(n >= 9000000)) return -1; const c = cur(); return c && c.map === map ? E.invIds(c.h).indexOf(n) : -1; }
     const isId = (id) => Number(id) >= 9000000 && Number(id) < 9000000 + 4000 * 20;
-    function mob(map, id) { if (idx(map, id) < 0) return null; const c = cur(), d = npc(c.sp); return { sp: c.sp, hp: d.hp > 0 ? d.hp : 0 }; }
+    function mob(map, id) { if (idx(map, id) < 0) return null; const c = cur(), d = npc(c.sp); return { sp: c.sp, hp: d.hp > 0 ? c.hp : 0 }; }   // a vida é a da invasão, fixada quando ela começou
     const fallen = (map, id) => { const i = idx(map, id); return i >= 0 && cur().dead.includes(i); };
 
     /* ---------- combate (chamado com o dano que o servidor aceitou) ---------- */
