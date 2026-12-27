@@ -24,6 +24,7 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FALHOU ') + m); if (!c) f
         }, MIN);
         for (const m of ['leve', 'forte']) ok(r.res['n_' + m] > 25 && !r.res[m].length, 'estilo ' + m + ': as ' + r.res['n_' + m] + ' cores das dicas passam de ' + MIN + ' de contraste ' + JSON.stringify(r.res[m]));
         ok(!r.blur && !r.box, 'sombra sem borrão e nenhuma letra com caixa atrás (' + r.n + ' textos)'); ok(r.pale > 2 && !r.guia.length, 'as cores do Guia também ' + JSON.stringify(r.guia)); ok(!errs.length, 'sem erro na página ' + errs.join('; '));
+        await p.setViewportSize({ width: 844, height: 390 }); await sleep(500); const alt = await p.evaluate(async () => { player.draco = { c: '#ff7a2a' }; mouseX = 60; mouseY = 100; const o = []; for (const it of Object.values(itemDB)) { showTooltip(Object.assign({}, it, { qty: 1 })); await new Promise((r) => queueMicrotask(r)); const q = document.getElementById('tooltip').getBoundingClientRect(); if (q.bottom > innerHeight || q.right > innerWidth || q.top < 0) o.push(it.name + ' ' + Math.round(q.bottom)); } hideTooltip(); return o; }); ok(!alt.length, 'na tela baixa do celular a dica inteira cabe ' + alt.join(', '));
     } finally { if (br) await br.close(); srv.kill('SIGKILL'); fs.rmSync(dir, { recursive: true, force: true }); }
     console.log(failed ? failed + ' falha(s)' : 'tudo certo'); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
