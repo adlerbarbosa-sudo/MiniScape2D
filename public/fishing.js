@@ -1,7 +1,7 @@
 /* MiniScape 2D — pesca.
    Modos: Rede de Pesca (rápida, vários peixes comuns, sem isca) e Vara de Pesca (lança a linha, a boia afunda quando o peixe belisca, você fisga e disputa um MINIGAME:
    mantenha o cursor na zona verde; fora dela o peixe escapa, tensão demais e a linha estoura). Iscas: Minhoca, Isca Brilhante, Isca de Camarão, Isca Dourada.
-   Há 21 espécies com raridade (comum a lendário) e tamanho (cm/kg) variáveis por tipo de água; cozidas dão cura e bônus temporário (buffs).
+   Há 24 espécies com raridade (comum a lendário) e tamanho (cm/kg) variáveis por tipo de água; cozidas dão cura e bônus temporário (buffs).
    Tudo fica no personagem: player.bait (null = automática, '__none' = sem isca), player.fishMode, player.fish ({espécie:{max,kg,count}}), player.buffs. */
 (function () {
     'use strict';
@@ -45,8 +45,15 @@
         ['esturjao', 'Esturjão Glacial', 'Esturjão Glacial Cru', 'Esturjão Glacial Cozido', 3, [100, 260], [20, 180], 28, 0, { gelo: 0.5 }, 'pesado', ['#7f8fa0', '#dfe6ee', 'spike'], [['def', 3, 180], ['regen', 2, 90]]],
         ['coelacanto', 'Coelacanto', 'Coelacanto Cru', 'Coelacanto Cozido', 3, [80, 180], [30, 95], 32, 0, { caverna: 0.6, mar: 0.12 }, 'pesado', ['#3b4f78', '#8fb0e0', 'lobe'], [['luck', 30, 300], ['mregen', 2, 90]]],
         ['dourada', 'Carpa Dourada', 'Carpa Dourada Crua', 'Carpa Dourada Cozida', 4, [45, 95], [3, 14], 22, 0, { rio: 0.5, oasis: 0.8 }, 'erratico', ['#f2a93a', '#fff0b8', 'gold'], [['luck', 40, 300], ['fxp', 25, 300], ['regen', 2, 90]], ['day', 2, 0.3]],
-        ['dragao', 'Peixe-dragão de Lava', 'Peixe-dragão de Lava Cru', 'Peixe-dragão de Lava Cozido', 4, [90, 220], [20, 120], 40, 0, { lava: 0.5 }, 'arrancada', ['#c0382a', '#ffb35a', 'dragon'], [['dmg', 4, 180], ['def', 3, 180], ['regen', 3, 90]]]
+        ['dragao', 'Peixe-dragão de Lava', 'Peixe-dragão de Lava Cru', 'Peixe-dragão de Lava Cozido', 4, [90, 220], [20, 120], 40, 0, { lava: 0.5 }, 'arrancada', ['#c0382a', '#ffb35a', 'dragon'], [['dmg', 4, 180], ['def', 3, 180], ['regen', 3, 90]]],
+        // os três da primeira versão da pesca: ficaram sem lugar quando ela foi reescrita. Mesmos itens de antes (quem guardou continua com eles), cura e preço em KEEP
+        ['eel', 'Enguia', 'Raw Eel', 'Cooked Eel', 1, [40, 100], [0.4, 4], 20, 0, { pantano: 1 }, 'erratico', ['#5a5a3a', '#cfc48a', 'eel'], [['fspd', 30, 300]], ['fog', 2.5, 0.4]],
+        ['moonfish', 'Peixe-Lunar', 'Raw Moonfish', 'Cooked Moonfish', 2, [35, 90], [1, 9], 28, 0, { gelo: 0.8 }, 'nervoso', ['#c9d6ff', '#ffffff', 'glow'], [['mregen', 2, 180], ['luck', 20, 240]], ['night', 3, 0.25]],
+        ['koi', 'Koi Dourada', 'Raw Golden Koi', 'Cooked Golden Koi', 3, [40, 90], [2, 12], 36, 2, { rio: 0.6 }, 'arrancada', ['#ffcf4a', '#fff6d8', 'gold'], [['luck', 30, 300], ['regen', 2, 90]], ['day', 2, 0.3]]
     ];
+    const KEEP = { eel: { heal: 17, xp: 44, val: 45, cval: 60 }, moonfish: { heal: 24, xp: 60, val: 90, cval: 130 }, koi: { heal: 33, xp: 80, val: 160, cval: 220 } };   // 33 e não 32: 32 é a cura-padrão do épico em econ.js (FISH_HEAL) e derrubaria o preço de quem já tem
+    const WXN = { rain: 'na chuva', fog: 'na neblina', night: 'à noite', day: 'de dia, com céu limpo' };
+    const hintOf = (s) => (s.wx ? ' · morde mais ' + WXN[s.wx[0]] : '') + (s.tier ? ' · pede ' + BAITS.find((b) => b.tier === s.tier).n + ' ou melhor' : '');
     const SPECIES = [], BYID = {}, BYRAW = {}, BYCOOK = {}; let STYLE = null;
     RAW.forEach((r) => {
         const s = { id: r[0], n: r[1], raw: r[2], cook: r[3], rar: r[4], cm: r[5], kg: r[6], lv: r[7], tier: r[8], z: r[9], pat: r[10], ic: r[11], buffs: r[12], wx: r[13] || null };
@@ -70,9 +77,9 @@
     };
     SPECIES.forEach((s) => {
         const bf = s.buffs.map((b) => ({ k: b[0], v: b[1], secs: b[2], fb: 1 })), buff = Object.assign({}, bf[0]); if (bf.length > 1) buff.more = bf.slice(1);
-        const txt = s.buffs.map((b) => buffTxt(b[0], b[1], b[2])).join(' + '), zn = Object.keys(s.z).map((z) => ZONEN[z]).join(', ');
-        ITEMS[s.raw] = { name: s.raw, icon: '🐟', type: 'resource', stackable: true, weight: WGT[s.rar], desc: s.n + ' (' + RARN[s.rar] + '). Pesca em: ' + zn + '. Cozinhe numa fogueira: o prato dá cura e bônus.', cooksInto: s.cook, cookXp: COOKXP[s.rar], value: VAL[s.rar], fishId: s.id, fishIcon: s.ic };
-        ITEMS[s.cook] = { name: s.cook, icon: '🍣', type: 'consumable', heal: HEAL[s.rar], buff, stackable: true, weight: WGT[s.rar], desc: 'Cura ' + HEAL[s.rar] + ' HP. Bônus: ' + txt + '. Bônus do mesmo tipo não somam, só renovam.', value: Math.round(VAL[s.rar] * 1.5), fishId: s.id, fishIcon: s.ic };
+        const txt = s.buffs.map((b) => buffTxt(b[0], b[1], b[2])).join(' + '), zn = Object.keys(s.z).map((z) => ZONEN[z]).join(', '), K = KEEP[s.id] || { heal: HEAL[s.rar], xp: COOKXP[s.rar], val: VAL[s.rar], cval: Math.round(VAL[s.rar] * 1.5) };
+        ITEMS[s.raw] = { name: s.raw, icon: '🐟', type: 'resource', stackable: true, weight: WGT[s.rar], desc: s.n + ' (' + RARN[s.rar] + '). Pesca em: ' + zn + '. Cozinhe numa fogueira: o prato dá cura e bônus.', cooksInto: s.cook, cookXp: K.xp, value: K.val, fishId: s.id, fishIcon: s.ic };
+        ITEMS[s.cook] = { name: s.cook, icon: '🍣', type: 'consumable', heal: K.heal, buff, stackable: true, weight: WGT[s.rar], desc: 'Cura ' + K.heal + ' HP. Bônus: ' + txt + '. Bônus do mesmo tipo não somam, só renovam.', value: K.cval, fishId: s.id, fishIcon: s.ic };
     });
     try { if (window.CATALOG) Object.assign(CATALOG.ITEMS, ITEMS); } catch (e) { }
 
@@ -743,8 +750,8 @@
         let h = '<div id="fd-box"><h3>Diário de pesca</h3><div class="fd-sub">' + got + '/' + SPECIES.length + ' espécies' + (big ? ' · maior: ' + big.s.n + ' ' + fmtN(big.r.max) + ' cm, ' + fmtKg(big.r.kg) + ' kg' : '') + '</div>';
         order.forEach((s) => {
             const r = F[s.id], zn = Object.keys(s.z).map((z) => ZONEN[z]).join(', ');
-            if (r) h += '<div class="fd-row"><span>' + ic(s.raw) + '</span><div class="g"><b>' + s.n + '</b><span class="fd-r" style="color:' + RARC[s.rar] + '">' + RARN[s.rar] + '</span><small>Recorde ' + fmtN(r.max) + ' cm · ' + fmtKg(r.kg) + ' kg · pescados ' + r.count + '</small><small>Cozido: ' + s.buffs.map((b) => buffTxt(b[0], b[1], b[2])).join(' + ') + '</small></div></div>';
-            else h += '<div class="fd-row no"><span class="no-ic">?</span><div class="g"><b>???</b><span class="fd-r" style="color:' + RARC[s.rar] + '">' + RARN[s.rar] + '</span><small>' + zn + (s.lv ? ' · Pesca ' + s.lv : '') + '</small></div></div>';
+            if (r) h += '<div class="fd-row"><span>' + ic(s.raw) + '</span><div class="g"><b>' + s.n + '</b><span class="fd-r" style="color:' + RARC[s.rar] + '">' + RARN[s.rar] + '</span><small>Recorde ' + fmtN(r.max) + ' cm · ' + fmtKg(r.kg) + ' kg · pescados ' + r.count + '</small><small>Cozido: ' + Balance.fixDesc(s.buffs.map((b) => buffTxt(b[0], b[1], b[2])).join(' + ')) + '</small></div></div>';
+            else h += '<div class="fd-row no"><span class="no-ic">?</span><div class="g"><b>???</b><span class="fd-r" style="color:' + RARC[s.rar] + '">' + RARN[s.rar] + '</span><small>' + zn + (s.lv ? ' · Pesca ' + s.lv : '') + hintOf(s) + '</small></div></div>';
         });
         h += '<button type="button" class="fs-x" id="fd-close">Fechar</button></div>';
         openModal(h); const c = $('fd-close'); if (c) c.onclick = () => closeModal();
