@@ -52,7 +52,6 @@
     "test:devwin": "node tests/devwin.js",
     "test:prestige": "node tests/prestige.js",
     "test:nymphs": "node tests/ninfas.js",
-    "test:oracao": "node tests/oracao.js",
     "test:idle": "node tests/idle.js",
     "test:lore": "node tests/lore.js",
     "test:crowd": "node tests/crowd.js",

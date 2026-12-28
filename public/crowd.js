@@ -18,7 +18,7 @@
             for (const u in all) all[u].fx = [];   // magias são eventos: valem só na resposta em que chegaram
             for (const u of Object.keys(pl)) {
                 const n = pl[u], o = all[u] || (all[u] = { x: 0, y: 0, facing: { x: 0, y: 1 }, actionAnim: 0, fx: [], age: 0 });
-                if (n.s) { delete o.tr; delete o.st; delete o.pr; Object.assign(o, n.s); }
+                if (n.s) { delete o.tr; delete o.st; Object.assign(o, n.s); }
                 if (n.p) { o.x = n.p[0]; o.y = n.p[1]; o.facing = { x: n.p[2], y: n.p[3] }; o.actionAnim = n.p[4]; o.age = n.p[5]; }
                 if (n.f) o.fx = n.f;
             }
