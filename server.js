@@ -27,6 +27,7 @@ const { createCrowd } = require('./crowdsrv');
 const createSecurity = require('./security');
 const BAL = require('./public/balance.js');        // balanceamento v2 (XP, vida, dano, monstros): mesma fonte do cliente
 const SKILLNODES = require('./public/skillnodes.js');
+const ORA = require('./public/oracaodata.js');     // orações: níveis, Fé e recarga do Milagre, a mesma tabela do cliente
 const createSQ = require('./specialquests');
 const PETD = require('./public/petdata');   // pets e montarias: níveis, bônus e troca feita pelo admin
 const createItemLevel = require('./itemlevelsrv');   // nível do item: marcas, Ferreiro e queda (itemlevelsrv.js + public/itemlevel.js)
@@ -725,6 +726,11 @@ function cleanFishData(pd) {
     if (pd.fishMode !== undefined && pd.fishMode !== 'net' && pd.fishMode !== 'rod') delete pd.fishMode;
 }
 
+/* orações (public/oracaodata.js): Fé até o máximo do nível, só oração que o nível libera, e a recarga do Milagre não encurta */
+const prayerOf = (pd) => { const s = pd && pd.stats && pd.stats.skills && pd.stats.skills.prayer; return s && Number.isFinite(s.level) ? s.level : 1; };
+const savedPrayer = (user) => prayerOf(hasOwn(db.users, user) ? db.users[user].playerData : null);
+function cleanPrayer(pd, prev, now) { const old = prev && typeof prev === 'object' ? prev.fe : null, o = ORA.clean(pd.fe === undefined ? old : pd.fe, prayerOf(pd), old, now); if (o) pd.fe = o; else delete pd.fe; }
+
 /* energia de corrida (0 a 100): qualquer outra coisa vira 100 */
 function cleanStatsData(pd) {
     if (pd.energy !== undefined) { const e = pd.energy; pd.energy = (typeof e === 'number' && isFinite(e)) ? Math.max(0, Math.min(100, Math.round(e * 10) / 10)) : 100; }
@@ -925,7 +931,7 @@ app.post('/api/save', (req, res) => {
         if (r.error) { sec.slog('SAVE-REJECT', req.user, ip, r.error, true); return res.status(400).json({ error: r.error, code: 'INVALID' }); }
         const pd = r.pd; const pendSig = (x) => x ? JSON.stringify([x.mkt || null, x.escrow || null, (x.mailDone || []).length, (x.tradeDone || []).length, (x.mailDone || []).slice(-1)[0] || '', (x.tradeDone || []).slice(-1)[0] || '']) : '';
         pendChanged = pendSig(pd) !== pendSig(u.playerData);
-        cleanFishData(pd); cleanStatsData(pd); { const act = resume.cleanAct(pd.act, (n) => sec.knownItem(n)); if (act) pd.act = act; else delete pd.act; } sec.cleanTree(req.user, ip, pd, req.role); eng.cleanEngage(pd); extras.cleanPetData(pd); PETD.keepBest(pd, u.playerData); require('./mimicnames').cleanMimicData(pd);
+        cleanFishData(pd); cleanStatsData(pd); cleanPrayer(pd, u.playerData, now); { const act = resume.cleanAct(pd.act, (n) => sec.knownItem(n)); if (act) pd.act = act; else delete pd.act; } sec.cleanTree(req.user, ip, pd, req.role); eng.cleanEngage(pd); extras.cleanPetData(pd); PETD.keepBest(pd, u.playerData); require('./mimicnames').cleanMimicData(pd);
         sec.checkCollections(req.user, req.role, pd, u.playerData, ip);
         { const cut = sq.checkTake(req.user, pd); if (cut) { sec.slog('SQ-TAKE', req.user, ip, cut + ' item(ns) da entrega da missão especial retirados pelo servidor', true); } }
         { const irev = invRev(u); if (irev) pd.irev = irev; else delete pd.irev; }
@@ -1092,6 +1098,7 @@ function doSync(user, b, ip) {
     try { if (b.au !== undefined) { const a = b.au, hx = (v) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v)) ? v : null; activePlayers[user].au = (a && typeof a === 'object' && (hx(a.b) || hx(a.f))) ? { b: hx(a.b), f: hx(a.f) } : null; } else if (prev && prev.au) activePlayers[user].au = prev.au; } catch (e) { }
     try { if (b.tr !== undefined) { const t = b.tr; activePlayers[user].tr = (t && typeof t === 'object' && /^(dummy|archery|punchbag|library|hottub)$/.test(t.k)) ? { k: t.k, fx: Math.max(-1, Math.min(1, num(t.fx) | 0)), fy: Math.max(-1, Math.min(1, num(t.fy) | 0)) } : null; } else if (prev && prev.tr) activePlayers[user].tr = prev.tr; } catch (e) { }
     { const gc = gbase.cape(user, b.gc === 1); if (gc) activePlayers[user].gc = gc; }   // capa da guilda (só de quem é membro de uma guilda com base)
+    if (Number.isInteger(b.pr) && b.pr > 0 && (b.pr === ORA.PRAY || ORA.has(b.pr, savedPrayer(user)))) activePlayers[user].pr = b.pr;   // oração ligada ou rezando: só a que o nível salvo permite
     if (b.st === 1) activePlayers[user].st = 1;   // sentado num banco ou cadeira (public/seat.js)
     try {   // magias/flechas: eventos curtos só para os outros jogadores desenharem (sem efeito no jogo)
         let fx = (prev && Array.isArray(prev.fx)) ? prev.fx.filter(f => now - f.t < 2500) : [];

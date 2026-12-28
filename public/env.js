@@ -199,8 +199,11 @@
             const px = (player.renderX != null ? player.renderX : player.x) + offset.x, py = (player.renderY != null ? player.renderY : player.y) + offset.y;
             if (window.SpellFx) { SpellFx.lights((x, y, r, c, a) => glowAt(ctx, x + offset.x, y + offset.y, r, c, 0.75 * a * lightK)); ctx.save(); ctx.translate(offset.x, offset.y); SpellFx.drawTop(ctx, null, 0.7 * lightK); ctx.restore(); }   // clarão das magias e o fogo por cima da noite
             glowAt(ctx, px, py - 14, 72, TORCH, 0.24 * lightK);    // o herói carrega uma tocha
+            if (window.Oracao) Oracao.lights((x, y, r, c, a) => glowAt(ctx, x + offset.x, y + offset.y, r, c, a * lightK));   // Luz do Caminho e quem está rezando
             if (window.Mimic && Mimic.lights) Mimic.lights(ctx, offset, lightK);   // peças Mímicas brilham no escuro (também as de outros jogadores)
             ctx.restore();
+        } else if (lightK > 0.02 && window.Oracao && Oracao.live() === 1) {   // qualidade mínima: sem as outras luzes, mas a da oração continua valendo
+            ctx.save(); ctx.globalCompositeOperation = 'lighter'; lit = []; glowAt(ctx, (player.renderX != null ? player.renderX : player.x) + offset.x, (player.renderY != null ? player.renderY : player.y) + offset.y - 14, 220, WARM, 0.7 * lightK); ctx.restore();
         }
         ctx.globalAlpha = 1;
 

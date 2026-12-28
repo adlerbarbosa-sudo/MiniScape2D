@@ -21,7 +21,7 @@
         if (!item) return null;
         if (item.type === 'equipment') return item.slot && player.equipment && item.slot in player.equipment ? { label: item.slot === 'ammo' ? 'Equipar munição' : 'Equipar' } : null;
         if (item.type === 'consumable') {
-            if (item.name === 'Bones') return { label: 'Enterrar' }; if (item.name === 'Dragon Bones') return null;
+            if (window.Oracao && Oracao.bone(item.name)) return { label: 'Enterrar' };
             if ((item.buff && !item.fishId) || item.mp > 0 || /potion|po[cç][aã]o/i.test(item.name)) return { label: 'Beber' };
             return { label: item.heal > 0 ? 'Comer' : 'Usar' };
         }

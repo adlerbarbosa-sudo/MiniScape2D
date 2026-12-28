@@ -1162,7 +1162,9 @@
                 }
                 const by = feetY - 1 - up; if (nar) B.map(M(left ? `|lLv|\n|vvV|` : `|Llv|\n|vvV|`), X0 + (left ? 1 : 5), by, PB); else B.map(BOOT_F, X0 + (left ? -1 : 5), by, PB, !left);
             };
-            if (!seat) { leg(true, lUp); leg(false, rUp); }
+            if (o.sit === 3) {   // de joelhos, visto de costas (oracao.js): a coxa curta e a sola das duas botas viradas para quem olha
+                [x - 1 + n1, x + 5 - (nar ? 0 : 0)].forEach((a, i) => { const w = nar ? 3 : 4; B.rect(a, hip, w, feetY - 2 - hip, i ? P.p : P.P || P.p); B.rect(a + w - 1, hip, 1, feetY - 2 - hip, P.q); B.rect(a, feetY - 2, w, 2, PB.l); B.rect(a, feetY - 2, w, 1, PB.L); B.set(a + w - 1, feetY - 1, PB.v); B.set(a, feetY - 1, PB.v); });
+            } else if (!seat) { leg(true, lUp); leg(false, rUp); }
             else seatLegs(B, o, view, x, hip, feetY, P);
             if (skirtN && !seat) { const lg = skirtN > 5, top = y + 14, n = skirtN + (legTop - 1 - top); skirt(B, x + 4, top, Math.max(2, n), nar ? 6 : 8, lg ? 10 : 8, lg ? cs || sw : 0, SK, o.robe || o.trim ? HEM : null, back); if (o.robe && !nar && !back) for (let j = 1; j < n - 1; j++) { B.set(x + 3, top + j, SK[3]); B.set(x + 4, top + j, SK[1]); } }
             if (o.sit && !seat && !back) {   // sentado de frente: coxas vindo para a frente, joelhos separados e a barra da roupa caindo até os pés
@@ -1183,7 +1185,7 @@
 |vvyvvv|
 |.vvvv.|`), x + 1, y + 9, P);
             // braços: soltos balançam com o passo; no golpe, o da arma vira osso com cotovelo
-            const SL = nar ? SLIM_L : SLEEVE_L, SR = nar ? SLIM_R : SLEEVE_R, lx = x - 3 + n1, rx = x + 8 - n1;
+            const cut3 = (s) => (o.sit === 3 ? s.slice(0, 4) : s), SL = cut3(nar ? SLIM_L : SLEEVE_L), SR = cut3(nar ? SLIM_R : SLEEVE_R), lx = x - 3 + n1, rx = x + 8 - n1;
             const bent = () => { const [ex, ey] = joint(q.sx, q.sy, q.H[0], q.H[1], 2.9, 2.9, back ? 1 : -1), C = back ? [PA.c, PA.a] : [PA.C, PA.c], aw = nar ? 2 : 3, D = nar ? C : [PA.C, PA.c, PA.a]; bone(B, q.sx, q.sy, ex, ey, aw, D); bone(B, ex, ey, q.H[0], q.H[1] - 0.6, aw, D); B.set(wx, wy, P.S); B.set(wx + 1, wy, P.s); B.set(wx, wy + 1, P.k); };
             if (!q.hit || back) B.map(SL, lx, y + 9 - sw, PA); if (!q.hit || !back) B.map(SR, rx, y + 9 + sw + (q.hit ? 0 : 0), PA);
             if (big && !q.hit) { B.rect(lx - 1, y + 11 - sw, 1, 3, PA.C); B.rect(rx + 3, y + 11 + sw, 1, 3, PA.a); }
