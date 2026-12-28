@@ -750,7 +750,7 @@
         let h = '<div id="fd-box"><h3>Diário de pesca</h3><div class="fd-sub">' + got + '/' + SPECIES.length + ' espécies' + (big ? ' · maior: ' + big.s.n + ' ' + fmtN(big.r.max) + ' cm, ' + fmtKg(big.r.kg) + ' kg' : '') + '</div>';
         order.forEach((s) => {
             const r = F[s.id], zn = Object.keys(s.z).map((z) => ZONEN[z]).join(', ');
-            if (r) h += '<div class="fd-row"><span>' + ic(s.raw) + '</span><div class="g"><b>' + s.n + '</b><span class="fd-r" style="color:' + RARC[s.rar] + '">' + RARN[s.rar] + '</span><small>Recorde ' + fmtN(r.max) + ' cm · ' + fmtKg(r.kg) + ' kg · pescados ' + r.count + '</small><small>Cozido: ' + s.buffs.map((b) => buffTxt(b[0], b[1], b[2])).join(' + ') + '</small></div></div>';
+            if (r) h += '<div class="fd-row"><span>' + ic(s.raw) + '</span><div class="g"><b>' + s.n + '</b><span class="fd-r" style="color:' + RARC[s.rar] + '">' + RARN[s.rar] + '</span><small>Recorde ' + fmtN(r.max) + ' cm · ' + fmtKg(r.kg) + ' kg · pescados ' + r.count + '</small><small>Cozido: ' + Balance.fixDesc(s.buffs.map((b) => buffTxt(b[0], b[1], b[2])).join(' + ')) + '</small></div></div>';
             else h += '<div class="fd-row no"><span class="no-ic">?</span><div class="g"><b>???</b><span class="fd-r" style="color:' + RARC[s.rar] + '">' + RARN[s.rar] + '</span><small>' + zn + (s.lv ? ' · Pesca ' + s.lv : '') + hintOf(s) + '</small></div></div>';
         });
         h += '<button type="button" class="fs-x" id="fd-close">Fechar</button></div>';
