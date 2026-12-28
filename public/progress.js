@@ -60,7 +60,7 @@
         const L = lvl(n.skill), tk = pickTool(n.tool, n.skill);
         if (!tk.best) {
             if (tk.locked) say('Requer ' + SKN[n.skill] + ' nível ' + tk.locked.t.lvl + ' para usar ' + nm(tk.locked.it.name) + '.');
-            else say(n.tool === 'axe' ? 'Requer um machado no inventário.' : 'Requer pickaxe no inventário.');
+            else say(n.tool === 'axe' ? 'Precisa de um machado na mochila. O Ferreiro vende.' : 'Precisa de uma picareta na mochila. O Ferreiro vende.');
             return true;
         }
         if (L < n.lvl) { say('Requer ' + SKN[n.skill] + ' nível ' + n.lvl + ' (' + n.name + '). Você tem ' + L + '.'); return true; }

@@ -152,7 +152,7 @@
     }
 
     /* ---------- emotes ---------- */
-    function emoteHtml() { return `<div style="font-size:.78rem;margin-bottom:6px">Clique para fazer um balão sobre a cabeça (todos por perto veem). No chat: <b>/e heart</b>.</div><div class="hub-grid">${Life.EM.map((k) => `<div class="hub-cell" data-em="${k}"><canvas width="40" height="40" data-emc="${k}" style="width:40px;height:40px"></canvas><br>${esc(Life.EM_NAME[k])}</div>`).join('')}</div>`; }
+    function emoteHtml() { return `<div style="font-size:.78rem;margin-bottom:6px">Clique para fazer um balão sobre a cabeça (todos por perto veem). No chat: <b>/e coração</b>.</div><div class="hub-grid">${Life.EM.map((k) => `<div class="hub-cell" data-em="${k}"><canvas width="40" height="40" data-emc="${k}" style="width:40px;height:40px"></canvas><br>${esc(Life.EM_NAME[k])}</div>`).join('')}</div>`; }
 
     /* ---------- ranking ---------- */
     async function loadRank() { if (!online()) return; try { const r = await api('/rank', { k: rankK }); if (r && r.ok) { rankData = r; if (open && tab === 'rank') render(true); } } catch (e) { } }

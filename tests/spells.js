@@ -39,7 +39,7 @@ function rules() {
         await p2.waitForFunction(() => window.__seen.includes('nova') && window.__seen.includes('heal'), null, { timeout: 5000 }).catch(() => { }); const seen = await p2.evaluate(() => window.__seen); ok(seen.includes('nova') && seen.includes('heal'), 'outro jogador vê as magias', seen); await p2.close();
 
         /* onde pode */
-        const where = await page.evaluate(() => { const bad = []; Object.keys(gameMaps).forEach((k) => { const m = gameMaps[k], safe = !!(Towns.H[k] || /^cas(a|telo)(_|$)/.test(k) || m.indoor); if (safe !== !SpellTerrain.canHere(k)) bad.push(k); }); return { bad, n: Object.keys(gameMaps).filter((k) => SpellTerrain.canHere(k)).length }; });
+        const where = await page.evaluate(() => { const bad = []; Object.keys(gameMaps).forEach((k) => { const m = gameMaps[k], safe = !!(Towns.H[k] || m.c9 > 0 || /^cas(a|telo)(_|$)/.test(k) || m.indoor); if (safe !== !SpellTerrain.canHere(k)) bad.push(k); }); return { bad, n: Object.keys(gameMaps).filter((k) => SpellTerrain.canHere(k)).length }; });
         ok(!where.bad.length && where.n > 20, 'cidades, casas e castelo protegidos; o resto do mundo liberado', where);
         await page.evaluate(() => {
             window.__prep = () => { SkillTree.ensure(); player.stats.skills.magic.level = 99; const T = player.skillTree.pts.mage; SkillNodes.clean = (t) => ({ tree: t, forged: 0, trimmed: 0 }); SkillNodes.ORDER.mage.forEach((id) => { T[id] = SkillNodes.NODES[id].max; }); SkillTree.recompute(); player.stats.mp = player.stats.maxMp; player.skillTree.cd = {}; player.equipment.weapon = { name: 'Cajado', tool: 'magic', bonusDmg: 5, type: 'weapon' }; };
