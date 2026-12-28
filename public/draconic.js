@@ -1,7 +1,7 @@
 /* MiniScape 2D — raça draconiana: o altar (peça dragon_altar do porão do castelo), a ascensão, os efeitos dos itens para a raça e os poderes finais.
    - ASCENSÃO: o servidor faz tudo (dracosrv.js, POST /api/ascend): perícias voltam ao nível 1, as árvores comuns somem, o equipamento vai para o banco. Aqui ficam o aviso, a confirmação (marcar "entendo" e segurar o botão) e a cena.
    - player.draco = { c: cor das escamas } vem do servidor. A aparência é a mesma pessoa com chifres, asas, cauda e escamas (look.dr, desenhado em pixelhum.js).
-   - ITENS: podem ser equipados normalmente. Cada peça ganha um efeito dracônico (material e posição definem qual); com 3 ou mais peças do mesmo conjunto, o bônus comum do conjunto é trocado por +50% nesses efeitos.
+   - ITENS: podem ser equipados normalmente. Cada peça ganha um efeito dracônico (material e posição definem qual); com 3 peças do mesmo conjunto (ou as 2, se ele só tem 2: Gear.need), o bônus comum do conjunto é trocado por +50% nesses efeitos.
    - Magias e desenhos dos efeitos: dracoskills.js. Árvore: skillnodes.js (TREES.dragon).
    Precisa carregar antes de castles.js (o porão procura CATALOG.DECOR.dragon_altar). */
 (function () {
@@ -65,7 +65,7 @@
     function itemBonus() {   // soma dos efeitos dracônicos equipados
         const n = performance.now(); if (ipC && n - ipT < 120) return ipC; const o = {}; ipC = o; ipT = n; if (!on() || !player.equipment) return o;
         const eq = player.equipment, cnt = {}; for (const s of ['head', 'body', 'weapon', 'shield']) { const k = eq[s] && setOf(eq[s]); if (k) cnt[k] = (cnt[k] || 0) + 1; }
-        for (const s of Object.keys(SLOT)) { const it = eq[s]; if (!it) continue; const mul = cnt[setOf(it)] >= 3 ? 1.5 : 1; for (const [k, v] of passives(it, s)) o[k] = (o[k] || 0) + v * mul; }
+        for (const s of Object.keys(SLOT)) { const it = eq[s]; if (!it) continue; const mul = cnt[setOf(it)] >= (window.Gear ? Gear.need(setOf(it)) : 3) ? 1.5 : 1; for (const [k, v] of passives(it, s)) o[k] = (o[k] || 0) + v * mul; }
         return o;
     }
     const own = (k) => { const S = window.SkillTree && SkillTree.api.S; return (itemBonus()[k] || 0) + ((S && S[k]) || 0); };   // item + árvore
@@ -77,7 +77,7 @@
 
     function tip(it) {
         const slot = slotOf(it); if (!slot) return ''; const l = passives(it, slot); if (!l.length) return '';
-        return '<div class="tt-stat" style="color:#ff9a4a;margin-top:3px">Efeito dracônico</div>' + l.map(([k, v, n]) => '<div class="tt-stat" style="color:#ffc07a">' + esc(n) + ': ' + esc(EFF[k][1].replace('{v}', fnum(v))) + '</div>').join('') + (MAT[setOf(it)] ? '<div class="tt-stat" style="color:#c89a6a">3 peças do conjunto: efeitos dracônicos 50% maiores</div>' : '');
+        return '<div class="tt-stat" style="color:#ff9a4a;margin-top:3px">Efeito dracônico</div>' + l.map(([k, v, n]) => '<div class="tt-stat" style="color:#ffc07a">' + esc(n) + ': ' + esc(EFF[k][1].replace('{v}', fnum(v))) + '</div>').join('') + (MAT[setOf(it)] ? '<div class="tt-stat" style="color:#c89a6a">' + (window.Gear ? Gear.need(setOf(it)) : 3) + ' peças do conjunto: efeitos dracônicos 50% maiores</div>' : '');
     }
 
     /* ============================ QUEIMADURA ============================ */

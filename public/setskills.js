@@ -1,7 +1,7 @@
 /* MiniScape 2D — Habilidades de Set. Um conjunto COMPLETO equipado libera uma habilidade especial (tecla Z / botão brilhante ao lado da barra), com recarga longa.
    - Mímico (todas as peças da classe): Fúria Imortal / Baluarte Mímico (guerreiro: o jogador escolhe pelo "alternar" de Shift+Z não existe; usa Fúria Imortal), Tempestade Fantasma (arqueiro), Eclipse Arcano (mago). Recarga 60-120 s e custo de mana (10 a 50, ver `mp` em cada def; a recarga já passa pela redução de recarga: Stats.cdr),
      poder cresce com o nível médio das peças Mímicas (1..50).
-   - Conjuntos evolutivos (Gear.SETS com 3+ peças): bronze, ferro, aço, ouro, mithril, escama de dragão, patrulheiro, couro de dragão, místico e arcano. Recarga 90-180 s, efeito menor.
+   - Conjuntos evolutivos (Gear.SETS com 3 peças ou mais no jogo; pede TODAS as peças que existem): bronze, ferro, aço, ouro, mithril, escama de dragão, patrulheiro, couro de dragão, místico e arcano. Recarga 90-180 s, efeito menor.
    - Desfez o conjunto: o botão some. A recarga é guardada em playerData.skillTree.cd (ids de set na lista branca do servidor), então relogar não reinicia.
    - Sem peso de arma: funcionam com qualquer arma; funcionam montado (montaria ou pet). Danos passam pela fila limitada de SkillTree (mesmos tetos do servidor). Efeitos visuais locais.
    Mostra "Habilidade do Set: X — ..." nas dicas dos itens do conjunto e no painel Mímico. */
@@ -89,7 +89,7 @@
 
     /* ---------- dicas de itens e painel Mímico ---------- */
     if (window.Stats && Stats.tipHtml) {
-        const o = Stats.tipHtml; Stats.tipHtml = function (it) { let h = o.apply(this, arguments); try { const s = setOfItem(it); if (s) { const act = activeSet(); h += '<div class="tt-stat" style="color:' + K[s].col + '">' + esc(line(s)) + (act && act.id === s ? ' (ativa)' : '') + '</div>'; } } catch (e) { } return h; };
+        const o = Stats.tipHtml; Stats.tipHtml = function (it) { let h = o.apply(this, arguments); try { const s = setOfItem(it); if (s) { const act = activeSet(); h += '<div class="tt-stat" style="color:' + K[s].col + '">' + esc(line(s)) + (act && act.id === s ? ' (ativa)' : s.indexOf('mimic_') === 0 ? '' : ' Pede as ' + Math.min(4, gearSetCount(s)) + ' peças.') + '</div>'; } } catch (e) { } return h; };
     }
     function injectMimic() {
         const w = $('mimic-win'); if (!w || !w.classList.contains('on')) return; const body = w.querySelector('.mm-body'); if (!body || body.querySelector('.ss-box')) return;
@@ -106,7 +106,7 @@
             const t = $('tab-eq'); if (!t || !gameOn()) return; let p = $('ss-eq'); const a = activeSet(), cur = a ? a.id : '';
             if (!p) { p = document.createElement('div'); p.id = 'ss-eq'; t.appendChild(p); } if (p._c === cur) return; p._c = cur;
             p.style.cssText = 'margin-top:8px;font-size:.72rem;padding:6px 8px;border-radius:8px;background:rgba(0,0,0,.25);border:1px solid ' + (a ? K[cur].col : 'rgba(255,255,255,.12)') + ';color:' + (a ? K[cur].col : '#8a8f9a');
-            p.textContent = a ? line(cur) : 'Habilidade do Set: complete um conjunto (3+ peças) para liberar.';
+            p.textContent = a ? line(cur) : 'Habilidade do Set: vista todas as peças de um conjunto para liberar. Conjuntos de 2 peças dão só o bônus.';
         } catch (e) { }
     }, 600);
 })();

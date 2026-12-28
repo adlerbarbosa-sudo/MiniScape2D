@@ -33,7 +33,7 @@
             if (['head', 'body', 'weapon', 'shield'].includes(sl)) { const s = setOf(it); if (s) cnt[s] = (cnt[s] || 0) + 1; }
         });
         if (player.draco) return o;   // draconiano: o conjunto reforça os efeitos dracônicos (draconic.js) no lugar do bônus comum
-        Object.keys(cnt).forEach((s) => { const S = window.Gear && Gear.SETS[s]; if (S && cnt[s] >= 3) KEYS.forEach((k) => { if (S.bonus[k]) o[k] = (o[k] || 0) + S.bonus[k]; }); });
+        Object.keys(cnt).forEach((s) => { const S = window.Gear && Gear.SETS[s]; if (S && cnt[s] >= Gear.need(s)) KEYS.forEach((k) => { if (S.bonus[k]) o[k] = (o[k] || 0) + S.bonus[k]; }); });
         return o;
     }
     sources.equip = equipSource;
@@ -110,7 +110,7 @@
         if (S && !(gameReady() && player.draco)) {
             let n = 0; if (gameReady()) ['head', 'body', 'weapon', 'shield'].forEach((sl) => { if (player.equipment[sl] && setOf(player.equipment[sl]) === s) n++; });
             const b = KEYS.filter((k) => S.bonus[k]).map((k) => LABEL[k] + ' ' + FMT[k](S.bonus[k])).join(', ');
-            h += `<div class="tt-stat" style="color:#e8c469">Conjunto ${esc(S.name)} (${n} equipada${n === 1 ? '' : 's'}; bônus com 3+)${b ? ': ' + esc(b) : ''}</div>`;
+            h += `<div class="tt-stat" style="color:#e8c469">Conjunto ${esc(S.name)} (${n} de ${Gear.pieces(s)}; bônus com ${Gear.need(s)}${n >= Gear.need(s) ? ', ativo' : ''})${b ? ': ' + esc(b) : ''}</div>`;
         }
         return h;
     }
