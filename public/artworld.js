@@ -506,7 +506,7 @@
         if (!isDeck(m, x0, y0)) return false;
         return FEET.some((f) => isWater(m, x1 + f[0], y1 + f[1]) && !isWater(m, x0 + f[0], y0 + f[1]));
     }
-    Object.assign(A, { waterGrid, deckGrid, hasDeck, isDeck, deckEdge, leavesDeck });
+    Object.assign(A, { waterGrid, _wgReset() { _wg.map = null; _wg.key = ''; }, deckGrid, hasDeck, isDeck, deckEdge, leavesDeck });
     function nearestLand(m, x, y) {   // ponto seco mais perto (anéis crescentes)
         for (let r = 16; r <= 480; r += 16) for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, px = x + cos(a) * r, py = y + sin(a) * r; if (px > 24 && py > 24 && px < (m.width || 800) - 24 && py < (m.height || 600) - 24 && !isWater(m, px, py) && !isWater(m, px, py + 6)) return { x: px, y: py }; }
         return null;
@@ -542,7 +542,7 @@
     }
     function tilesDrop(prefix) { for (const k of Array.from(_tiles.keys())) if (k.startsWith(prefix)) { const c = _tiles.get(k); _tiles.delete(k); _stale.delete(k); freeTile(c); } }
     function buildBaseTile(m, W, H, tx, ty) {
-        const ox = tx * TS, oy = ty * TS, tw = Math.min(TS + TPAD, W - ox), th = Math.min(TS + TPAD, H - oy);
+        const ox = tx * TS, oy = ty * TS, tw = m.out ? TS + TPAD : Math.min(TS + TPAD, W - ox), th = m.out ? TS + TPAD : Math.min(TS + TPAD, H - oy);   // m.out: o chão de fora do mapa (scenery.js), sem fim
         const c = document.createElement('canvas'); c.width = tw; c.height = th; const g = c.getContext('2d', { willReadFrequently: pxG() !== null }); g.translate(-ox, -oy); const base = m.color || '#4a6b2d';
         g.fillStyle = base; g.fillRect(ox, oy, tw, th); g.fillStyle = patternOf(g, 'grass', base); g.fillRect(ox, oy, tw, th);
         if (root.Biomes) { try { Biomes.ground(g, m, ox, oy, tw, th, patternOf); } catch (e) { console.error('[biomas] chão', e); } }   // perto das saídas, o chão do vizinho vai aparecendo
@@ -550,6 +550,7 @@
         for (let i = 0; i < Math.ceil(W * H / 26000); i++) { const x = hash(i * 1.7 + W) * W, y = hash(i * 2.9 + H) * H, r = 60 + hash(i * 5.3) * 110; if (x + r < ox || x - r > ox + tw || y + r < oy || y - r > oy + th) continue; g.fillStyle = rg(g, x, y, 0, r, [[0, hash(i) > 0.5 ? 'rgba(255,255,200,0.07)' : 'rgba(0,20,0,0.09)'], [1, 'rgba(0,0,0,0)']]); g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
         // detalhes: flores, pedrinhas, folhas
         for (let i = 0; i < Math.ceil(W * H / 2600); i++) { const x = hash(i * 3.1) * W, y = hash(i * 4.7 + 1) * H, k = hash(i * 9.9); if (x < ox - 8 || x > ox + tw + 8 || y < oy - 8 || y > oy + th + 8) continue; if (k < 0.4) { g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 1, y - 5); g.moveTo(x, y); g.lineTo(x - 2, y - 4); g.moveTo(x, y); g.lineTo(x + 3, y - 3.4); g.stroke(); } else if (k < 0.62) { const cols = ['#fff4c2', '#ffb0c8', '#d8b0ff', '#ffe27a']; g.fillStyle = cols[Math.floor(hash(i) * 4)]; g.beginPath(); g.arc(x, y, 1.5, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,200,0,0.9)'; g.fillRect(x - 0.4, y - 0.4, 0.8, 0.8); } else if (k < 0.8) { g.fillStyle = 'rgba(0,0,0,0.16)'; g.beginPath(); g.ellipse(x, y + 1, 3.4, 1.7, 0, 0, TAU); g.fill(); g.fillStyle = 'rgba(180,180,180,0.7)'; g.beginPath(); g.ellipse(x, y, 3, 1.8, 0, 0, TAU); g.fill(); } }
+        if (m.out) for (let i = 0; i < 90; i++) { const q = i * 3.7 + tx * 91.3 + ty * 47.9, x = ox + hash(q) * TS, y = oy + hash(q + 1.3) * TS, k = hash(q + 2.9); if (k < 0.55) { g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 1, y - 5); g.moveTo(x, y); g.lineTo(x - 2, y - 4); g.moveTo(x, y); g.lineTo(x + 3, y - 3.4); g.stroke(); } else { g.fillStyle = k < 0.8 ? 'rgba(180,180,180,0.7)' : 'rgba(0,0,0,0.16)'; g.beginPath(); g.ellipse(x, y, 3, 1.8, 0, 0, TAU); g.fill(); } }
         edgeShade(g, m, W, H); return pxPost(c);
     }
     const scenic = (m) => !!m && !m.isHome && m.env !== 'home' && m.env !== 'castle' && ((Array.isArray(m.edges) && m.edges.length > 0) || !(root.Env && Env.mapKind) || Env.mapKind(m) === 'open');   // a vista continua além da borda (scenery.js)
@@ -564,14 +565,14 @@
     }
     /* rio que para rente à borda segue além dela (só no desenho): do outro lado o terreno continua (scenery.js) e a água não acaba num barranco */
     function flow(m, cur, W, H) {
-        if (!scenic(m)) return cur; const G = 36, L = (m.edges || []), open = (d, a, b) => L.some((e) => e && e.d === d && a < e.b + 40 && b > e.a - 40);
+        if (!scenic(m) || m.out) return cur; const G = 36, L = (m.edges || []), open = (d, a, b) => L.some((e) => e && e.d === d && a < e.b + 40 && b > e.a - 40);
         return cur.map((o) => { if (!o || o.type !== 'paint' || PAINT_KIND[o.color] !== 'water') return o; let x = o.x, y = o.y, r = x + (o.w || 40), b = y + (o.h || 40); const X = x, Y = y, R = r, B = b;
             if (x <= G && !open('w', Y, B)) x = -80; if (r >= W - G && !open('e', Y, B)) r = W + 80; if (y <= G && !open('n', X, R)) y = -80; if (b >= H - G && !open('s', X, R)) b = H + 80; return x === X && y === Y && r === R && b === B ? o : Object.assign({}, o, { x, y, w: r - x, h: b - y }); });
     }
     function paintInto(g, m, cur, W, H, ox, oy, c) {   // toda a pintura que toca o pedaço c, já com g deslocado para (ox, oy)
         cur = flow(m, cur, W, H);
         for (const o of cur) { if (!o || o.type !== 'paint' || PAINT_KIND[o.color] || A.terrainTile) continue; const ow = o.w || 40, oh = o.h || 40; if (o.x > ox + c.width + 30 || o.x + ow < ox - 30 || o.y > oy + c.height + 30 || o.y + oh < oy - 30) continue; try { drawPaint(g, o, 0, true); } catch (er) { } }   // pinturas sem espécie (ex.: o piso da casa)
-        if (A.terrainTile) { try { A.terrainTile(g, cur, ox, oy, c.width, c.height, (cx, kind) => kind.charAt(1) === ':' ? patternOf(cx, 'ground', kind.slice(2)) : patternOf(cx, kind, PAINT_BASE[kind]), W, H); } catch (er) { console.error('[terreno]', er); } }
+        if (A.terrainTile) { try { A.terrainTile(g, cur, ox, oy, c.width, c.height, (cx, kind) => kind.charAt(1) === ':' ? patternOf(cx, 'ground', kind.slice(2)) : patternOf(cx, kind, PAINT_BASE[kind]), m.out ? 0 : W, H); } catch (er) { console.error('[terreno]', er); } }
         else for (const o of cur) { if (!o || o.type !== 'paint' || !PAINT_KIND[o.color]) continue; try { drawPaint(g, o, 0, true); } catch (er) { } }
         edgeShade(g, m, W, H);
     }

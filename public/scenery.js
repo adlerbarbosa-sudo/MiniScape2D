@@ -2,7 +2,9 @@
    MiniScape 2D - O QUE SE VÊ ALÉM DA BORDA DO MAPA
    Onde a câmera passa da borda (câmera inclinada, ou mapa mais estreito que a tela) não fica mais o fundo preto:
    • Lado com passagem: o mapa vizinho de verdade, emendado na junção (as duas aberturas da estrada se encontram; veja m.edges em edges.js).
-   • Resto da borda: o próprio terreno continua, espelhado, com as árvores e pedras dele.
+     No canto dele aparece também o vizinho do vizinho, no lugar certo: de longe o mundo é um mapa só.
+   • Resto da borda: o terreno do lugar continua. Rio, mar e chão pintado que chegam à borda seguem para fora, e a mata da beirada vira floresta fechada
+     (mapa "de fora", montado por artworld.js com m.out). Não é espelho: nada do que está dentro se repete do outro lado.
    Tudo clareado por uma névoa do lugar, mais forte quanto mais longe: serve de cenário e mostra onde o mapa acaba.
    É só desenho: não entra em clique, colisão, combate, minimapa nem no mundo salvo, e nunca mostra jogador, monstro, morador, item no chão ou
    plaquinha de dono do outro mapa. Casas por dentro, castelos e masmorras (que não têm passagem a pé) continuam escuros: ali é parede.
@@ -33,34 +35,55 @@
         else if (Number.isInteger(m.gridX) && Number.isInteger(m.gridY)) {   // mapa feito no Dev, sem aberturas: vale a grade antiga, meio com meio
             const S = { '1,0': 'e', '-1,0': 'w', '0,1': 's', '0,-1': 'n' }; Object.keys(G).forEach((k) => { const q = G[k]; if (!q || q === m || Array.isArray(q.edges) || !Number.isInteger(q.gridX) || !on(q)) return; const d = S[(q.gridX - m.gridX) + ',' + (q.gridY - m.gridY)]; if (d) add(k, d, (a, b) => (a - b) / 2); });
         }
-        return L;
+        /* cantos: os vizinhos dos vizinhos que caem perto da nossa borda, sem passar por cima de nós. Entram primeiro na lista: o vizinho direto fica por cima */
+        const far = []; for (const p of L) for (const e of Array.isArray(p.m.edges) ? p.m.edges : []) {
+            const q = e && OPP[e.d] === e.td && G[e.to]; if (!q || q === m || inside(q) || L.some((o) => o.m === q) || far.some((o) => o.m === q)) continue; if (!q.id) q.id = e.to; const [w, h] = size(q), t = rnd((e.a + e.b - e.ta - e.tb) / 4) * 2;
+            const dx = p.dx + (e.d === 'w' ? -w : e.d === 'e' ? p.w : t), dy = p.dy + (e.d === 'n' ? -h : e.d === 's' ? p.h : t); if (dx > W + REACH || dy > H + REACH || dx + w < -REACH || dy + h < -REACH) continue;
+            if (min(W, dx + w) - max(0, dx) > 8 && min(H, dy + h) - max(0, dy) > 8) continue; const o = { id: q.id, m: q, far: true, via: p, side: e.d, dx, dy, w, h }; far.push(o); (p.join || (p.join = [])).push(o);
+        }
+        return far.concat(L);
     }
 
     /* ---------- cena de um mapa ---------- */
     const scenes = new Map(); let S = null, V = null, tilted = false, frameNo = 0;
-    const sigOf = (m) => { let s = 0, n = 0; for (const o of m.entities || []) if (o && o.type === 'paint') { s += o.x * 3 + o.y * 7 + (o.w || 0) * 5 + (o.h || 0) * 11 + (o.color ? o.color.charCodeAt(1) + o.color.charCodeAt(3) * 3 : 0); n++; } return [n, s, m.color, m.width, m.height, m.c12, (m.edges || []).map((e) => e && e.d + e.a + e.to + e.ta).join()].join('|'); };
+    const sigOf = (m) => { let s = 0, n = 0; for (const o of m.entities || []) if (o && o.type === 'paint') { s += o.x * 3 + o.y * 7 + (o.w || 0) * 5 + (o.h || 0) * 11 + (o.color ? o.color.charCodeAt(1) + o.color.charCodeAt(3) * 3 : 0); n++; } return [n, s, m.color, m.width, m.height, m.c12, m.c13, (m.edges || []).map((e) => e && e.d + e.a + e.to + e.ta).join()].join('|'); };
     function drop(s) { s.chunks.forEach((c) => { if (c.c) c.c.width = c.c.height = 0; }); s.tiles.forEach((t) => { if (t.c) t.c.width = t.c.height = 0; }); s.dead = true; }
     function scene(m) {
-        const sig = sigOf(m), near = around(m), key = sig + near.map((p) => p.id + p.d + p.dx + ',' + p.dy + sigOf(p.m)).join('/'); let s = scenes.get(m.id);
+        const sig = sigOf(m), near = around(m), key = sig + near.map((p) => p.id + (p.d || p.side) + p.dx + ',' + p.dy + sigOf(p.m)).join('/'); let s = scenes.get(m.id);
         if (s && s.m === m && s.key === key) { scenes.delete(m.id); scenes.set(m.id, s); s.seen = performance.now(); return s; }
         if (s) { drop(s); scenes.delete(m.id); } const [W, H] = size(m), base = rgb(m.color);
-        s = { m, key, W, H, near, chunks: new Map(), tiles: new Map(), gens: new Map(), list: null, seen: performance.now(), mist: mist(m, base), dead: false }; s.plain = css(mix(base, s.mist, 0.45), 1);
+        s = { m, key, W, H, near, fora: outer(m), chunks: new Map(), tiles: new Map(), gens: new Map(), list: null, seen: performance.now(), mist: mist(m, base), dead: false }; s.plain = css(mix(base, s.mist, 0.45), 1);
         scenes.set(m.id, s); while (scenes.size > KEEP) { const k = scenes.keys().next().value; drop(scenes.get(k)); scenes.delete(k); } return s;
     }
+    /* o mapa "de fora": a cor e a mistura de biomas dele, e só as pinturas que chegam à borda, compridas para fora. Mesmas coordenadas: o desenho emenda sem costura */
+    function outer(m) {
+        const [W, H] = size(m), X = 2400, E = []; for (const o of m.entities || []) {
+            if (!o || o.type !== 'paint') continue; const w = o.w || 40, h = o.h || 40; if (w < 8 || h < 8) continue; const G = o.color === '#3498db' ? 36 : 2, l = o.x <= G, t = o.y <= G, r = o.x + w >= W - G, b = o.y + h >= H - G; if (!l && !t && !r && !b) continue;
+            const x = l ? -X : o.x, y = t ? -X : o.y; E.push({ id: o.id, type: 'paint', color: o.color, x, y, w: (r ? W + X : o.x + w) - x, h: (b ? H + X : o.y + h) - y });
+        }
+        const r = {}; for (const k in m) if (k !== 'entities' && k.charAt(0) !== '_') r[k] = m[k]; r.out = 1; r.entities = E; return r;
+    }
+    /* o que há pintado em (x, y) lá fora: 'w' água, 'p' outra pintura, '' chão livre */
+    const outAt = (s, x, y) => { let k = ''; for (const o of s.fora.entities) if (x > o.x - 14 && x < o.x + o.w + 14 && y > o.y - 10 && y < o.y + o.h + 14) k = o.color === '#3498db' ? (k === 'p' ? 'p' : 'w') : min(o.w, o.h) <= 150 ? 'p' : k; return k; };
     /* a névoa tem a cor do lugar: clara no campo e na neve, de poeira no deserto, escura onde o chão já é escuro */
     function mist(m, c) { const l = (max(...c) + min(...c)) / 510; return l < 0.27 ? mix(c, [92, 96, 112], 0.5) : mix(c, [222, 232, 236], 0.62); }
-    const haze = (d) => 0.1 + 0.19 * smooth(0, 80, d) + 0.5 * smooth(60, 640, d);
+    const haze = (d) => 0.17 * smooth(0, 150, d) + 0.6 * smooth(90, 640, d);   // começa do zero: a linha da divisa não aparece
     const out = (s, x, y) => Math.hypot(max(0, -x, x - s.W), max(0, -y, y - s.H));
 
     /* quanto de cada vizinho aparece no ponto (x, y) de fora: 1 na frente dele, sumindo aos poucos onde o mapa dele acaba; no canto entre dois, metade de cada */
     const past = (s, p, x, y) => (p.d === 'w' ? -x : p.d === 'e' ? x - s.W : p.d === 'n' ? -y : y - s.H);
     function shares(s, x, y) {
         const r = [], j = (vn(x / 46, y / 46) - 0.5) * 70; for (const p of s.near) {
-            const f = past(s, p, x, y); if (f < -CELL * 2) { r.push(0); continue; } const hz = p.d === 'w' || p.d === 'e', a = hz ? y - p.dy : x - p.dx, len = hz ? p.h : p.w, deep = (hz ? p.w : p.h) - f;
-            r.push(smooth(0, BLEND, min(a, len - a) + j) * smooth(0, BLEND, deep));
+            if (p.far) { r.push(corner(s, p, x, y, j)); continue; } const f = past(s, p, x, y); if (f < -CELL * 2) { r.push(0); continue; } const hz = p.d === 'w' || p.d === 'e', a = hz ? y - p.dy : x - p.dx, len = hz ? p.h : p.w, deep = (hz ? p.w : p.h) - f;
+            let lo = a, hi = len - a; if (p.join) for (const q of p.join) { const k = hz ? min(x - q.dx, q.dx + q.w - x) : min(y - q.dy, q.dy + q.h - y); if (q.side === 'n' || q.side === 'w') { if (hz === (q.side === 'n')) lo = max(lo, k); } else if (hz === (q.side === 's')) hi = max(hi, k); }   // onde ele encosta no vizinho dele não some
+            r.push(smooth(0, BLEND, min(lo, hi) + j) * smooth(0, BLEND, deep));
         }
-        for (let k = 1; k < r.length; k++) for (let i = 0; i < k; i++) if (r[k] > 0 && r[i] > 0) r[k] *= clamp(0.5 + (past(s, s.near[k], x, y) - past(s, s.near[i], x, y) + j) / 90, 0, 1);
+        for (let k = 1; k < r.length; k++) for (let i = 0; i < k; i++) if (r[k] > 0 && r[i] > 0 && !s.near[i].far && !s.near[k].far) r[k] *= clamp(0.5 + (past(s, s.near[k], x, y) - past(s, s.near[i], x, y) + j) / 90, 0, 1);
         return r;
+    }
+    function corner(s, p, x, y, j) {   // vizinho do vizinho: inteiro no meio, some nas bordas soltas dele e perto de nós
+        const v = p.via, k = p.side === 'e' || p.side === 'w' ? min(y - v.dy, v.dy + v.h - y) : min(x - v.dx, v.dx + v.w - x); let l = x - p.dx, r = p.dx + p.w - x, t = y - p.dy, b = p.dy + p.h - y; if (min(l, r, t, b) < -CELL * 2) return 0;
+        if (p.side === 'e') l = max(l, k); else if (p.side === 'w') r = max(r, k); else if (p.side === 's') t = max(t, k); else b = max(b, k); return smooth(0, BLEND, min(l, r, t, b) + j) * smooth(0, 110, out(s, x, y));
     }
     const owner = (s, x, y) => { const r = shares(s, x, y); for (let k = r.length - 1; k >= 0; k--) if (r[k] > 0.5) return s.near[k]; return null; };
 
@@ -69,6 +92,22 @@
     const STAND = new Set(['tree', 'house', 'decor', 'bank', 'furnace', 'anvil', 'cauldron']), isRock = (o) => typeof o.type === 'string' && o.type.startsWith('rock');
     const shown = (o) => o && (STAND.has(o.type) || isRock(o)) && !o.hf && !o.shy && !(o.active === false && o.type !== 'tree' && !isRock(o)) && !(root.FarmGround && FarmGround.is(o));
     const grow = (o) => o.type === 'tree' || (o.type === 'decor' && NATURE.has(o.kind));
+    /* o mato de fora, onde não há vizinho: as mesmas espécies da nossa beirada, na mesma quantidade. Beirada de mata continua em floresta fechada, com o
+       desenho dos bosques de mapseam.js; em volta de cidade murada, o que nasce no bioma do lugar */
+    function wild(s, put, low) {
+        const { m, W, H } = s, A = 66, B = 58, SM = root.MapSeam, T = {}; for (const d of ['n', 's', 'w', 'e']) {
+            const hz = d === 'w' || d === 'e', L = (m.entities || []).filter((o) => { if (!shown(o) || !grow(o) || o.kind === 'lava' || o.kind === 'hedge') return false; const x = o.x + (o.w || 76) / 2, y = o.y + (o.h || 96); return (d === 'w' ? x : d === 'e' ? W - x : d === 'n' ? y : H - y) < 300; });
+            T[d] = { L, big: L.filter((o) => o.type === 'tree').length / ((hz ? H : W) * 300 / (A * B)), all: L.length / ((hz ? H : W) * 300 / (A * B)), F: SM && SM.field(m, maps(), d) };
+        }
+        for (let j = floor(-REACH / B); j * B < H + REACH; j++) for (let i = floor(-REACH / A); i * A < W + REACH; i++) {
+            const r = (k) => h2(i * 1.37 + k * 3.1 + W, j * 0.73 + k + H), x = (i + (j & 1) * 0.5 + 0.5) * A + (r(1) - 0.5) * 44, y = (j + 0.5) * B + (r(2) - 0.5) * 38; const ox = max(-x, x - W), oy = max(-y, y - H); if (ox <= 6 && oy <= 2) continue;
+            const d = ox > oy ? (x < 0 ? 'w' : 'e') : y < 0 ? 'n' : 's', t = T[d], hz = d === 'w' || d === 'e'; if (owner(s, x, y) || outAt(s, x, y)) continue; if (d === 's' && y < H + 130) { if (r(3) < 0.5) low({ x: clamp(x, 0, W), y: H - 60 }, x, r); continue; }
+            const thick = t.big > 0.14, g = thick && t.F ? t.F(hz ? y : x, -max(ox, oy)).g + 0.3 : 0; if (thick ? g < 0.51 || r(3) > 0.9 : r(3) > (t.L.length > 7 ? min(0.4, t.all * 1.1) : 0.16)) continue;
+            let o = null; if (t.L.length > 7) { const P = thick ? t.L.filter((q) => q.type === 'tree') : t.L; let k = 1e9; for (let c = 0; c < 4; c++) { const q = P[floor(r(5 + c) * P.length)], e = Math.abs(hz ? q.y - y : q.x - x); if (e < k) { k = e; o = q; } } o = Object.assign({}, o, { id: floor(r(9) * 9e5) + 1, active: true }); }
+            else if (root.Biomes && Biomes.nativeAt) { const b = Biomes.nativeAt(m, clamp(x, 0, W), clamp(y, 0, H)), K = r(5) < 0.55 ? b.tall : b.low; if (!K.length) continue; o = Biomes.become({ id: floor(r(9) * 9e5) + 1, x: 0, y: 0, w: 40, h: 40, active: true }, K[floor(r(6) * K.length)]); if (o.kind === 'boulder') o.tone = b.tone; }
+            if (!o) continue; o.x = rnd(x - (o.w || 76) / 2); o.y = rnd(y - (o.h || 96)); if (ox > 0 && oy < 0 && (x < 0 ? o.x + (o.w || 76) * 0.6 > 0 : o.x + (o.w || 76) * 0.4 < W)) continue; put(o, m, o.x, o.y);
+        }
+    }
     /* lista única, feita uma vez: { o, src: mapa de origem, x, y, w, h: onde fica no nosso mapa, d: distância da borda } */
     function pieces(s) {
         const L = [], put = (o, src, x, y) => {
@@ -77,17 +116,9 @@
             const flat = typeof isFlat === 'function' && isFlat(o); L.push({ o, src, x, y, w, h, d, flat, wall: !!(root.TiltWalls && TiltWalls.is(o)), c: null, t: 0, bad: 0, q: null });
         };
         /* logo abaixo da borda não cabe árvore (taparia quem anda na beira): entra um arbusto do lugar */
-        const low = (o, X, Y, r) => { if (!root.Biomes || !Biomes.nativeAt) return; const K = Biomes.nativeAt(s.m, o.x, o.y).low.filter((k) => !/flowers|mushrooms|bones/.test(k)); if (!K.length || r(4) > 0.8) return; const n = Biomes.become({ id: floor(r(5) * 9e5) + 1, x: 0, y: 0, w: 40, h: 40, active: true }, K[floor(r(6) * K.length)]); Y = s.H + 44 + r(7) * 80; n.x = rnd(X - n.w / 2); n.y = rnd(Y - n.h); if (Art.isWater && Art.isWater(s.m, X, s.H - 44)) return; put(n, s.m, n.x, n.y); };
+        const low = (o, X, r) => { let Y = 0; if (!root.Biomes || !Biomes.nativeAt) return; const K = Biomes.nativeAt(s.m, o.x, o.y).low.filter((k) => !/flowers|mushrooms|bones/.test(k)); if (!K.length || r(4) > 0.8) return; const n = Biomes.become({ id: floor(r(5) * 9e5) + 1, x: 0, y: 0, w: 40, h: 40, active: true }, K[floor(r(6) * K.length)]); Y = s.H + 44 + r(7) * 80; n.x = rnd(X - n.w / 2); n.y = rnd(Y - n.h); if (outAt(s, X, Y)) return; put(n, s.m, n.x, n.y); };
         for (const p of s.near) for (const o of p.m.entities || []) { if (!shown(o)) continue; const x = o.x + p.dx, y = o.y + p.dy; if (owner(s, x + (o.w || 30) / 2, y + (o.h || 30)) === p) put(o, p.m, x, y); }
-        for (const o of s.m.entities || []) {   // o próprio terreno, espelhado: umas peças ficam de fora e o resto sai do lugar, para não parecer espelho
-            if (!shown(o) || !grow(o)) continue; const w = o.w || 76, h = o.h || 96, cx = o.x + w / 2, fy = o.y + h;
-            for (const ix of [-1, 0, 1]) for (const iy of [-1, 0, 1]) {
-                if (!ix && !iy) continue; const r = (k) => h2(o.x * 0.37 + ix * 7 + k * 3.1, o.y * 0.53 + iy * 5 + k), X = (ix < 0 ? -cx : ix ? 2 * s.W - cx : cx) + (r(1) - 0.5) * 46, Y = (iy < 0 ? min(-8 - r(8) * 24, o.type === 'tree' ? h * 0.75 - fy : -fy) : iy ? 2 * s.H - fy : fy) + (r(2) - 0.5) * 36; if (r(3) > (o.type === 'tree' ? 0.86 : 0.6)) continue;
-                if (ix < 0 ? X + w * 0.5 > 4 : ix > 0 ? X - w * 0.5 < s.W - 4 : false) continue; if (iy < 0 ? Y > -2 : iy > 0 ? Y < s.H + 4 : false) continue; if (owner(s, X, Y)) continue;
-                if (iy > 0 && !ix && Y - h - 34 < s.H) { low(o, X, Y, r); continue; } put(o, s.m, X - w / 2, Y - h);
-            }
-        }
-        return L.sort((a, b) => a.y + a.h - b.y - b.h);
+        wild(s, put, low); return L.sort((a, b) => a.y + a.h - b.y - b.h);
     }
 
     /* desenhar uma peça de outro mapa: os módulos que leem o chão em volta passam a olhar para o mapa dela, só durante fn */
@@ -115,25 +146,25 @@
     }
 
     /* ---------- chão de fora ---------- */
-    /* blocos prontos dos mapas em volta (e do próprio, para o espelho), pedidos ao segundo plano só quando ele está à toa */
+    /* blocos prontos dos mapas em volta (e do nosso mapa de fora), pedidos ao segundo plano só quando ele está à toa */
     function tile(s, m, tx, ty) {
-        const [w, h] = size(m); if (tx < 0 || ty < 0 || tx * TS >= w || ty * TS >= h) return null; const k = m.id + ':' + tx + ',' + ty; let t = s.tiles.get(k); if (!t) { t = { k, m, tx, ty, c: null, asked: 0, at: frameNo }; s.tiles.set(k, t); } t.at = frameNo; return t;
+        const [w, h] = size(m); if (m.out ? false : tx < 0 || ty < 0 || tx * TS >= w || ty * TS >= h) return null; const k = (m.out ? '~' : '') + m.id + ':' + tx + ',' + ty; let t = s.tiles.get(k); if (!t) { t = { k, m, tx, ty, c: null, asked: 0, at: frameNo }; s.tiles.set(k, t); } t.at = frameNo; return t;
     }
     let flying = [];
     function half(t, im) { const c = canvas(Math.ceil(im.width / 2), Math.ceil(im.height / 2)), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, im.width, im.height, 0, 0, im.width / 2, im.height / 2); t.c = c; }
     function ask(s, t) {
-        const GW = root.GroundWork, had = !t.c && Art.groundPeek(t.m, t.tx, t.ty); if (had) return half(t, had); if (t.c || t.asked || !GW || !GW.on || flying.length > 1 || !GW.idle() || (Art.groundWaiting && Art.groundWaiting())) return; if (Art.groundListen) Art.groundListen(); if (t.m === s.m) { Art.groundAsk(t.m, t.tx, t.ty); return; }
-        let g = s.gens.get(t.m.id); if (!g) { g = GW.map(t.m, t.m.id); s.gens.set(t.m.id, g); } t.asked = performance.now(); flying.push({ g, t, s }); GW.tile(g, t.tx, t.ty);
+        const GW = root.GroundWork, had = !t.c && !t.m.out && Art.groundPeek(t.m, t.tx, t.ty); if (had) return half(t, had); if (t.c || t.asked || !GW || !GW.on || flying.length > 1 || !GW.idle() || (Art.groundWaiting && Art.groundWaiting())) return; if (Art.groundListen) Art.groundListen(); if (t.m === s.m) { Art.groundAsk(t.m, t.tx, t.ty); return; }
+        const gk = (t.m.out ? '~' : '') + t.m.id; let g = s.gens.get(gk); if (!g) { g = GW.map(t.m, t.m.id); s.gens.set(gk, g); } t.asked = performance.now(); flying.push({ g, t, s }); GW.tile(g, t.tx, t.ty);
     }
     /* bloco chegou (artworld.js entrega aqui primeiro); true = era nosso */
     function take(gen, tx, ty, im) {
-        const i = flying.findIndex((f) => f.g === gen && f.t.tx === tx && f.t.ty === ty); if (i < 0) return false; const f = flying.splice(i, 1)[0]; if (!im) { f.t.asked = 0; f.s.gens.delete(f.t.m.id); return true; }
+        const i = flying.findIndex((f) => f.g === gen && f.t.tx === tx && f.t.ty === ty); if (i < 0) return false; const f = flying.splice(i, 1)[0]; if (!im) { f.t.asked = 0; f.s.gens.delete((f.t.m.out ? '~' : '') + f.t.m.id); return true; }
         if (!f.s.dead) half(f.t, im); im.close(); return true;
     }
     /* pedaços do chão que entram no bloco (cx, cy) de fora: [mapa, fx, ox, fy, oy] = x do nosso mundo é fx * x do mapa + ox */
     function sources(s, cx, cy) {
         const x0 = cx * TS, y0 = cy * TS, x1 = x0 + TS, y1 = y0 + TS, r = [];
-        for (const ix of [-1, 0, 1]) for (const iy of [-1, 0, 1]) { const l = max(x0, ix < 0 ? -s.W : ix ? s.W : 0), t = max(y0, iy < 0 ? -s.H : iy ? s.H : 0), w = min(x1, ix < 0 ? 0 : ix ? 2 * s.W : s.W) - l, h = min(y1, iy < 0 ? 0 : iy ? 2 * s.H : s.H) - t; if (w > 0 && h > 0) r.push({ m: s.m, fx: ix ? -1 : 1, ox: ix > 0 ? 2 * s.W : 0, fy: iy ? -1 : 1, oy: iy > 0 ? 2 * s.H : 0, l, t, w, h, k: -1 }); }
+        r.push({ m: s.fora, fx: 1, ox: 0, fy: 1, oy: 0, l: x0, t: y0, w: TS, h: TS, k: -1 });
         s.near.forEach((p, k) => { const l = max(x0, p.dx), t = max(y0, p.dy), w = min(x1, p.dx + p.w) - l, h = min(y1, p.dy + p.h) - t; if (w > 0 && h > 0) r.push({ m: p.m, fx: 1, ox: p.dx, fy: 1, oy: p.dy, l, t, w, h, k }); });
         return r;
     }

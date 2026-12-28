@@ -70,14 +70,20 @@
     function zones(m) {
         const all = maps(); if (off(m)) return [];
         const L = links(m, all).filter((e) => { const q = all[e.to]; return !(q.isHome || q.env === 'home' || q.env === 'castle'); });
-        const key = colorOf(m) + (m.width || 800) + 'x' + (m.height || 600) + L.map((e) => e.k + e.d + e.c + colorOf(all[e.to])).join('|'), was = _z.get(m); if (was && was.key === key) return was.z;
+        const key = (m.c13 || '') + colorOf(m) + (m.width || 800) + 'x' + (m.height || 600) + L.map((e) => e.k + e.d + e.c + colorOf(all[e.to])).join('|'), was = _z.get(m); if (was && was.key === key) return was.z;
         const W = m.width || 800, H = m.height || 600, mine = biomeOf(m), z = []; z.key = key;
         if (mine !== 'mar') L.forEach((e) => {
             const q = all[e.to], bio = biomeOf(q); if (bio === 'mar' || !B[bio]) return;
             const dim = e.d === 'e' || e.d === 'w' ? W : H, k = clamp(dist(m.color, q.color) / 110, 0, 1), jump = B[mine] ? Math.abs(B[mine].heat - B[bio].heat) : 0;
-            z.push({ k: e.k, d: e.d, c: e.c, L: clamp(dim * (0.34 + 0.13 * k), 200, 1000), to: e.to, bio, color: colorOf(q), mid: jump >= 3 ? 'estepe' : null });   // quente ao lado de gelo: passa antes por um chão de estepe
+            z.push({ k: e.k, d: e.d, c: e.c, L: clamp(dim * (0.34 + 0.13 * k), 200, 1000), to: e.to, bio, color: colorOf(q), mid: jump >= 3 ? 'estepe' : null, n: m.c13 && q.c13 ? shared(m, q, e.k) : null });   // quente ao lado de gelo: passa antes por um chão de estepe
         });
         z.forEach((a) => { a.same = z.filter((b) => b !== a && b.d === a.d); }); _z.set(m, { key, z }); return z;
+    }
+    /* mapas emendados (mapseam.js): os dois lados da divisa usam o mesmo ruído, nas coordenadas do primeiro em ordem alfabética, e um é o avesso do outro. A mancha que
+       começa num mapa termina no outro, sem a linha reta no meio */
+    function shared(m, q, k) {
+        const e = Array.isArray(m.edges) && m.edges.find((o) => o && (o.id || o.d + ':' + o.to) === k); if (!e || !m.id || !q.id && !e.to) return null; if (m.id < e.to) return { x: 0, y: 0, f: 0 }; const t = Math.round((e.ta + e.tb - e.a - e.b) / 4) * 2;
+        return { x: e.td === 'w' ? -(m.width || 800) : e.td === 'e' ? q.width || 800 : t, y: e.td === 'n' ? -(m.height || 600) : e.td === 's' ? q.height || 600 : t, f: 1 };
     }
     const MIDCOL = '#8f9468';
     /* quanto do vizinho há em (x, y): 0 fora da faixa, 0,5 na fronteira */
@@ -94,18 +100,19 @@
 
     /* ============================ CHÃO ============================ */
     const sig = (m) => { const z = zones(m); return z.length ? '|b' + z.map((q) => q.d + Math.round(q.c) + q.color + (q.mid ? 'm' : '')).join('') : ''; };
-    const groundSig = (m) => sig(m) + (m && m.c12 === 2 ? '|r' + (m.edges || []).map((e) => e.d + e.a).join() : '');   // o que muda o desenho do chão
+    const groundSig = (m) => sig(m) + (m && m.c13 ? '|e' : '') + (m && m.c12 === 2 ? '|r' + (m.c13 ? 's' : '') + (m.edges || []).map((e) => e.d + e.a).join() : '');   // o que muda o desenho do chão
     const NS = 0.09, reach = (v) => v * (1 + 2 * NS) - NS;   // ruído (0..1) abaixo do alcance = chão do vizinho
     const blot = (x, y) => clamp((vn(x / 118, y / 104) * 0.52 + vn(x / 43 + 9, y / 38) * 0.32 + vn(x / 13, y / 12 + 5) * 0.16 - 0.5) * 2.3 + 0.5, 0, 1);
+    const MIDW = 1.3, blotOf = (z, x, y) => (z.n ? (z.n.f ? 1 - blot(x + z.n.x, y + z.n.y) : blot(x, y)) : blot(x, y));
     /* de quem é o chão em (x, y)? devolve o bioma do vizinho ou null (ainda é o próprio mapa). A vegetação segue as mesmas manchas do chão */
     function soilAt(m, x, y, only, jit) {
-        const n = blot(x, y) + (jit || 0); let r = null;
-        weights(m, x, y).forEach((q) => { if (only && only.indexOf(q[0]) < 0) return; if (q[0].mid) { if (1 - n < reach(q[1] * 0.92) && !r) r = q[0].mid; if (n < reach(q[1] * 0.7)) r = q[0].bio; } else if (n < reach(q[1])) r = q[0].bio; });
+        let r = null;
+        weights(m, x, y).forEach((q) => { if (only && only.indexOf(q[0]) < 0) return; const n = blotOf(q[0], x, y) + (jit || 0); if (q[0].mid) { if (q[0].n ? n < reach(q[1] * MIDW) && !r : 1 - n < reach(q[1] * 0.92) && !r) r = q[0].mid; if (n < reach(q[1] * 0.7)) r = q[0].bio; } else if (n < reach(q[1])) r = q[0].bio; });
         return r;
     }
     /* cor do chão sem pintura em (x, y), com as mesmas manchas do vizinho que o desenho mostra */
     function colorAt(m, x, y) {
-        const n = blot(x, y); let c = null; for (const q of weights(m, x, y)) { if (q[0].mid) { if (1 - n < reach(q[1] * 0.92) && !c) c = MIDCOL; if (n < reach(q[1] * 0.7)) c = q[0].color; } else if (n < reach(q[1])) c = q[0].color; } return c || colorOf(m);
+        let c = null; for (const q of weights(m, x, y)) { const n = blotOf(q[0], x, y); if (q[0].mid) { if (q[0].n ? n < reach(q[1] * MIDW) && !c : 1 - n < reach(q[1] * 0.92) && !c) c = MIDCOL; if (n < reach(q[1] * 0.7)) c = q[0].color; } else if (n < reach(q[1])) c = q[0].color; } return c || colorOf(m);
     }
     let _t = null, _k = null;
     const cv = (c, w, h) => { c = c || document.createElement('canvas'); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } return c; };
@@ -114,20 +121,20 @@
     function mix(g, m, ox, oy, w, h, patternOf) {
         const zs = zones(m); if (!zs.length) return; const W = m.width || 800, H = m.height || 600;
         const x0 = Math.floor(ox / STEP) - 1, y0 = Math.floor(oy / STEP) - 1, nx = Math.ceil((ox + w) / STEP) + 2 - x0, ny = Math.ceil((oy + h) / STEP) + 2 - y0, n = nx * ny;
-        const lay = [], Q = 4, cx = Math.ceil(nx / Q) + 1, cy = Math.ceil(ny / Q) + 1; let nz = null;   // o peso muda devagar: conta a cada Q amostras e interpola
+        const lay = [], Q = 4, cx = Math.ceil(nx / Q) + 1, cy = Math.ceil(ny / Q) + 1; let plain = null;   // o peso muda devagar: conta a cada Q amostras e interpola
         const gx0 = Math.floor(x0 / Q) * Q, gy0 = Math.floor(y0 / Q) * Q, mx = cx + 1, my = cy + 1, G = zs.map(() => new Float32Array(mx * my)), any = zs.map(() => false);
         for (let j = 0; j < my; j++) for (let i = 0; i < mx; i++) for (const q of weights(m, clamp((gx0 + i * Q) * STEP, 0, W), clamp((gy0 + j * Q) * STEP, 0, H))) { const k = zs.indexOf(q[0]); G[k][j * mx + i] = q[1]; any[k] = true; }
         zs.forEach((z, k) => {
             if (!any[k]) return; const v = new Float32Array(n), c = G[k];
             for (let j = 0; j < ny; j++) { const fy = (y0 + j + 0.5 - gy0) / Q, b = Math.floor(fy), ty = fy - b; for (let i = 0; i < nx; i++) { const fx = (x0 + i + 0.5 - gx0) / Q, a = Math.floor(fx), tx = fx - a, p = b * mx + a; v[j * nx + i] = (c[p] * (1 - tx) + c[p + 1] * tx) * (1 - ty) + (c[p + mx] * (1 - tx) + c[p + mx + 1] * tx) * ty; } }
-            if (z.mid) { lay.push({ col: MIDCOL, v: v.map((q) => q * 0.92), o: 0 }, { col: z.color, v: v.map((q) => q * 0.7), o: 1 }); } else lay.push({ col: z.color, v, o: 1 });
+            let nz = z.n && z.n.f ? null : plain; if (!nz) { nz = new Float32Array(n); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) if (!z.n || !z.n.f || v[j * nx + i] > 0) nz[j * nx + i] = blotOf(z, (x0 + i + 0.5) * STEP, (y0 + j + 0.5) * STEP); if (!z.n || !z.n.f) plain = nz; }
+            if (z.mid) { lay.push(z.n ? { col: MIDCOL, v: v.map((q) => q * MIDW), o: 0, nz } : { col: MIDCOL, v: v.map((q) => q * 0.92), o: 0, nz, inv: 1 }, { col: z.color, v: v.map((q) => q * 0.7), o: 1, nz }); } else lay.push({ col: z.color, v, o: 1, nz });
         });
-        if (!lay.length) return; nz = new Float32Array(n);
-        for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) nz[j * nx + i] = blot((x0 + i + 0.5) * STEP, (y0 + j + 0.5) * STEP);
+        if (!lay.length) return;
         _k = cv(_k, nx, ny); _t = cv(_t, w, h); const kg = _k.getContext('2d'), tg = _t.getContext('2d');
         lay.sort((a, b) => a.o - b.o).forEach((a) => {
             const id = kg.createImageData(nx, ny), d = id.data;
-            for (let i = 0; i < n; i++) { const v = a.v[i]; if (v <= 0) continue; d[i * 4 + 3] = 255 * clamp(smooth(-NS, NS, reach(v) - (a.o ? nz[i] : 1 - nz[i])) * 0.86 + v * 0.3, 0, 1); }   // manchas que crescem até se juntar, com um leve tom por baixo
+            for (let i = 0; i < n; i++) { const v = a.v[i]; if (v <= 0) continue; d[i * 4 + 3] = 255 * clamp(smooth(-NS, NS, reach(v) - (a.inv ? 1 - a.nz[i] : a.nz[i])) * 0.86 + v * 0.3, 0, 1); }   // manchas que crescem até se juntar, com um leve tom por baixo
             kg.putImageData(id, 0, 0);
             tg.setTransform(1, 0, 0, 1, 0, 0); tg.globalCompositeOperation = 'source-over'; tg.clearRect(0, 0, w, h); tg.imageSmoothingEnabled = true;
             tg.translate(-ox, -oy); tg.drawImage(_k, x0 * STEP, y0 * STEP, nx * STEP, ny * STEP); tg.globalCompositeOperation = 'source-in'; tg.fillStyle = patternOf(tg, 'grass', a.col); tg.fillRect(ox, oy, w, h);
@@ -144,15 +151,15 @@
     const mixc = (c, t, k) => c.map((v, i) => Math.round(v + (t[i] - v) * k)), css = (c, a) => 'rgba(' + c.join() + ',' + a + ')';
     const _r = new WeakMap(), hasRim = (m) => !!m && m.c12 === 2;
     function rimList(m) {
-        const W = m.width || 800, H = m.height || 600, key = W + 'x' + H + sig(m) + (m.edges || []).map((e) => e.d + e.a).join(), was = _r.get(m); if (was && was.key === key) return was.L;
+        const W = m.width || 800, H = m.height || 600, key = W + 'x' + H + sig(m) + (m.c13 || '') + (m.edges || []).map((e) => e.d + e.a).join(), was = _r.get(m); if (was && was.key === key) return was.L;
         const L = [], own = biomeOf(m), seed = h2(W + (m.id || '').length * 7, H) * 90; let i = 0;
         ['n', 's', 'w', 'e'].forEach((d, q) => {
-            const hz = d === 'n' || d === 's', len = hz ? W : H, gaps = (m.edges || []).filter((e) => e && e.d === d);
+            const hz = d === 'n' || d === 's', len = hz ? W : H, gaps = (m.edges || []).filter((e) => e && e.d === d).map((e) => { const o = m.c13 && maps()[e.to]; if (!o) return e; const a = (e.a + e.b - e.ta - e.tb) / 2; return { a: Math.min(e.a, a), b: Math.max(e.b, a + (hz ? o.width || 800 : o.height || 600)) }; });   // mapas emendados (mapseam.js): onde o vizinho encosta não há beirada, o chão é um só
             for (let r = 0; r < 4; r++) for (let k = 0; k * 24 < len + 24; k++) {
                 const s = k * 24 + (h2(k + q * 71, r + 3) - 0.5) * 20 + (r % 2) * 12, far = r * 19 + 4 + h2(k, r * 9 + q) * 12; let deep = 16 + 74 * vn(s / 96 + q * 31 + seed, 4.5);
                 gaps.forEach((e) => { deep *= smooth(8, 90, Math.max(e.a - s, s - e.b)); }); if (far > deep) continue;
                 const x = d === 'w' ? far : d === 'e' ? W - far : s, y = d === 'n' ? far + 8 : d === 's' ? H - far + 8 : s;
-                L.push({ x, y, k: i++, t: 1 - far / 95, b: soilAt(m, x, y) || own });
+                const b = soilAt(m, x, y) || own; L.push({ x, y, k: i++, t: 1 - far / 95, b }); if (m.c13 && far > 12) L.push({ x: d === 'w' ? -x : d === 'e' ? 2 * W - x : x, y: d === 'n' ? 16 - y : d === 's' ? 2 * H + 16 - y : y, k: i++, t: 1 - far / 95, b });   // e o relevo segue do lado de fora, sem ser cortado na linha do mapa
             }
         });
         L.sort((a, b) => a.y - b.y); _r.set(m, { key, L }); return L;
