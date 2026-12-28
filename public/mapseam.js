@@ -9,7 +9,7 @@
    3) MURO EM DOBRO: onde dois muros de cidade se encostam fica um só.
    Uma vez por mapa, no login do admin e depois de tudo. Marca: m.c13 = VER. Peça colocada no Dev (id de data, > 1e12) nunca muda, e a água só é
    refeita se a original ainda está onde o jogo a pôs. O servidor guarda uma cópia do mundo antes (emendas-*.json).
-   API: pending · apply · run · grove(mapa, lado, ao longo, para dentro) · check(mapas) = lista do que não combina (tests/emendas.js)
+   API: pending · apply · run · grove(mapa, lado, ao longo, para dentro) · conferido por tests/emendas.js
    ============================================================ */
 (function (root) {
     'use strict';
@@ -60,7 +60,7 @@
         },
         estrada_rei(m) { const a = find(m, [610035, 760, 30, 80, 40]), b = find(m, [610046, 760, 650, 80, 40]); if (!a || !b) return 0; a.y = 0; a.h = 70; b.h = H(m) - b.y; return 1; },
         porto_mares(m) {   // baía aberta dos dois lados; a costa do Estaleiro começa em x = 520
-            return redo(m, [[640004, 40, 1320, 2560, 360]], rows(m, 'mar', WATER, (x, y) => y > 1320 && y < 1722 - 70 * smooth(520, 820, x), 0, 1320, 2640, 1720)) ? 1 : 0;
+            return redo(m, [[640004, 40, 1320, 2560, 360]], rows(m, 'mar', WATER, (x, y) => y > 1320 && y < 1724 - 90 * smooth(470, 640, x), 0, 1320, 2640, 1720)) ? 1 : 0;
         },
         praia_naufragios(m) { return redo(m, [[645002, 40, 900, 1920, 460], [645003, 40, 640, 420, 260]], rows(m, 'mar', WATER, (x, y) => (x < 460 && y > 640) || y > 900 + 280 * smooth(1560, 1940, x), 0, 640, 2000, 1400)) ? 1 : 0; },
         vila_farol(m) { const o = find(m, [1110004, 40, 40, 300, 1780]); if (!o) return 0; o.x = o.y = 0; o.w = 340; o.h = H(m); return 1; },
@@ -121,23 +121,28 @@
         const w = W(m), h = H(m); let n = 0;
         for (const d of ['n', 's', 'w', 'e']) {
             const R = fringe(m, d).filter((p) => mine(p.o)); if (R.length < 4) continue; const hz = d === 'w' || d === 'e', len = hz ? h : w, pool = new Set(R.map((p) => p.o)), F = field(m, maps, d);
-            const rest = m.entities.filter((o) => o && !pool.has(o)), busy = rest.filter((o) => o.type !== 'paint' && o.type !== 'ground_item' && o.type !== 'enemy'), doors = busy.filter((o) => ['house', 'portal', 'npc', 'house_door', 'bank', 'furnace', 'anvil', 'fishing_spot'].includes(o.type)), roads = rest.filter((o) => o.type === 'paint' && (o.color === '#5c4033' || o.color === STONE || (min(o.w, o.h) <= 150 && o.color !== WATER)));
+            const rest = m.entities.filter((o) => o && !pool.has(o)), busy = rest.filter((o) => o.type !== 'paint' && o.type !== 'ground_item' && o.type !== 'enemy'), made = busy.filter((o) => !natural(o) && !/^rock/.test(o.type)), roads = rest.filter((o) => o.type === 'paint' && (o.color === '#5c4033' || o.color === STONE || (min(o.w, o.h) <= 150 && o.color !== WATER)));
             const gaps = (m.edges || []).filter((e) => e && e.d === d), C = [], trees = busy.filter((o) => o.type === 'tree').map(foot);
-            for (let j = 0; j * 58 < DEEP; j++) for (let i = 0; i * 66 < len; i++) {
-                const a = (i + (j % 2) * 0.5 + 0.5) * 66 + (h2(i + seedOf(m.id + d), j) - 0.5) * 44, f = 26 + j * 58 + (h2(i, j + 31) - 0.5) * 40, q = F(a, f); if (a < 20 || a > len - 20) continue;
-                const v = q.g + (q.s ? 0 : 0.34 * (1 - f / DEEP)) - (f > 150 ? (f - 150) / 500 : 0); if (v > 0.51) C.push({ a, f, v });
+            for (let i = 0, k = seedOf(m.id + d); i < len * DEEP / 700; i++) {   // pontos soltos (o que fica perto demais de outro cai fora logo abaixo): nada de fileira
+                const a = 20 + h2(i, k) * (len - 40), f = 22 + h2(i + 0.5, k + 3) * (DEEP - 22), q = F(a, f), v = q.g + (q.s ? 0 : 0.34 * (1 - f / DEEP)) - (f > 150 ? (f - 150) / 500 : 0); if (v > 0.51) C.push({ a, f, v: v + h2(i, k + 7) * 0.12 });
             }
-            C.sort((p, q) => q.v - p.v); m.entities = rest; const put = [];
+            C.sort((p, q) => q.v - p.v); m.entities = rest; const put = [], af = (x, y) => (hz ? [y, d === 'w' ? x : w - x] : [x, d === 'n' ? y : h - y]), line = busy.filter((o) => TALL(o)).map((o) => af(...foot(o))).filter((p) => p[1] < BAND + 40);
+            const inRow = (a, f) => { let n = 1; for (const k of [-1, 1]) { let e = a; for (;;) { let b = null; for (const p of line) if (abs(p[1] - f) <= 13 && (p[0] - e) * k > 0 && (p[0] - e) * k <= 175 && (!b || abs(p[0] - e) < abs(b[0] - e))) b = p; if (!b) break; e = b[0]; if (++n > 5) return true; } } return false; };   // esta peça fecharia uma fila?
             for (const c of C) {
                 if (!R.length) break; if (gaps.some((e) => c.a > e.a - 66 && c.a < e.b + 66)) continue; let k = 0; R.forEach((p, i) => { if (abs(p.a - c.a) < abs(R[k].a - c.a)) k = i; }); const o = R[k].o, ow = o.w || 30, oh = o.h || 30;
                 const x = hz ? (d === 'w' ? c.f : w - c.f) : c.a, y = clamp(hz ? c.a : d === 'n' ? c.f + 16 : h - c.f, 30, h - 4), t = { x: rnd(x - ow / 2), y: rnd(y - oh) }, b = box(Object.assign({}, o, t)), see = { x: t.x - 8, y: t.y - 20, w: ow + 16, h: oh + 20 };
-                if (put.concat(trees).some((p) => Math.hypot(p[0] - x, (p[1] - y) * 1.25) < 58) || busy.some((q) => hit(b, box(q), TALL(q) ? 30 : 16)) || doors.some((q) => hit(see, { x: q.x, y: q.y, w: q.w || 30, h: q.h || 30 }, 6)) || roads.some((q) => hit(b, q, 8)) || [[0, -4], [-24, -4], [24, -4], [0, -26], [0, 12]].some((p) => wetAt(m, x + p[0], y + p[1]))) continue;
-                R.splice(k, 1); Object.assign(o, t); put.push([x, y]); rest.push(o);
+                if (inRow(...af(x, y)) || put.concat(trees).some((p) => Math.hypot(p[0] - x, (p[1] - y) * 1.25) < 58) || busy.some((q) => hit(b, box(q), TALL(q) ? 30 : 16)) || made.some((q) => hit(see, { x: q.x, y: q.y, w: q.w || 30, h: q.h || 30 }, 6)) || roads.some((q) => hit(b, q, 8)) || [[0, -4], [-24, -4], [24, -4], [0, -26], [0, 12]].some((p) => wetAt(m, x + p[0], y + p[1]))) continue;
+                R.splice(k, 1); Object.assign(o, t); put.push([x, y]); line.push(af(x, y)); rest.push(o);
             }
             n += pool.size;
         }
         /* sobras do gerador: na beirada, árvore em cima de outra sai */
         const kept = []; m.entities = m.entities.filter((o) => { if (!o || o.type !== 'tree') return true; const [x, y] = foot(o); if (mine(o) && min(x, y, w - x, h - y) < DEEP && kept.some((p) => Math.hypot(p[0] - x, (p[1] - y) * 1.25) < 44)) { n++; return false; } kept.push([x, y]); return true; });
+        for (const d of ['n', 's', 'w', 'e']) for (let t = 0; t < 6; t++) {   // e se nos cantos ainda se formou fila, sai a do meio
+            const hz = d === 'w' || d === 'e', L = m.entities.filter((o) => o && TALL(o)).map((o) => { const [x, y] = foot(o); return { o, a: hz ? y : x, f: d === 'w' ? x : d === 'e' ? w - x : d === 'n' ? y : h - y }; }).filter((p) => p.f < BAND).sort((p, q) => p.a - q.a); let cut = null;
+            for (const p of L) { const r = [p]; for (const q of L) if (q.a > r[r.length - 1].a && q.a - r[r.length - 1].a <= 170 && abs(q.f - p.f) <= 11) r.push(q); if (r.length >= 7) { cut = r.slice(2, -2).find((q) => mine(q.o)); if (cut) break; } }
+            if (!cut) break; m.entities = m.entities.filter((o) => o !== cut.o); n++;
+        }
         return n;
     }
 

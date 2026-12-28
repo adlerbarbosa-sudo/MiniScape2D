@@ -51,7 +51,7 @@ function paint() {   // o relevo existe, some nas passagens e emenda entre os bl
     const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: Object.assign({}, process.env, { PORT: String(port), DATA_DIR: dir, ADMIN_PASSWORD: PW, REG_PER_IP_HOUR: '0' }), stdio: 'ignore' });
     const { chromium } = require('playwright'), browser = await chromium.launch(), errs = [];
     const enter = async () => {
-        const page = await browser.newPage(); page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => { if (/\[bordas\]|\[biomas\]/.test(m.text())) errs.push(m.text().slice(0, 200)); });
+        const page = await browser.newPage(); await page.route(/\/mapseam\.js/, (r) => r.fulfill({ contentType: 'text/javascript', body: '' }));   /* a emenda dos mapas tem teste próprio (emendas.js) */ page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => { if (/\[bordas\]|\[biomas\]/.test(m.text())) errs.push(m.text().slice(0, 200)); });
         await page.goto(url + '/'); await page.fill('#auth-user', 'Admin'); await page.fill('#auth-pass', PW); await page.evaluate(() => { [...document.querySelectorAll('button')].find((x) => /entrar/i.test(x.textContent)).click(); });
         await page.waitForFunction(() => { try { return !!currentUser && !!player && Object.keys(gameMaps).length > 10; } catch (e) { return false; } }, null, { timeout: 20000 }); return page;
     };

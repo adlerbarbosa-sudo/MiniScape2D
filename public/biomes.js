@@ -95,6 +95,10 @@
     }
     function weights(m, x, y) {   // [[faixa, peso]] somando no máximo 0,62 (nos cantos entre duas saídas o mapa ainda é ele mesmo)
         const W = m.width || 800, H = m.height || 600, r = []; let s = 0; for (const z of zones(m)) { const w = weight(z, x, y, W, H); if (w > 0.004) { r.push([z, w]); s += w; } }
+        if (r.length > 1 && m.c13) {   // rente a uma divisa só aquele vizinho conta: do outro lado a conta é a mesma, e as manchas se encontram
+            s = 0; const f = r.map((q) => { const z = q[0]; return Math.max(0.5, z.d === 'w' ? x : z.d === 'e' ? W - x : z.d === 'n' ? y : H - y); });
+            r.forEach((q, i) => { f.forEach((v, k) => { if (r[k][0].d === q[0].d) return; const near = smooth(0, 300, Math.min(v, f[i])); q[1] *= near + (1 - near) * Math.min(1, 2 * v / (v + f[i])); }); s += q[1]; });
+        }
         if (s > 0.62) r.forEach((q) => { q[1] *= 0.62 / s; }); return r;
     }
 
