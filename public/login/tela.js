@@ -17,7 +17,7 @@
     /* teclado do celular: só a caixa, inteira, na parte da tela que sobrou */
     const vv = window.visualViewport; let full = 0, fullW = 0;
     function keys() { const h = vv ? vv.height : innerHeight, w = innerWidth; if (w !== fullW) { fullW = w; full = 0; } full = Math.max(full, innerHeight, h); const a = document.activeElement, on = (a === user || a === pass) && h < full * 0.78 && (root.classList.contains('touch') || matchMedia('(pointer: coarse)').matches); root.classList.toggle('teclado', on); root.classList.toggle('baixo', on && h < 330); if (on) { ov.style.setProperty('--vvh', Math.round(h) + 'px'); ov.style.setProperty('--vvt', Math.round(vv ? vv.offsetTop : 0) + 'px'); } }
-    if (vv) { vv.addEventListener('resize', keys); vv.addEventListener('scroll', keys); } window.addEventListener('resize', keys); [user, pass].forEach((q) => { q.addEventListener('focus', () => setTimeout(keys, 60)); q.addEventListener('blur', () => setTimeout(keys, 60)); });
+    if (vv) { vv.addEventListener('resize', keys); vv.addEventListener('scroll', keys); } window.addEventListener('resize', keys); [user, pass].forEach((q) => { q.addEventListener('focus', () => setTimeout(keys, 60)); q.addEventListener('blur', () => setTimeout(keys, 60)); }); keys();   // guarda a altura da tela já na abertura: num celular lento o teclado subia antes da primeira medida, e o botão ficava escondido
 
     /* a cena vem depois do formulário: primeiro dá para digitar, depois o castelo aparece */
     const n = ov.dataset.cena; let scene = null;

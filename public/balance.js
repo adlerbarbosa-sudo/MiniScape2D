@@ -285,8 +285,15 @@
         return (n < 0 ? '-' : '') + String(Math.round(a / 1e5) / 10).replace('.', ',') + 'M';
     }
     // descrições antigas citam "Cura 40 HP" / "Restaura 15 MP": troca pelos valores novos
+    // e nível de ofício ou duração que mudou depois que o item já estava salvo no mundo (a descrição vai copiada em cada item): texto antigo -> texto certo
+    const OLD_DESC = {
+        'Semente de batata (Agricultura 5).': 'Semente de batata (Agricultura 10).', 'Semente de erva curativa (Agricultura 3).': 'Semente de erva curativa (Agricultura 6).', 'Semente de flor de mana (Agricultura 10).': 'Semente de flor de mana (Agricultura 20).',
+        'Pepita de ouro. Duas viram uma barra na fornalha (Ferraria 12).': 'Pepita de ouro. Duas viram uma barra na fornalha (Ferraria 40).', 'Ossos de dragão.': 'Ossos de dragão. Raros e valiosos: os moradores compram.'
+    };
     function fixDesc(s) {
-        if (typeof s !== 'string' || !s) return s;
+        if (typeof s !== 'string' || !s) return s; if (Object.prototype.hasOwnProperty.call(OLD_DESC, s)) return OLD_DESC[s];
+        // bônus de comida: "Força +2 (3 min)" é a escala antiga
+        s = s.replace(/Força \+(\d+) \(/g, (m, n) => 'Dano +' + Math.round(RATING_W * 100 * +n) + '% (').replace(/Defesa \+(\d+) \(/g, (m, n) => 'Defesa +' + ARMOR_W * +n + ' (').replace(/Regeneração \+(\d+) \(/g, (m, n) => 'Vida +' + healOf(+n) + ' a cada 3 s (').replace(/Mana \+(\d+) \(/g, (m, n) => 'Mana +' + mpOf(+n) + ' a cada 3 s (');
         return s.replace(/\b(Cura|Curou|Recupera)\s+(\d+)\s*HP/g, (m, a, n) => a + ' ' + healOf(+n) + ' HP').replace(/\b(Restaura|Restaurou)\s+(\d+)\s*MP/g, (m, a, n) => a + ' ' + mpOf(+n) + ' MP')
             .replace(/\+(\d+)\s+de dano por/g, (m, n) => '+' + Math.round(RATING_W * 100 * +n) + '% de dano por').replace(/\+(\d+)\s+de defesa por/g, (m, n) => '+' + (ARMOR_W * +n) + ' de defesa por');
     }

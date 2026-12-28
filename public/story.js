@@ -75,7 +75,7 @@
         'Com isso o cais aguenta mais cem anos. Ou dez. Toma aqui.',
         have('Iron Bar', 5), R(220, { smithing: 120 }, [['Iron Helmet', 1]]), 'Vila do Farol');
     q('h1s_ensopado', null, 'npc_nuno', null, 'Ensopado do Nuno',
-        'Meu ensopado de peixe é famoso, mas acabou o peixe. Traga 8 Peixe Assado (Cooked Fish).',
+        'Meu ensopado de peixe é famoso, mas acabou o peixe. Traga 8 Peixe Assado.',
         'Hmm, que cheiro! Vai uma tigela por conta da casa.',
         have('Cooked Fish', 8), R(160, { cooking: 70 }, [['Cooked Meat', 4]]), 'Vila do Farol');
     q('h1s_coral', null, 'npc_italo', null, 'Gosma de Coral',
@@ -189,7 +189,7 @@
         'Rodas que aguentam o deserto inteiro. Obrigado!',
         have('Steel Bar', 4), R(480, { smithing: 220 }, [['Steel Helmet', 1]]), 'Sol-Poente');
     q('h3s_carne', null, 'npc_salma', null, 'Churrasco da Savana',
-        'Hoje é dia de festa em Sol-Poente! Traga 8 Carne Assada (Cooked Meat). Javalis da savana dão carne boa.',
+        'Hoje é dia de festa em Sol-Poente! Traga 8 Carne Assada. Javalis da savana dão carne boa.',
         'Que festa! Volte sempre, a casa é sua.',
         have('Cooked Meat', 8), R(240, { cooking: 100 }, [['Bread', 5]]), 'Sol-Poente');
     q('h3s_omar', null, 'npc_omar', null, 'Escorpiões na Areia',
@@ -307,7 +307,7 @@
         'É o melhor peixe do mundo. Não discuta.',
         have('Peixe-do-Gelo Cozido', 6), R(300, { fishing: 150, cooking: 80 }, [['Isca Brilhante', 15]]), 'Invernia');
     q('h5s_hella', null, 'npc_hella', null, 'Poções para o Frio',
-        'Os caçadores voltam da tundra congelados. Preciso de 4 Poção de Vida Maior (Greater Health Potion).',
+        'Os caçadores voltam da tundra congelados. Preciso de 4 Poção de Vida Maior.',
         'Vão salvar muitas vidas. Que o fogo te aqueça.',
         have('Greater Health Potion', 4), R(700, { alchemy: 250 }), 'Invernia');
     q('h5s_ake', null, 'npc_ake', null, 'Gosmas no Gelo',

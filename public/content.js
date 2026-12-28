@@ -21,9 +21,9 @@
         'Mithril Pickaxe': { name: 'Mithril Pickaxe', icon: '⛏️', type: 'equipment', slot: 'weapon', tool: 'pickaxe', tier: 4, stackable: false, weight: 1.8, desc: 'A melhor picareta.', recipe: 'Mithril Bar,2|Logs,1', craftQty: 1 },
         'Wheat Seed': { name: 'Wheat Seed', icon: '🌱', type: 'resource', stackable: true, weight: 0.05, desc: 'Semente de trigo. Plante num canteiro da fazenda.' },
         'Carrot Seed': { name: 'Carrot Seed', icon: '🌱', type: 'resource', stackable: true, weight: 0.05, desc: 'Semente de cenoura.' },
-        'Potato Seed': { name: 'Potato Seed', icon: '🌱', type: 'resource', stackable: true, weight: 0.05, desc: 'Semente de batata (Agricultura 5).' },
-        'Herb Seed': { name: 'Herb Seed', icon: '🌱', type: 'resource', stackable: true, weight: 0.05, desc: 'Semente de erva curativa (Agricultura 3).' },
-        'Mana Seed': { name: 'Mana Seed', icon: '🌱', type: 'resource', stackable: true, weight: 0.05, desc: 'Semente de flor de mana (Agricultura 10).' },
+        'Potato Seed': { name: 'Potato Seed', icon: '🌱', type: 'resource', stackable: true, weight: 0.05, desc: 'Semente de batata (Agricultura 10).' },
+        'Herb Seed': { name: 'Herb Seed', icon: '🌱', type: 'resource', stackable: true, weight: 0.05, desc: 'Semente de erva curativa (Agricultura 6).' },
+        'Mana Seed': { name: 'Mana Seed', icon: '🌱', type: 'resource', stackable: true, weight: 0.05, desc: 'Semente de flor de mana (Agricultura 20).' },
         'Wheat': { name: 'Wheat', icon: '🌾', type: 'resource', stackable: true, weight: 0.2, desc: 'Trigo. Vira Bread na aba Ofícios.' },
         'Bread': { name: 'Bread', icon: '🍞', type: 'consumable', heal: 6, stackable: true, weight: 0.3, desc: 'Pão fresco. Cura 6 HP.', recipe: 'Wheat,3', craftQty: 1 },
         'Carrot': { name: 'Carrot', icon: '🥕', type: 'consumable', heal: 3, stackable: true, weight: 0.2, desc: 'Cenoura crocante.' },
@@ -126,7 +126,7 @@
         let h = `<h3 style="margin:0 0 4px;color:#e8c469">Caldeirão de Alquimia</h3><p style="font-size:.74rem;color:#cdbf9b;margin:0 0 8px">Alquimia nível ${lvl}. Ervas vêm da fazenda, o frasco vem do Sacerdote e do Fazendeiro; os outros ingredientes caem de monstros.</p><div style="max-height:52vh;overflow:auto">`;
         BREW.forEach((r, i) => {
             const ok = r.needs.every((n) => getInvCount(n[0]) >= n[1]) && lvl >= r.lvl;
-            h += `<div class="shop-item" style="flex-direction:column;align-items:stretch;gap:4px"><div><b>${esc(nm(r.out))}</b> <small style="opacity:.7">nível ${r.lvl} · ${r.xp} XP</small><div style="font-size:.7rem;opacity:.8">${esc((itemDB[r.out] || {}).desc || '')}</div></div><div style="font-size:.72rem">${r.needs.map((n) => `<span style="color:${getInvCount(n[0]) >= n[1] ? '#78d08a' : '#e0584a'}">${n[1]}× ${esc(nm(n[0]))} (${getInvCount(n[0])})</span>`).join(' · ')}</div><button class="shop-btn" ${ok ? '' : 'disabled'} onclick="Content.brew(${i})">${lvl < r.lvl ? 'Requer nível ' + r.lvl : 'Preparar'}</button></div>`;
+            h += `<div class="shop-item" style="flex-direction:column;align-items:stretch;gap:4px"><div><b>${esc(nm(r.out))}</b> <small style="opacity:.7">nível ${r.lvl} · ${r.xp} XP</small><div style="font-size:.7rem;opacity:.8">${esc(Balance.fixDesc((itemDB[r.out] || {}).desc || ''))}</div></div><div style="font-size:.72rem">${r.needs.map((n) => `<span style="color:${getInvCount(n[0]) >= n[1] ? '#78d08a' : '#e0584a'}">${n[1]}× ${esc(nm(n[0]))} (${getInvCount(n[0])})</span>`).join(' · ')}</div><button class="shop-btn" ${ok ? '' : 'disabled'} onclick="Content.brew(${i})">${lvl < r.lvl ? 'Requer nível ' + r.lvl : 'Preparar'}</button></div>`;
         });
         openModal(h + `</div><button class="dev-save-btn" style="background:#555" onclick="closeModal()">Fechar</button>`);
     }
@@ -146,7 +146,7 @@
     const SLOTS = [['weapon', 'Arma'], ['shield', 'Escudo'], ['body', 'Tronco'], ['head', 'Cabeça']];
     function openEnchant() {
         const lvl = player.stats.skills.enchanting.level;
-        let h = `<h3 style="margin:0 0 4px;color:#e8c469">Mesa de Encantamento</h3><p style="font-size:.74rem;color:#cdbf9b;margin:0 0 8px">Encantamento nível ${lvl}. Cada nível dá +2 de dano em armas ou +1 de defesa em armaduras (máx. 3 níveis). O item precisa estar <b>equipado</b>.</p><div style="max-height:52vh;overflow:auto">`;
+        let h = `<h3 style="margin:0 0 4px;color:#e8c469">Mesa de Encantamento</h3><p style="font-size:.74rem;color:#cdbf9b;margin:0 0 8px">Encantamento nível ${lvl}. Cada nível dá +${Math.round(Balance.RATING_W * 200)}% de dano em armas ou +${Balance.ARMOR_W} de defesa em armaduras (máx. 3 níveis). O item precisa estar <b>equipado</b>.</p><div style="max-height:52vh;overflow:auto">`;
         let any = false;
         SLOTS.forEach(([slot, label]) => {
             const it = player.equipment && player.equipment[slot]; if (!it || it.stackable) return; any = true; if (it.mimic) { h += `<div class="shop-item" style="flex-direction:column;align-items:stretch;gap:4px"><div><b>${label}: ${esc(it.icon)} ${esc(it.name)}</b></div><small style="opacity:.75">Itens Mímicos evoluem com XP própria e não podem ser encantados.</small></div>`; return; } const cur = it.ench || 0, nx = ENCH[cur];
@@ -168,7 +168,7 @@
 
     /* ============================ EFEITOS TEMPORÁRIOS (poções) ============================ */
     function buff(k) { const b = player && player.buffs && player.buffs[k]; return b && b.until > Date.now() ? b.v : 0; }
-    function applyBuff(b) { if (!player.buffs) player.buffs = {}; player.buffs[b.k] = { v: b.v, until: Date.now() + b.secs * 1000 }; setActionText(`${b.k === 'dmg' ? 'Força' : 'Guarda'} +${b.v} por ${Math.round(b.secs / 60)} min`, '#7aa8ff'); }
+    function applyBuff(b) { if (!player.buffs) player.buffs = {}; player.buffs[b.k] = { v: b.v, until: Date.now() + b.secs * 1000 }; setActionText(Balance.fixDesc(`+${b.v} de ${b.k === 'dmg' ? 'dano' : 'defesa'} por ${Math.round(b.secs / 60)} min`), '#7aa8ff'); }
 
     /* ============================ MUNDO: canteiros, estações e minérios novos ============================ */
     const NONSOLID = ['ground_item', 'fishing_spot', 'portal', 'fire', 'paint', 'enemy', 'npc', 'farm_plot', 'house_door', 'rift_gate', 'rift_next'];

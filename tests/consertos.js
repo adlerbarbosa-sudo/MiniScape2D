@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-/* Textos e bônus que têm de bater com o jogo. Uso: node tests/consertos.js [conjuntos|textos|porta]   (precisa do playwright, como o smoke.js).
+/* Textos e bônus que têm de bater com o jogo. Uso: node tests/consertos.js [conjuntos|textos|porta|jogo]   (precisa do playwright, como o smoke.js).
    conjuntos: todo conjunto do jogo ativa o bônus com as peças que existem; textos: criação de personagem, Guia e dicas dizem os mesmos números do jogo;
-   porta: altar de ninfa não nasce na frente de porta, e parado na frente da porta o Espaço entra nela mesmo com algo do lado. */
+   porta: altar de ninfa não nasce na frente de porta, e parado na frente da porta o Espaço entra nela mesmo com algo do lado;
+   jogo: textos dos itens com o nível e a cura de hoje, missão do dia ao alcance do nível, Códice que fecha, Ossos de Dragão que não somem e emotes em português. */
 const { spawn } = require('child_process'); const fs = require('fs'), os = require('os'), path = require('path');
 const ROOT = process.env.ROOT || path.join(__dirname, '..'), PW = 'Teste-Consertos-123', PASS = 'Abacate!9x', only = process.argv[2], sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let bad = 0; const ok = (c, t) => { console.log((c ? '  ok  ' : '  FALHOU  ') + t); if (!c) bad++; return c; };
@@ -32,6 +33,14 @@ let bad = 0; const ok = (c, t) => { console.log((c ? '  ok  ' : '  FALHOU  ') + 
             ok(r.n > 200 && !r.near.length, 'em 5 dias de sorteio, nenhum altar de ninfa na frente de porta (' + r.n + ')' + [...new Set(r.near)].slice(0, 5).map((t) => ' ' + t).join(';'));
             const d = await p.evaluate(() => { const E = gameMaps.silvaluz.entities, o = E.find((e) => e.destMap === 'torre_mago'), n = { id: 'tst', type: 'npc', name: 'Vizinho', x: o.x + o.w / 2 - 15, y: o.y + o.h + 40, w: 30, h: 44, active: true }; const x = player.x, y = player.y; E.push(n); const got = []; for (const dx of [-20, 0, 20]) for (const dy of [20, 35, 50]) { player.x = o.x + o.w / 2 + dx; player.y = o.y + o.h + dy; got.push(nearestUsable(E) === o); } player.x = o.x + o.w / 2; player.y = o.y + o.h + 80; const far = nearestUsable(E) === n; E.pop(); player.x = x; player.y = y; return { got, far }; });
             ok(d.got.every(Boolean), 'parado na frente da porta, a porta ganha de quem está do lado'); ok(d.far, 'mais longe dela, vale quem está mais perto');
+        }
+        if (run('jogo')) {
+            const t = await p.evaluate(() => { const L = {}; Object.values(Content.CROPS).forEach((c) => { L[c.seed] = c.lvl; }); L['Gold Ore'] = Content.SMELT.find((r) => r.id === 'gold').lvl; const bad = []; Object.keys(itemDB).forEach((n) => { const m = /\((?:Agricultura|Ferraria) (\d+)\)/.exec(Balance.fixDesc(itemDB[n].desc || '')); if (m && L[n] !== undefined && +m[1] !== L[n]) bad.push(n + ' ' + m[1] + '/' + L[n]); }); return { bad, n: Object.keys(L).length, old: Balance.fixDesc('Semente de batata (Agricultura 5).'), food: Balance.fixDesc('Força +2 (3 min)'), pc: Math.round(Balance.RATING_W * 200) }; });
+            ok(t.n > 3 && !t.bad.length, 'sementes e ouro: o nível escrito é o que o jogo pede' + t.bad.map((x) => ' ' + x).join(';')); ok(/Agricultura 10/.test(t.old), 'item guardado com o texto antigo também mostra o certo'); ok(t.food === 'Dano +' + t.pc + '% (3 min)', 'bônus de comida na escala de hoje');
+            const d = await p.evaluate(() => { const c = currentUser, k = player.daily, seen = {}; let top = 0; for (let u = 0; u < 60; u++) { player.daily = null; currentUser = 'Bia' + u; Hub.open('daily'); (player.daily.q || []).forEach((q) => { if (q.k === 'mob') { seen[q.mob] = 1; top = Math.max(top, npcDB[q.mob].level || 1); } }); } currentUser = c; player.daily = k; return { top, n: Object.keys(seen).length }; });
+            ok(d.n >= 2 && d.top <= 9, 'missão do dia no nível 1 só pede criatura de até nível 9 (' + d.top + ', ' + d.n + ' tipos)');
+            const o = await p.evaluate(() => { const n = () => player.inventory.filter((i) => i && i.name === 'Dragon Bones').reduce((a, i) => a + (i.qty || 1), 0); addInvItem('Dragon Bones', 1); const a = n(); useItem(player.inventory.findIndex((i) => i && i.name === 'Dragon Bones')); return [a, n()]; }); ok(o[0] > 0 && o[0] === o[1], 'Ossos de Dragão não somem ao usar');
+            await p.evaluate(() => Engage.open('codex')); await p.waitForFunction(() => /Mapas do reino visitados/.test((document.querySelector('#custom-modal-box') || {}).innerText || ''), null, { timeout: 9000 }); const m = await p.evaluate(() => ({ t: +/visitados\s+\d+\/(\d+)/.exec(document.querySelector('#custom-modal-box').innerText)[1], n: Object.keys(gameMaps).filter((k) => !/^casa/.test(k) && !gameMaps[k].inner).length })); ok(m.t === m.n && m.t > 50, 'Códice: "todos os mapas" conta só os que dá para visitar (' + m.t + ' de ' + m.n + ')');
         }
         ok(!errs.length, 'sem erro na página' + (errs.length ? ': ' + errs[0] : ''));
     } catch (e) { bad++; console.log('  FALHOU  ' + (e && e.stack || e)); }
