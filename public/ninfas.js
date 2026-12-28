@@ -64,7 +64,7 @@
         for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) push(Math.floor(seeds[0][0] / CELL) + dx, Math.floor(seeds[0][1] / CELL) + dy);
         for (let i = 0; i < Q.length; i++) { const x = Q[i] % cols, y = (Q[i] - x) / cols; push(x + 1, y); push(x - 1, y); push(x, y + 1); push(x, y - 1); }
         const r = rng([...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, slot * 131 + 7));
-        for (let pass = 0; pass < 3; pass++) for (let n = 0; n < 700; n++) {   // cada passada pede um pouco menos de espaço
+        for (let go = 0; go < 6; go++) for (let n = 0, pass = Math.min(go, 2); n < 700; n++) {   // cada passada pede um pouco menos de espaço; as três últimas só insistem, para mata fechada
             const cx = 170 + r() * (MW - 340), by = 230 + r() * (MH - 400), g = [18, 10, 4][pass], x0 = cx - AW / 2 - g, x1 = cx + AW / 2 + g, y0 = by - 40 - g, y1 = by + 34 + g;
             if (keep.some((k) => Math.hypot(cx - k[0], by - k[1]) < k[2] * [1, 0.85, 0.7][pass]) || solids.some((b) => x0 < b.x + b.w && x1 > b.x && y0 < b.y + b.h && y1 > b.y) || roads.some((b) => x0 < b.x + b.w && x1 > b.x && y0 < b.y + b.h && y1 > b.y)) continue;
             if (pass < 2 && low.some((b) => cx - 58 < b.x + b.w && cx + 58 > b.x && by - 126 < b.y + b.h && by + 6 > b.y)) continue;
