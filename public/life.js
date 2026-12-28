@@ -39,8 +39,8 @@
     [['woodcutting', 'Lenhador', 10, 'Lenhador Mestre', 30], ['mining', 'Minerador', 10, 'Mestre das Minas', 30], ['fishing', 'Pescador', 10, 'Pescador Mestre', 30]].forEach(([s, t1, n1, t2, n2]) => {
         n1 = Balance.reqLevel(n1); n2 = Balance.reqLevel(n2);   // balanceamento v2: metas de nível x2 (a escala de XP vai até 99)
         const nm = (player0) => s;
-        ach('a_' + s + '1', t1, t1, `Chegue ao nível ${n1} de ${s === 'woodcutting' ? 'Corte de Lenha' : s === 'mining' ? 'Mineração' : 'Pesca'}.`, () => lvl(s), n1, 120);
-        ach('a_' + s + '2', t2, t2, `Chegue ao nível ${n2} de ${s === 'woodcutting' ? 'Corte de Lenha' : s === 'mining' ? 'Mineração' : 'Pesca'}.`, () => lvl(s), n2, 500);
+        ach('a_' + s + '1', t1, t1, `Chegue ao nível ${n1} de ${s === 'woodcutting' ? 'Lenhador' : s === 'mining' ? 'Mineração' : 'Pesca'}.`, () => lvl(s), n1, 120);
+        ach('a_' + s + '2', t2, t2, `Chegue ao nível ${n2} de ${s === 'woodcutting' ? 'Lenhador' : s === 'mining' ? 'Mineração' : 'Pesca'}.`, () => lvl(s), n2, 500);
     });
     ach('a_cook', 'Cozinheiro', 'Cozinheiro', 'Chegue ao nível 30 de Culinária.', () => lvl('cooking'), 30, 150);
     ach('a_smith', 'Ferreiro', 'Ferreiro', 'Chegue ao nível 40 de Ferraria.', () => lvl('smithing'), 40, 200);
@@ -75,6 +75,7 @@
 
     function checkAch() {
         if (!ok()) return; if (!player.ach || typeof player.ach !== 'object') player.ach = {};
+        try { if ((P().wboss | 0) > 0 && !kills('wboss_golem')) World2.record('wboss_golem'); } catch (e) { }   // quem ajudou no Colosso também o descobre no Bestiário (só quem dava o último golpe descobria)
         for (const a of A) {
             if (player.ach[a.id]) continue; let c = 0; try { c = a.cur(); } catch (e) { }
             if (c >= a.need) {
@@ -93,12 +94,12 @@
     const yesterdayKey = () => dayKey(new Date(Date.now() - 86400000));
     function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
     function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-    const SK = { woodcutting: ['Corte ', 'ações de corte de lenha'], mining: ['Minere ', 'vezes'], fishing: ['Pesque ', 'vezes'], cooking: ['Cozinhe ', 'itens'], smithing: ['Funda ', 'barras'], farming: ['Colha ', 'plantações'], crafting: ['Fabrique ', 'itens'], alchemy: ['Prepare ', 'poções'] };
+    const SK = { woodcutting: ['Corte lenha ', 'vezes'], mining: ['Minere ', 'vezes'], fishing: ['Pesque ', 'vezes'], cooking: ['Cozinhe ', 'itens'], smithing: ['Funda ', 'barras'], farming: ['Colha ', 'plantações'], crafting: ['Fabrique ', 'itens'], alchemy: ['Prepare ', 'poções'] };
     const MOBS = ['goblin_base', 'slime_base', 'wolf_base', 'orc_base', 'spider_base', 'cow_base', 'boar_base', 'skeleton_knight'];
     function tier() { const t = lvl('combat') + lvl('woodcutting') + lvl('mining') + lvl('fishing'); return t < 40 ? 0 : t < 100 ? 1 : 2; }
     function genDaily() {
         const r = rng(hash(currentUser + '|' + dayKey())), t = tier(), out = [];
-        const mobs = MOBS.filter((k) => npcDB[k] && npcDB[k].hp > 0); const skills = Object.keys(SK).filter((s) => player.stats.skills[s]);
+        const top = Math.max(lvl('combat'), lvl('ranged'), lvl('magic')), mobs = MOBS.filter((k) => npcDB[k] && npcDB[k].hp > 0 && (npcDB[k].level || 1) <= top + 8 /* só criatura que a pessoa já consegue enfrentar */); const skills = Object.keys(SK).filter((s) => player.stats.skills[s]);
         const pick = (arr) => arr[Math.floor(r() * arr.length)];
         if (r() < 0.5 || !mobs.length) out.push({ k: 'kill', need: [6, 12, 20][t], p: 0 }); else out.push({ k: 'mob', mob: pick(mobs), need: [4, 8, 14][t], p: 0 });
         const used = new Set(); while (out.length < 3 && used.size < skills.length) { const s = pick(skills); if (used.has(s)) continue; used.add(s); out.push({ k: 'skill', skill: s, need: [6, 12, 20][t] + (s === 'smithing' || s === 'alchemy' ? -2 : 0), p: 0 }); }
@@ -272,11 +273,12 @@
         // kill por dbKey: o "kill" genérico já conta; para a missão "mob" usamos a mesma chamada acima (arg = dbKey)
         setInterval(() => { try { if (!ok()) return; applyPlayers(); if (window.Hub && Hub.tick) Hub.tick(); bossTick(); } catch (e) { } }, 400);
         setInterval(() => { try { checkAch(); daily(); } catch (e) { } }, 3000);
-        // /e nome  (ex.: /e heart)
+        // /e nome, em português ou pelo nome de dentro (ex.: /e coração, /e heart)
+        const flat = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), emOf = (s) => EM.find((k) => k === flat(s) || flat(EM_NAME[k]) === flat(s)) || s;
         const inp = $('chat-input'); if (inp) inp.addEventListener('keydown', (e) => {
-            if (e.key !== 'Enter') return; const m = /^\/e(?:mote)?\s*(\w*)/i.exec(inp.value.trim()); if (!m) return;
-            e.preventDefault(); e.stopImmediatePropagation(); inp.value = ''; const k = m[1].toLowerCase();
-            if (!emote(k)) { try { setActionText('Emotes: ' + EM.join(', '), '#f1c40f'); } catch (er) { } }
+            if (e.key !== 'Enter') return; const m = /^\/e(?:mote)?(?:\s+(\S*))?$/i.exec(inp.value.trim()); if (!m) return;
+            e.preventDefault(); e.stopImmediatePropagation(); inp.value = ''; const k = emOf(m[1] || '');
+            if (!emote(k)) { try { setActionText('Escreva /e e o emote: ' + EM.map((x) => EM_NAME[x].toLowerCase()).join(', '), '#f1c40f'); } catch (er) { } }
         }, true);
     }
     window.addEventListener('load', wire);

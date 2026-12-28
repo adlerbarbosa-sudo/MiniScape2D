@@ -81,7 +81,9 @@ module.exports = function createEngageSrv(ctx) {
     const pdOf = (user) => { const db = getDB(), u = hasOwn(db.users, user) ? db.users[user] : null; return u && u.playerData && typeof u.playerData === 'object' ? u.playerData : null; };
     const skillXp = (user, k) => { const p = pdOf(user); const s = p && p.stats && p.stats.skills && p.stats.skills[k]; return s ? int(s.xp, 0, BAL.MAX_XP, 0) : 0; };
     const topCombat = (user) => { let L = 1, k0 = 'combat'; for (const k of ['combat', 'ranged', 'magic']) { const l = BAL.levelForXp(skillXp(user, k)); if (l > L) { L = l; k0 = k; } } return { L, k: k0 }; };
-    const worldMaps = () => { const db = getDB(); return db.worldData ? Object.keys(db.worldData).filter((k) => !/^casa/.test(k)) : []; };
+    /* mapas do reino para o Códice: sem casa e sem mundo interno (loja, Casa dos Aventureiros e a base da guilda, que é um molde em que ninguém pisa: com ele na conta, o marco "todos os mapas" nunca fechava) */
+    const worldMaps = () => { const db = getDB(); return db.worldData ? Object.keys(db.worldData).filter((k) => !/^casa/.test(k) && !(db.worldData[k] && db.worldData[k].inner)) : []; };
+    const seenMaps = (s) => worldMaps().filter((k) => s.mv[k]).length;
 
     /* ---------- espécies disponíveis para missões (só as que existem no mundo) ---------- */
     let spCache = { v: -1, list: [], bosses: [] };
@@ -252,7 +254,7 @@ module.exports = function createEngageSrv(ctx) {
         if (hasOwn(s.cl, id)) return fail('Você já recebeu esta recompensa.', 'DONE');
         if (E.MS_BY_ID[id]) {
             const m = E.MS_BY_ID[id], need = m.k === 'maps' && m.need === 0 ? worldMaps().length : m.need; if (!(need > 0)) return fail('Indisponível.');
-            if (countOf(s, m.k) < need) return fail('Você ainda não chegou lá (' + countOf(s, m.k) + '/' + need + ').', 'PROG'); rw = { coins: m.coins, items: m.items || [] }; why = 'Códice: ' + m.name;
+            const have = m.k === 'maps' && m.need === 0 ? seenMaps(s) : countOf(s, m.k); if (have < need) return fail('Você ainda não chegou lá (' + have + '/' + need + ').', 'PROG'); rw = { coins: m.coins, items: m.items || [] }; why = 'Códice: ' + m.name;
         } else if (/^sk:[A-Za-z0-9_\-]{1,40}$/.test(id)) {
             const sp = id.slice(3); if ((s.kc[sp] || 0) < E.SP_MARK) return fail('Você ainda não chegou lá (' + (s.kc[sp] || 0) + '/' + E.SP_MARK + ').', 'PROG'); rw = { coins: E.SP_REWARD, items: [] }; why = 'Códice: ' + nameOfSp(sp);
         } else if (/^ms:([a-z]{2,12}):(\d{1,2})$/.test(id)) {
@@ -285,7 +287,7 @@ module.exports = function createEngageSrv(ctx) {
             ok: true, now: t, day: today, week, L, daily: { claimed: claimedToday, next: nextDay, streak: s.dd >= E.dayKey(t - E.DAY) ? s.st : 0, cycles: s.cy, total: s.tc, preview: E.DAILY.map((d, i) => E.dailyReward(i + 1, L)), msLeft: E.msToNextDay(t) },
             boost: { until: s.bu > t ? s.bu : 0, pct: s.bp },
             quests: { d: quest('d'), w: quest('w'), dLeft: E.msToNextDay(t), wLeft: E.msToNextWeek(t), bonusD: E.questBonus('d', L), bonusW: E.questBonus('w', L) },
-            codex: { kills: s.kc, bosses: bossFlags, maps: Object.keys(s.mv), mapsTotal: maps.length, claimed: cl, names: Object.keys(s.kc).reduce((o, k) => { o[k] = nameOfSp(k); return o; }, {}) },
+            codex: { kills: s.kc, bosses: bossFlags, maps: Object.keys(s.mv), mapsTotal: maps.length, mapsSeen: seenMaps(s), claimed: cl, names: Object.keys(s.kc).reduce((o, k) => { o[k] = nameOfSp(k); return o; }, {}) },
             events: E.eventsAt(t), invasion: invas.info(), inv: invas.state(user), legendNow: isLegend(user),
             board: { week, top: board, me: { dmg: me, rank }, prev: { week: pw, top: topOf(pw, 3), mine: pm, claimed: !!(db0().bclaim[pw] && db0().bclaim[pw][user]), legend: lg }, msLeft: E.msToNextWeek(t) }
         };

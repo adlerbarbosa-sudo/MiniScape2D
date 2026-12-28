@@ -107,7 +107,7 @@
     def('Amulet of Time', '📿', 'amulet', 'Amuleto com uma ampulheta presa: o tempo corre a seu favor.', { cdr: 6 }, 'Gold Bar,2|Dark Tome,1', 0.3);
 
     /* ===== OURO: minério e barra (vem de monstros; funde na fornalha) ===== */
-    ITEMS['Gold Ore'] = { name: 'Gold Ore', icon: '🟡', type: 'resource', stackable: true, weight: 2.4, desc: 'Pepita de ouro. Duas viram uma barra na fornalha (Ferraria 12).' };
+    ITEMS['Gold Ore'] = { name: 'Gold Ore', icon: '🟡', type: 'resource', stackable: true, weight: 2.4, desc: 'Pepita de ouro. Duas viram uma barra na fornalha (Ferraria 40).' };
     ITEMS['Gold Bar'] = { name: 'Gold Bar', icon: '🟨', type: 'resource', stackable: true, weight: 2.0, desc: 'Ouro puro. Serve para joias e para o conjunto de ouro.' };
     ITEMS['Pó Arcano'] = { name: 'Pó Arcano', icon: '✨', type: 'resource', stackable: true, weight: 0.05, desc: 'Resto de magia de itens encantados desmanchados. Vale algumas moedas e guarda um pouco de poder.', value: 6 };
 

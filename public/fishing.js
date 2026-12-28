@@ -22,7 +22,7 @@
     const BUFN = { fspd: 'Pesca rápida', fxp: 'XP de pesca', luck: 'Sorte de pesca', regen: 'Regeneração', mregen: 'Mana', dmg: 'Força', def: 'Defesa' };
     const BUFPCT = { fspd: 1, fxp: 1, luck: 1 };
     const ZONEN = { rio: 'Rios e lagos', mar: 'Mar e costa', pantano: 'Pântano', gelo: 'Águas geladas', oasis: 'Oásis', caverna: 'Cavernas', lava: 'Lava' };
-    const buffTxt = (k, v, s) => BUFN[k] + ' +' + v + (BUFPCT[k] ? '%' : '') + ' (' + (s >= 120 ? Math.round(s / 60) + ' min' : s + ' s') + ')';
+    const buffTxt = (k, v, s) => BUFN[k] + ' +' + v + (BUFPCT[k] ? '%' : '') + ' (' + (s >= 120 ? Math.floor(s / 60) + ' min' + (s % 60 ? ' ' + (s % 60) + ' s' : '') : s + ' s') + ')';
     // id, nome, cru, cozido, raridade, cm, kg, nível de pesca, isca mínima, zonas (peso), padrão do minigame, ícone [corpo, barriga, forma], bônus [tipo, valor, segundos], clima
     const RAW = [
         ['sardinha', 'Sardinha', 'Sardinha Crua', 'Sardinha Cozida', 0, [10, 22], [0.03, 0.14], 0, 0, { mar: 1 }, 'nervoso', ['#8fb3d6', '#eef4fa', 'slim'], [['mregen', 1, 60]]],
@@ -697,7 +697,7 @@
             if (!b || !b.fb) return o.apply(this, arguments);
             const all = [b].concat(b.more || []), tx = [];
             all.forEach((x) => { setBuff(x.k, x.v, x.secs); tx.push(buffTxt(x.k, x.v, x.secs)); });
-            say('Bônus: ' + tx.join(' · '), '#7aa8ff'); renderBuffs(true);
+            say('Bônus: ' + Balance.fixDesc(tx.join(' · ')), '#7aa8ff'); renderBuffs(true);
         };
     }
     const BSVG = {
