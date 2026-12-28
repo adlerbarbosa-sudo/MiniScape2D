@@ -122,7 +122,7 @@
         for (const d of ['n', 's', 'w', 'e']) {
             const R = fringe(m, d).filter((p) => mine(p.o)); if (R.length < 4) continue; const hz = d === 'w' || d === 'e', len = hz ? h : w, pool = new Set(R.map((p) => p.o)), F = field(m, maps, d);
             const rest = m.entities.filter((o) => o && !pool.has(o)), busy = rest.filter((o) => o.type !== 'paint' && o.type !== 'ground_item' && o.type !== 'enemy'), made = busy.filter((o) => !natural(o) && !/^rock/.test(o.type)), roads = rest.filter((o) => o.type === 'paint' && (o.color === '#5c4033' || o.color === STONE || (min(o.w, o.h) <= 150 && o.color !== WATER)));
-            const gaps = (m.edges || []).filter((e) => e && e.d === d), C = [], trees = busy.filter((o) => o.type === 'tree').map(foot);
+            const gaps = (m.edges || []).filter((e) => e && e.d === d), C = [], trees = busy.filter((o) => o.type === 'tree').map(foot), wild = rest.filter((o) => o.type === 'enemy' && o.active !== false);
             for (let i = 0, k = seedOf(m.id + d); i < len * DEEP / 700; i++) {   // pontos soltos (o que fica perto demais de outro cai fora logo abaixo): nada de fileira
                 const a = 20 + h2(i, k) * (len - 40), f = 22 + h2(i + 0.5, k + 3) * (DEEP - 22), q = F(a, f), v = q.g + (q.s ? 0 : 0.34 * (1 - f / DEEP)) - (f > 150 ? (f - 150) / 500 : 0); if (v > 0.51) C.push({ a, f, v: v + h2(i, k + 7) * 0.12 });
             }
@@ -131,7 +131,7 @@
             for (const c of C) {
                 if (!R.length) break; if (gaps.some((e) => c.a > e.a - 66 && c.a < e.b + 66)) continue; let k = 0; R.forEach((p, i) => { if (abs(p.a - c.a) < abs(R[k].a - c.a)) k = i; }); const o = R[k].o, ow = o.w || 30, oh = o.h || 30;
                 const x = hz ? (d === 'w' ? c.f : w - c.f) : c.a, y = clamp(hz ? c.a : d === 'n' ? c.f + 16 : h - c.f, 30, h - 4), t = { x: rnd(x - ow / 2), y: rnd(y - oh) }, b = box(Object.assign({}, o, t)), see = { x: t.x - 8, y: t.y - 20, w: ow + 16, h: oh + 20 };
-                if (inRow(...af(x, y)) || put.concat(trees).some((p) => Math.hypot(p[0] - x, (p[1] - y) * 1.25) < 58) || busy.some((q) => hit(b, box(q), TALL(q) ? 30 : 16)) || made.some((q) => hit(see, { x: q.x, y: q.y, w: q.w || 30, h: q.h || 30 }, 6)) || roads.some((q) => hit(b, q, 8)) || [[0, -4], [-24, -4], [24, -4], [0, -26], [0, 12]].some((p) => wetAt(m, x + p[0], y + p[1]))) continue;
+                if (inRow(...af(x, y)) || put.concat(trees).some((p) => Math.hypot(p[0] - x, (p[1] - y) * 1.25) < 58) || busy.some((q) => hit(b, box(q), TALL(q) ? 30 : 16)) || wild.some((q) => hit(b, { x: q.x, y: q.y, w: q.w || 30, h: q.h || 30 }, 14) || (q.homeX !== undefined && hit(b, { x: q.homeX, y: q.homeY, w: q.w || 30, h: q.h || 30 }, 14))) || made.some((q) => hit(see, { x: q.x, y: q.y, w: q.w || 30, h: q.h || 30 }, 6)) || roads.some((q) => hit(b, q, 8)) || [[0, -4], [-24, -4], [24, -4], [0, -26], [0, 12]].some((p) => wetAt(m, x + p[0], y + p[1]))) continue;
                 R.splice(k, 1); Object.assign(o, t); put.push([x, y]); line.push(af(x, y)); rest.push(o);
             }
             n += pool.size;
