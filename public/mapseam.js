@@ -59,8 +59,8 @@
             let at = -1; m.entities.forEach((o, i) => { if (o && o.type === 'paint') at = i; }); m.entities.splice(at + 1, 0, { id: 'c13_estrada_costa_ponte', type: 'paint', name: 'Chão', color: STONE, x: 380, y: 360, w: 200, h: 250, active: true }); return 1;
         },
         estrada_rei(m) { const a = find(m, [610035, 760, 30, 80, 40]), b = find(m, [610046, 760, 650, 80, 40]); if (!a || !b) return 0; a.y = 0; a.h = 70; b.h = H(m) - b.y; return 1; },
-        porto_mares(m) {   // baía aberta dos dois lados; a costa do Estaleiro começa em x = 520
-            return redo(m, [[640004, 40, 1320, 2560, 360]], rows(m, 'mar', WATER, (x, y) => y > 1320 && y < 1724 - 90 * smooth(470, 640, x), 0, 1320, 2640, 1720)) ? 1 : 0;
+        porto_mares(m) {   // baía aberta dos dois lados; a costa do Estaleiro começa em x = 520, e o píer do ferreiro para antes da areia
+            const pier = find(m, [640090, 1740, 1310, 90, 300]); return redo(m, [[640004, 40, 1320, 2560, 360]], rows(m, 'mar', WATER, (x, y) => y > 1320 && y < 1724 - 90 * smooth(470, 640, x), 0, 1320, 2640, 1720)) ? ((pier && (pier.h = 270)), 1) : 0;
         },
         praia_naufragios(m) { return redo(m, [[645002, 40, 900, 1920, 460], [645003, 40, 640, 420, 260]], rows(m, 'mar', WATER, (x, y) => (x < 460 && y > 640) || y > 900 + 280 * smooth(1560, 1940, x), 0, 640, 2000, 1400)) ? 1 : 0; },
         vila_farol(m) { const o = find(m, [1110004, 40, 40, 300, 1780]); if (!o) return 0; o.x = o.y = 0; o.w = 340; o.h = H(m); return 1; },
