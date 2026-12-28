@@ -122,7 +122,7 @@ html.touch #falas { font-size: 12px; } html.touch .chat-h { font-size: .84em; } 
 #tooltip { display: none; position: absolute; background: linear-gradient(#f4e9c6, #dcc89a); color: var(--ink); border: 2px solid var(--gold-0); border-radius: 10px; padding: 9px 12px; pointer-events: none; z-index: 3000; min-width: 140px; max-width: 260px; font-size: .8rem; box-shadow: 0 8px 22px rgba(0, 0, 0, .65); }
 .tt-title { color: #6b4210; font-weight: 700; font-size: .95rem; font-family: var(--serif); border-bottom: 1px solid rgba(90, 60, 20, .4); margin-bottom: 4px; padding-bottom: 3px; }
 .tt-desc { color: #4a3a22; margin-bottom: 4px; font-style: italic; font-size: .76rem; }
-.tt-stat { color: #265a2b; font-weight: 700; } .tt-weight { color: #5f5138; font-size: .7rem; margin-top: 4px; text-align: right; }
+.tt-stat { color: #265a2b; font-weight: 700; }
 
 #osrs-menu { display: none; position: absolute; background: linear-gradient(#2c1e12, #1a110a); border: 2px solid var(--gold-0); box-shadow: 0 8px 24px rgba(0, 0, 0, .75); z-index: 9999; min-width: 170px; font-family: var(--serif); font-weight: 700; color: var(--gold-2); border-radius: 10px; overflow: hidden; }
 .osrs-menu-item { padding: 9px 14px; cursor: pointer; font-size: .9rem; text-shadow: 0 1px 1px #000; border-bottom: 1px solid rgba(232, 196, 105, .12); }
