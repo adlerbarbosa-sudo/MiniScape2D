@@ -7,7 +7,7 @@
     'use strict';
     const ITEMS = {}, SETS = {};
 
-    /* ---------- bônus de conjunto: vale com 3 ou mais peças (cabeça, tronco, escudo, arma) do mesmo conjunto ---------- */
+    /* ---------- bônus de conjunto: vale com 3 peças (cabeça, tronco, escudo, arma) do mesmo conjunto; se o conjunto só tem 2 peças, com as 2 (need) ---------- */
     Object.assign(SETS, {
         leather: { name: 'Couro', bonus: { moveSpd: 2 } },
         bronze: { name: 'Bronze', bonus: { dr: 2 } },
@@ -137,5 +137,8 @@
             }
         } catch (e) { }
     }
-    window.Gear = { ITEMS, SETS, REQ, merge, setOf: (it) => (it && (it.set || ((typeof itemDB !== 'undefined' && itemDB[it.name]) || {}).set)) || null };
+    /* quantas peças ativam o bônus: 3, ou todas quando o conjunto tem menos que isso (Couro, Cravejado, Lobo, Aprendiz e Adepto só têm cabeça e tronco) */
+    const PIECES = {}; Object.keys(ITEMS).forEach((k) => { const s = ITEMS[k].set; if (s) PIECES[s] = (PIECES[s] || 0) + 1; }); Object.keys(OLD_SETS).forEach((k) => { PIECES[OLD_SETS[k]] = (PIECES[OLD_SETS[k]] || 0) + 1; });
+    const pieces = (s) => PIECES[s] || 0, need = (s) => Math.min(3, pieces(s) || 3);
+    window.Gear = { ITEMS, SETS, REQ, merge, pieces, need, setOf: (it) => (it && (it.set || ((typeof itemDB !== 'undefined' && itemDB[it.name]) || {}).set)) || null };
 })();

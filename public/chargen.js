@@ -7,16 +7,18 @@
     const $ = (id) => document.getElementById(id);
     const NAME_RE = /^[\p{L}\p{N}_.\- ]{2,20}$/u;
     const NAME_ERR = 'Nome inválido (2 a 20 letras, números, espaço, _ . -).';
+    /* os números saem de balance.js (o que o jogo dá de verdade): mudou lá, muda aqui */
+    const plus = (t, k) => { const b = (window.Balance && Balance[t] && Balance[t][k]) || {}, f = (v, n) => (v ? (v > 0 ? '+' : '−') + Math.abs(v) + ' de ' + n : ''), l = [f(b.hp, 'vida máxima'), f(b.mp, 'mana máxima')].filter(Boolean); return l.length ? l.join(', ') + '.' : ''; };
     const RACES = [
-        { id: 'human', name: 'Humano', desc: '+5% de XP em todas as habilidades.' },
-        { id: 'elf', name: 'Elfo', desc: '+4 de mana máxima. Alto e esguio.' },
-        { id: 'dwarf', name: 'Anão', desc: '+4 de vida máxima. Baixo e robusto.' },
-        { id: 'orc', name: 'Orc', desc: '+2 de vida máxima, −2 de mana máxima.' }
+        { id: 'human', name: 'Humano', desc: '+5% de XP em todas as perícias.' },
+        { id: 'elf', name: 'Elfo', desc: plus('RACE_BONUS', 'elf') + ' Alto e esguio.' },
+        { id: 'dwarf', name: 'Anão', desc: plus('RACE_BONUS', 'dwarf') + ' Baixo e robusto.' },
+        { id: 'orc', name: 'Orc', desc: plus('RACE_BONUS', 'orc') }
     ];
     const CLASSES = [
-        { id: 'warrior', name: 'Guerreiro', desc: 'Espada e escudo. +3 de vida máxima.', wpn: 'sword', shield: true },
-        { id: 'archer', name: 'Arqueiro', desc: 'Arco curto e 50 flechas. Ataca de longe.', wpn: 'bow' },
-        { id: 'mage', name: 'Mago', desc: 'Cajado e runas de Ar e Mente. +8 de mana máxima.', wpn: 'staff' }
+        { id: 'warrior', name: 'Guerreiro', desc: 'Espada e escudo. ' + plus('CLASS_BONUS', 'warrior'), wpn: 'sword', shield: true },
+        { id: 'archer', name: 'Arqueiro', desc: 'Arco curto e 250 flechas. Ataca de longe.', wpn: 'bow' },
+        { id: 'mage', name: 'Mago', desc: 'Cajado e 250 runas de Ar e de Mente. ' + plus('CLASS_BONUS', 'mage'), wpn: 'staff' }
     ];
     const VIEWS = [['front', 'Frente'], ['side', 'Lado'], ['back', 'Costas']];
     const CSS = `
