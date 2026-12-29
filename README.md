@@ -816,6 +816,20 @@ Botão **Jornada** (ou tecla `L`; a `N` é dos Mímicos): recompensa diária com
 - **Altura x base**: o que ocupa o chão é só a BASE. Construções, decoração, árvores, minérios e bigorna usam `getHitbox` (parte de baixo); os pés das construções (`foot` em `catalog.js`) ficaram mais rasos e as entradas de masmorra (`edges.js`) só bloqueiam a metade de baixo. Na casa, móveis altos têm `bf` em `FURN` (fração de baixo que ocupa o chão): a estante e outros encostam a base na parede e o desenho sobe sobre ela; colocação, limites e sobreposição usam a base (`footOf`/`fpOf`).
 - Celeiro: o telhado estava vazado; agora tem a empena de tábuas com acabamento. Taverna: a placa fica presa à parede, abaixo do beiral.
 
+## Mercenários e caravanas (`mercdata.js`, `mercsrv.js`, `carvdata.js`, `carvsrv.js`, `estrada.js`, `public/merc.js`, `public/carv.js`, `public/mercadm.js`)
+
+**Mercenários.** Na Casa dos Aventureiros há 16 com nome, preço, prática, amizade e folga, e recrutas quando eles estão ocupados. O jogador escolhe o alvo (as missões dele aparecem primeiro) e quem vai: até 2 contra criatura comum, até 4 contra chefe. Eles seguem, lutam, caem, são levantados, e vão embora quando o alvo cai, o tempo acaba ou o contrato é cancelado.
+- **O jogador ainda importa:** mercenário só bate no monstro em que o contratante bateu há menos de 8 s, tira no máximo 25% a 50% da vida dele (menos em chefe) e nunca dá o golpe final. Loot, missão e XP seguem as regras de sempre. Ficam fora do Colosso, invasão, portões, Fenda e da caça de uma prova do Rei em andamento (`royalfavor.hunting`).
+- **Sem posição pela rede:** o servidor manda quem está com quem, saúde e golpes (`mk` no sync, só o que mudou). Cada navegador faz o boneco andar na trilha do contratante: por onde a pessoa passou, ele passa. `Merc.threat(bicho)` diz se um mercenário segura o monstro; aí ele não ataca o jogador.
+- **Moeda:** cobrada na mochila gravada (`irev`), 30% é prêmio e volta se o alvo não cair, cancelar devolve parte. O que volta vai pelo correio. Limites: 8 contratos por conta em 24 h, 40 mercenários ao mesmo tempo no jogo todo.
+
+**Caravanas.** Sete mercadores viajam entre 13 cidades pelos mapas de verdade, com escolta da guilda. Na praça a carroça vira banca, com coisas da cidade de origem. O assalto é sorteado na saída pelo perigo da estrada contra a escolta, e corre com ou sem gente olhando; quem está perto pode defender. O que se perde não chega: o estoque da cidade cai e o frete para lá sobe.
+- **Viagem é plano:** `{ mapa, de, até, t0, t1 }`; o navegador acha o caminho na estrada (`Vivo._.find`) e anima pelo relógio do servidor. Os bandidos são criaturas comuns com id 9.700.000 em diante e a vida no servidor (`estrada.mob`, `estrada.fallen`).
+- **Carga do jogador:** o despachante de cada cidade oferece até 3 cargas. A mercadoria nunca entra na mochila. A carroça segue o dono de um mapa ao vizinho; teleporte larga ela na estrada (10 min). Fiança, prazo, frete por distância, risco e necessidade; teto por conta (6 cargas e 1.500 moedas em 24 h) e para o jogo todo (`cofre`).
+- **Estoque:** se o motor das cidades tiver `rotas()`, `embarca()` e `chega()`, é ele quem manda; sem isso vale o de `carvsrv.js`.
+
+`estrada.js` junta os dois para o `server.js` e para os outros sistemas: `estrada.on('caravana' | 'carga' | 'contrato' | 'fim' | 'defesa', fn)`, `estrada.viagens()`, `estrada.falta(cidade)`, `estrada.parte(mapa, monstro)`. Guardado em `db.merc` e `db.carv`, fora do mundo salvo. Dev > Mercenários e caravanas mostra tudo, muda as regras e desliga (devolvendo o que foi pago). Testes: `npm run test:merc`, `npm run test:carv` (sem navegador) e `npm run test:estrada`.
+
 ## Vila viva: moradores que trabalham, compram e vendem (`vivodata.js`, `vivosim.js`, `vivoluta.js`, `vivoworld.js`, `vivosrv.js`, `public/vivo.js`, `public/vivoadm.js`)
 
 Vila de teste: Aldeburgo (`lumbridge`) e a Floresta Sombria. 12 moradores (2 caçadores, lenhador, minerador, lavradora, aprendiz, ferreiro, taverneiro e 4 guardas) vivem um dia de 20 minutos: caçam, colhem, vendem na forja e na taverna, comem, conversam e dormem.

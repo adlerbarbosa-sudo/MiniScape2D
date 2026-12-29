@@ -1,2 +1,10 @@
-tests/lab/cena4.js #1
-tests/lab/cena5.js #1
+tests/lab/cena0.js #main 1
+tests/lab/cena2.js #3
+tests/lab/cena3.js #3
+tests/estrada.js #1
+tests/vivo.js #1
+tests/smoke.js #1
+tests/missoes.js #1
+tests/royal.js #1
+tests/invasao.js #1
+tests/guild.js #1
