@@ -40,7 +40,7 @@ CityPlan.PLANS.lumbridge = { wild: 'rio', build(old, warn) {
     lot('l', 1300, 722, { v: 1, path: [[1500, 748], [1680, 748]], name: 'Quartel da Guarda' });
     T.pen(1830, 520, 3, 1, { side: 'l', at: 580, len: 200 }); [1920, 1990, 2060].forEach((x) => d('straw_dummy', x, 606)); d('weapon_rack', 2170, 600); d('flagpole', 1790, 640, { v: 1 });
     /* ---------- nordeste: casas boas, com jardim ---------- */
-    lot('M', 2380, 836, { v: 1, name: 'Casa do Prefeito', path: [[2560, 900]] }); d('hedge', 2374, 866); d('hedge', 2454, 866); d('hedge', 2620, 866); d('flowerbed', 2720, 850); d('flowerbed', 2270, 840);
+    lot('M', 2380, 836, { v: 1, name: 'Casa do Prefeito', path: [[2560, 900]] }); d('hedge', 2396, 866); d('hedge', 2606, 866); d('flowerbed', 2720, 850); d('flowerbed', 2270, 840);
     lot('c', 2960, 850, { v: 2, path: [[3040, 900], [2900, 950], [2760, 990]] }); d('veggies', 2850, 830);
     /* ---------- leste: pão perto da praça, fogo e ferro no portão da Mina ---------- */
     lot('c', 2566, 1200, { v: 1, sign: 'pao', npc: ['mor_bento'], path: [[2660, 1260]] }); d('barrel', 2540, 1196);
@@ -63,7 +63,7 @@ CityPlan.PLANS.lumbridge = { wild: 'rio', build(old, warn) {
     T.npc('guard_npc', 1776, 1170, 'Guarda Real'); T.npc('guide_npc', 2090, 1420, 'Guia Aldeão');
     /* ---------- arredores ---------- */
     way([[2250, 2680], [1960, 2710], [1500, 2760], [1100, 2760]], 64, D); way([[2250, 2680], [2500, 2740], [2740, 2780]], 56, D);
-    T.house('b', 1500, 2720, { npc: ['farmer_npc', 'Fazendeiro'], pots: false }); lot('c', 1220, 2712, { v: 0, path: [[1320, 2750]] }); d('haystack', 1780, 2710); d('haystack', 1800, 2736); d('wheelbarrow', 1420, 2710);
+    T.house('b', 1500, 2720, { npc: ['farmer_npc', 'Fazendeiro'], pots: false }); lot('c', 1220, 2712, { v: 0, path: [[1320, 2750]] }); d('haystack', 1812, 2690); d('haystack', 1840, 2708); d('wheelbarrow', 1420, 2710);
     T.plots(1880, 2540, 3, 6); d('scarecrow', 2080, 2640); for (let i = 0; i < 6; i++) d('veggies', 1240 + (i % 3) * 96, 2850 + Math.floor(i / 3) * 70);
     T.pen(620, 2560, 4, 2, { side: 't', at: 830, len: 110 }, [['cow_base', 5]]); T.pen(1640, 2830, 4, 2, { side: 't', at: 1850, len: 110 }, [['sheep_base', 4], ['pig_base', 1]]);
     T.house('m', 2700, 2760, { pots: false }); for (let i = 0; i < 6; i++) d('veggies', 2960 + (i % 3) * 96, 2640 + Math.floor(i / 3) * 76); d('cart', 2560, 2710);
@@ -84,7 +84,7 @@ CityPlan.PLANS.lumbridge = { wild: 'rio', build(old, warn) {
     [[3530, 1640, 110, 4], [3620, 2020, 110, 4], [3430, 2200, 90, 4], [3560, 2500, 120, 4], [3440, 2860, 100, 4]].forEach((q) => grove(...q));
     grove(1960, 850, 70, 2, o2); grove(2310, 720, 60, 2); grove(2880, 620, 110, 4, o2); grove(760, 760, 60, 0); grove(1180, 700, 90, 3); grove(1620, 2060, 120, 3); grove(860, 2040, 110, 3); grove(3130, 1860, 110, 4, o2); grove(2430, 2210, 60, 2); grove(3150, 2070, 80, 2, o2); grove(900, 1560, 90, 2); grove(2440, 1830, 40, 1, o2); grove(720, 2320, 90, 2); grove(1640, 2020, 60, 0); grove(3170, 1000, 60, 2, o2);
     b.decors('boulder', 6, [600, 40, 2900, 380], { pad: 10 }); b.decors('flowers', 16, [680, 680, 3220, 2390]); b.decors('bush', 6, [680, 680, 3220, 2390], { pad: 10 }); b.decors('bush', 6, [40, 60, 3860, 2900], { pad: 10 }); b.decors('flowers', 6, [40, 60, 3860, 2900]); b.decors('mushrooms', 5, [40, 60, 560, 2300]);
-    b.mobs('rabbit_base', 6, [80, 1500, 560, 2360]); b.mobs('chicken_base', 5, [1240, 2740, 2100, 2810], { margin: 30, pad: 4 });
+    b.mobs('rabbit_base', 6, [80, 1500, 560, 2360]); b.mobs('chicken_base', 5, [1880, 2650, 2150, 2820], { margin: 30, pad: 4 });
     O.flush(T, S);
     /* ---------- juntar: chão embaixo, coisas em cima; o que o jogo prende a este mapa vem junto ---------- */
     const keep = old.entities.filter((o) => o && (o.type === 'rift_gate')).map((o) => Object.assign({}, o, { x: 2290, y: 560 })), paint = b.E.filter((o) => o.type === 'paint'), th = b.E.filter((o) => o.type !== 'paint'); th.forEach((o) => delete o._g);
