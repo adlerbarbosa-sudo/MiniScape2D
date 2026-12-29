@@ -1169,7 +1169,7 @@ function doSync(user, b, ip) {
                 if (dmg > 0 && eng.invas.isId(id)) eng.invas.onHit(user, map, id, Math.min(dmg, Math.max(0, hp0)));   // quem ajudou na invasão
                 if (dmg > 0 && vivo.isId(id)) vivo.onHit(user, map, id, Math.min(dmg, Math.max(0, hp0)));
                 if (dmg > 0 && id === '424242') { try { eng.onBossDamage(user, Math.min(dmg, Math.max(0, hp0))); } catch (e) { } }   // placar semanal do Colosso (dano que o servidor aceitou)
-                if (sm.hp <= 0) { sm.hp = 0; sm.isDead = true; sm.deadTime = now; sm.aggro = null; noteDeath(map, id, now); killed.push(id); if (rei.isId(id)) { try { rei.onKillRei(user, map, id); } catch (e) { console.error('[rei]', e); } } else try { const spc = mobSpecies(map, id); rei.onKill(user, spc, map); sq.onKill(user, spc, map, id); gearDrop(user, map, id, spc, b.lk); eng.onKill(user, spc, map, id); royal.onKill(user, spc); gbase.onKill(user, spc); vivo.onKill(user, spc, map); } catch (e) { } }
+                if (sm.hp <= 0) { sm.hp = 0; sm.isDead = true; sm.deadTime = now; sm.aggro = null; noteDeath(map, id, now); killed.push(id); if (rei.isId(id)) { try { rei.onKillRei(user, map, id); } catch (e) { console.error('[rei]', e); } } else try { const spc = mobSpecies(map, id); sq.onKill(user, spc, map, id); gearDrop(user, map, id, spc, b.lk); eng.onKill(user, spc, map, id); royal.onKill(user, spc); gbase.onKill(user, spc); vivo.onKill(user, spc, map); rei.onKill(user, spc, map); } catch (e) { } }
             }
         }
     }

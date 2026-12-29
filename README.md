@@ -843,6 +843,17 @@ Vila de teste: Aldeburgo (`lumbridge`) e a Floresta Sombria. 12 moradores (2 ca�
 
 `node tools/sim_vivo.js [dias] [semente] [vazio|gente|guilda|cacada]` roda a economia acelerada. `npm run test:vivo` (`motor`, `luta`, `contrato`, `servidor`, `queda`, `jogo`) confere tudo.
 
+## Missões do Rei feitas para cada jogador (`reidata.js`, `reisim.js`, `reimissao.js`, `reitexto.js`, `reisrv.js`, `public/rei.js`, `public/reiadm.js`)
+O jogador fica conhecido em cada cidade pelo que faz. Quando o nome chega ao castelo, o Rei manda um mensageiro com uma missão que nasce do que está acontecendo no mundo e tem a medida de quem recebe. Não é o evento do Admin (Favores do Rei), que continua igual; daqui só se usa `royal.award`.
+- **Fama:** 9 tipos de feito (`FAMA`), cada um com pontos e limite por dia, 40 por dia no total. O Rei escreve com 60 de fama e pelo menos 2 tipos de feito: entregar encomenda, que aceita item comprado, sozinho não chama ninguém.
+- **De onde vem a missão** (`reimissao.candidatas`): região sem caça há dias, chefe que ninguém derruba, falta de comida, portão que cedeu, morador ferido, caravana perdida, invasão não vencida. `sorteia` pesa isso pelo nível da pessoa, pelo que ela já fez, onde é conhecida, o que já enfrentou e quantos já foram para lá.
+- **Força** (`reisim.forca`, `recorde`): o melhor equipamento que a conta TEM, vestido ou guardado, do que o nível deixa usar, e o melhor já visto (a diferença cai pela metade a cada 30 dias). Guardar ou emprestar a espada não baixa a dureza; receber uma melhor no meio da luta faz o alvo crescer junto.
+- **Luta final** (`reisim.luta`): vida do alvo = segundos do dano da pessoa, dano = parte da vida dela. Só ela consegue bater, 3 goles de cura, relógio, golpes marcados no chão que atrapalham o jeito dela. Três tentativas. A dureza (`g`) sobe a cada vitória e nunca desce por derrota.
+- **Nota 0 a 100:** tempo da luta contra o ritmo da própria pessoa (45), quedas (25), tempo até lá (20), vida que sobrou (10). Com 90 ou mais, um Favor do Rei, no máximo um a cada 14 dias. Com mercenários a nota para em 89. Tudo isso é regra do painel Dev > Missões do Rei.
+- **Queda de conexão:** a luta espera até 3 minutos, uma vez. Servidor que reinicia no meio desfaz a luta sem gastar tentativa.
+- **Guardado** em `db.rei` (chave própria, até 95 KB). Contas da luta: `node tools/sim_rei.js`. Testes: `npm run test:rei` (`motor` e `servidor` sem navegador, `tela` com playwright).
+- **Para os outros sistemas** (objeto `rei` no `server.js`): `feito(conta, tipo, { cidade, detalhe, n })`, `sinal(causa, { reg, cidade, nome, peso })`, `prova(conta)`, `ajudante(mapa, id, dano, conta)`, `on('carta' | 'missao', fn)`.
+
 ## Cidades (remodelagem de 2026-12)
 - **`public/towns.js`**: a planta das 13 cidades (`H`), escrita com peças simples: `T.street` (rua), `T.plaza`, `T.row` (fileira de casas de frente para a rua), `T.bank`, `T.fountain`, `T.stall`, `T.bunting`, `T.npc`... Roda uma vez por cidade, quando o **admin entra**, depois dos pacotes embutidos (`packauto.js`), e salva no servidor; se o servidor recusar, tudo volta como estava. A marca é `mapa.c9 = VER`: para refazer as cidades num mundo já salvo, aumente `VER`.
 - **Tamanho**: `grow` em cada cidade abre o mapa em alguns cortes (`x: [[posição, quanto abre]]`); ruas, praça e água esticam, o resto anda junto (inclusive passagens, píeres e portas que vêm de outros mapas), e `expand` preenche o que abriu com ruas, casas e feira. Vila Real já é escrita no tamanho novo (`first: true`), com o castelo numa área murada com jardim.
