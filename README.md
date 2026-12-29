@@ -816,7 +816,7 @@ Botão **Jornada** (ou tecla `L`; a `N` é dos Mímicos): recompensa diária com
 - **Altura x base**: o que ocupa o chão é só a BASE. Construções, decoração, árvores, minérios e bigorna usam `getHitbox` (parte de baixo); os pés das construções (`foot` em `catalog.js`) ficaram mais rasos e as entradas de masmorra (`edges.js`) só bloqueiam a metade de baixo. Na casa, móveis altos têm `bf` em `FURN` (fração de baixo que ocupa o chão): a estante e outros encostam a base na parede e o desenho sobe sobre ela; colocação, limites e sobreposição usam a base (`footOf`/`fpOf`).
 - Celeiro: o telhado estava vazado; agora tem a empena de tábuas com acabamento. Taverna: a placa fica presa à parede, abaixo do beiral.
 
-## Vila viva: moradores que trabalham, compram e vendem (`vivodata.js`, `vivosim.js`, `vivoworld.js`, `vivosrv.js`, `public/vivo.js`, `public/vivoadm.js`)
+## Vila viva: moradores que trabalham, compram e vendem (`vivodata.js`, `vivosim.js`, `vivoluta.js`, `vivoworld.js`, `vivosrv.js`, `public/vivo.js`, `public/vivoadm.js`)
 
 Vila de teste: Aldeburgo (`lumbridge`) e a Floresta Sombria. 12 moradores (2 caçadores, lenhador, minerador, lavradora, aprendiz, ferreiro, taverneiro e 4 guardas) vivem um dia de 20 minutos: caçam, colhem, vendem na forja e na taverna, comem, conversam e dormem.
 
@@ -828,11 +828,14 @@ Vila de teste: Aldeburgo (`lumbridge`) e a Floresta Sombria. 12 moradores (2 ca�
 - **Compra e entrega** usam o caminho do Ferreiro: grava a mochila, o servidor cobra na mochila gravada e sobe o `irev`. A peça da vitrine não vai ao mercado nem à troca por 3 dias (`db.vivo.hold`).
 - **O ferreiro desta vila não compra dos jogadores** (`Vivo.noSell()`): quem quer ajudar usa o quadro de encomendas. As outras cidades continuam como antes.
 - **Bichos:** cada região tem uma população que se reproduz. Com poucos, o monstro do mapa demora de 1 a 8 vezes mais para voltar, os caçadores mudam de presa e a carne encarece.
-- **Portões:** ataques de noite. Os guardas correm para o portão e a força depende da arma, da comida e da prática. Quem cai vai para a igreja. Jogador pode ajudar.
+- **Portões:** ataques de noite. Os guardas correm para o portão e a força depende da arma, da comida e da prática. Jogador pode ajudar.
+- **Luta à vista (`vivoluta.js`):** com jogador no mapa, caça e briga são golpe a golpe, com o servidor decidindo os dois lados. A caça mansa foge e pode escapar; lobo, javali e monstro revidam (`Vivo.threat`); bicho bravo ataca quem passa perto (o navegador que move os bichos avisa em `va`, o servidor confere em `ambush`). Bicho em que um jogador bate é do jogador: o morador larga. Sem ninguém olhando, o mesmo turno sai em números (`work`), com risco parecido; o que já foi visto conta na cota (`feito`).
+- **Ninguém morre.** Com pouca saúde a pessoa foge; em zero cai (`caido`, 40 s). Um vizinho perto larga tudo e acode; jogador que toca na pessoa também levanta (`a: 'ajuda'`, fama uma vez por dia do jogo e por morador). Sem ajuda, perde metade da carga. Depois vai mancando para a igreja e o turno daquele dia acaba.
+- **A vila reage:** ataque no portão (sino rápido; quem não é guarda corre para casa e depois volta ao que fazia), chuva (`vivoworld.rain` é a mesma conta de `env.js`; mudou lá, muda aqui) manda para a taverna quem está à toa na rua, a carroça da caravana cruza a vila de 4 em 4 dias, o sino toca às 6, 12 e 18 h, a janela apaga quando o dono deita (`Vivo.dark`), guardas andam de tocha, e as conversas na mesa contam o que está no registro da vila (`gossip`). Cachorro e gato são só da tela (não aparecem na qualidade Baixa).
 - **Lugares** são buscas no mapa salvo (`PLACES`), não coordenadas: cidade redesenhada, os moradores se mudam sozinhos. Um mapa `taverna...` com portal na vila passa a ser usado como interior.
 - **Guardado** em `db.vivo` (uns 15 KB), fora do mundo salvo. Dev > Vila viva liga, desliga (a loja volta a ser a de antes), recomeça e controla os recursos.
 
-`node tools/sim_vivo.js [dias] [semente] [vazio|gente|guilda|cacada]` roda a economia acelerada. `npm run test:vivo` (`motor`, `servidor`, `queda`, `jogo`) confere tudo.
+`node tools/sim_vivo.js [dias] [semente] [vazio|gente|guilda|cacada]` roda a economia acelerada. `npm run test:vivo` (`motor`, `luta`, `servidor`, `queda`, `jogo`) confere tudo.
 
 ## Cidades (remodelagem de 2026-12)
 - **`public/towns.js`**: a planta das 13 cidades (`H`), escrita com peças simples: `T.street` (rua), `T.plaza`, `T.row` (fileira de casas de frente para a rua), `T.bank`, `T.fountain`, `T.stall`, `T.bunting`, `T.npc`... Roda uma vez por cidade, quando o **admin entra**, depois dos pacotes embutidos (`packauto.js`), e salva no servidor; se o servidor recusar, tudo volta como estava. A marca é `mapa.c9 = VER`: para refazer as cidades num mundo já salvo, aumente `VER`.
