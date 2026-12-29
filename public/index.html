@@ -1544,19 +1544,19 @@
                 if (!usable(o) || o.type === 'house' || (o.type === 'house_door' && player.y < o.y)) continue; const w = o.w || 30, h = o.h || 30, d = Math.hypot(player.x - (o.x + w / 2), player.y - (o.y + h / 2));
                 if (d >= 45 + w / 2 && !atDoor(o, cur) && !(window.NatGroup && NatGroup.touch(o)) && !((TOUCH.has(o.type) || o.type === 'house_door') && nearRect(o, 20))) continue;
                 const b = isDoor(o) || o.type === 'decor' ? o : getHitbox(o) || o, bw = b.w || 30, bh = b.h || 30, e = Math.hypot(Math.max(b.x - player.x, 0, player.x - b.x - bw), Math.max(b.y - player.y, 0, player.y - b.y - bh)) + d / 1000 - (atDoor(o, cur) ? 60 : 0);   // até a beirada; empate: o meio mais perto. Parado bem na frente da porta, ela ganha do morador que passa ao lado e do altar da ninfa
-                const e2 = window.Seat && Seat.is(o) ? e + (Seat.on() ? 0 : 60) : e;   // assento: só se não houver mais nada por perto (sentado, o Espaço levanta)
+                const e2 = window.Seat && Seat.is(o) ? e + (Seat.on() ? 0 : 60) : o.vv && o.type === 'npc' ? e + 40 : e;   // assento: só se não houver mais nada por perto (sentado, o Espaço levanta)
                 if (e2 < bd) { bd = e2; best = o; }
             }
             return best;
         }
         function entityAt(cur, x, y, at) {   // clique: a peça de cima; a porta ganha da casa e da copa da árvore, e clicar na casa vale como clicar na porta dela
             let top = null, door = null;
-            for (let i = cur.length - 1; i >= 0; i--) { const o = cur[i]; if (!o || !(usable(o) || (o.active && o.type === 'ground_item')) || x < o.x || x > o.x + (o.w || 30) || y < o.y || y > o.y + (o.h || 30)) continue; if (!top || top.type === 'house') top = o; if (!door && isDoor(o)) door = o; }
+            for (let i = cur.length - 1; i >= 0; i--) { const o = cur[i]; if (!o || !(usable(o) || (o.active && o.type === 'ground_item')) || x < o.x || x > o.x + (o.w || 30) || y < o.y || y > o.y + (o.h || 30)) continue; if (!top || top.type === 'house' || (top.vv && !o.vv && top.type === 'npc' && o.type !== 'house')) top = o; if (!door && isDoor(o)) door = o; }   // morador da vila viva que passa na frente não rouba o clique de porta, loja, bicho ou árvore
             if (at && at.sx !== undefined && window.TiltWalls && !door && (!top || top.type === 'house' || top.type === 'tree')) top = TiltWalls.houseAt(at.sx, at.sy) || top;   // câmera inclinada: a casa fica em pé, e o clique na fachada ou no telhado caía no chão atrás dela
             if (currentMap === 'casa' && at) { const c = getCameraOffset(); top = HouseRoom.pick(at.sx !== undefined ? at.sx : x + c.x, at.sy !== undefined ? at.sy : y + c.y) || top; }   // dentro de casa: o móvel que aparece debaixo do clique
             if (at && at.sx !== undefined && window.Seat && !door && (!top || top.type === 'tree' || Seat.is(top))) top = Seat.pick(at.sx, at.sy) || top;
             if (window.NatGroup && at && !door && (!top || String(top.type).startsWith('rock'))) top = NatGroup.pick(x, y, at) || top;   // paredão de minério: vale a pedra que aparece debaixo do clique
-            if (!top) return null; if (door && (top.type === 'house' || top.type === 'tree')) return door;
+            if (!top) return null; if (door && (top.type === 'house' || top.type === 'tree' || (top.vv && top.type === 'npc'))) return door;
             return top.type === 'house' ? doorOf(top, cur) || top : top;
         }
         let _stand = null;

@@ -94,7 +94,7 @@ function make(world, S) {
         n.humor = needed(job) ? 1 : 0;
         if (!(n.tool > 0)) P.push({ to: 'forja' }, { k: 'dentro', at: 'forja_in', dur: 0.03, i: 'ferramenta' });
         const go = (place, k, until, i) => P.push({ to: place, n: home * 3 + n.day }, { k, until, i }), back = needed(job) ? 0.66 : 0.6;
-        if (job === 'cacador') { const h = huntPlan(); if (!h) { P.push({ to: 'praca', n: home }, { k: 'descansa', until: 0.62 }); eve(); return P; } if (n.presa && n.presa !== h.sp && rnd() < 0.6) say(who(id) + ' trocou ' + D.PREY[n.presa].n + ' por ' + D.PREY[h.sp].n + '.', 'caca'); n.presa = h.sp; if (h.r !== (n.reg || 'floresta')) say(who(id) + (h.r === 'floresta' ? ' voltou a caçar na floresta perto da vila.' : ' foi caçar mais longe, na Trilha Élfica: perto da vila a caça anda fraca.'), 'caca'); n.reg = h.r; go('mata:' + h.r, 'caca', back - (h.r === 'floresta' ? 0 : 0.05), h); }
+        if (job === 'cacador') { const h = huntPlan(); if (!h) { P.push({ to: 'praca', n: home }, { k: 'descansa', until: 0.62 }); eve(); return P; } if (n.presa && n.presa !== h.sp && rnd() < 0.6) say(who(id) + ' trocou ' + D.PREY[n.presa].n + ' por ' + D.PREY[h.sp].n + '.', 'caca'); n.presa = h.sp; if (h.r !== (n.reg || 'floresta')) say(who(id) + (h.r === 'floresta' ? ' voltou a caçar na floresta perto da vila.' : ' foi caçar mais longe, na Trilha Élfica: perto da vila a caça anda fraca.'), 'caca'); n.reg = h.r; go('mata:' + h.r + ':' + h.sp, 'caca', back - (h.r === 'floresta' ? 0 : 0.05), h); }
         else if (job === 'lenhador') go('arvores', 'corta', back); else if (job === 'minerador') go('minas', 'minera', back);
         else if (job === 'lavrador') { go('lavoura', 'planta', 0.45); P.push({ to: 'celeiro' }, { k: 'pasto', dur: 0.04 }); go('lavoura', 'colhe', back); }
         shops();
@@ -242,7 +242,7 @@ function make(world, S) {
             if (S.risk && S.risk <= S.t) { S.risk = 0; if (!S.raid) raidStart(pick(Object.keys(D.THREAT))); continue; } if (S.raid && S.raid.prox <= S.t) { raidStep(); continue; }
             for (const id of ids) { const n = S.npc[id]; if (n.act && n.act.t1 > S.t) continue; const a = n.act; if (a) { finish(id, a); if (a.back) { n.act = { k: 'dentro', m: a.back[0], a: [a.back[1], a.back[2]], b: [a.back[1], a.back[2]], t0: S.t, t1: S.t }; } } if (n.luta && S.raid) { start(id, 'luta', S.raid.m, [S.raid.x, S.raid.y], [S.raid.x + (S.raid.ga.indexOf(id) - 0.5) * 34, S.raid.y + 10], DAY, S.raid.id); continue; } next(id); break; }
         }
-        if (now > S.t) S.t = now; return c;
+        if (now > S.t && nextAt() > now) S.t = now; return c;   // parou no limite: o resto fica para a próxima chamada, sem pular o tempo
     }
     /* servidor fora do ar por muito tempo (ou vila pausada): o mundo da vila continua de onde parou */
     function shift(d) { S.t += d; S.day = dayNo(S.t); for (const id of ids) { const a = S.npc[id].act; if (a) { a.t0 += d; a.t1 += d; } } if (S.raid) { S.raid.t0 += d; S.raid.prox += d; } if (S.risk) S.risk += d; for (const e of S.enc) { e.t += d; e.fim += d; } for (const c of S.campo) c.d = S.day - Math.min(2, Math.max(0, S.day - c.d)); for (const id of ids) S.npc[id].s = ++S.seq; }

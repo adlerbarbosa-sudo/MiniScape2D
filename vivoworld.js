@@ -22,7 +22,7 @@ module.exports = function createWorld(o) {   // o: { world(): mapas, ver(): vers
         }
         return out;
     }
-    function spots(name) { fresh(); let l = memo.get(name); if (l) return l; l = []; for (const q of D.PLACES[name] || []) { l = find(q); if (l.length) { l = q.many || q.edge ? l : l.slice(0, 1); break; } } memo.set(name, l); return l; }
+    function spots(name) { fresh(); let l = memo.get(name); if (l) return l; l = []; for (const q of D.PLACES[name] || []) { l = find(q); if (l.length) { l = q.many || q.edge ? l : l.slice(0, 1); break; } } if (!l.length && /^mata:\w+:\w+$/.test(name)) { const [, m, sp] = name.split(':'); l = find({ m, t: 'enemy', kind: [sp] }); if (!l.length) l = spots('mata:' + m); } memo.set(name, l); return l; }
     function place(name, n) { const l = spots(name); return l.length ? l[(((n | 0) * 7) % l.length + l.length) % l.length] : null; }
     const gate = (name, n) => { const l = spots(name); return l.length ? l[(n | 0) % l.length] : null; };
     function legs(a, b) {   // caminho por mapas: a passagem mais curta em número de mapas
