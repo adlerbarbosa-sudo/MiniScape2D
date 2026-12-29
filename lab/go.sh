@@ -1,0 +1,1 @@
+node lab/seed.js
