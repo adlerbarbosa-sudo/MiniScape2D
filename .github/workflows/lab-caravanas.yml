@@ -1,0 +1,27 @@
+name: Laboratório caravanas (temporário)
+on:
+  push:
+    branches: [claude/project-thread-48kj7m]
+    paths: ['tests/lab/pedido.txt']
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --omit=dev
+      - run: npm i --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: sudo apt-get install -y ffmpeg >/dev/null 2>&1 || true
+      - run: mkdir -p saida; while read -r l; do [ -z "$l" ] && continue; echo "== $l"; timeout 900 node $l || echo "SAIU COM ERRO $?"; done < tests/lab/pedido.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: saida
+          path: saida
+          retention-days: 3
+          if-no-files-found: ignore
