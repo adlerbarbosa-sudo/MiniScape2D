@@ -12,7 +12,7 @@
         let tok = null; try { tok = authToken; } catch (e) { return; }
         if (stopped || ws || !tok || Date.now() < failUntil || location.protocol === 'file:' || typeof WebSocket === 'undefined') return;
         try {
-            const w = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); ws = w;
+            const w = new WebSocket((window.MS_HOME ? MS_HOME.replace(/^http/, 'ws') : (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host) + '/ws'); ws = w;
             w.onopen = () => w.send(JSON.stringify({ t: 'auth', token: tok, rz: 1 }));   // rz: sabe salvar e voltar sozinho (resume.js)
             w.onmessage = (e) => {
                 let m; try { m = JSON.parse(e.data); } catch (x) { return; }

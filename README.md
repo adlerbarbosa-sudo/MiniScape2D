@@ -105,6 +105,8 @@ Prédios, castelo, móveis, Fenda e relíquias continuam com o desenho deles, ma
 
 `npm run test:pace` (`tests/pace.js`) confere o ritmo da conversa com o servidor (`public/pace.js`): 10 envios por segundo para quem joga com outros no mapa ou move os monstros deles, 3 para quem está parado ou sozinho no mapa (parado, os outros são desenhados com 0,6 s de atraso em vez de 0,25 s, para continuarem andando liso), e golpes, troca de mapa e teleporte na hora. O save automático sai 2,5 s depois da primeira mudança e, jogando sem parar, 1 vez a cada 10 s; fechar ou minimizar a aba, sair, trocar e vender salvam na hora.
 
+`npm run test:itch` (`tests/itch.js`, aceita `servidor` ou `jogo`) confere o jogo dentro do itch.io (`itchpack.js`): o pacote roda na moldura de outro site e fala com o servidor, pacote velho abre a versão nova ali mesmo, e qualquer outro site continua barrado. Para montar o arquivo que se envia: `node itchpack.js https://dragonmoor.duckdns.org dragonmoor-itch.zip`. Reenviar a cada mudança do jogo é opcional.
+
 ## Variáveis de ambiente
 | Nome | Para quê |
 |---|---|
@@ -112,6 +114,7 @@ Prédios, castelo, móveis, Fenda e relíquias continuam com o desenho deles, ma
 | `ADMIN_USER` | nome da conta admin (padrão `Admin`) |
 | `DATA_DIR` | pasta do `database.json`. No Render, aponte para um **Disk** persistente (ex.: `/data`) para não perder contas. |
 | `PORT` | porta (padrão 3000) |
+| `ITCH` | `0` fecha o acesso pelo itch.io (padrão: ligado) |
 | `TRUST_PROXY` | de quem aceitar `X-Forwarded-For` (IP real do jogador). Padrão: `loopback` (Caddy/nginx na mesma máquina); com `RENDER` definido, `1`. Aceita número de saltos, `true`/`false` ou lista de IPs/sub-redes. Sem proxy na frente, o IP não pode ser forjado para furar os limites por IP |
 | `REG_PER_IP_HOUR` | contas novas por IP por hora (padrão 5; `0` = sem limite) |
 | `SECURITY_STRICT` | `1` (padrão) aplica as correções da validação de save/sync; `0` só registra no `security.log` (modo observação) |
@@ -135,8 +138,8 @@ O jogo é **cliente-autoritativo** (inventário, XP, moedas e posição nascem n
 - Só admin altera mundo, itens, NPCs, cargos, backup/restauração e dá itens; toda rota admin confere a sessão e o cargo **no servidor**.
 
 **Rede e cabeçalhos**
-- Sem CORS aberto: só mesma origem (chamadas de outro site são recusadas; `file://` só em loopback). `x-powered-by` desligado.
-- CSP (`default-src 'self'`, sem frames, `object-src 'none'`; `unsafe-inline` ainda é necessário porque o cliente tem script/estilo inline), `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, HSTS em HTTPS.
+- Sem CORS aberto: só mesma origem e os jogos hospedados no itch.io (`https://*.itch.zone`, sem cookies; chamadas de outro site são recusadas; `file://` só em loopback). `x-powered-by` desligado.
+- CSP (`default-src 'self'`, só o itch.io abre o jogo em moldura (`frame-ancestors`; com `ITCH=0`, ninguém), `object-src 'none'`; `unsafe-inline` ainda é necessário porque o cliente tem script/estilo inline), `nosniff`, `Referrer-Policy`, `Permissions-Policy`, HSTS em HTTPS.
 - Limite de corpo por rota (login/chat 4 KB, social/casa/mercado 16 KB, sync 64 KB, save 8 MB, restore 30 MB), JSON profundo/`__proto__`/NaN são recusados ou limpos.
 - Arquivos sensíveis (`database.json`, `.env`, `security.log`, dumps) não são servidos; `%00`, `\` e `..` nas URLs dão 400/404.
 - `deploy/hook.js`: HMAC `timingSafeEqual`, payload máx. 2 MB, só `refs/heads/main`, escuta em 127.0.0.1.

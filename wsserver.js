@@ -63,7 +63,7 @@ function attach(server, opts) {
         let pathname = ''; try { pathname = new URL(req.url, 'http://x').pathname; } catch (e) { }
         const key = req.headers['sec-websocket-key'];
         if (pathname !== path || String(req.headers.upgrade || '').toLowerCase() !== 'websocket' || !key || req.headers['sec-websocket-version'] !== '13') { socket.write('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); return socket.destroy(); }
-        const origin = req.headers.origin; if (origin) { try { if (new URL(origin).host !== req.headers.host) { socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return socket.destroy(); } } catch (e) { return socket.destroy(); } }
+        const origin = req.headers.origin; if (origin) { try { if (new URL(origin).host !== req.headers.host && !(opts.originOk && opts.originOk(origin))) { socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return socket.destroy(); } } catch (e) { return socket.destroy(); } }
         if (count >= (opts.maxConns || 400)) { socket.write('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n'); return socket.destroy(); }
         const accept = crypto.createHash('sha1').update(key + GUID).digest('base64');
         socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n');

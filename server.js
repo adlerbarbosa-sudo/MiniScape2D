@@ -45,6 +45,7 @@ const idle = require('./idlekick')(process.env);     // quem fica parado no mund
 const scrypt = util.promisify(crypto.scrypt);
 const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
+const itch = require('./itchpack');   // jogo dentro do itch.io: quem pode abrir em moldura e chamar a API
 const app = express();
 app.disable('x-powered-by');
 /* proxy confiável: só lemos X-Forwarded-For de quem é o nosso proxy. Padrão: Caddy/nginx na mesma máquina (loopback); no Render (RENDER definido), 1 salto.
@@ -55,12 +56,12 @@ app.use((req, res, next) => { if (/%00|\0|%5c|\\|%2e%2e%2f|%2e%2e\//i.test(req.u
 app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
-    res.setHeader('X-Frame-Options', 'DENY');
+    if (!itch.on) res.setHeader('X-Frame-Options', 'DENY');   // com o itch.io ligado, quem manda é o frame-ancestors logo abaixo (este cabeçalho não aceita lista de sites)
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
     if (req.secure) res.setHeader('Strict-Transport-Security', 'max-age=15552000');
     /* O jogo usa scripts e handlers inline (onclick), então 'unsafe-inline' é necessário; o resto é fechado: sem plugins, sem <base>, sem iframes, sem formulários externos */
-    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
+    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors " + (itch.on ? itch.ANCESTORS : "'none'"));
     if (req.path.startsWith('/api/')) res.setHeader('Cache-Control', 'no-store');
     next();
 });
@@ -69,6 +70,8 @@ app.use('/api', (req, res, next) => {
     const o = req.headers.origin; if (!o) return next();
     let ok = false; try { ok = new URL(o).host === req.headers.host; } catch (e) { ok = false; }
     if (!ok && o === 'null' && /^(::1|::ffff:127\.0\.0\.1|127\.0\.0\.1)$/.test(req.socket.remoteAddress || '')) { res.setHeader('Access-Control-Allow-Origin', 'null'); res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization'); res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS'); if (req.method === 'OPTIONS') return res.status(204).end(); ok = true; }
+    /* página do jogo hospedada no itch.io (itchpack.js): só os endereços de lá. A sessão vai no cabeçalho Authorization, nunca em cookie, então outro site não age em nome do jogador */
+    if (!ok && itch.origin(o)) { res.setHeader('Access-Control-Allow-Origin', o); res.setHeader('Vary', 'Origin'); if (req.method === 'OPTIONS') { res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization'); res.setHeader('Access-Control-Allow-Methods', 'GET, POST'); res.setHeader('Access-Control-Max-Age', '7200'); return res.status(204).end(); } ok = true; }
     if (!ok) return res.status(403).json({ error: 'Acesso não permitido.' });
     next();
 });
@@ -103,7 +106,8 @@ function versioned(html) {
 }
 app.use(express.static(path.join(__dirname, 'public'), { dotfiles: 'ignore', index: 'index.html', setHeaders: (res, p) => { if (/\.(js|css)$/.test(p) && res.req && res.req.query && typeof res.req.query.v === 'string' && /^[\w-]{6,16}$/.test(res.req.query.v)) res.setHeader('Cache-Control', fileVer(path.relative(path.join(__dirname, 'public'), p).split(path.sep).join('/')) === res.req.query.v ? 'public, max-age=31536000, immutable' : 'no-store'); else if (/\.(js|html|css|json)$/.test(p)) res.setHeader('Cache-Control', 'no-cache'); } }));   // sempre revalida: ninguém fica com versão velha do jogo
 /* versão do cliente = data do arquivo mais novo em public/: o jogo avisa quem está com uma versão velha para recarregar (senão os dois lados não se veem direito) */
-let CLIENT_VER = '0'; function calcVer() { try { let m = 0; const walk = (d, n) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) { if (n < 2) walk(p, n + 1); } else { const t = fs.statSync(p).mtimeMs; if (t > m) m = t; } } }; walk(path.join(__dirname, 'public'), 0); CLIENT_VER = String(Math.round(m)); } catch (e) { } }
+let CLIENT_PK = '';   // impressão digital dos arquivos do jogo: o pacote do itch.io só roda os dele se forem iguais a estes
+let CLIENT_VER = '0'; function calcVer() { try { let m = 0; const walk = (d, n) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) { if (n < 2) walk(p, n + 1); } else { const t = fs.statSync(p).mtimeMs; if (t > m) m = t; } } }; walk(path.join(__dirname, 'public'), 0); const v = String(Math.round(m)); if (v !== CLIENT_VER) CLIENT_PK = itch.hash(path.join(__dirname, 'public')); CLIENT_VER = v; } catch (e) { } }
 calcVer(); setInterval(calcVer, 60000).unref();
 
 /* ---------------- BANCO DE DADOS (em memória + disco) ---------------- */
@@ -605,7 +609,7 @@ const accounts = createAccounts({ getDB: () => db, sec, hashPw, checkPw, findUse
     slot: async (fn) => { if (hashing >= 12) return undefined; hashing++; try { return await fn(); } finally { hashing--; } } });
 
 /* ---------------- ROTAS ---------------- */
-app.get('/healthz', (req, res) => { res.set('Cache-Control', 'no-store'); const o = { ok: true, players: Object.keys(activePlayers).length, boot: resume.BOOT, ver: CLIENT_VER, n: resume.expected() }; if (resume.closing) o.closing = 1; res.json(o); });
+app.get('/healthz', (req, res) => { res.set('Cache-Control', 'no-store'); if (itch.origin(req.headers.origin)) res.set({ 'Access-Control-Allow-Origin': req.headers.origin, Vary: 'Origin' }); const o = { ok: true, players: Object.keys(activePlayers).length, boot: resume.BOOT, ver: CLIENT_VER, pk: CLIENT_PK, xr: +process.env.XP_RATE > 0 ? +process.env.XP_RATE : undefined, n: resume.expected() }; if (resume.closing) o.closing = 1; res.json(o); });
 
 app.post('/api/register', rateLimit('reg', 10, 60000), async (req, res) => {
     const rb = req.body || {};
@@ -1492,5 +1496,5 @@ ensureAdmin().then(() => {
     srv.on('error', (e) => { console.error('[http] não consegui abrir a porta ' + PORT + ':', e.message); process.exit(1); });   // ex.: EADDRINUSE: sai (o supervisor tenta de novo) em vez de ficar "vivo" sem atender
     srv.on('clientError', (e, sock) => { try { if (sock.writable) sock.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); else sock.destroy(); } catch (_) { } });
     srv.headersTimeout = 20000; srv.requestTimeout = 300000; srv.keepAliveTimeout = 65000;
-    if (typeof srv.on === 'function') wsServer.attach(srv, { path: '/ws', onConnect: onWsConnect });
+    if (typeof srv.on === 'function') wsServer.attach(srv, { path: '/ws', onConnect: onWsConnect, originOk: itch.origin });
 }).catch((e) => { console.error('[start]', e); process.exit(1); });
