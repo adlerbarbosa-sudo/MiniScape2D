@@ -51,7 +51,7 @@ const NPCS = {
     rui: { n: 'Lenhador Rui', job: 'lenhador', look: ['farmer', '#a8452f', '#e0ac7a'] }, bras: { n: 'Minerador Brás', job: 'minerador', look: ['smith', '#6a7078', '#c98f63'] },
     benta: { n: 'Lavradora Benta', job: 'lavrador', look: ['farmer', '#c79a3a', '#8d5a3a'] }, nilo: { n: 'Aprendiz Nilo', job: 'aprendiz', look: ['smith', '#b8793a', '#f1c27d'] },
     ferreiro: { n: 'Ferreiro', job: 'ferreiro', fixo: 'forja' }, taverneiro: { n: 'Taverneiro', job: 'taverneiro', fixo: 'taverna' },
-    guarda1: { n: 'Guarda Otto', job: 'guarda', posto: 'portao_o' }, guarda2: { n: 'Guarda Lena', job: 'guarda', posto: 'portao_l' }, guarda3: { n: 'Guarda Caio', job: 'guarda', posto: 'portao_n' }, guarda4: { n: 'Guarda Ayla', job: 'guarda', posto: 'portao_s' }
+    guarda1: { n: 'Guarda Ravi', job: 'guarda', posto: 'portao_o' }, guarda2: { n: 'Guarda Lena', job: 'guarda', posto: 'portao_l' }, guarda3: { n: 'Guarda Caio', job: 'guarda', posto: 'portao_n' }, guarda4: { n: 'Guarda Ayla', job: 'guarda', posto: 'portao_s' }
 };
 const JOBS = { cacador: 'Caçador', lenhador: 'Lenhador', minerador: 'Minerador', lavrador: 'Lavrador', aprendiz: 'Aprendiz do ferreiro', ferreiro: 'Ferreiro', taverneiro: 'Taverneiro', guarda: 'Guarda' };
 const TOOL = { cacador: 'arco', lenhador: 'machado', minerador: 'picareta', lavrador: 'enxada', guarda: 'lanca' }, SWAP = ['cacador', 'lenhador', 'minerador', 'lavrador'];   // SWAP: profissões que o Admin pode trocar entre si

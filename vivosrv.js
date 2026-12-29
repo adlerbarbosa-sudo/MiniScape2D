@@ -22,8 +22,14 @@ module.exports = function createVivo(o) {   // o: { getDB, sec, invRev, persistN
         return V;
     }
     function store(force) { if (!V) return; const t = now(); if (!force && t - dirtyAt < SAVE_MS) return; dirtyAt = t; db().vivo = { on: cfg().on, d: JSON.stringify(V.S), hold: cfg().hold }; if (!force) o.markDirty(); }
+    /* cidade redesenhada (ou mexida no Dev): quem ia para um lugar que mudou refaz o plano do dia na hora */
+    let sigV, sig = ''; const KEY = ['forja', 'taverna', 'taverna_in', 'mesa', 'praca', 'quadro', 'igreja', 'casa', 'lavoura', 'portao_o', 'portao_l', 'portao_n', 'portao_s'];
+    function moved() {
+        if (sigV === db().mapVersion) return; sigV = db().mapVersion; const s = JSON.stringify(KEY.map((k) => W.spots(k))), was = sig; sig = s; if (!was || was === s || V.S.raid) return;
+        for (const n of Object.values(V.S.npc)) { n.plan = []; if (n.act) n.act.t1 = Math.min(n.act.t1, now()); } V.S.seq++;
+    }
     function tick() {
-        if (!cfg().on || !load()) return; const a = process.hrtime.bigint(), S = V.S, was = S.raid, t = now(); V.advance(t, 400); const ms = Number(process.hrtime.bigint() - a) / 1e6; spent.n++; spent.ms += ms; if (ms > spent.max) spent.max = ms;
+        if (!cfg().on || !load()) return; moved(); const a = process.hrtime.bigint(), S = V.S, was = S.raid, t = now(); V.advance(t, 400); const ms = Number(process.hrtime.bigint() - a) / 1e6; spent.n++; spent.ms += ms; if (ms > spent.max) spent.max = ms;
         if (was || S.raid) mirror(); live(t); store(false);
     }
 
