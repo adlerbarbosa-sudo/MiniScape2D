@@ -168,6 +168,7 @@ module.exports = function createRei(o) {   // o: { getDB, sec, royal, extras, pl
         const u = o.extras.findUser(b.user); if (!u) return no(400, 'Jogador não encontrado.'); const j = J(u);
         if (b.op === 'carta') { if (j.m || j.c) return no(400, u + ' já tem uma carta ou missão.'); if (!carta(u, j, true)) return no(400, 'Não achei nada no mundo ao alcance de ' + u + '.'); log('carta para ' + u); return adminView(); }
         if (b.op === 'fama') { const n = clamp(Math.round(num(b.n)), -1000, 1000); j.b = clamp(j.b + n, 0, rule('fama') * 1.5); if (n > 0) for (const k of ['socorro', 'portao']) if (j.tp.length < D.TIPOS && !j.tp.includes(k)) j.tp.push(k); bump(u); log(u + ': fama ' + n); store(true); return adminView(); }
+        if (b.op === 'pula') { const m = j.m; if (!m || m.w || F.has(u)) return no(400, 'Não há etapa para pular.'); if (m.atos[m.i].k === 'luta') return no(400, 'A luta final não se pula.'); passo(u, j); log(u + ': etapa pulada'); store(true); return adminView(); }
         if (b.op === 'tira') { tira(u); j.m = null; j.c = null; bump(u); log(u + ': missão retirada'); store(true); return adminView(); } if (b.op === 'zera') { tira(u); delete Z.j[u]; bump(u); log(u + ': recomeçou'); store(true); return adminView(); }
         return no(400, 'Pedido inválido.');
     }

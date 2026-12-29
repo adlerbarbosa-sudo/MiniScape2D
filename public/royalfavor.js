@@ -70,11 +70,11 @@
     function html() {
         if (!online()) return '<i>O Rei só recebe quem está conectado ao reino.</i>'; if (!st) { load(); return '<i>Procurando o arauto...</i>'; }
         let h = '<div class="rf-purse' + (st.favors ? ' has' : '') + '"><span class="rf-seal">♛</span><div><b>' + (st.favors ? 'Você tem ' + st.favors + ' Favor' + (st.favors > 1 ? 'es' : '') + ' do Rei' : 'Você não tem nenhum Favor do Rei') + '</b><small>Vale uma relíquia da sala do tesouro ou a chave do porão do castelo.</small></div>' + (st.favors && !st.vault ? '<button class="hb" data-rf="vault">Pedir o porão</button>' : '') + '</div>';
-        h += st.events.length ? st.events.map(eventHtml).join('') : '<div class="rf-off" style="margin:12px 0">O Rei não abriu nenhum desafio agora. Quando abrir, o arauto avisa o reino inteiro.</div>';
+        h += (window.Rei ? Rei.html() : '') + (window.Rei ? '<h4 class="rf-t">Desafio aberto pelo Rei</h4>' : ''); h += st.events.length ? st.events.map(eventHtml).join('') : '<div class="rf-off" style="margin:12px 0">O Rei não abriu nenhum desafio agora. Quando abrir, o arauto avisa o reino inteiro.</div>';
         return h + '<h4 class="rf-t">Relíquias do tesouro real</h4><div class="rf-grid">' + Object.keys(RY.RELICS).map((id) => '<button class="rf-cell' + (st.taken.includes(id) ? ' got' : '') + '" data-rf="relic" data-relic="' + id + '" title="' + esc(RY.RELICS[id].item) + '">' + Icons.html(RY.RELICS[id].item, 44) + '</button>').join('') + '</div>';
     }
     async function click(el) {
-        const d = el.dataset, a = d.rf;
+        const d = el.dataset, a = d.rf; if (a && a.startsWith('rei:')) return Rei.click(el);   // missões do Rei (rei.js)
         if (a === 'relic') return showRelic(d.relic);
         if (a === 'open') { if (window.Hub) Hub.open('favor'); return; }
         if (a === 'vault') return askVault();
@@ -99,7 +99,7 @@
         if (!h) { h = document.createElement('div'); h.id = 'npc-royal'; h.addEventListener('click', (e) => { const b = e.target.closest('[data-rf]'); if (b) click(b); }); } if (h.previousElementSibling !== q) q.insertAdjacentElement('afterend', h);
         const ev = st.events.filter((e) => e.open), l = live(); let t = 'Hoje não procuro um campeão. Quando eu precisar de um, o reino inteiro vai ouvir.';
         if (st.favors) t = 'Você fez o que ninguém mais fez. Escolha uma relíquia na sala do tesouro ou peça a chave do porão.'; else if (l) t = 'Você ainda está sendo provado. Volte quando terminar: ' + l.t.title + '.'; else if (ev.some((e) => !e.me)) t = 'Procuro alguém digno de um favor meu. As provas são cruéis, e só os primeiros a vencer serão atendidos.';
-        const s = '<h4 class="qh">Favor do Rei</h4><div class="qcard rf-king"><div class="qi">' + esc(t) + '</div>' + (st.favors ? '<div class="qo">Favores guardados: ' + st.favors + '</div>' : '') + '<button class="shop-btn" data-rf="open">' + (ev.length ? 'Ver o desafio' : 'Ver as relíquias') + '</button>' + (st.favors && !st.vault ? '<button class="shop-btn" data-rf="vault">Pedir a chave do porão</button>' : '') + '</div>';
+        const s = '<h4 class="qh">Favor do Rei</h4><div class="qcard rf-king"><div class="qi">' + esc(t) + '</div>' + (st.favors ? '<div class="qo">Favores guardados: ' + st.favors + '</div>' : '') + (window.Rei ? Rei.king() : '') + '<button class="shop-btn" data-rf="open">' + (ev.length ? 'Ver o desafio' : 'Ver as relíquias') + '</button>' + (st.favors && !st.vault ? '<button class="shop-btn" data-rf="vault">Pedir a chave do porão</button>' : '') + '</div>';
         if (h._s !== s) { h._s = s; h.innerHTML = s; } else if (!h.innerHTML) h.innerHTML = s;
     }
 

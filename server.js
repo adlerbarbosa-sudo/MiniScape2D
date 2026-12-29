@@ -914,7 +914,7 @@ app.post('/api/save', (req, res) => {
     let wv = null, iv = null, nv = null;
     if (isAdmin) {
         if (itemDB !== undefined && itemDB !== null) { iv = vetCatalog(itemDB, 'itemDB', (o) => { delete o['Caixa Mímica']; }); if (iv.error) return res.status(400).json({ error: iv.error }); }
-        if (npcDB && typeof npcDB === 'object') for (const k of Object.keys(npcDB)) if (/^(rf_|vv_)/.test(k)) delete npcDB[k];   // criaturas da Fenda só existem na memória de quem está lá dentro
+        if (npcDB && typeof npcDB === 'object') for (const k of Object.keys(npcDB)) if (/^(rf_|vv_|rk_)/.test(k)) delete npcDB[k];   // criaturas da Fenda só existem na memória de quem está lá dentro
         if (npcDB !== undefined && npcDB !== null) { nv = vetCatalog(npcDB, 'npcDB'); if (nv.error) return res.status(400).json({ error: nv.error }); }
         if (iv && !Object.keys(iv.cat).length && db.itemDB && Object.keys(db.itemDB).length) return res.status(400).json({ error: 'itemDB vazio: recusado para não apagar o catálogo.' });
         if (nv && !Object.keys(nv.cat).length && db.npcDB && Object.keys(db.npcDB).length) return res.status(400).json({ error: 'npcDB vazio: recusado para não apagar o catálogo.' });

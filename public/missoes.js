@@ -21,7 +21,7 @@
     const npc = () => (window.Quests ? Quests.summary() : []).map((s) => {
         const q = Quests.byId(s.id) || {}, talk = !!q.obj && q.obj.type === 'talk'; return { id: s.id, q, title: s.title, tag: s.giverName, text: s.ready ? 'Pronta! Volte a ' + s.giverName + ' para entregar.' : s.text, cur: s.cur, need: talk ? 0 : s.need, ready: s.ready };
     });
-    const list = () => { const L = guild().concat(npc()); return L.filter((m) => m.ready).concat(L.filter((m) => !m.ready)); };   // as prontas primeiro
+    const list = () => { const L = (window.Rei ? Rei.quest() : []).concat(guild(), npc()); return L.filter((m) => m.ready).concat(L.filter((m) => !m.ready)); };   // as prontas primeiro
     const find = (id) => list().find((m) => m.id === id) || null;
 
     /* ============================ O QUE PROCURAR ============================ */
@@ -52,7 +52,7 @@
     }
     const bosses = () => Object.keys(npcDB).filter((k) => npcDB[k] && (npcDB[k].group === 'chefe' || (window.Balance && Balance.MOBS[k] && ['boss', 'raid'].includes(Balance.MOBS[k][1]))));   // igual a isBoss do servidor (engagesrv.js), menos o Colosso, que só aparece no evento
     function target(m) {
-        if (!m) return null;
+        if (!m) return null; if (m.rk) return Rei.target();   // missão do Rei (rei.js)
         if (m.g) {
             if (!m.ready) return m.g.boss ? key(bosses()) : key([m.g.sp]); const r = window.GuildBase && GuildBase.room(), k = G.k;
             return r && r.k === k ? T('r:' + k, (o) => !!o.rec) : T('b:' + k, (o) => o.type === 'house_door' && o.gk === k, '', true);
