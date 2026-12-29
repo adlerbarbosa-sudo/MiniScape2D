@@ -16,9 +16,3 @@ jobs:
       - run: npm i --no-save playwright
       - run: npx playwright install --with-deps chromium
       - run: bash lab/go.sh
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: out
-          path: lab/out
-          retention-days: 3
