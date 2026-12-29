@@ -1,6 +1,0 @@
-const L=require('./lib'),fs=require('fs'),path=require('path');(async()=>{const {chromium}=require('playwright');const O=path.join(__dirname,'out/a');fs.mkdirSync(O,{recursive:true});
-const S=await L.boot(process.argv[2],{}),b=await chromium.launch(),A=await L.enter(b,S,'Admin',L.PW);await A.waitForFunction(()=>gameMaps.vila_real&&gameMaps.vila_real.c12&&gameMaps.castelo_real,null,{timeout:90000});await A.evaluate(()=>saveDataLogic(true,true));await L.sleep(2500);
-const p=await L.enter(b,S,'Lia','Abacate!9xz',true);await p.evaluate(()=>{try{Chargen.close()}catch(e){}try{Env.setDebugFrac(0.5);Env.forceWeather('clear')}catch(e){}});const sh=(n)=>p.screenshot({path:O+'/'+n+'.jpg',type:'jpeg',quality:82});
-await p.evaluate(()=>Hub.open('favor'));await L.sleep(1200);await sh('antes-diario');await p.evaluate(()=>closeModal());
-await p.evaluate(()=>{const s=gameMaps.castelo_real.spawn;switchMap('castelo_real',s.x,s.y)});await L.sleep(2500);await p.evaluate(()=>{const k=gameMaps.castelo_real.entities.find(e=>e.dbKey==='npc_rei');player.x=k.x+30;player.y=k.y+k.h+40;tryInteract(k)});await L.sleep(900);await sh('antes-rei');
-await b.close();S.srv.kill();process.exit()})().catch(e=>{console.error(e);process.exit(1)});
