@@ -911,7 +911,7 @@
                 }
                 updateChatUI();
                 
-                if(!isOfflineMode && !window._syncTimer) window._syncTimer = setInterval(syncMultiplayer, 100);
+                if(!isOfflineMode && !window._syncTimer) window._syncTimer = setInterval(syncMultiplayer, 50);
                 if(!gameLoopStarted) { gameLoopStarted = true; requestAnimationFrame(gameLoop); }
                 if (data.replaced) setTimeout(() => { try { setActionText('Você desconectou outra sessão desta conta.', '#f1c40f'); } catch (e) {} }, 1200);
             }, 100);
@@ -968,6 +968,7 @@
                 let data;
                 try { data = await (window.Net ? Net.sync(payload) : api('/sync', payload)); if (data && data._status >= 500) throw new Error('fora do ar'); } catch(e) { if (window.Resume) Resume.failed(); Wildlife.undo(); if (window.Idle) Idle.undo(_ac); if (_mpSnap) _mpFull = true; pendingCombatLogs = sentLogs.concat(pendingCombatLogs); lastEqStr = ''; lastLookStr = ''; if (payload.tp) window._tpPending = true; throw e; }
                 if (data && data.code === 'session_replaced') { onSessionReplaced(); isSyncing = false; return; }
+                if (!data.error) Crowd.read(data);   // completa a resposta e remonta data.players (crowd.js); antes de qualquer outra leitura
                 if (data.error) Wildlife.undo(); else Wildlife.recv(data.wf, payload.map);   // frutinhas dos arbustos
                 if (data.error && window.Idle) Idle.undo(_ac);
                 if (!data.error && window.Idle && Idle.onSync(data.idle)) return;   // desconectado por ficar parado: isSyncing continua ligado e nada mais é enviado
@@ -975,7 +976,6 @@
                 if (data.error) { if (data._status !== 401) pendingCombatLogs = sentLogs.concat(pendingCombatLogs); lastEqStr = ''; lastLookStr = ''; if (payload.tp) window._tpPending = true; isSyncing = false; return; }
 
                 if (window.Resume) Resume.ok(data);
-                Crowd.read(data);   // remonta data.players (crowd.js)
                 if (data.mpFull) _mpFull = true;
                 if (data.tgs) { if (data.toggles !== undefined) { _tgC = data.toggles; _tgS = data.tgs; } else data.toggles = _tgC; }
                 if (data.sos) { if (data.social !== undefined) { _soC = data.social; _soS = data.sos; } else data.social = _soC; }

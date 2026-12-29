@@ -23,7 +23,8 @@ const createGuildBase = require('./guildbase');
 const createChat = require('./chatsrv');        // conversa: hora de cada linha, quem lê o quê e entrada com o chat limpo (chatsrv.js + public/fala.js)
 const createExtras = require('./extras');
 const wsServer = require('./wsserver');
-const { createCrowd } = require('./crowdsrv');
+const { createCrowd, encode } = require('./crowdsrv');
+const { createRitmo } = require('./ritmo');
 const createSecurity = require('./security');
 const BAL = require('./public/balance.js');        // balanceamento v2 (XP, vida, dano, monstros): mesma fonte do cliente
 const SKILLNODES = require('./public/skillnodes.js');
@@ -593,6 +594,7 @@ function cleanupPlayers() {
     }
 }
 setInterval(cleanupPlayers, 2000).unref();
+const ritmo = createRitmo({ online: () => Object.keys(activePlayers).length, alvo: +process.env.SYNC_ALVO }); setInterval(ritmo.beat, ritmo.TICK).unref();
 function electHost(map) {
     const cur = hostByMap[map];
     if (cur && activePlayers[cur] && activePlayers[cur].map === map) return cur;
@@ -1181,10 +1183,11 @@ function doSync(user, b, ip) {
     const slim = b.pa !== undefined, players = slim ? undefined : {};   // slim: cliente novo, recebe só o que mudou em cada jogador
     if (!slim) for (const u of Object.keys(activePlayers)) if (u !== user && activePlayers[u].map === map) players[u] = activePlayers[u];
     const out = { t: now, ver: CLIENT_VER, boot: resume.BOOT, cl: resume.closing ? 1 : undefined, drops: dropsView(user, map), dmine: dropsMine(user, map), dep: depView(user, map), toggles: db.toggles, boss: extras.bossInfo(), players, mapVersion: db.mapVersion, serverMobs: serverMobs[map], isHost, chatVer: db.chatVer, social: social.view(user) };
-    if (slim) crowd.view(user, map, b, isHost, now, out);
+    if (slim) crowd.view(user, map, b, isHost, now, out, ritmo.every() < 150);
     if (b.chatVer !== db.chatVer) out.chat = chatFor(user);
     if (activePlayers[user] && activePlayers[user].gc) out.gc = activePlayers[user].gc;
     { const iv = eng.invas.sig(user); if (b.iv !== iv) out.iv = iv; }   // invasão: caídos, vitória e baús (só quando muda)
+    if (slim && b.df === 1) out.rt = ritmo.every();   // de quanto em quanto tempo mandar a posição (ritmo.js)
     out.gv = gbase.ver();   // versão dos estandartes das guildas com base
     if (b.gm !== undefined) { const gm = gbase.active(user); if (gm.s !== b.gm) out.gm = gm; }   // missões da guilda aceitas (só quando mudam)
     out.rv = royal.sig(user); if (deny) out.deny = 1; { const hr = rent.sig(user); if (hr) out.hr = hr; if (evict) out.hx = evict; }   // favores do Rei: o cliente pede o estado quando a assinatura muda
@@ -1205,6 +1208,7 @@ function doSync(user, b, ip) {
         const tg = sig(JSON.stringify(out.toggles || null)), so = sig(JSON.stringify(out.social || null));
         out.tgs = tg; out.sos = so; if (b.tgs === tg) delete out.toggles; if (b.sos === so) delete out.social;
     }
+    if (slim && b.df === 1) crowd.trim(user, out);   // cliente novo: só o que mudou desde a última resposta que ele leu (crowdsrv.js)
     return out;
 }
 /* sync: no máximo ~25/s por jogador (o jogo manda 10/s) e 150/s por IP (várias pessoas na mesma rede); acima disso o pedido é ignorado e o cliente tenta de novo */
@@ -1216,7 +1220,7 @@ function syncAllowed(user, ip) {
     return true;
 }
 setInterval(() => { const n = Date.now(); idle.sweep(n); for (const k of Object.keys(syncBucket)) if (n - syncBucket[k].t > 5000) delete syncBucket[k]; for (const k of Object.keys(syncIp)) if (n - syncIp[k].t > 5000) delete syncIp[k]; for (const k of Object.keys(lastSaveAt)) if (n - lastSaveAt[k] > 3600000) { delete lastSaveAt[k]; delete saveBurst[k]; } for (const k of Object.keys(saveBurst)) { const a = saveBurst[k]; if (!a.length || n - a[a.length - 1] > 60000) delete saveBurst[k]; } for (const k of Object.keys(dmgBudget)) if (n - dmgBudget[k].t > 60000) delete dmgBudget[k]; for (const k of Object.keys(lastChat)) if (n - lastChat[k] > 3600000) delete lastChat[k]; }, 60000).unref();
-app.post('/api/sync', auth, (req, res) => { if (!syncAllowed(req.user, SEC_IP(req))) return res.status(429).json({ error: 'Muitas ações seguidas. Aguarde um instante.', code: 'RATE' }); res.json(doSync(req.user, req.body, SEC_IP(req))); });
+app.post('/api/sync', auth, (req, res) => { if (!syncAllowed(req.user, SEC_IP(req))) return res.status(429).json({ error: 'Muitas ações seguidas. Aguarde um instante.', code: 'RATE' }); res.type('json').send(encode(doSync(req.user, req.body, SEC_IP(req)))); });
 app.post('/api/social', auth, userLimit('social', 120, 60000), (req, res) => { const r = social.act(req.user, req.body); if (r && !r.error && req.body && typeof req.body.a === 'string' && req.body.a.startsWith('trade_')) persistNow(); res.json(Object.assign({}, r, { social: social.view(req.user) })); });
 
 app.post('/api/guild', auth, userLimit('guild', 120, 60000), (req, res) => { const r = gbase.act(req.user, req.role, req.body); if (r && r.save) { persistNow(); delete r.save; } res.json(r); });
@@ -1273,7 +1277,7 @@ function onWsConnect(conn, req) {
         const s = db.sessions[key]; if (!s || s.exp < Date.now() || s.rep) { conn.send(JSON.stringify(s && s.rep ? { t: 'replaced' } : { t: 'auth', ok: false })); return conn.close(1008); }
         resume.touch(s);
         try {   // um defeito num pedido não pode derrubar o servidor nem a conexão dos outros
-            if (m.t === 'sync') { if (!syncAllowed(user, conn.ip || '-')) return void conn.send(JSON.stringify({ t: 'sync', i: m.i, d: { error: 'Muitas ações seguidas. Aguarde um instante.', code: 'RATE' } })); conn.send(JSON.stringify({ t: 'sync', i: m.i, d: doSync(user, m.d, conn.ip) })); }
+            if (m.t === 'sync') { if (!syncAllowed(user, conn.ip || '-')) return void conn.send(JSON.stringify({ t: 'sync', i: m.i, d: { error: 'Muitas ações seguidas. Aguarde um instante.', code: 'RATE' } })); conn.send('{"t":"sync","i":' + JSON.stringify(m.i === undefined ? null : m.i) + ',"d":' + encode(doSync(user, m.d, conn.ip)) + '}'); }
             else if (m.t === 'social') { const r = social.act(user, m.d); conn.send(JSON.stringify({ t: 'social', i: m.i, d: Object.assign({}, r, { social: social.view(user) }) })); }
         } catch (e) { console.error('[ws]', e); try { conn.send(JSON.stringify({ t: String(m.t || 'x').slice(0, 10), i: m.i, d: { error: 'Erro interno.' } })); } catch (_) { } }
     });

@@ -113,8 +113,10 @@
         let m = null; for (const q of QUESTS) { if (readyAt(q, key)) return '?'; if (q.giver !== key) continue; if (available(q)) m = '!'; else if (active(q.id) && !m) m = '…'; }
         return m === '…' ? null : m;
     }
+    const seen = new Map();   // cada morador na tela perguntava a lista inteira de missões a cada quadro: a resposta vale por um quarto de segundo
+    function marker(key) { const now = performance.now(); let c = seen.get(key); if (!c || now - c.t > 250) { if (!c) seen.set(key, c = { t: 0, m: null }); c.t = now; c.m = markerFor(key); } return c.m; }
     function drawMarker(ctx, o, y) {
-        const m = markerFor(o.dbKey); if (!m) return; const cx = o.x + (o.w || 30) / 2, T = performance.now() / 1000, by = y - 14 + Math.sin(T * 3) * 2;
+        const m = marker(o.dbKey); if (!m) return; const cx = o.x + (o.w || 30) / 2, T = performance.now() / 1000, by = y - 14 + Math.sin(T * 3) * 2;
         ctx.save(); ctx.font = 'bold 20px "Palatino Linotype", Georgia, serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(20,10,0,.95)'; ctx.strokeText(m, cx, by); ctx.fillStyle = m === '?' ? '#7be08a' : '#ffd24a'; ctx.fillText(m, cx, by); ctx.restore();
     }
 

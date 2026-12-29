@@ -12,12 +12,19 @@ function frame(op, payload) {
     return Buffer.concat([head, payload]);
 }
 
+/* quadro de texto escrito direto no pacote final (sem cópias no meio): é o caminho de toda resposta de sync */
+function textFrame(str) {
+    const len = Buffer.byteLength(str, 'utf8'), head = len < 126 ? 2 : len < 65536 ? 4 : 10, b = Buffer.allocUnsafe(head + len);
+    b[0] = 0x81; if (head === 2) b[1] = len; else if (head === 4) { b[1] = 126; b.writeUInt16BE(len, 2); } else { b[1] = 127; b.writeBigUInt64BE(BigInt(len), 2); }
+    b.write(str, head, 'utf8'); return b;
+}
+
 function makeConn(socket, maxPayload) {
     const handlers = { message: [], close: [] };
     let buf = Buffer.alloc(0), frags = [], fragLen = 0, closed = false, alive = true;
     const conn = {
         on(ev, fn) { handlers[ev].push(fn); return conn; },
-        send(str) { if (closed) return false; try { socket.write(frame(0x1, Buffer.from(str, 'utf8'))); return true; } catch (e) { return false; } },
+        send(str) { if (closed) return false; try { socket.write(textFrame(str)); return true; } catch (e) { return false; } },
         close(code) { if (closed) return; try { const b = Buffer.alloc(2); b.writeUInt16BE(code || 1000); socket.write(frame(0x8, b)); } catch (e) { } finish(); },
         get open() { return !closed; }
     };
