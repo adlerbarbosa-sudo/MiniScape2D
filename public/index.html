@@ -333,6 +333,9 @@
     <script src="kingguard.js"></script>
     <script src="vivo.js"></script>
     <script src="vivoadm.js"></script>
+    <script src="merc.js"></script>
+    <script src="carv.js"></script>
+    <script src="mercadm.js"></script>
     <script src="royaladmin.js"></script>
     <script src="sqadmin.js"></script>
     <script src="devinv.js"></script>
@@ -966,7 +969,7 @@
                     else { const d = {}; let k = 0; for (const id in mp) { const l = _mpLast[id]; if (!l || l.x !== mp[id].x || l.y !== mp[id].y || l.a !== mp[id].a) { d[id] = mp[id]; k++; } } payload.mpd = 1; if (k) payload.mobD = d; }
                     _mpSnap = mp; _mpLast = mp; _mpSentMap = payload.map; _mpv = null; _mpHaveMap = '';
                 } else if (_mpv && _mpHaveMap === payload.map) { payload.mpv = _mpv; payload.mpm = _mpHaveMap; }
-                _mpWasHost = isMapHost; Wildlife.send(payload); Crowd.ask(payload); if (window.Invasao) payload.iv = Invasao.sig(); if (window.Vivo) Vivo.ask(payload); payload.gm = Missoes.sig();
+                _mpWasHost = isMapHost; Wildlife.send(payload); Crowd.ask(payload); if (window.Invasao) payload.iv = Invasao.sig(); if (window.Vivo) Vivo.ask(payload); if (window.Merc) Merc.ask(payload); if (window.Carv) Carv.ask(payload); payload.gm = Missoes.sig();
                 let data;
                 try { data = await (window.Net ? Net.sync(payload) : api('/sync', payload)); if (data && data._status >= 500) throw new Error('fora do ar'); } catch(e) { if (window.Resume) Resume.failed(); Wildlife.undo(); if (window.Idle) Idle.undo(_ac); if (_mpSnap) _mpFull = true; pendingCombatLogs = sentLogs.concat(pendingCombatLogs); lastEqStr = ''; lastLookStr = ''; if (payload.tp) window._tpPending = true; throw e; }
                 if (data && data.code === 'session_replaced') { onSessionReplaced(); isSyncing = false; return; }
@@ -994,6 +997,7 @@
                 try { Missoes.onSync(data); } catch (e) { console.error(e); }   // missões da guilda aceitas, para o menu de missões
                 try { if (window.RoyalFavor) RoyalFavor.onSync(data); } catch (e) { console.error(e); }   // favores do Rei
                 try { if (window.Vivo) Vivo.onSync(data); } catch (e) { console.error(e); }   // vila viva
+                try { if (window.Merc) Merc.onSync(data); if (window.Carv) Carv.onSync(data); } catch (e) { console.error(e); }   // mercenários e caravanas
                 try { if (window.Invasao) Invasao.onSync(data); } catch (e) { console.error(e); }   // invasão: quantos faltam, vitória e baús
 
                 if (window.DropSync && data.drops) { DropSync.onSync(data.drops, data.dmine); DropSync.onDep(data.dep); }
@@ -1541,7 +1545,7 @@
             let best = null, bd = Infinity;
             for (const o of cur) {
                 if (o && o.type === 'house' && window.Oracao && Oracao.isChurch(o) && Oracao.atChurch(o)) { if (30 < bd) { bd = 30; best = o; } continue; }   // na frente da igreja: rezar, se não houver nada mais perto
-                if (!usable(o) || o.type === 'house' || (o.type === 'house_door' && player.y < o.y)) continue; const w = o.w || 30, h = o.h || 30, d = Math.hypot(player.x - (o.x + w / 2), player.y - (o.y + h / 2));
+                if (!usable(o) || o.type === 'house' || (o.type === 'house_door' && player.y < o.y) || (o.vv && window.Merc && Merc.skip(o))) continue; const w = o.w || 30, h = o.h || 30, d = Math.hypot(player.x - (o.x + w / 2), player.y - (o.y + h / 2));
                 if (d >= 45 + w / 2 && !atDoor(o, cur) && !(window.NatGroup && NatGroup.touch(o)) && !((TOUCH.has(o.type) || o.type === 'house_door') && nearRect(o, 20))) continue;
                 const b = isDoor(o) || o.type === 'decor' ? o : getHitbox(o) || o, bw = b.w || 30, bh = b.h || 30, e = Math.hypot(Math.max(b.x - player.x, 0, player.x - b.x - bw), Math.max(b.y - player.y, 0, player.y - b.y - bh)) + d / 1000 - (atDoor(o, cur) ? 60 : 0);   // até a beirada; empate: o meio mais perto. Parado bem na frente da porta, ela ganha do morador que passa ao lado e do altar da ninfa
                 const e2 = window.Seat && Seat.is(o) ? e + (Seat.on() ? 0 : 60) : o.vv && o.type === 'npc' ? e + 40 : e;   // assento: só se não houver mais nada por perto (sentado, o Espaço levanta)
@@ -1673,6 +1677,7 @@
             if (!tObj || !tObj.type || !tObj.active) return;
 
             if (tObj.type === 'ground_item') { if (Math.hypot(player.x - (tObj.x + 10), player.y - (tObj.y + 10)) < 60) { DropSync.pick(tObj); } return; }
+            if ((window.Merc && Merc.touch(tObj)) || (window.Carv && Carv.touch(tObj))) return;   // mercenário, mercador, despachante
             if (window.Vivo && Vivo.touch(tObj)) return;   // vila viva: morador, quadro de encomendas
             if (tObj.type === 'npc') { openShop(npcDB[tObj.dbKey]); return; }
             if (tObj.type === 'bank') { if (window.Bank) Bank.open(); return; }
@@ -2146,6 +2151,7 @@
                             else if (otherPlayers[o.aggroTarget]) { const op = otherPlayers[o.aggroTarget]; threat = { x: op.displayX !== undefined ? op.displayX : op.x, y: op.displayY !== undefined ? op.displayY : op.y }; }
                         }
                         const vt = !threat && window.Vivo ? Vivo.threat(o) : null; if (vt) threat = vt;   // vila viva: revida ao morador que luta com ele, ou foge do caçador
+                        const mt = (window.Merc && Merc.threat(o)) || (window.Carv && Carv.threat(o)) || null; if (mt) threat = mt;   // um mercenário segura este monstro, ou ele ataca uma caravana
                         if (beh === 'aggressive' && simulate && !threat && !o.aggroTarget && window.Vivo) Vivo.scent(o, cxm, cym, def.range || 100);
                         if (threat) {
                             if (simulate) Wildlife.stop(o);
@@ -2155,7 +2161,7 @@
                             } else {
                                 const reach = def.reach || Math.max(22, ow * 0.45 + 10);
                                 if (ed > reach) { if (simulate) mobStep(o, cur, ex, ey, ed, Math.min(spd * 0.95, 1.4), ow, oh); }
-                                else if (o.aggroTarget === currentUser && o.attackCooldown <= 0 && !(window.Resume && Resume.shield()) && (!window.LOS || LOS.clear(cxm, cym, player.x, player.y - 8, cur))) {   // cada jogador sofre o próprio dano (e só se o bicho enxerga: nada de golpe pela parede)
+                                else if (o.aggroTarget === currentUser && !mt && o.attackCooldown <= 0 && !(window.Resume && Resume.shield()) && (!window.LOS || LOS.clear(cxm, cym, player.x, player.y - 8, cur))) {   // cada jogador sofre o próprio dano (e só se o bicho enxerga: nada de golpe pela parede)
                                     // golpe do monstro: acerta com chance por nível (Defesa), dano da tabela por nível, reduzido pela Defesa/armadura; só dano SOFRIDO dá XP de Vitalidade e Defesa
                                     const _ml = mobLevel(def), _dl = player.stats.skills.defence ? player.stats.skills.defence.level : 1, _hit = Math.random() < Balance.mobHitChance(_ml, _dl);
                                     let rD = _hit ? Math.round(Balance.mobDamage(def) * (o.iv && o.force > 1 ? o.force : 1) * (def.adm ? 1 : Balance.levelEdge(_ml, Balance.combatLevel(player.stats.skills)))) : 0, fD = 0; o.attackCooldown = 70;
@@ -2191,14 +2197,14 @@
         // --- SISTEMA DE ARTE (art.js / artworld.js): tudo desenhado em canvas ---
         function drawMonster(ctx, o) {
             const def = npcDB[o.dbKey];
-            let tx, ty; if (o.aggroTarget === currentUser) { tx = player.x; ty = player.y; } else if (o.aggroTarget && otherPlayers[o.aggroTarget]) { tx = otherPlayers[o.aggroTarget].x; ty = otherPlayers[o.aggroTarget].y; } else if (o.type === 'enemy' && window.Vivo && Vivo.threat(o)) { const q = Vivo.threat(o); tx = q.x; ty = q.y; } else { tx = player.x; ty = player.y; }
+            let tx, ty; const mt = o.type === 'enemy' ? (window.Merc && Merc.threat(o)) || (window.Carv && Carv.threat(o)) : null; if (mt) { tx = mt.x; ty = mt.y; } else if (o.aggroTarget === currentUser) { tx = player.x; ty = player.y; } else if (o.aggroTarget && otherPlayers[o.aggroTarget]) { tx = otherPlayers[o.aggroTarget].x; ty = otherPlayers[o.aggroTarget].y; } else if (o.type === 'enemy' && window.Vivo && Vivo.threat(o)) { const q = Vivo.threat(o); tx = q.x; ty = q.y; } else { tx = player.x; ty = player.y; }
             if (o.type === 'enemy' && window.Art && Art.isWater && mobMedium(o) !== 'fly' && Art.isWater(gameMaps[currentMap], o.x + (o.w || 30) / 2, o.y + (o.h || 30) - 3)) {   // dentro da água: só a parte de cima aparece
                 Art.drawSubmerged(ctx, o.x + (o.w || 30) / 2, o.y + (o.h || 30), o.w || 30, o.h || 30, mobMedium(o) === 'swim' ? 0.72 : 0.58, performance.now() / 1000, () => Art.drawCreature(ctx, o, def, tx, ty));
             } else Art.drawCreature(ctx, o, def, tx, ty);
         }
 
         function renderEntity(ctx, o, isHologram = false) {
-            const T = performance.now() / 1000; const t = o.type; if (o.vvq) return Vivo.paint(ctx, o);   // vila viva: carroça, cachorro e gato
+            const T = performance.now() / 1000; const t = o.type; if (o.vvq) return Vivo.paint(ctx, o); if (o.mr) return Merc.paint(ctx, o); if (o.cv) return Carv.paint(ctx, o);   // vila viva: carroça, cachorro e gato; mercenários e caravanas
             if (!isHologram && window.SpellTerrain && SpellTerrain.draw(ctx, o, T)) return;   // quebrado por magia ou se remontando
             if (t === 'paint') { if (o.room && window.World2) World2.drawRoom(ctx, o, T); else if (!HouseRoom.rug(ctx, o)) Art.drawPaint(ctx, o, T); }
             else if (FarmGround.is(o)) FarmGround.one(ctx, o, T);   // canteiro avulso (visão fantasma); os do mapa são desenhados com o chão
