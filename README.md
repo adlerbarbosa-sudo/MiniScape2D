@@ -835,7 +835,13 @@ Vila de teste: Aldeburgo (`lumbridge`) e a Floresta Sombria. 12 moradores (2 ca�
 - **Lugares** são buscas no mapa salvo (`PLACES`), não coordenadas: cidade redesenhada, os moradores se mudam sozinhos. Um mapa `taverna...` com portal na vila passa a ser usado como interior.
 - **Guardado** em `db.vivo` (uns 15 KB), fora do mundo salvo. Dev > Vila viva liga, desliga (a loja volta a ser a de antes), recomeça e controla os recursos.
 
-`node tools/sim_vivo.js [dias] [semente] [vazio|gente|guilda|cacada]` roda a economia acelerada. `npm run test:vivo` (`motor`, `luta`, `servidor`, `queda`, `jogo`) confere tudo.
+**Vila viva: o que os outros sistemas podem ler** (contrato `v: 1`; só acrescentar campos, nunca mudar o sentido de um que existe). No `server.js`, `vivo` é o objeto:
+- `vivo.mundo()`: `{ v, on, t, dia, hora, chuva, refeicoes, falta[], sobra[], bichos[], encomendas[], npcs[], fatos[], ataque, ultimoAtaque }`. `falta` e `sobra`: `{ item, nome, tem, alvo, nivel, dias }` (nivel 1 = no alvo; falta é abaixo de 0,35; `dias` = há quantos dias do jogo falta). `bichos`: `{ mapa, regiao, bicho, nome, tem, cabem, nivel }`. `fatos`: `{ t, texto, tipo }`, os últimos 20 (`perigo`, `caca`, `falta`, `caravana`, `enc`, `pratica`, `vila`). `ataque`: o de agora, ou null; `ultimoAtaque`: `{ id, venceu, quantos, ajudou[] }`. É cópia, refeita no máximo a cada 3 s. Vila desligada ou ainda dormindo: `on: 0` e listas vazias.
+- `vivo.fama(conta)`: `{ n, grau, titulo, proximo }`, grau 0 a 3 (50, 200, 600). Vale com a vila desligada e não some quando o Admin recomeça a vila.
+- `vivo.addFama(conta, q, motivo)`: soma até 200 por vez, só conta que existe; devolve a fama nova. Hoje dão fama: encomenda entregue, levantar um morador (5, uma vez por dia do jogo por morador) e defender o portão (8, para quem tirou pelo menos 10% da vida de um monstro).
+- `vivo.on(evento, fn)`: `fama { user, grau, titulo, n, por }` (subiu de grau), `ataque { id, venceu, quantos, ajudou }` (acabou), `ajuda { user, npc }`, `entrega { user, item, qty }`. Erro em quem escuta não derruba a vila.
+
+`node tools/sim_vivo.js [dias] [semente] [vazio|gente|guilda|cacada]` roda a economia acelerada. `npm run test:vivo` (`motor`, `luta`, `contrato`, `servidor`, `queda`, `jogo`) confere tudo.
 
 ## Cidades (remodelagem de 2026-12)
 - **`public/towns.js`**: a planta das 13 cidades (`H`), escrita com peças simples: `T.street` (rua), `T.plaza`, `T.row` (fileira de casas de frente para a rua), `T.bank`, `T.fountain`, `T.stall`, `T.bunting`, `T.npc`... Roda uma vez por cidade, quando o **admin entra**, depois dos pacotes embutidos (`packauto.js`), e salva no servidor; se o servidor recusar, tudo volta como estava. A marca é `mapa.c9 = VER`: para refazer as cidades num mundo já salvo, aumente `VER`.

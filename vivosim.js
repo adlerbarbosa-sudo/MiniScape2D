@@ -275,7 +275,7 @@ function make(world, S) {
         for (const id of R.ga) { const q = S.npc[id]; q.luta = 0; q.plan = []; learn(q, 0.4); q.act.t1 = S.t; } for (const id of ids) { if (S.npc[id].luta) S.npc[id].luta = 0; if (S.npc[id].act.k === 'esconde') S.npc[id].act.t1 = Math.min(S.npc[id].act.t1, S.t + 3000 + rnd() * 6000); }
         if (win) say(helped.length ? 'Portão ' + GATE[R.g] + ' defendido, com a ajuda de ' + helped.slice(0, 3).join(', ') + '.' : 'Os guardas defenderam o portão ' + GATE[R.g] + '.', 'perigo');
         else { let q = 0; for (const k of FOODS) { const x = Math.min(S.prato[k], 2); S.prato[k] -= x; gone(k, x, 'saque'); q += x; } say('Os guardas caíram e os monstros levaram ' + q + ' pratos da taverna.', 'perigo'); }
-        S.fimRaid = { by: helped, win, id: R.id, mob: R.mob.length };
+        S.fimRaid = { by: helped.filter((u) => R.by[u] >= 0.1), win, id: R.id, mob: R.mob.length };
     }
 
     /* ---------- chuva ---------- a mesma da tela (vivoworld.rain): quem está à toa na rua corre para a taverna */

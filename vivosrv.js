@@ -14,13 +14,13 @@ function cleanDB(d) { return isObj(d) && typeof d.d === 'string' && d.d.length <
 
 module.exports = function createVivo(o) {   // o: { getDB, sec, invRev, persistNow, markDirty, playerAt, guild(user) -> [id, membros], isNew(user), itemlv, mobs(): serverMobs, noteDeath, now }
     const now = o.now || Date.now, db = () => o.getDB(), W = createWorld({ world: () => db().worldData, ver: () => db().mapVersion, items: () => db().itemDB, npcs: () => db().npcDB });
-    let V = null, dirtyAt = 0, spent = { n: 0, ms: 0, max: 0 };
+    let lastRaid; let V = null, dirtyAt = 0, spent = { n: 0, ms: 0, max: 0 };
     const cfg = () => db().vivo || (db().vivo = cleanDB(null)), ready = () => { const w = db().worldData; return !!(w && w[D.VILLAGE] && Array.isArray(w[D.VILLAGE].entities) && db().itemDB); };
     /* o estado entra na memória na primeira vez que o mundo existe */
     function load() {
         if (V || !ready() || !cfg().on) return V; let S = null; const t = now(); try { S = cfg().d ? SIM.clean(JSON.parse(cfg().d)) : null; } catch (e) { S = null; }
         if (S) { V = SIM.make(W, S); const gap = t - S.t; if (gap > CATCH) V.shift(gap - CATCH); else if (gap < 0) V.shift(gap); for (const n of Object.values(S.npc)) n.s = ++S.seq; } else V = SIM.make(W, SIM.create(W, (t / 1000) >>> 0, t - D.DAY));   // vila nova: já começa com um dia vivido
-        return V;
+        V.advance(t, 400); return V;
     }
     function store(force) { if (!V) return; const t = now(); if (!force && t - dirtyAt < SAVE_MS) return; dirtyAt = t; db().vivo = { on: cfg().on, d: JSON.stringify(V.S), hold: cfg().hold }; if (!force) o.markDirty(); }
     /* cidade redesenhada (ou mexida no Dev): quem ia para um lugar que mudou refaz o plano do dia na hora */
@@ -31,7 +31,7 @@ module.exports = function createVivo(o) {   // o: { getDB, sec, invRev, persistN
     }
     function tick() {
         if (!cfg().on || !load()) return; moved(); const a = process.hrtime.bigint(), S = V.S, was = S.raid, t = now(); V.advance(t, 400); const ms = Number(process.hrtime.bigint() - a) / 1e6; spent.n++; spent.ms += ms; if (ms > spent.max) spent.max = ms;
-        if (was || S.raid) mirror(); live(t); chatter(); store(false);
+        if (S.fimRaid && S.fimRaid.id !== lastRaid) { if (lastRaid !== undefined) { const R = S.fimRaid; for (const u of R.by) if (own(db().users, u)) addFama(u, 8, 'defesa do portão'); emit('ataque', { id: R.id, venceu: R.win ? 1 : 0, quantos: R.mob, ajudou: R.by }); } lastRaid = S.fimRaid.id; } else if (lastRaid === undefined) lastRaid = S.fimRaid ? S.fimRaid.id : 0; if (was || S.raid) mirror(); live(t); chatter(); store(false);
     }
 
     /* ---------- monstros do portão: a vida que os jogadores veem é a mesma que os guardas gastam ---------- */
@@ -81,7 +81,7 @@ module.exports = function createVivo(o) {   // o: { getDB, sec, invRev, persistN
             falta: Object.keys(D.RAW).filter((k) => V.ratio(k) < 0.35).map((k) => D.RAW[k].n), eco: Object.keys(D.ECO).filter((r) => r !== 'pasto').map((r) => ({ n: D.ECO[r].n, sp: Object.keys(D.ECO[r].sp).map((k) => [D.PREY[k].n, Math.round(V.full(r, k) * 100)]) })), log: S.log.slice(-12).reverse().map((l) => [Math.round(l.t), l.x, l.k]), guerra: S.raid ? S.raid.g : '' };
     }
     const HUMOR = { '-1': 'com fome', 0: 'tranquilo', 1: 'com pressa: a vila está precisando', 2: 'satisfeito, tirou o dia para descansar' };
-    function person(i) { if (!own(D.NPCS, i)) return no(400, 'Morador desconhecido.'); const n = V.S.npc[i], c = D.NPCS[i]; return { ok: true, i, n: c.n, job: D.JOBS[n.job], k: n.act.k, det: isObj(n.act.i) ? D.PREY[n.act.i.sp].n : n.act.i, bag: Object.keys(n.bag).map((k) => [k, n.bag[k]]), hp: Math.round(n.hp), fome: Math.round(n.fome), sk: Math.floor(n.sk), tool: n.kit ? [D.KIT[n.kit].n, n.tool > 0 ? 1 : 0] : null, eq: n.eq ? D.GEAR[n.eq.i].n : '', humor: HUMOR[n.humor] || '' }; }
+    function person(i) { if (!own(D.NPCS, i)) return no(400, 'Morador desconhecido.'); const n = V.S.npc[i], c = D.NPCS[i]; return { ok: true, i, n: c.n, job: D.JOBS[n.job], k: (n.act || {}).k || 'passa', det: n.act && isObj(n.act.i) ? D.PREY[n.act.i.sp].n : n.act && n.act.i, bag: Object.keys(n.bag).map((k) => [k, n.bag[k]]), hp: Math.round(n.hp), fome: Math.round(n.fome), sk: Math.floor(n.sk), tool: n.kit ? [D.KIT[n.kit].n, n.tool > 0 ? 1 : 0] : null, eq: n.eq ? D.GEAR[n.eq.i].n : '', humor: HUMOR[n.humor] || '' }; }
 
     const qty = (x) => (Number.isInteger(x.qty) && x.qty > 0 ? x.qty : 1);
     function charge(pd, name, q) { const inv = Array.isArray(pd.inventory) ? pd.inventory : [], ok = (x) => x && x.name === name && !x.ench && !x.enchanted; if (inv.reduce((a, x) => a + (ok(x) ? qty(x) : 0), 0) < q) return false; for (let i = inv.length - 1; i >= 0 && q > 0; i--) { const x = inv[i]; if (!ok(x)) continue; const h = qty(x); if (h > q) { x.qty = h - q; q = 0; } else { q -= h; inv.splice(i, 1); } } return true; }
@@ -94,7 +94,7 @@ module.exports = function createVivo(o) {   // o: { getDB, sec, invRev, persistN
     function act(user, b, ip) {
         if (!isObj(b)) return no(400, 'Pedido inválido.'); if (!cfg().on || !load()) return no(400, 'A vila está parada agora.', { off: 1 }); const t = now(); V.advance(t, 400);
         if (b.a === 'npc') return person(b.i); if (b.a === 'loja') return near(user, [b.s === 'forja' ? 'forja' : 'taverna']) ? shop(b.s === 'forja' ? 'forja' : 'taverna', user) : no(400, 'Chegue mais perto.'); if (b.a === 'quadro') return board(user);
-        if (b.a === 'ajuda') { const n = own(D.NPCS, b.i) ? V.S.npc[b.i] : null, p = o.playerAt(user); if (!n || n.act.k !== 'caido' || !p || p.map !== n.act.m || Math.hypot(p.x - n.act.b[0], p.y - n.act.b[1]) > 260) return no(400, 'Chegue mais perto.'); if (!V.help(b.i, user)) return no(400, 'Já tem alguém ajudando.'); const first = n.ajd !== V.S.day; n.ajd = V.S.day; if (first) V.S.fama[user] = Math.min(1e6, (own(V.S.fama, user) ? V.S.fama[user] : 0) + 5); store(true); o.markDirty(); return { ok: true, fama: first ? 5 : 0, n: D.NPCS[b.i].n }; }
+        if (b.a === 'ajuda') { const n = own(D.NPCS, b.i) ? V.S.npc[b.i] : null, p = o.playerAt(user); if (!n || n.act.k !== 'caido' || !p || p.map !== n.act.m || Math.hypot(p.x - n.act.b[0], p.y - n.act.b[1]) > 260) return no(400, 'Chegue mais perto.'); if (!V.help(b.i, user)) return no(400, 'Já tem alguém ajudando.'); const first = n.ajd !== V.S.day; n.ajd = V.S.day; if (first) addFama(user, 5, 'ajudou ' + D.NPCS[b.i].n); emit('ajuda', { user, npc: b.i }); store(true); o.markDirty(); return { ok: true, fama: first ? 5 : 0, n: D.NPCS[b.i].n }; }
         const u = db().users[user]; if (!u || !isObj(u.playerData)) return no(400, 'Não deu agora. Tente de novo.'); if (V.S.pausa) return no(400, 'O tempo está parado na vila. Volte daqui a pouco.');
         const pd = JSON.parse(JSON.stringify(u.playerData)); if (pd.escrow || (pd.mkt && (pd.mkt.create || pd.mkt.buy || pd.mkt.gild))) return no(409, 'Termine a troca ou o anúncio antes.'); const w = who(user);
         if (b.a === 'peca' || b.a === 'prato') {
@@ -105,13 +105,29 @@ module.exports = function createVivo(o) {   // o: { getDB, sec, invRev, persistN
         }
         if (b.a === 'entrega') {
             if (!near(user, ['quadro'])) return no(400, 'Chegue mais perto do quadro.'); const q = V.orderQuote(b.id, b.q, user, w, t); if (!q.ok) return no(400, q.e, { max: q.max }); if (b.pay !== q.pay) return no(409, 'A encomenda mudou. Confira e tente de novo.', { re: 1 });
-            if (!charge(pd, q.enc.i, q.qty)) return no(400, 'Você não tem tudo isso na mochila.'); if (!give(pd, 'Coins', q.pay)) return no(400, 'Mochila cheia: libere espaço.'); const i = q.enc.i; V.deliver(q, user, w, t);
+            if (!charge(pd, q.enc.i, q.qty)) return no(400, 'Você não tem tudo isso na mochila.'); if (!give(pd, 'Coins', q.pay)) return no(400, 'Mochila cheia: libere espaço.'); const i = q.enc.i; const g0 = fama(user).grau; V.deliver(q, user, w, t); { const f = fama(user); if (f.grau > g0) emit('fama', { user, grau: f.grau, titulo: f.titulo, n: f.n, por: 'encomenda' }); emit('entrega', { user, item: i, qty: q.qty }); }
             return { ok: true, irev: commit(user, u, pd, ip, 'entregou ' + q.qty + ' ' + i + ' por ' + q.pay), i, q: q.qty, pay: q.pay, quadro: board(user) };
         }
         return no(400, 'Pedido inválido.');
     }
     /* peça comprada da vila não vai ao mercado nem à troca por 3 dias. have: quantas a pessoa tem depois de tirar as que quer passar adiante */
     function held(user, item, q) { const h = cfg().hold, m = own(h, user) ? h[user] : null, e = m && own(m, item) ? m[item] : null; if (!e) return ''; if (e[1] <= now()) { delete m[item]; if (!Object.keys(m).length) delete h[user]; return ''; } const u = db().users[user], pd = u && u.playerData; let n = 0; const add = (x) => { if (x && x.name === item) n += qty(x); }; if (pd) { for (const l of ['inventory', 'bank', 'chest']) if (Array.isArray(pd[l])) pd[l].forEach(add); if (isObj(pd.equipment)) Object.values(pd.equipment).forEach(add); } return n - q >= e[0] ? '' : 'Peça comprada na vila só pode ser passada adiante depois de 3 dias.'; }
+
+    /* ---------- para os outros sistemas do servidor (missões do Rei) ---------- contrato em README, "Vila viva: o que os outros sistemas podem ler".
+       Tudo aqui é cópia: mexer no que volta não mexe na vila. Vila desligada: on = 0 e listas vazias; a fama continua valendo */
+    const near0 = [50, 200, 600], famaRaw = () => { if (V) return V.S.fama; try { const d = cfg().d ? JSON.parse(cfg().d) : null; return d && isObj(d.fama) ? d.fama : {}; } catch (e) { return {}; } };
+    function fama(user) { const f = famaRaw(), n = own(f, user) && f[user] > 0 ? Math.floor(f[user]) : 0, g = n >= 600 ? 3 : n >= 200 ? 2 : n >= 50 ? 1 : 0; return { n, grau: g, titulo: FAMA[g], proximo: near0[g] || 0 }; }
+    function addFama(user, q, why) { q = Math.floor(Number(q)); if (!V || !cfg().on || !own(db().users, user) || !(q > 0)) return fama(user); const a = fama(user).grau; V.S.fama[user] = Math.min(1e6, fama(user).n + Math.min(200, q)); o.markDirty(); const b = fama(user); if (b.grau > a) emit('fama', { user, grau: b.grau, titulo: b.titulo, n: b.n, por: String(why || '') }); return b; }
+    const subs = {}, on = (ev, fn) => { (subs[ev] || (subs[ev] = [])).push(fn); }, emit = (ev, d) => { for (const fn of subs[ev] || []) try { fn(JSON.parse(JSON.stringify(d))); } catch (e) { console.error('[vila viva] ' + ev, e); } };
+    let mundoAt = -1e12, mundoC = null;
+    function mundo() {
+        if (!cfg().on || !V) return { v: 1, on: 0, falta: [], sobra: [], bichos: [], encomendas: [], npcs: [], fatos: [], ataque: null, ultimoAtaque: null }; const t = now(); if (mundoC && t - mundoAt < 3000 && mundoC.v0 === V) return JSON.parse(mundoC.j); const S = V.S, item = (k) => ({ item: k, nome: (D.RAW[k] || D.DISH[k]).n, tem: Math.floor(V.stockOf(k)), alvo: V.goalOf(k), nivel: +V.ratio(k).toFixed(2), dias: S.falta[k] || 0 }), all = [...Object.keys(D.RAW), ...Object.keys(D.DISH)];
+        const r = { v: 1, on: 1, t: Math.round(t), dia: S.day, hora: +V.frac().toFixed(3), chuva: S.wet ? 1 : 0, refeicoes: Math.round(V.fome()), falta: all.filter((k) => V.ratio(k) < 0.35).map(item).sort((a, b) => a.nivel - b.nivel), sobra: all.filter((k) => V.ratio(k) > 1.5).map(item),
+            bichos: Object.keys(D.ECO).flatMap((m) => Object.keys(D.ECO[m].sp).map((sp) => ({ mapa: m, regiao: D.ECO[m].n, bicho: sp, nome: D.PREY[sp].n, tem: Math.round(S.eco[m][sp]), cabem: D.ECO[m].sp[sp][0], nivel: +V.full(m, sp).toFixed(2) }))),
+            encomendas: S.enc.map((e) => ({ id: e.id, item: e.i, nome: D.RAW[e.i].n, falta: e.q, total: e.tot, paga: e.pay, fim: Math.round(e.fim) })), npcs: Object.keys(S.npc).map((i) => ({ id: i, nome: D.NPCS[i].n, oficio: S.npc[i].job, faz: S.npc[i].act ? S.npc[i].act.k : '', mapa: S.npc[i].act ? S.npc[i].act.m : '', saude: Math.round(S.npc[i].hp) })),
+            ataque: S.raid ? { id: S.raid.id, portao: S.raid.g, bicho: S.raid.sp, quantos: S.raid.mob.length, vivos: S.raid.mob.filter((h) => h > 0).length, mapa: S.raid.m, ajudou: Object.keys(S.raid.by) } : null, ultimoAtaque: S.fimRaid ? { id: S.fimRaid.id, venceu: S.fimRaid.win ? 1 : 0, quantos: S.fimRaid.mob, ajudou: S.fimRaid.by } : null, fatos: S.log.slice(-20).map((l) => ({ t: Math.round(l.t), texto: l.x, tipo: l.k })) };
+        mundoAt = t; mundoC = { v0: V, j: JSON.stringify(r) }; return JSON.parse(mundoC.j);
+    }
 
     /* ---------- Admin ---------- */
     function adminView() {
@@ -123,9 +139,9 @@ module.exports = function createVivo(o) {   // o: { getDB, sec, invRev, persistN
     function adminAct(user, b, ip) {
         if (!isObj(b)) return no(400, 'Pedido inválido.');
         if (b.op === 'liga') { if (!b.v) store(true); db().vivo = Object.assign({}, cfg(), { on: !!b.v }); if (!b.v) { V = null; luta.reset(); } o.sec.slog('ADMIN-VILA', user, ip, b.v ? 'ligou' : 'desligou', true); o.persistNow(); return adminView(); }
-        if (b.op === 'zera') { V = null; luta.reset(); db().vivo = { on: true, d: '', hold: cfg().hold }; load(); store(true); o.sec.slog('ADMIN-VILA', user, ip, 'recomeçou a vila', true); o.persistNow(); return adminView(); }
+        if (b.op === 'zera') { const keep = famaRaw(); V = null; lastRaid = undefined; luta.reset(); db().vivo = { on: true, d: '', hold: cfg().hold }; load(); if (V) V.S.fama = keep; store(true); o.sec.slog('ADMIN-VILA', user, ip, 'recomeçou a vila', true); o.persistNow(); return adminView(); }
         if (!cfg().on || !load()) return no(400, 'A vila está desligada.'); V.advance(now(), 400); const r = V.admin(b); if (!r) return no(400, 'Não deu para fazer isso.'); o.sec.slog('ADMIN-VILA', user, ip, r, true); if (V.S.raid) mirror(); store(true); o.persistNow(); return adminView();
     }
-    return { tick, view, scent, act, adminView, adminAct, mob, isId, fallen, onHit, onKill, slow, wild, held, store: () => store(true), rebind: () => { V = null; luta.reset(); }, cleanDB, _: { V: () => load(), W, spent, luta } };
+    return { mundo, fama, addFama, on, tick, view, scent, act, adminView, adminAct, mob, isId, fallen, onHit, onKill, slow, wild, held, store: () => store(true), rebind: () => { V = null; luta.reset(); }, cleanDB, _: { V: () => load(), W, spent, luta } };
 };
 module.exports.cleanDB = cleanDB;
