@@ -215,6 +215,8 @@
     <script src="packs.js"></script>
     <script src="packauto.js"></script>
     <script src="towns.js"></script>
+    <script src="cityplan.js"></script>
+    <script src="aldeburgo.js"></script>
     <script src="royalitems.js"></script>
     <script src="horda.js"></script>
     <script src="royalfavor.js"></script>
@@ -253,6 +255,7 @@
     <script src="vault.js"></script>
     <script src="castles.js"></script>
     <script src="smithshop.js"></script>
+    <script src="tavern.js"></script>
     <script src="lore.js"></script>
     <script src="windowview.js"></script>
     <script src="biomes.js"></script>
@@ -1042,7 +1045,7 @@
         let _saveTimer = null;
         function saveDataLogic(manual = false, worldChanged = false) {
             if (_sessionDead) return;
-            if (worldChanged && userRole === 'admin') { worldDirty = true; if (window.SmithShop) SmithShop.edited(); }   // ferraria colocada, movida ou apagada: a porta e a loja acompanham (smithshop.js)
+            if (worldChanged && userRole === 'admin') { worldDirty = true; if (window.SmithShop) SmithShop.edited(); if (window.Tavern) Tavern.edited(); }   // ferraria colocada, movida ou apagada: a porta e a loja acompanham (smithshop.js); a taverna também (tavern.js)
             if (manual) { if (_saveTimer) { clearTimeout(_saveTimer); _saveTimer = null; } return saveDataNow(true); }
             if (worldChanged && _saveTimer) { clearTimeout(_saveTimer); _saveTimer = null; }
             if (!_saveTimer) _saveTimer = setTimeout(() => { _saveTimer = null; saveDataNow(false); }, Pace.saveIn(worldChanged));   // jogando sem parar: 1 save a cada 10 s (pace.js)
@@ -1558,7 +1561,7 @@
         let _stand = null;
         function headTo(o) {   // para onde andar ao clicar numa peça: casa e porta de casa, sempre o chão da FRENTE (o meio da casa é parede, e a rota ia parar atrás dela)
             let x = o.x + (o.w || 30) / 2, y = o.y + (o.h || 30) / 2; const cur = (gameMaps[currentMap] || {}).entities || [];
-            if (o.type === 'house') y = o.y + o.h + 16;
+            if (o.type === 'house') y = o.y + o.h + 16; else if (o.bal) y = o.y + (o.h || 44) + o.bal + 12;   // bal: quem atende atrás de um balcão, e a que distância os pés do freguês param
             else if (isDoor(o)) { const b = doorBase(o, cur); if (b) y = b + 16; else if (o.type === 'house_door') y = o.y + (o.h || 44) + 16; }
             _stand = null; if (window.NatGroup && String(o.type).startsWith('rock')) { const s = NatGroup.stand(o); if (s) { x = s.x; y = s.y; _stand = { o, x, y }; } }   // minério: para do lado de fora do grupo, encostado nele
             player.destX = x; player.destY = y; pfKey = '';   // rota nova a cada clique: no segundo clique no mesmo lugar valia a rota da outra vez, já gasta, e ele andava reto contra a parede
@@ -1993,7 +1996,7 @@
 
         const TOUCH = new Set(['portal', 'npc', 'bank', 'furnace', 'anvil', 'cauldron', 'enchant_table']);
         function nearRect(o, d) {   // o jogador está encostado no objeto (no desenho ou na base sólida)?
-            const near = (x, y, w, h) => Math.hypot(Math.max(x - player.x, 0, player.x - x - w), Math.max(y - player.y, 0, player.y - y - h)) < d; if (near(o.x, o.y, o.w || 30, (o.h || 30) + (o.sit || 0))) return true;
+            const near = (x, y, w, h) => Math.hypot(Math.max(x - player.x, 0, player.x - x - w), Math.max(y - player.y, 0, player.y - y - h)) < d; if (near(o.x, o.y, o.w || 30, (o.h || 30) + (o.sit || o.bal || 0))) return true;
             const b = getHitbox(o); return !!b && near(b.x, b.y, b.w, b.h);
         }
         function update() {
