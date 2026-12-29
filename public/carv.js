@@ -15,7 +15,7 @@
     const X = new Map(), paths = new Map(), foes = new Map();   // X: o que está na tela (carroças e gente) · foes: bandidos
 
     /* ============================ DO SERVIDOR ============================ */
-    const ask = (p) => { p.ck = seq; };
+    let askMap = ''; const ask = (p) => { if (askMap !== p.map) { askMap = p.map; seq = 0; } p.ck = seq; };   // mapa novo: pede tudo
     function onSync(d) {
         const v = d.ck; if (!v) return; if (!v.s) { on = false; seq = 0; eu = 0; vans = []; carts = []; figs = []; desk = null; hud(); return; } on = true; seq = v.s;
         if (v.eu !== undefined) { const w = eu; eu = v.eu || 0; if (eu) { eu.at = performance.now(); if (w && w.id === eu.id) { if (eu.so && !w.so) say('Você deixou a carroça para trás em ' + eu.onde + '! Volte antes que levem tudo.', '#ff9d3a'); if (eu.luta && !w.luta) { say('Bandidos! Proteja a carroça!', '#ff6a5a'); sfx('error'); } } } } if (v.av) { say(v.av, '#ff6a5a'); sfx('error'); }

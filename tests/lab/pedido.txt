@@ -1,1 +1,2 @@
-tests/lab/cena1.js #1
+tests/lab/cena2.js #1
+tests/lab/cena3.js #1

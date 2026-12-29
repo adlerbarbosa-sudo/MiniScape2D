@@ -17,6 +17,7 @@ jobs:
       - run: npm i --no-save playwright
       - run: npx playwright install --with-deps chromium
       - run: sudo apt-get install -y ffmpeg >/dev/null 2>&1 || true
-      - run: mkdir -p saida; while read -r l; do [ -z "$l" ] && continue; echo "== $l"; timeout 900 node ${l%%#*} || echo "SAIU COM ERRO $?"; done < tests/lab/pedido.txt
+      - run: |
+          mkdir -p saida; i=0; while read -r l; do [ -z "$l" ] && continue; i=$((i+1)); echo "$l" > n$i.txt; (timeout 900 node ${l%%#*} > l$i.txt 2>&1 || echo "SAIU COM ERRO $?" >> l$i.txt) & done < tests/lab/pedido.txt; wait; for k in n*.txt; do echo "== $(cat $k)"; cat l${k#n}; done
       - run: node tests/lab/envia.js
         if: always()

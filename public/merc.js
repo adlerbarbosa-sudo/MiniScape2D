@@ -26,7 +26,7 @@
     const U = new Map(), trails = new Map(); let shots = [], bits = [];   // U: id -> boneco na tela · trails: conta -> por onde andou
 
     /* ============================ DO SERVIDOR ============================ */
-    const ask = (p) => { p.mk = seq; };
+    let askMap = ''; const ask = (p) => { if (askMap !== p.map) { askMap = p.map; seq = 0; } p.mk = seq; };   // mapa novo: pede tudo
     function onSync(d) {
         const v = d.mk; if (!v) return; if (!v.s) { on = false; seq = 0; eu = 0; others = {}; sala = []; hud(); return; } on = true; seq = v.s;
         if (v.eu !== undefined) mine(v.eu); if (v.p) others = v.p; if (v.sala) sala = v.sala; else if (v.p) sala = []; if (v.h) hp = v.h; if (v.f) hold = v.f; if (v.g) v.g.forEach((e, k) => setTimeout(blow, k * 110, e)); hud();
