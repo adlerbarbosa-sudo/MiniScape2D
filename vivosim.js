@@ -218,6 +218,7 @@ function make(world, S) {
         if (s.to) { const q = spot(s.to, s.n); if (near(pos(n), q)) return next(id); n.plan = travel(id, s.to, s.n).concat(n.plan); if (!n.plan.length || (!n.plan[0].go && n.plan[0].to === s.to)) { stay(id, 'passeia', 2000); return; } return next(id); }
         if (s.ate && s.ate <= S.t) return next(id); let dur = s.ate ? Math.max(1000, s.ate - S.t) : s.dur ? s.dur * DAY : Math.max(4000, at(S.t, s.until) - S.t); if (s.until && dur > DAY * 0.8) dur = 4000;   // já passou da hora: não espera o dia seguinte
         if (S.wet && LAZER.has(s.k) && pos(n).m === D.VILLAGE) { n.plan.unshift({ vai: spot('taverna'), v: 120, k: 'corre' }, { k: 'dentro', at: 'taverna_in', dur: dur / DAY, i: 'abrigo' }); return next(id); }   // chovendo: ninguém fica na praça
+        if (S.wet && s.k === 'come' && pos(n).m === D.VILLAGE) dur = Math.min(dur, 7000);   // mesa na rua, chovendo: engole e sai
         if (s.k === 'dentro') { const q = world.place(s.at); const shop = s.at.replace('_in', ''); if (q) start(id, 'dentro', q.m, [q.x, q.y], [q.x, q.y], dur, s.i); else stay(id, 'dentro', dur, s.i); n.act.s = shop; const back = spot(shop); n.act.back = [back.m, back.x, back.y]; return; }
         stay(id, s.k, dur, s.i);
     }
@@ -278,7 +279,7 @@ function make(world, S) {
     }
 
     /* ---------- chuva ---------- a mesma da tela (vivoworld.rain): quem está à toa na rua corre para a taverna */
-    function rain() { const w = wet(); if (w === !!S.wet) return; S.wet = w ? 1 : 0; S.seq++; if (!w) return; for (const id of ids) { const a = S.npc[id].act; if (a && a.m === D.VILLAGE && LAZER.has(a.k)) cut(id, [{ vai: spot('taverna'), v: 120, k: 'corre' }, { k: 'dentro', at: 'taverna_in', ate: a.t1, i: 'abrigo' }], false); } }
+    function rain() { const w = wet(); if (w === !!S.wet) return; S.wet = w ? 1 : 0; S.seq++; if (!w) return; for (const id of ids) { const a = S.npc[id].act; if (a && a.m === D.VILLAGE && LAZER.has(a.k)) cut(id, [{ vai: spot('taverna'), v: 120, k: 'corre' }, { k: 'dentro', at: 'taverna_in', ate: a.t1, i: 'abrigo' }], false); else if (a && a.m === D.VILLAGE && a.k === 'come') a.t1 = Math.min(a.t1, S.t + 1500); } }
     /* o que se comenta na mesa: só coisa que aconteceu de verdade na vila */
     function gossip() {
         const c = {}, L = S.log.slice().reverse().filter((l) => S.t - l.t < DAY * 1.5 && l.k && (c[l.k] = (c[l.k] || 0) + 1) <= (l.k === 'perigo' ? 2 : 1)).slice(0, 5).map((l) => l.x), f = Object.keys(S.falta).filter((k) => S.falta[k] > 0); if (f.length) L.push('Está faltando ' + (D.RAW[f[0]] || D.DISH[f[0]]).n.toLowerCase() + ' na vila.');
