@@ -29,7 +29,7 @@ const PISTA = [[/lobo|urso|javali|onça|leão|hiena|tigre|pantera/i, 'fera'], [/
 const classeDe = (k, nome) => CLASSE[k] || (PISTA.find((p) => p[0].test(nome || '')) || [0, ''])[1];
 /* humor: chave -> [nome para ele, para ela, ícone (public/mv.js), 1 bom | 0 comum | -1 ruim, frase do que se vê] */
 const HUMOR = {
-    radiante: ['radiante', 'radiante', 1, 'Não para de sorrir.'], contente: ['contente', 'contente', 1, 'Assobia baixinho.'], tranquilo: ['tranquilo', 'tranquila', 0, 'Está em paz com o dia.'], apressado: ['apressado', 'apressada', 0, 'Olha para os lados e bate o pé.'],
+    radiante: ['radiante', 'radiante', 1, 'Não para de sorrir.'], contente: ['contente', 'contente', 1, 'Assobia baixinho.'], tranquilo: ['tranquilo', 'tranquila', 0, 'Leva o dia como ele vem.'], apressado: ['apressado', 'apressada', 0, 'Olha para os lados e bate o pé.'],
     preocupado: ['preocupado', 'preocupada', -1, 'Franze a testa e aperta as mãos.'], cansado: ['cansado', 'cansada', -1, 'Os olhos quase fecham.'], triste: ['triste', 'triste', -1, 'Olha para o chão.'], irritado: ['de mau humor', 'de mau humor', -1, 'Resmunga e cruza os braços.'],
     faminto: ['com fome', 'com fome', -1, 'A barriga ronca alto.'], ferido: ['ferido', 'ferida', -1, 'Tem um curativo na cabeça.'], assustado: ['com medo', 'com medo', -1, 'Treme e olha por cima do ombro.'], doente: ['resfriado', 'resfriada', -1, 'Espirra sem parar.']
 };
