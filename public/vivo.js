@@ -173,7 +173,7 @@
         if (shots.length) { shots = shots.filter((s) => T - s.t < 380); for (const s of shots) { const u = (T - s.t) / 380, ex = s.e.x + (s.e.w || 30) / 2, ey = s.e.y + (s.e.h || 30) / 2, x = s.x + (ex - s.x) * u, y = s.y + (ey - s.y) * u - Math.sin(u * Math.PI) * 14, a = Math.atan2(ey - s.y, ex - s.x); g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = '#6a4a2a'; g.fillRect(-9, -1, 16, 2); g.fillStyle = '#dfe4ea'; g.fillRect(6, -2, 4, 4); g.fillStyle = '#f2efe6'; g.fillRect(-11, -2, 4, 4); g.restore(); } }
         const low = performance.now(); for (const [i, o] of ents) {
             const a = N[i]; if (o._sayT > low) { balloon(g, o, o._say); continue; } if (!a || o.vvq) continue; const hp = al[i] ? al[i][2] : hurt[i]; if (hp !== undefined && (al[i] || hp < 60)) { const x = Math.round(o.x + 16), y = a.k === 'caido' ? Math.round(o.y + 14) : topOf(o) - 25; g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(x - 17, y - 1, 34, 7); g.fillStyle = '#5a1616'; g.fillRect(x - 16, y, 32, 5); g.fillStyle = hp > 50 ? '#4fc36a' : hp > 25 ? '#e0b93a' : '#e2503c'; g.fillRect(x - 16, y, Math.max(1, Math.round(32 * hp / 100)), 5); }
-            if (a.k === 'caido') { const d = Math.hypot(player.x - o._x, player.y - o._y); if (d < 420) balloon(g, o, d < 150 ? 'Toque para ajudar' : 'Ajuda...', 26); continue; }
+            if (a.k === 'caido') { const d = Math.hypot(player.x - o._x, player.y - o._y); if (d < 420) balloon(g, o, d < 150 ? 'Toque para ajudar' : 'Ajuda...', 12); continue; }
             if (a.k !== 'conversa' && a.k !== 'come') continue; const d = Math.hypot(player.x - o.x - 16, player.y - o.y - 30); if (d < 60 || d > 300) continue; const line = chat(i, a); if (line) balloon(g, o, line);
         }
     }
