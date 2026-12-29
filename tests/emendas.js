@@ -47,7 +47,8 @@ function same(old) {   // ninguém preso, nada importante sumiu
         const near = (x0, y0, x1, y1) => { for (let y = Math.max(0, y0); y <= Math.min(H - 1, y1); y += G) for (let x = Math.max(0, x0); x <= Math.min(W - 1, x1); x += G) if (seen[i(x, y)]) return true; return false; };
         return { edge: (e) => [0.3, 0.5, 0.7].some((k) => { const p = at(e, k); return near(p[0] - 6, p[1] - 6, p[0] + 6, p[1] + 6); }), obj: (o) => near(o.x - 14, o.y - 6, o.x + (o.w || 30) + 14, o.y + (o.h || 30) + 24) };
     };
-    const KEEP = ['npc', 'house', 'portal', 'house_door', 'bank', 'furnace', 'anvil', 'fishing_spot', 'cauldron', 'enchant_table', 'chest', 'rift_gate'];
+    const KEEP = ['npc', 'house', 'portal', 'house_door', 'bank', 'furnace', 'anvil', 'fishing_spot', 'cauldron', 'enchant_table', 'chest', 'rift_gate'];   // moradores da vila viva andam o dia todo e não são do mapa salvo
+    Object.values(gameMaps).forEach((m) => { if (m && m.entities) m.entities = m.entities.filter((o) => !o || !o.vv); });
     Object.keys(gameMaps).forEach((id) => {
         const m = gameMaps[id], w = old[id]; if (!w || !m.edges || !m.edges.length) return; if (m.c13 !== MapSeam.VER) { out.push(id + ' sem marca'); return; } const now = new Map(m.entities.filter((o) => o).map((o) => [String(o.id), o])); if (new Set(m.entities.map((o) => String(o.id))).size !== m.entities.length && new Set(w.entities.map((o) => String(o.id))).size === w.entities.length) out.push(id + ': ids repetidos');
         w.entities.forEach((o) => { if (!o) return; const n = now.get(String(o.id)); if (KEEP.includes(o.type) || /^rock/.test(o.type) || (o.type === 'decor' && ['altar', 'shrine', 'chest', 'cart', 'crates'].includes(o.kind))) { if (!n) out.push(id + ': sumiu ' + (o.name || o.type)); else if (KEEP.includes(o.type) && o.type !== 'fishing_spot' && (o.type !== 'npc') && (n.x !== o.x || n.y !== o.y)) out.push(id + ': mudou de lugar ' + (o.name || o.type)); } });

@@ -816,6 +816,24 @@ Botão **Jornada** (ou tecla `L`; a `N` é dos Mímicos): recompensa diária com
 - **Altura x base**: o que ocupa o chão é só a BASE. Construções, decoração, árvores, minérios e bigorna usam `getHitbox` (parte de baixo); os pés das construções (`foot` em `catalog.js`) ficaram mais rasos e as entradas de masmorra (`edges.js`) só bloqueiam a metade de baixo. Na casa, móveis altos têm `bf` em `FURN` (fração de baixo que ocupa o chão): a estante e outros encostam a base na parede e o desenho sobe sobre ela; colocação, limites e sobreposição usam a base (`footOf`/`fpOf`).
 - Celeiro: o telhado estava vazado; agora tem a empena de tábuas com acabamento. Taverna: a placa fica presa à parede, abaixo do beiral.
 
+## Vila viva: moradores que trabalham, compram e vendem (`vivodata.js`, `vivosim.js`, `vivoworld.js`, `vivosrv.js`, `public/vivo.js`, `public/vivoadm.js`)
+
+Vila de teste: Aldeburgo (`lumbridge`) e a Floresta Sombria. 12 moradores (2 caçadores, lenhador, minerador, lavradora, aprendiz, ferreiro, taverneiro e 4 guardas) vivem um dia de 20 minutos: caçam, colhem, vendem na forja e na taverna, comem, conversam e dormem.
+
+- **Por evento, não por quadro.** Cada morador tem uma atividade com começo e fim (`act`). O servidor só trabalha quando uma acaba (umas 0,15 por segundo na vila inteira) e manda o PLANO, só quando muda (`vv` no sync). O navegador calcula o caminho uma vez e anima pelo relógio do servidor.
+- **Conta fechada.** Moeda e mercadoria só nascem ou somem pelos registros de `flow`. `audit()` refaz a soma; o painel do Admin mostra se fecha.
+- **Preço** anda no máximo 2% por dia do jogo, entre 0,75 e 1,75 da base, conforme o estoque sobre o alvo. Peça da vitrine nunca fica abaixo de 0,9.
+- **Limites** (em 24 h reais, mudam no painel): por conta, por guilda (soma os membros e o que foi comprado em nome dela) e da vila inteira, que é o que segura contas soltas combinadas. Encomenda: uma conta entrega até 30%, uma guilda até 60%, e o pagamento fica separado desde a abertura.
+- **Nunca trava:** os básicos (`BASICS`) não acabam, 8 pratos ficam para os moradores, e uma caravana socorre se a comida acabar.
+- **Compra e entrega** usam o caminho do Ferreiro: grava a mochila, o servidor cobra na mochila gravada e sobe o `irev`. A peça da vitrine não vai ao mercado nem à troca por 3 dias (`db.vivo.hold`).
+- **O ferreiro desta vila não compra dos jogadores** (`Vivo.noSell()`): quem quer ajudar usa o quadro de encomendas. As outras cidades continuam como antes.
+- **Bichos:** cada região tem uma população que se reproduz. Com poucos, o monstro do mapa demora de 1 a 8 vezes mais para voltar, os caçadores mudam de presa e a carne encarece.
+- **Portões:** ataques de noite. Os guardas correm para o portão e a força depende da arma, da comida e da prática. Quem cai vai para a igreja. Jogador pode ajudar.
+- **Lugares** são buscas no mapa salvo (`PLACES`), não coordenadas: cidade redesenhada, os moradores se mudam sozinhos. Um mapa `taverna...` com portal na vila passa a ser usado como interior.
+- **Guardado** em `db.vivo` (uns 15 KB), fora do mundo salvo. Dev > Vila viva liga, desliga (a loja volta a ser a de antes), recomeça e controla os recursos.
+
+`node tools/sim_vivo.js [dias] [semente] [vazio|gente|guilda|cacada]` roda a economia acelerada. `npm run test:vivo` (`motor`, `servidor`, `queda`, `jogo`) confere tudo.
+
 ## Cidades (remodelagem de 2026-12)
 - **`public/towns.js`**: a planta das 13 cidades (`H`), escrita com peças simples: `T.street` (rua), `T.plaza`, `T.row` (fileira de casas de frente para a rua), `T.bank`, `T.fountain`, `T.stall`, `T.bunting`, `T.npc`... Roda uma vez por cidade, quando o **admin entra**, depois dos pacotes embutidos (`packauto.js`), e salva no servidor; se o servidor recusar, tudo volta como estava. A marca é `mapa.c9 = VER`: para refazer as cidades num mundo já salvo, aumente `VER`.
 - **Tamanho**: `grow` em cada cidade abre o mapa em alguns cortes (`x: [[posição, quanto abre]]`); ruas, praça e água esticam, o resto anda junto (inclusive passagens, píeres e portas que vêm de outros mapas), e `expand` preenche o que abriu com ruas, casas e feira. Vila Real já é escrita no tamanho novo (`first: true`), com o castelo numa área murada com jardim.
