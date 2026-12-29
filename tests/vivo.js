@@ -90,7 +90,7 @@ async function queda(errs) {
     for (const store of ['', 'sqlite']) {
         const { W, P, adm } = await open(store, [], errs);
         try {
-            const A = await reg(W, 'Cai'); await adm({ op: 'regra', i: 'pecas', v: 50 }); for (let i = 0; i < 12; i++) await adm({ op: 'peca', i: 'Iron Sword', q: 1 }); await A.go('loja_ferreiro', 450, 470); await A.save({ inventory: [st('Coins', 20000)] }); let n = 0, spent = 0, bad = [], full = 0;
+            const A = await reg(W, 'Cai'); await adm({ op: 'regra', i: 'pecas', v: 50 }); for (let i = 0; i < 12; i++) await adm({ op: 'peca', i: 'Iron Sword', q: 1 }); await A.go('loja_ferreiro', 450, 470); await A.save({ inventory: [st('Coins', 20000)] }); await sleep(4000); let n = 0, spent = 0, bad = [], full = 0;
             for (const cut of [0, 3, 30, 200, 'fim']) {
                 let r = await A.v({ a: 'loja', s: 'forja' }); const v = r.vit.find((x) => x.i === 'Iron Sword'), req = A.v({ a: 'peca', id: v.id, cost: v.cost }).catch(() => ({})); if (cut === 'fim') await req; else await sleep(cut); await W.down('SIGKILL'); r = await req; await W.up(); A.tok = (await W.api('/login', { username: 'Cai', password: PASS })).token; const m = await A.me(), got = cnt(m, 'Iron Sword'), left = cnt(m, 'Coins'); A.irev = m.irev || 0; await A.go('loja_ferreiro', 450, 470);
                 const s = await A.v({ a: 'loja', s: 'forja' }), still = s.vit.some((x) => x.id === v.id), bought = got === n + 1; if (!(got === n || bought) || left !== 20000 - spent - (bought ? v.cost : 0) || still === bought || (r.ok && !bought)) bad.push([cut, got, n, left, still, !!r.ok]); if (bought) { n++; spent += v.cost; full++; }
