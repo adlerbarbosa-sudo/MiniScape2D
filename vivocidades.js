@@ -107,7 +107,7 @@ module.exports = function montar(W, N) {   // W: mundo salvo, N: catálogo de NP
         const taberna = cook && NP[cook].db && N[NP[cook].db] ? String(N[NP[cook].db].shopStr || '').split('|').map((x) => x.split(',')[0]).filter(Boolean) : [], tes = C.cofre || 1, pop = gente0 / 14;
         Object.assign(D, { NPCS: NP, SMITH: smith, COOK: cook, FAZ, ECO, HUNT, PREY, GATE, THREAT, PLACES: PL, RAW, DISH, GEAR, USO: uso, CROPS: Object.keys(crops).length ? crops : D0.CROPS, ORES: FAZ.minerador ? Object.keys(FAZ.minerador.g) : [], ROAD: G[0] || 'portao', PRODUZ: [...faz].filter((k) => own(RAW, k)), LOJA: { forja: lojaF, taverna: lojaT }, BASICS: base ? D0.BASICS : { forja: shop.map((x) => x[0]).filter((k) => k && !own(GEAR, k)), taverna: taberna.filter((k) => !own(DISH, k)) }, RESERVE: Math.round(gente0 * 0.7),
             MONEY: Object.assign({}, D0.MONEY, { tesouro: [Math.round(D0.MONEY.tesouro[0] * tes * Math.max(1, pop * 0.7)), Math.round(D0.MONEY.tesouro[1] * tes * Math.max(1, pop * 0.7))], ajuda: Math.round(D0.MONEY.ajuda * tes * pop), total: Math.round(D0.MONEY.total * tes * pop) }) });
-        D.SWAP = Object.keys(FAZ); D.FIELDS = Math.max(3, 2 + 2 * livres('lavrador')); out[id] = D;
+        D.COD = {}; Object.keys(NP).forEach((k, i) => { NP[k].w = (C.sig || 'z') + i.toString(36); D.COD[NP[k].w] = k; }); D.SWAP = Object.keys(FAZ); D.FIELDS = Math.max(3, 2 + 2 * livres('lavrador')); out[id] = D;
     }
     return out;
 };

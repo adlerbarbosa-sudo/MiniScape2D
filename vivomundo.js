@@ -18,14 +18,14 @@ module.exports = function createMundo(o) {   // o: { world(), npcs(), items(), v
     const tabelas = () => { const all = montar(o.world(), o.npcs()), out = {}; for (const k of Object.keys(all)) if (!o.only || o.only.includes(k)) out[k] = all[k]; return out; };
     /* abre (ou reabre) as cidades. saved: { cidade: estado } */
     function abre(saved, t, w) {
-        C.clear(); T = isObj(w) && w.v === 1 && isObj(w.v0) && isObj(w.perdas) ? Object.assign(novoT(), w) : novoT(); if (!isObj(T.led)) T.led = {}; if (!isObj(T.fama)) T.fama = {}; const TB = tabelas(); let i = 0;
+        C.clear(); let refez = 0; T = isObj(w) && w.v === 1 && isObj(w.v0) && isObj(w.perdas) ? Object.assign(novoT(), w) : novoT(); if (!isObj(T.led)) T.led = {}; if (!isObj(T.fama)) T.fama = {}; const TB = tabelas(); let i = 0;
         for (const id of Object.keys(TB)) {
             const D = TB[id], lib = SIM.lib(D), W = createWorld({ world: o.world, ver: o.ver, items: o.items, npcs: o.npcs }, D), c = { id, D, W, lib, V: null, last: 0, fase: (i++ / Math.max(1, Object.keys(TB).length)) * SONO }; W.carga = { carrega: (npc) => carrega(c, npc), chega: (npc) => chegada(c, npc), casa: (npc) => casa(c, npc), perde: (npc, f) => assalto(c, npc, f), plano: (npc) => plano(c, npc) };
-            let S = saved && own(saved, id) ? lib.clean(saved[id]) : null; if (!S) S = lib.create(W, (t / 1000 + MENTE.hash(id)) >>> 0, t - DAY); c.novo = !(saved && own(saved, id)); liga(c, S); c.V = lib.make(W, S); C.set(id, c);
+            let S = saved && own(saved, id) ? lib.clean(saved[id]) : null; if (!S || S.refez) refez = 1; if (S) delete S.refez; if (!S) S = lib.create(W, (t / 1000 + MENTE.hash(id)) >>> 0, t - DAY); c.novo = !(saved && own(saved, id)); liga(c, S); c.V = lib.make(W, S); C.set(id, c);
         }
-        for (const k of Object.keys(T.v0)) { const v = T.v0[k]; if (!isObj(v) || !C.has(v.de) || !C.has(v.para) || !isObj(v.carga)) delete T.v0[k]; } for (const c of C.values()) for (const n of Object.keys(c.V.S.npc)) { const q = c.V.S.npc[n]; if (q.vg && !own(T.v0, q.vg)) { delete q.vg; q.plan = []; } } return C;
+        for (const k of Object.keys(T.v0)) { const v = T.v0[k]; if (!isObj(v) || !C.has(v.de) || !C.has(v.para) || !isObj(v.carga)) delete T.v0[k]; } for (const c of C.values()) for (const n of Object.keys(c.V.S.npc)) { const q = c.V.S.npc[n]; if (q.vg && !own(T.v0, q.vg)) { delete q.vg; q.plan = []; } } conta++; for (const c of C.values()) c.nasc = conta; if (refez || !T.base) T.base = somas(); return C;
     }
-    const cidade = (id) => C.get(id), acha = (npc) => { for (const c of C.values()) if (own(c.V.S.npc, npc)) return c; return null; };
+    const cidade = (id) => C.get(id), acha = (npc) => { for (const c of C.values()) { const i = own(c.D.COD, npc) ? c.D.COD[npc] : npc; if (own(c.V.S.npc, i)) { c.achou = i; return c; } } return null; };   // aceita o código do fio ou o id; o id fica em c.achou
     /* ---------- relógio ---------- acordadas: cidades com jogador. Devolve quantos eventos rodou */
     function tick(t, acordadas, max) {
         let n = 0; const L = [...C.values()]; for (const c of L) if (acordadas && acordadas.has(c.id)) { n += c.V.advance(t, 400); c.last = t; }
@@ -90,9 +90,11 @@ module.exports = function createMundo(o) {   // o: { world(), npcs(), items(), v
     const viagens = () => Object.values(T.v0).map((v) => ({ id: v.id, de: v.de, para: v.para, carga: Object.assign({}, v.carga), quem: v.quem, escolta: v.escolta || 0, saiu: v.saiu, fase: ['carrega', 'ida', 'volta'][v.fase], chegaEm: Math.round(v.saiu + rota(C.get(v.de), C.get(v.para)).s * (v.fase === 2 ? 2 : 1) * 1000), propria: v.propria || 0 }));
 
     /* ============================ CONTAS ============================ cada cidade fecha a dela; e o que saiu para o comércio está em outra cidade, na estrada ou perdido */
+    function somas() {   // saiu de umas - entrou em outras - está na estrada - perdeu-se. Só muda quando uma cidade recomeça a conta (T.base guarda o ponto de partida)
+        const sum = {}, add = (k, x) => { if (x) sum[k] = (sum[k] || 0) + x; }; for (const c of C.values()) { const f = c.V.S.flow; for (const k of Object.keys(f.out)) add(k, f.out[k]['comércio'] || 0); for (const k of Object.keys(f.in)) add(k, -(f.in[k]['comércio'] || 0)); } for (const v of Object.values(T.v0)) { if (v.fase) for (const k of Object.keys(v.carga)) add(k, -v.carga[k]); add('Coins', -v.moedas); } for (const k of Object.keys(T.perdas)) add(k, -T.perdas[k]); return sum;
+    }
     function auditoria() {
-        const bad = {}; for (const c of C.values()) { const a = c.V.audit(); if (Object.keys(a).length) bad[c.id] = a; } const sum = {}, add = (k, x) => { sum[k] = (sum[k] || 0) + x; }; for (const c of C.values()) { const f = c.V.S.flow; for (const k of Object.keys(f.out)) add(k, f.out[k]['comércio'] || 0); for (const k of Object.keys(f.in)) add(k, -(f.in[k]['comércio'] || 0)); }
-        for (const v of Object.values(T.v0)) { if (v.fase) for (const k of Object.keys(v.carga)) add(k, -v.carga[k]); add('Coins', -v.moedas); } for (const k of Object.keys(T.perdas)) add(k, -T.perdas[k]); for (const k of Object.keys(sum)) sum[k] = Math.round((sum[k] - ((T.base || {})[k] || 0)) * 1000) / 1000; const e = {}; for (const k of Object.keys(sum)) if (sum[k]) e[k] = sum[k]; if (Object.keys(e).length) bad.estrada = e; return bad;
+        const bad = {}; for (const c of C.values()) { const a = c.V.audit(); if (Object.keys(a).length) bad[c.id] = a; } const x = somas(), B = T.base || {}, e = {}; for (const k of new Set([...Object.keys(x), ...Object.keys(B)])) { const d = Math.round(((x[k] || 0) - (B[k] || 0)) * 1000) / 1000; if (d) e[k] = d; } if (Object.keys(e).length) bad.estrada = e; return bad;
     }
     return { C, abre, cidade, acha, tabelas, nomes, tick, vive, feira, rota, rotas, negocio, embarca, chega, perde, viagens, auditoria, caravanas: (x) => { T.fora = x === 'fora' ? 1 : 0; }, get T() { return T; }, SONO };
 };

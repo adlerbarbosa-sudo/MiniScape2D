@@ -270,7 +270,7 @@ function make(world, S) {
         else if (a.k === 'conversa') { social(id, a); if (n.c > 40) { const c = Math.min(6, Math.floor(n.c / 20)); n.c -= c; S.shop.taverna.c += c; } } else if (a.k === 'dentro') { if (a.i === 'vende') { sell(id, a.s); if (a.s === 'forja') treat(id); } else if (a.i === 'ferramenta') buyKit(id); else if (a.i === 'arma') buyKit(id, 1); else if (a.i === 'compra' && n.c > 25) { const c = Math.min(8, 1 + Math.floor(n.c / 30)); n.c -= c; S.shop[a.s].c += c; } else if (a.i === 'ajuda' && S.shop.forja.c > 60) { S.shop.forja.c -= 14; n.c += 14; } }
         else if (a.k === 'briga') release(id, { x: a.b[0], y: a.b[1] }, 'volta'); else if (a.k === 'acode') help(a.i, who(id), id);
         else if (a.k === 'caido') { if (!n.ajuda) lose(id); delete n.ajuda; n.hp = Math.max(n.hp, 14); n.plan = n.vg ? [] : church(34, 'manca'); }
-        else if (a.k === 'quadro') board(); else if (a.k === 'guarda') { n.hp = Math.min(100, n.hp + 4); n.tool = Math.max(0, Math.round((n.tool - 0.2) * 10) / 10); if (S.tes > 150) { S.tes -= 3; n.c += 3; } }
+        else if (a.k === 'servico') { delete n.emp; const p = spot('praca', ids.indexOf(id)); n.act = { k: 'passa', m: p.m, a: [p.x, p.y], b: [p.x, p.y], t0: S.t, t1: S.t }; } else if (a.k === 'quadro') board(); else if (a.k === 'guarda') { n.hp = Math.min(100, n.hp + 4); n.tool = Math.max(0, Math.round((n.tool - 0.2) * 10) / 10); if (S.tes > 150) { S.tes -= 3; n.c += 3; } }
     }
     /* próximo passo. Os fixos (ferreiro e taverneiro) trabalham na loja o dia todo: a vitrine nunca fecha para o jogador */
     function next(id) {
@@ -420,7 +420,9 @@ function make(world, S) {
     }
         /* larga o que fazia e decide de novo (viagem marcada, chamado da cidade). Quem está ferido, lutando ou caído não */
     function repensa(id, why) { const n = S.npc[id], a = n.act; if (!a || ['briga', 'caido', 'luta', 'cura'].includes(a.k)) return false; if (WORKS.has(a.k)) work(id, a, clamp((S.t - a.t0) / Math.max(1, a.t1 - a.t0), 0, 1)); cut(id, [], false); n.plan = []; if (why) n.pr = why; return true; }
-    return { S, D, ev, M, J, born, gone, say, repensa, feel, jobOf, goods, hold, release, wound, win, missed, fall, help, cota, gossip, cart, who, advance, nextAt, price, want, ratio, stockOf, goalOf, gearPrice, quote, buy, orderQuote, deliver, hit, killed, admin, rule, tier, used, left, live, full, fome, board, caravan, raidStart, shift, power, audit: () => audit(S), totals: () => totals(S), frac: () => frac(S.t), place: now_pos };
+    /* sai da rua a serviço de outra frente (escolta, missão) até a hora marcada */
+    function empresta(id, ate, why) { const n = S.npc[id]; repensa(id, why); const p = pos(n); n.plan = []; n.pr = why; n.act = { k: 'servico', m: '-', a: [p.x, p.y], b: [p.x, p.y], t0: S.t, t1: ate }; n.s = ++S.seq; }
+    return { S, D, ev, M, J, empresta, born, gone, say, repensa, feel, jobOf, goods, hold, release, wound, win, missed, fall, help, cota, gossip, cart, who, advance, nextAt, price, want, ratio, stockOf, goalOf, gearPrice, quote, buy, orderQuote, deliver, hit, killed, admin, rule, tier, used, left, live, full, fome, board, caravan, raidStart, shift, power, audit: () => audit(S), totals: () => totals(S), frac: () => frac(S.t), place: now_pos };
 }
 
 /* estado lido do disco: o que estiver torto volta ao padrão, e a conta (base) recomeça dali */
@@ -434,7 +436,7 @@ function clean(d) {
     for (const r of Object.keys(D.ECO)) { if (!isObj(d.eco[r])) d.eco[r] = {}; for (const sp of Object.keys(D.ECO[r].sp)) if (!Number.isFinite(d.eco[r][sp])) d.eco[r][sp] = D.ECO[r].sp[sp][0] * 0.6; }
     for (const c of d.campo) if (!isObj(c) || !own(D.CROPS, c.c) || !Number.isFinite(c.d)) { c.c = Object.keys(D.CROPS)[0]; c.d = dayNo(d.t); }
     if (d.cv && !(isObj(d.cv) && ['t0', 't1', 't2', 't3'].every((k) => Number.isFinite(d.cv[k])))) d.cv = null;
-    for (const k of ['rule', 'led', 'fama', 'falta']) if (!isObj(d[k])) d[k] = {}; if (!isObj(d.flow) || !isObj(d.flow.in) || !isObj(d.flow.out) || !isObj(d.base) || mudou) { d.flow = { in: {}, out: {} }; d.base = totals(d); } if (!Array.isArray(d.log)) d.log = []; if (!Array.isArray(d.hist)) d.hist = []; return d;
+    for (const k of ['rule', 'led', 'fama', 'falta']) if (!isObj(d[k])) d[k] = {}; if (!isObj(d.flow) || !isObj(d.flow.in) || !isObj(d.flow.out) || !isObj(d.base) || mudou) { d.refez = 1; d.flow = { in: {}, out: {} }; d.base = totals(d); } if (!Array.isArray(d.log)) d.log = []; if (!Array.isArray(d.hist)) d.hist = []; return d;
 }
 const L = { create, make, clean, audit, totals, D }; memo.set(D, L); return L;
 }
