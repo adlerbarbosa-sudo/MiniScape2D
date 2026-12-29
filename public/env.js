@@ -189,7 +189,7 @@
                 else if (o.type === 'portal') glowAt(ctx, sx + ow / 2, sy + oh / 2, 120, COOL, (o.look === 'up' || o.look === 'down' ? 0.4 : 0.8) * lightK);   // escada no chão: luz mais fraca, senão quem pisa nela some no clarão (a escada já tem o próprio brilho)
                 else if (o.type === 'ground_item') { const rr = window.Rarity ? Rarity.of(window.ItemLv ? ItemLv.face(o) : o.item) : 0; glowAt(ctx, sx + ow / 2, sy + oh / 2 + 4, 20 + rr * 4, ITEMGLOW[rr], (0.22 + rr * 0.07) * lightK); }   // luz da raridade no escuro
                 else if (o.type === 'house' && ow > 60) {   // janelas acesas
-                    const a = 0.55 * lightK;
+                    const a = 0.55 * lightK * (window.Vivo ? 1 - Vivo.dark(o) : 1);   // o dono foi dormir: apagada (vivo.js)
                     glowAt(ctx, sx + ow * 0.3, sy + oh * 0.72, ow * 0.34, WARM, a); glowAt(ctx, sx + ow * 0.7, sy + oh * 0.72, ow * 0.34, WARM, a);
                     glowAt(ctx, sx + ow * 0.5, sy + oh * 0.97, ow * 0.2, TORCH, a * 0.8);
                     if (o.style === 'smithy_shop') glowAt(ctx, sx + ow * 0.26, sy + oh * 0.76, ow * 0.4, FIRE, 0.75 * lightK * flick(o.x));   // a forja vista pela vidraça
@@ -199,6 +199,7 @@
             const px = (player.renderX != null ? player.renderX : player.x) + offset.x, py = (player.renderY != null ? player.renderY : player.y) + offset.y;
             if (window.SpellFx) { SpellFx.lights((x, y, r, c, a) => glowAt(ctx, x + offset.x, y + offset.y, r, c, 0.75 * a * lightK)); ctx.save(); ctx.translate(offset.x, offset.y); SpellFx.drawTop(ctx, null, 0.7 * lightK); ctx.restore(); }   // clarão das magias e o fogo por cima da noite
             glowAt(ctx, px, py - 14, 72, TORCH, 0.24 * lightK);    // o herói carrega uma tocha
+            if (window.Vivo) Vivo.lights((x, y, r, c, a) => glowAt(ctx, x + offset.x, y + offset.y, r, c, a * lightK));   // tocha dos guardas e de quem anda à noite
             if (window.Oracao) Oracao.lights((x, y, r, c, a) => glowAt(ctx, x + offset.x, y + offset.y, r, c, a * lightK));   // Luz do Caminho e quem está rezando
             if (window.Mimic && Mimic.lights) Mimic.lights(ctx, offset, lightK);   // peças Mímicas brilham no escuro (também as de outros jogadores)
             ctx.restore();

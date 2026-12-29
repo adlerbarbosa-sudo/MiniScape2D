@@ -22,7 +22,12 @@ module.exports = function createWorld(o) {   // o: { world(): mapas, ver(): vers
         }
         return out;
     }
-    function spots(name) { fresh(); let l = memo.get(name); if (l) return l; l = []; for (const q of D.PLACES[name] || []) { l = find(q); if (l.length) { l = q.many || q.edge ? l : l.slice(0, 1); break; } } if (!l.length && /^mata:\w+:\w+$/.test(name)) { const [, m, sp] = name.split(':'); l = find({ m, t: 'enemy', kind: [sp] }); if (!l.length) l = spots('mata:' + m); } memo.set(name, l); return l; }
+    function spots(name) { fresh(); let l = memo.get(name); if (l) return l; l = []; for (const q of D.PLACES[name] || []) { l = find(q); if (l.length) { l = q.many || q.edge ? l : l.slice(0, 1); break; } } if (!l.length && /^mata:\w+:\w+$/.test(name)) { const [, m, sp] = name.split(':'); l = find({ m, t: 'enemy', kind: [sp] }); if (!l.length) l = spots('mata:' + m); } if (name === 'minas' || name === 'arvores') l = calm(l); memo.set(name, l); return l; }
+    /* quem trabalha sozinho escolhe o canto com menos bicho bravo por perto (fica com o terço mais sossegado) */
+    function calm(l) {
+        if (l.length < 6) return l; const N = o.npcs ? o.npcs() || {} : {}, bad = {}, near = (p) => { const B = bad[p.m] || (bad[p.m] = ((W()[p.m] || {}).entities || []).filter((e) => e && e.type === 'enemy' && N[e.dbKey] && N[e.dbKey].behavior === 'aggressive')); let d = 1e9; for (const e of B) d = Math.min(d, Math.hypot(e.x - p.x, e.y - p.y)); return d; };
+        return l.map((p) => [p, near(p)]).sort((a, b) => b[1] - a[1]).slice(0, Math.max(5, Math.ceil(l.length / 3))).map((q) => q[0]);
+    }
     function place(name, n) { const l = spots(name); return l.length ? l[(((n | 0) * 7) % l.length + l.length) % l.length] : null; }
     const gate = (name, n) => { const l = spots(name); return l.length ? l[(n | 0) % l.length] : null; };
     function legs(a, b) {   // caminho por mapas: a passagem mais curta em número de mapas
@@ -31,9 +36,12 @@ module.exports = function createWorld(o) {   // o: { world(): mapas, ver(): vers
         if (!R.length) return [{ m: b.m, a: [b.x, b.y], b: [b.x, b.y] }];   // sem caminho a pé: aparece lá
         const out = []; let p = [a.x, a.y]; for (const [k, e] of R) { out.push({ m: k, a: p, b: SIDE[e.d](e, M[k]) }); p = SIDE[e.td]({ a: e.ta, b: e.tb }, M[e.to]); } out.push({ m: b.m, a: p, b: [b.x, b.y] }); return out;
     }
+    /* chuva na vila agora, 0 a 0,75: a mesma conta de public/env.js (REGIONS.temperado.rain, noise, profile), para o servidor saber quando correr dela */
+    const SLOT = 360000, sst = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, hs = (t) => { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
+    const rain = (t) => { const i = Math.floor(t / SLOT), f = t / SLOT - i, a = hs('R:' + i), b = hs('R:' + (i + 1)), n = a + (b - a) * f * f * (3 - 2 * f); return 0.75 * sst(0.62, 0.82, n); };
     const recipe = (i) => { fresh(); if (mats[i]) return mats[i]; const it = o.items() && own(o.items(), i) ? o.items()[i] : null; return (mats[i] = String((it && it.recipe) || '').split('|').map((p) => p.split(',')).map((p) => [p[0].trim(), parseInt(p[1])]).filter((p) => p[0] && p[1] > 0)); };
     /* nível a mais numa peça da vitrine: o que o Ferreiro cobraria do jogador (moedas e material), com 15% a mais. Nunca sai mais barato que melhorar */
     const VAL = { 'Iron Bar': 14, 'Steel Bar': 40, 'Wolf Pelt': 16, 'Deer Hide': 14, 'Cowhide': 12, 'Logs': 6 };
     const upCost = (i, up) => { const r = IL.row(i); if (!r) return 0; const c = IL.cost(i, r.a, Math.min(r.b, r.a + up)); return Math.ceil((c.coins + c.mats.reduce((a, m) => a + (VAL[m[0]] || 60) * m[1], 0)) * 1.15); };
-    return { place: (n, i) => (/^portao/.test(n) ? gate(n, i) : place(n, i)), spots, legs, recipe, upCost };
+    return { place: (n, i) => (/^portao/.test(n) ? gate(n, i) : place(n, i)), spots, legs, recipe, upCost, rain };
 };

@@ -41,8 +41,8 @@ const ECO = {
     pasto: { n: 'Pasto da vila', sp: { cow_base: [36, 0.18] } }
 };
 const PREY = {
-    deer_base: { n: 'cervo', loot: [['Raw Venison', 1, 2], ['Deer Hide', 0.6, 1]], ace: 0.55, risco: 0 }, boar_base: { n: 'javali', loot: [['Raw Pork', 1, 2]], ace: 0.6, risco: 0.1 },
-    rabbit_base: { n: 'coelho', loot: [['Raw Rabbit', 1, 1]], ace: 0.8, risco: 0 }, wolf_base: { n: 'lobo', loot: [['Wolf Pelt', 0.6, 1], ['Raw Meat', 0.8, 2]], ace: 0.6, risco: 0.18 }, cow_base: { n: 'vaca', loot: [['Raw Beef', 1, 3], ['Cowhide', 1, 2]], ace: 1, risco: 0 }
+    deer_base: { n: 'cervo', loot: [['Raw Venison', 1, 2], ['Deer Hide', 0.6, 1]], ace: 0.55, risco: 0 }, boar_base: { n: 'javali', loot: [['Raw Pork', 1, 2]], ace: 0.6, risco: 0.16 },
+    rabbit_base: { n: 'coelho', loot: [['Raw Rabbit', 1, 1]], ace: 0.8, risco: 0 }, wolf_base: { n: 'lobo', loot: [['Wolf Pelt', 0.6, 1], ['Raw Meat', 0.8, 2]], ace: 0.6, risco: 0.28 }, cow_base: { n: 'vaca', loot: [['Raw Beef', 1, 3], ['Cowhide', 1, 2]], ace: 1, risco: 0 }
 };
 
 /* ============================ MORADORES ============================ look: espécie, roupa (c1) e pele (c2), como em npcDB */

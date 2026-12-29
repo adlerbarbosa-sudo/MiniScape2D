@@ -123,6 +123,8 @@
         hurt: () => { tone(R(180, 230), 0.24, 'sawtooth', 0.26, { to: 80 }); noise(0.12, 'lowpass', 800, 1, 0.22); tone(90, 0.2, 'sine', 0.3, { to: 45 }); },
         death: () => { [392, 330, 262, 196].forEach((f, i) => tone(f, 0.5, 'triangle', 0.22, { delay: i * 0.22 })); },
         door: () => { noise(0.22, 'bandpass', 420, 3, 0.1, { sweepTo: 700 }); tone(120, 0.14, 'triangle', 0.14, { to: 80 }); },
+        bell: () => { [[392, 2.6, 0.2], [784, 1.9, 0.09], [936, 1.4, 0.06], [1177, 1, 0.04]].forEach((f) => tone(f[0], f[1], 'sine', f[2])); tone(196, 2.8, 'sine', 0.1); },
+        bark: () => { for (const d of [0, 0.17]) { tone(R(330, 380), 0.09, 'sawtooth', 0.13, { to: 170, delay: d }); noise(0.08, 'bandpass', 900, 1.4, 0.12, { delay: d }); } },
         chop: () => { tone(R(150, 190), 0.1, 'triangle', 0.3, { to: 70 }); noise(0.08, 'bandpass', R(600, 800), 1.4, 0.3); tone(R(380, 460), 0.06, 'square', 0.06, { to: 250, delay: 0.015 }); noise(0.2, 'lowpass', 300, 1, 0.12, { delay: 0.03 }); },
         mine: () => { const b = R(1000, 1250); tone(b, 0.18, 'square', 0.08, { to: b * 0.6 }); tone(b * 2.4, 0.1, 'sine', 0.09); tone(b * 3.1, 0.06, 'sine', 0.04, { delay: 0.01 }); noise(0.06, 'highpass', 3000, 1, 0.18); tone(110, 0.1, 'triangle', 0.22, { to: 60 }); },
         fish: () => { noise(0.35, 'lowpass', 2200, 1, 0.22, { sweepTo: 300 }); tone(500, 0.12, 'sine', 0.08, { to: 900, delay: 0.05 }); },

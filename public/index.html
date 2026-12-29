@@ -2145,6 +2145,8 @@
                             if (o.aggroTarget === currentUser) threat = { x: player.x, y: player.y };
                             else if (otherPlayers[o.aggroTarget]) { const op = otherPlayers[o.aggroTarget]; threat = { x: op.displayX !== undefined ? op.displayX : op.x, y: op.displayY !== undefined ? op.displayY : op.y }; }
                         }
+                        const vt = !threat && window.Vivo ? Vivo.threat(o) : null; if (vt) threat = vt;   // vila viva: revida ao morador que luta com ele, ou foge do caçador
+                        if (beh === 'aggressive' && simulate && !threat && !o.aggroTarget && window.Vivo) Vivo.scent(o, cxm, cym, def.range || 100);
                         if (threat) {
                             if (simulate) Wildlife.stop(o);
                             let ex = threat.x - cxm; let ey = threat.y - cym; let ed = Math.hypot(ex, ey) || 1;
@@ -2171,7 +2173,7 @@
                             if (beh === 'skittish') {   // veado/coelho fogem só de chegar perto
                                 let best = null, bd = def.range || 100;
                                 const chk = (x, y) => { const d = Math.hypot(x - cxm, y - cym); if (d < bd) { bd = d; best = { x, y, d }; } };
-                                chk(player.x, player.y); Object.keys(otherPlayers).forEach(u => { const op = otherPlayers[u]; chk(op.displayX !== undefined ? op.displayX : op.x, op.displayY !== undefined ? op.displayY : op.y); });
+                                chk(player.x, player.y); Object.keys(otherPlayers).forEach(u => { const op = otherPlayers[u]; chk(op.displayX !== undefined ? op.displayX : op.x, op.displayY !== undefined ? op.displayY : op.y); }); if (window.Vivo) Vivo.near(chk);
                                 if (best) { mobStep(o, cur, cxm - best.x, cym - best.y, best.d || 1, Math.min(spd * 1.6, 2.2), ow, oh); fled = true; o._wt = 0; Wildlife.stop(o); }
                             }
                             if (!fled && !Wildlife.step(o, cur, curM, spd, ow, oh, _wtick)) {   // come, cisca, bebe (wildlife.js) ou passeia perto do ponto de origem, com pausas
@@ -2189,14 +2191,14 @@
         // --- SISTEMA DE ARTE (art.js / artworld.js): tudo desenhado em canvas ---
         function drawMonster(ctx, o) {
             const def = npcDB[o.dbKey];
-            let tx, ty; if (o.aggroTarget === currentUser) { tx = player.x; ty = player.y; } else if (o.aggroTarget && otherPlayers[o.aggroTarget]) { tx = otherPlayers[o.aggroTarget].x; ty = otherPlayers[o.aggroTarget].y; } else { tx = player.x; ty = player.y; }
+            let tx, ty; if (o.aggroTarget === currentUser) { tx = player.x; ty = player.y; } else if (o.aggroTarget && otherPlayers[o.aggroTarget]) { tx = otherPlayers[o.aggroTarget].x; ty = otherPlayers[o.aggroTarget].y; } else if (o.type === 'enemy' && window.Vivo && Vivo.threat(o)) { const q = Vivo.threat(o); tx = q.x; ty = q.y; } else { tx = player.x; ty = player.y; }
             if (o.type === 'enemy' && window.Art && Art.isWater && mobMedium(o) !== 'fly' && Art.isWater(gameMaps[currentMap], o.x + (o.w || 30) / 2, o.y + (o.h || 30) - 3)) {   // dentro da água: só a parte de cima aparece
                 Art.drawSubmerged(ctx, o.x + (o.w || 30) / 2, o.y + (o.h || 30), o.w || 30, o.h || 30, mobMedium(o) === 'swim' ? 0.72 : 0.58, performance.now() / 1000, () => Art.drawCreature(ctx, o, def, tx, ty));
             } else Art.drawCreature(ctx, o, def, tx, ty);
         }
 
         function renderEntity(ctx, o, isHologram = false) {
-            const T = performance.now() / 1000; const t = o.type;
+            const T = performance.now() / 1000; const t = o.type; if (o.vvq) return Vivo.paint(ctx, o);   // vila viva: carroça, cachorro e gato
             if (!isHologram && window.SpellTerrain && SpellTerrain.draw(ctx, o, T)) return;   // quebrado por magia ou se remontando
             if (t === 'paint') { if (o.room && window.World2) World2.drawRoom(ctx, o, T); else if (!HouseRoom.rug(ctx, o)) Art.drawPaint(ctx, o, T); }
             else if (FarmGround.is(o)) FarmGround.one(ctx, o, T);   // canteiro avulso (visão fantasma); os do mapa são desenhados com o chão
