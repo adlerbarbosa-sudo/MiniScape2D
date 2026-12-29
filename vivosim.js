@@ -339,6 +339,7 @@ function make(world, S) {
         if (b.op === 'peca' && own(D.GEAR, b.i)) { const sh = S.shop.forja; if (q > 0) { if (sh.vit.length >= 40) return ''; sh.vit.push({ i: b.i, up: 0, by: 'ferreiro', t: S.t, id: ++S.rn }); born(b.i, 1, 'Admin'); } else { const i = sh.vit.findIndex((v) => v.i === b.i); if (i < 0) return ''; sh.vit.splice(i, 1); gone(b.i, 1, 'Admin'); } return b.i + (q > 0 ? ' +1' : ' -1'); }
         if (b.op === 'oficio' && n && D.SWAP.includes(n.job) && D.SWAP.includes(b.v)) { n.job = b.v; n.kit = D.TOOL[b.v]; n.tool = D.KIT[n.kit].usos; n.plan = []; n.sk = Math.min(n.sk, 5); say(who(b.npc) + ' agora é ' + D.JOBS[b.v].toLowerCase() + '.'); n.s = ++S.seq; return b.npc + ' -> ' + b.v; }
         if (b.op === 'cura' && n) { n.hp = 100; n.fome = 100; n.s = ++S.seq; return 'curou ' + b.npc; }
+        if (b.op === 'saude' && n) { n.hp = clamp(int(b.v, 1, 100, 100), 1, 100); S.seq++; return 'saúde de ' + b.npc + ' = ' + n.hp; }
         if (b.op === 'caravana') { const r = caravan(true); cart(1, 1); return 'caravana ' + r.buy; }
         if (b.op === 'quadro') { board(8); S.seq++; return 'refez o quadro (' + S.enc.length + ' encomendas)'; }
         if (b.op === 'ataque' && !S.raid) { raidStart(own(D.THREAT, b.v) ? b.v : pick(Object.keys(D.THREAT))); return 'ataque ' + S.raid.g; }

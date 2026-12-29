@@ -3,7 +3,7 @@
    • Só existe em mapa com jogador. Sem ninguém olhando, a mesma caça sai no resumo do turno (vivosim.work), com o mesmo risco.
    • Vale para os dois lados: a caça mansa foge e pode escapar; lobo, javali e monstro revidam; bicho bravo ataca quem passa perto (ambush). O morador perde saúde de verdade, foge quando está mal e pode cair.
    • Quem move o bicho é o navegador que cuida do mapa, como sempre; o servidor decide golpe, saúde e fim da luta. Bicho em que um jogador bate é do jogador: o morador larga, e nunca rouba o golpe final.
-   F[morador] = { m, id, sp, st: 0 chegando | 1 lutando | 2 fugindo, x, y: onde ele está, t0, na, ma: hora do próximo golpe dele e do bicho, manso } */
+   F[morador] = { m, id, sp, st: 0 chegando | 1 lutando | 2 fugindo, x, y: onde ele está, t0, na, ma: hora do próximo golpe dele e do bicho, medo: com quanta saúde ele foge (uns são teimosos), manso } */
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k), rnd = (a, b) => a + Math.random() * (b - a), far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 /* golpe do morador: [mínimo, máximo, intervalo, alcance] */
 const ATK = { cacador: [20, 32, 1500, 170], guarda: [20, 32, 1400, 40], lenhador: [12, 20, 1600, 40], minerador: [12, 20, 1600, 40] }, WEAK = [5, 9, 1900, 40], RUN = 150, REST = 15000, MAX = 45000;
@@ -14,7 +14,7 @@ module.exports = function createLuta(o) {
     const wake = (m, id) => { const M = o.mobs()[m] || (o.mobs()[m] = Object.create(null)), mx = o.maxHp(m, id); return !(mx > 0) ? null : M[id] || (M[id] = { hp: mx, maxHp: mx, aggro: null, isDead: false, deadTime: 0 }); };
     const foe = (sp) => { const d = o.def(sp); return !!d && d.behavior === 'aggressive' && d.maxHit > 0 && d.group !== 'chefe'; }, tame = (sp) => { const d = o.def(sp); return !d || d.behavior === 'passive' || d.behavior === 'skittish' || !(d.maxHit > 0); };
     const say = (m, e) => { ev.push({ s: bump(), m, e }); if (ev.length > 60) ev.splice(0, 20); };   // e = [morador, bicho, dano no bicho (-1 errou), dano no morador (-1 errou), texto]
-    function begin(id, m, k, sp, st, p, t) { const n = S().npc[id]; F[id] = { m, id: k, sp, st, x: p.x, y: p.y, t0: t, na: t + (st ? 700 : 1200), ma: t + 1500, manso: tame(sp), caca: n.act.k === 'caca' }; o.V().hold(id, Math.round(p.x), Math.round(p.y)); bump(); }
+    function begin(id, m, k, sp, st, p, t) { const n = S().npc[id]; F[id] = { m, id: k, sp, st, x: p.x, y: p.y, t0: t, na: t + (st ? 700 : 1200), ma: t + 1500, medo: rnd(10, 38), manso: tame(sp), caca: n.act.k === 'caca' }; o.V().hold(id, Math.round(p.x), Math.round(p.y)); bump(); }
     function end(id, how, t) {
         const f = F[id]; if (!f) return; delete F[id]; free[id] = t + (how === 'corre' ? 25000 : REST); const sm = mob(f.m, f.id); if (sm && !sm.isDead && !sm.aggro && sm.hp < sm.maxHp && !Object.values(F).some((g) => g.id === f.id && g.m === f.m)) heal.push([f.m, f.id, t + 9000]);
         if (how) o.V().release(id, { x: Math.round(f.x), y: Math.round(f.y) }, how); bump();
@@ -36,14 +36,16 @@ module.exports = function createLuta(o) {
         }
     }
     function step(id, t, dt, V, n, seen, P) {
-        const f = F[id], sm = mob(f.m, f.id), p = at(f.m, f.id); if (n.act.k !== 'briga') { delete F[id]; bump(); return; }
+        const f = F[id], sm = mob(f.m, f.id), p = at(f.m, f.id); let d = p ? far(f, p) : 0; if (n.act.k !== 'briga') { delete F[id]; bump(); return; }
         if (!seen.has(f.m) || !p || !sm) return end(id, f.st === 2 ? 'corre' : 'volta', t);
         if (sm.isDead) { if (f.caca) V.missed(id); return end(id, 'volta', t); } if (sm.aggro) { if (!f.manso && f.st) say(f.m, [id, f.id, 0, 0, 'Obrigado, ' + sm.aggro + '!']); return end(id, 'volta', t); }
-        const A = ATK[n.job] || WEAK, d = far(f, p), D = o.def(f.sp) || {}, first = !Object.keys(F).some((q) => q !== id && F[q].id === f.id && F[q].m === f.m && (F[q].t0 < f.t0 || (F[q].t0 === f.t0 && q < id)));
+        const A = ATK[n.job] || WEAK, D = o.def(f.sp) || {}, first = !Object.keys(F).some((q) => q !== id && F[q].id === f.id && F[q].m === f.m && (F[q].t0 < f.t0 || (F[q].t0 === f.t0 && q < id)));
+        /* o servidor só estima onde a pessoa está na tela. Bicho em luta que parou de andar é porque a alcançou: acerta a conta */
+        const quiet = f.lx !== undefined && Math.abs(p.x - f.lx) + Math.abs(p.y - f.ly) < 5; f.lx = p.x; f.ly = p.y; if (!f.manso && f.st === 1 && first && quiet && d >= 90 && d < 330 && t - (f.t1 || f.t0) > 1500) { f.x = p.x + (f.x - p.x) / d * 50; f.y = p.y + (f.y - p.y) / d * 50; d = 50; }
         /* o bicho */
         if (!f.manso && f.st && first && d < 90 && t >= f.ma) {
             f.ma = t + 1700; const hit = Math.random() < 0.55, x = hit ? Math.max(3, Math.min(18, Math.round(D.maxHit * rnd(0.17, 0.4) * (n.eq ? 0.7 : 1) * (n.job === 'guarda' ? 0.6 : 1)))) : -1; say(f.m, [id, f.id, 0, x]);
-            if (hit) { const hp = V.wound(id, x); if (hp <= 0) { const w = { m: f.m, x: Math.round(f.x), y: Math.round(f.y) }; end(id, '', t); V.fall(id, w, 'lutando contra ' + String(D.name || 'um monstro')); return; } if (f.st !== 2 && hp < (n.job === 'guarda' ? 22 : 36)) { f.st = 2; f.fim = t + 5000; bump(); say(f.m, [id, f.id, 0, 0, 'Socorro!']); } }
+            if (hit) { const hp = V.wound(id, x); if (hp <= 0) { const w = { m: f.m, x: Math.round(f.x), y: Math.round(f.y) }; end(id, '', t); V.fall(id, w, 'lutando contra ' + String(D.name || 'um monstro')); return; } if (f.st !== 2 && hp < (n.job === 'guarda' ? 22 : f.medo)) { f.st = 2; f.fim = t + 5000; bump(); say(f.m, [id, f.id, 0, 0, 'Socorro!']); } }
         }
         if (f.st === 2) { if (t >= f.fim) return end(id, 'corre', t); const k = Math.max(1, d); f.x += (f.x - p.x) / k * RUN * 0.8 * dt; f.y += (f.y - p.y) / k * RUN * 0.8 * dt; return; }
         if (t - (f.t1 || f.t0) > (f.manso ? (f.t1 ? 9000 : 17000) : MAX) || d > 620 || (f.manso && f.st && d > 430)) { V.missed(id); if (f.caca) say(f.m, [id, f.id, 0, 0, f.manso ? 'Escapou!' : 'Desisto...']); return end(id, 'volta', t); }
