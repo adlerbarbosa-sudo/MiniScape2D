@@ -38,6 +38,7 @@ const createVip = require('./vippromo');           // VIP com prazo e promoção
 const createRent = require('./houserent');         // aluguel das casas de jogadores (houserent.js + public/houserent.js)
 const createRoyal = require('./royalfavor');      // favores do Rei: provas, relíquias e acesso ao porão (royalfavor.js + public/royalfavor.js)
 
+const createRei = require('./reisrv');             // missões do Rei: fama por cidade, carta, luta sob medida e favor por desempenho (reisrv.js, reimissao.js, reisim.js, reitexto.js, reidata.js + public/rei.js)
 const createVivo = require('./vivosrv');           // vila viva: NPCs que trabalham, compram e vendem (vivosrv.js, vivosim.js, vivodata.js + public/vivo.js)
 const createAccounts = require('./accounts');     // trocar e recuperar senha, senha do Admin (accounts.js + public/account.js)
 const createResume = require('./resumesrv');      // fechar salvando todos, código de volta e o que só existia na memória (resumesrv.js + public/resume.js)
@@ -172,6 +173,7 @@ function normalizeDB(d) {
     out.recov = createAccounts.cleanDB(d.recov, out.users);   // códigos de recuperação de senha (só o hash)
     if (d.adminEnv && typeof d.adminEnv.u === 'string' && typeof d.adminEnv.h === 'string') out.adminEnv = { u: d.adminEnv.u, h: d.adminEnv.h }; if (d.secV) out.secV = 1;
     out.vivo = createVivo.cleanDB(d.vivo);   // vila viva
+    out.rei = createRei.cleanDB(d.rei);   // missões do Rei
     out.rent = createRent.cleanDB(d.rent, out.users);   // aluguel das casas: até quando cada uma está paga
     if (out.worldData) healWorld(out.worldData);
     if (Number.isFinite(d.mapVersion)) out.mapVersion = d.mapVersion;
@@ -236,6 +238,7 @@ function loadDB() {
 }
 let db = loadDB();
 let vivo = null;   // vila viva (criada no fim: precisa de quase tudo)
+let rei = null, reiOff = 0;   // missões do Rei (criada junto da vila viva). reiOff: quanto o servidor ficou parado
 let eng = null;   // engajamento (criado depois: precisa de extras/activePlayers)
 const sec = createSecurity({ dataDir: DATA_DIR, root: __dirname, getDB: () => db, extraMob: (m, id) => extraMob(m, id) });
 const SEC_IP = (req) => String(req.ip || '').replace(/^::ffff:/, '');
@@ -350,6 +353,7 @@ async function shutdown(sig, code) {
 }
 function finishShutdown(code) {
     try { if (vivo) vivo.store(); } catch (e) { console.error('[vila viva]', e.message); }
+    try { if (rei) rei.store(); } catch (e) { console.error('[rei]', e.message); }
     if (resume.shut) return; resume.shut = true;
     try { if (srv) srv.close(); } catch (e) { }
     try { savePositions(); } catch (e) { console.error('[volta] posições:', e.message); } resume.save(true);
@@ -536,13 +540,13 @@ const chatFor = (user) => chat.view(user);
    O chefe de mundo (id 424242) tem regra própria: volta a cada 1 h contada de quando o admin ligou (extras.bossHour). Mapas casa_ não participam. */
 const MOB_RESPAWN_MS = Math.max(500, +process.env.MOB_RESPAWN_MS || 15000);
 const BOSS_RESPAWN_MS = Math.max(500, +process.env.BOSS_RESPAWN_MS || MOB_RESPAWN_MS);
-function extraMob(map, id) { return (eng ? eng.extraMob(map, id) : null) || (vivo ? vivo.mob(map, id) : null); }   // monstros que não estão no mapa salvo: invasão e portões da vila viva
+function extraMob(map, id) { return (eng ? eng.extraMob(map, id) : null) || (vivo ? vivo.mob(map, id) : null) || (rei ? rei.mob(map, id) : null); }   // monstros que não estão no mapa salvo: invasão, portões da vila viva e o alvo da missão do Rei
 function mobEntity(map, id) { const m = db.worldData && hasOwn(db.worldData, map) ? db.worldData[map] : null; return m && Array.isArray(m.entities) ? m.entities.find(o => o && String(o.id) === String(id)) : null; }
 function mobSpecies(map, id) { if (String(id) === '424242') return 'wboss_golem'; const e = mobEntity(map, id); if (e) return typeof e.dbKey === 'string' ? e.dbKey : ''; const x = extraMob(map, id); return x ? x.sp : ''; }   // invasão: a espécie vem do relógio do servidor
 const mobLv = (k) => (k && db.npcDB && hasOwn(db.npcDB, k) ? BAL.mobLevelOf(db.npcDB[k]) : 0);
 function mobIsBoss(map, id) { const k = mobSpecies(map, id); const d = k && db.npcDB && hasOwn(db.npcDB, k) ? db.npcDB[k] : null; return !!(d && d.group === 'chefe'); }
 function respawnMs(map, id) { return mobIsBoss(map, id) ? BOSS_RESPAWN_MS : MOB_RESPAWN_MS * (vivo && vivo.wild(map) ? vivo.slow(map, mobSpecies(map, id)) : 1); }   // onde se caçou demais, o bicho demora mais a voltar
-function respawnDue(map, id, deadTime, now) { if ((eng && eng.invas.fallen(map, id)) || (vivo && vivo.fallen(map, id))) return false;   // invasor caído não volta nesta invasão
+function respawnDue(map, id, deadTime, now) { if ((eng && eng.invas.fallen(map, id)) || (vivo && vivo.fallen(map, id)) || (rei && rei.fallen(map, id))) return false;   // invasor caído não volta nesta invasão
     return String(id) === '424242' ? extras.bossHour(now) !== extras.bossHour(deadTime) : now - deadTime >= respawnMs(map, id); }
 const WB = '424242';
 function moveBoss(to) {   // o Colosso mudou de mapa: leva a vida (ou a morte) dele junto; to = '' (desligado) apaga
@@ -1002,6 +1006,11 @@ const itemlv = createItemLevel({ getDB: () => db, sec, invRev, persistNow, markD
 try { itemlv.migrate(); } catch (e) { console.error('[raridade]', e); }   // uma vez só: peças já reforjadas ganham a raridade que mostravam
 app.post('/api/forge', auth, userLimit('forge', 40, 60000), (req, res) => { if (sec.lockedUntil(req.user)) return res.status(423).json({ error: 'Seu progresso está em pausa por alguns minutos. Tente mais tarde.' }); const r = itemlv.act(req.user, req.role, req.body, SEC_IP(req)); if (r.status) return res.status(r.status).json({ error: r.error }); res.json(r); });
 app.post('/api/vivo', auth, userLimit('vivo', 90, 60000), (req, res) => { if (sec.lockedUntil(req.user)) return res.status(423).json({ error: 'Seu progresso está em pausa por alguns minutos. Tente mais tarde.' }); const r = vivo.act(req.user, req.body, SEC_IP(req)); if (r.status) return res.status(r.status).json(Object.assign({ ok: false }, r, { status: undefined })); res.json(r); });
+app.get('/api/rei', auth, userLimit('rei', 120, 60000), (req, res) => res.json(rei.state(req.user)));
+const reiSend = (res, r) => (r.status ? res.status(r.status).json({ ok: false, error: r.error }) : res.json(r));
+app.post('/api/rei', auth, userLimit('reia', 60, 60000), (req, res) => { if (sec.lockedUntil(req.user)) return res.status(423).json({ error: 'Seu progresso está em pausa por alguns minutos. Tente mais tarde.' }); reiSend(res, rei.act(req.user, req.body, SEC_IP(req))); });
+app.get('/api/admin/rei', auth, adminOnly, userLimit('reiadm', 120, 60000), (req, res) => res.json(rei.adminView()));
+app.post('/api/admin/rei', auth, adminOnly, userLimit('reiadma', 120, 60000), (req, res) => reiSend(res, rei.adminAct(req.user, req.body, SEC_IP(req))));
 app.get('/api/admin/vivo', auth, adminOnly, userLimit('vivoadm', 120, 60000), (req, res) => res.json(vivo.adminView()));
 app.post('/api/admin/vivo', auth, adminOnly, userLimit('vivoadma', 120, 60000), (req, res) => { const r = vivo.adminAct(req.user, req.body, SEC_IP(req)); if (r.status) return res.status(r.status).json({ error: r.error }); res.json(r); });
 app.post('/api/ascend', auth, userLimit('ascend', 6, 60000), (req, res) => { if (sec.lockedUntil(req.user)) return res.status(423).json({ error: 'Seu progresso está em pausa por alguns minutos. Tente mais tarde.' }); dracoReply(res, draco.ascend(req.user, req.role, req.body, SEC_IP(req))); });
@@ -1137,6 +1146,7 @@ function doSync(user, b, ip) {
             if (!log || (typeof log.id !== 'number' && typeof log.id !== 'string')) continue;
             const id = String(log.id); if (!ID_RE.test(id) || RESERVED.has(id.toLowerCase())) continue;
             if ((eng.invas.isId(id) || vivo.isId(id)) && !extraMob(map, id)) continue;   // invasor de uma invasão que já acabou
+            if (rei.isId(id) && !rei.mine(user, map, id)) continue;   // o alvo da missão do Rei só apanha de quem foi chamado
             if (id === WB && !extras.bossHere(map)) continue;   // o Colosso só apanha acordado e no mapa dele
             const rawDmg = num(log.dmg); let dmg = Math.max(0, Math.min(250000, rawDmg)); let maxHp = Math.max(1, Math.min(2000000, num(log.maxHp, 10)));
             if (sec.STRICT() && role !== 'admin') {
@@ -1159,7 +1169,7 @@ function doSync(user, b, ip) {
                 if (dmg > 0 && eng.invas.isId(id)) eng.invas.onHit(user, map, id, Math.min(dmg, Math.max(0, hp0)));   // quem ajudou na invasão
                 if (dmg > 0 && vivo.isId(id)) vivo.onHit(user, map, id, Math.min(dmg, Math.max(0, hp0)));
                 if (dmg > 0 && id === '424242') { try { eng.onBossDamage(user, Math.min(dmg, Math.max(0, hp0))); } catch (e) { } }   // placar semanal do Colosso (dano que o servidor aceitou)
-                if (sm.hp <= 0) { sm.hp = 0; sm.isDead = true; sm.deadTime = now; sm.aggro = null; noteDeath(map, id, now); killed.push(id); try { const spc = mobSpecies(map, id); sq.onKill(user, spc, map, id); gearDrop(user, map, id, spc, b.lk); eng.onKill(user, spc, map, id); royal.onKill(user, spc); gbase.onKill(user, spc); vivo.onKill(user, spc, map); } catch (e) { } }
+                if (sm.hp <= 0) { sm.hp = 0; sm.isDead = true; sm.deadTime = now; sm.aggro = null; noteDeath(map, id, now); killed.push(id); if (rei.isId(id)) { try { rei.onKillRei(user, map, id); } catch (e) { console.error('[rei]', e); } } else try { const spc = mobSpecies(map, id); rei.onKill(user, spc, map); sq.onKill(user, spc, map, id); gearDrop(user, map, id, spc, b.lk); eng.onKill(user, spc, map, id); royal.onKill(user, spc); gbase.onKill(user, spc); vivo.onKill(user, spc, map); } catch (e) { } }
             }
         }
     }
@@ -1195,6 +1205,7 @@ function doSync(user, b, ip) {
     if (activePlayers[user] && activePlayers[user].gc) out.gc = activePlayers[user].gc;
     { const iv = eng.invas.sig(user); if (b.iv !== iv) out.iv = iv; }   // invasão: caídos, vitória e baús (só quando muda)
     if (isHost && b.va) vivo.scent(map, b.va);   // bicho bravo sentiu um morador
+    if (b.rk !== undefined) { const rk = rei.view(user, map, b.rk); if (rk) out.rk = rk; }   // missões do Rei: só quando muda
     if (b.vv !== undefined) { const vv = vivo.view(map, b.vv); if (vv) out.vv = vv; }   // vila viva: o plano de cada morador, só quando muda
     out.gv = gbase.ver();   // versão dos estandartes das guildas com base
     if (b.gm !== undefined) { const gm = gbase.active(user); if (gm.s !== b.gm) out.gm = gm; }   // missões da guilda aceitas (só quando mudam)
@@ -1461,7 +1472,7 @@ app.post('/api/restore', auth, adminOnly, userLimit('restore', 4, 60000), (req, 
     const restored = normalizeDB(dbData); restored.sessions = db.sessions; restored.chat = db.chat; restored.adminEnv = db.adminEnv; restored.secV = 1; restored.toggles.fundador = db.toggles.fundador;
     if (!hasOwn(restored.users, req.user)) restored.users[req.user] = db.users[req.user]; else restored.users[req.user].password = db.users[req.user].password;   // quem restaura não perde o acesso
     restored.users[req.user].role = 'admin';
-    tidyFires(restored.worldData, true); db = restored; if (vivo) vivo.rebind(); try { itemlv.migrate(); } catch (e) { console.error('[raridade] restauração:', e.message); } try { balanceMigrate(); } catch (e) { console.error('[balanceamento] restauração:', e.message); } social.rebind(db); extras.rebind(db); gbase.rebind(); rent.rebind(); for (const m of Object.keys(serverMobs)) delete serverMobs[m]; hydrateDeaths(); worldStr = db.worldData ? JSON.stringify(db.worldData) : ''; dbStr = JSON.stringify([db.itemDB, db.npcDB]);
+    tidyFires(restored.worldData, true); db = restored; if (vivo) vivo.rebind(); if (rei) rei.rebind(); try { itemlv.migrate(); } catch (e) { console.error('[raridade] restauração:', e.message); } try { balanceMigrate(); } catch (e) { console.error('[balanceamento] restauração:', e.message); } social.rebind(db); extras.rebind(db); gbase.rebind(); rent.rebind(); for (const m of Object.keys(serverMobs)) delete serverMobs[m]; hydrateDeaths(); worldStr = db.worldData ? JSON.stringify(db.worldData) : ''; dbStr = JSON.stringify([db.itemDB, db.npcDB]);
     db.mapVersion = Math.max(Date.now(), db.mapVersion + 1); db.chatVer++; markDirty(); flushDB();
     res.json({ success: true, mapVersion: db.mapVersion });
 });
@@ -1491,11 +1502,15 @@ const PORT = process.env.PORT || 3000, HOST = process.env.HOST || undefined;   /
     resume.add('rift', () => eng.riftDump(), (d, off) => eng.riftLoad(d, off));
     resume.add('idle', () => idle.dump(Date.now()), (d) => idle.load(d, Date.now()));
     resume.add('royal', () => 1, (d, off) => royal.pause(off));
+    resume.add('rei', () => 1, (d, off) => { reiOff = off; });
 }
 /* fogueiras repetidas que ficaram guardadas no mundo: saem uma vez, com uma cópia do mundo de antes em backups/ */
 try { const old = worldStr, n = tidyFires(db.worldData, true); if (n) { lastWorldBak = 0; backupWorld(JSON.parse(old), 'antes de tirar fogueiras repetidas'); db.worldData = Object.assign({}, db.worldData); worldStr = JSON.stringify(db.worldData); db.mapVersion = Math.max(Date.now(), (db.mapVersion || 0) + 1); markDirty(); console.log('[mundo] ' + n + ' fogueira(s) repetida(s) saíram do mundo salvo.'); } } catch (e) { console.error('[mundo] fogueiras:', e.message); }
 hydrateDeaths(); resume.load();
 vivo = createVivo({ wait: process.env.VIVO_ESPERA === undefined ? undefined : +process.env.VIVO_ESPERA, getDB: () => db, sec, invRev, persistNow, markDirty, playerAt: (user) => (hasOwn(activePlayers, user) ? activePlayers[user] : null), itemlv: () => itemlv, mobs: () => serverMobs, mobPos: () => mobPos, players: () => activePlayers, species: (m, id) => mobSpecies(m, id), maxHp: (m, id) => sec.expectedMaxHp(m, id), noteDeath: (m, id, t) => noteDeath(m, id, t), guild: (u) => { const id = social.guildOf(u); return id && db.guilds[id] ? [id, db.guilds[id].members] : ['', []]; }, isNew: (u) => { const v = db.vip && hasOwn(db.vip, u) ? db.vip[u] : null, t = v && Number.isFinite(v.born) ? v.born : 0; return t > 0 && Date.now() - t < 24 * 3600000; } });
+rei = createRei({ getDB: () => db, sec, royal, extras, players: () => activePlayers, mobs: () => serverMobs, markDirty, persistNow, vivo: () => vivo, invasao: () => eng.invas, aux: (u) => null });   // aux: a frente dos mercenários responde { n, dps } de quem está com a pessoa
+if (reiOff) rei.pause(reiOff);
+const reiTick = () => { try { rei.tick(); } catch (e) { console.error('[rei]', e); } }; setInterval(reiTick, 1000).unref();
 const vivoTick = () => { try { vivo.tick(); } catch (e) { console.error('[vila viva]', e); } }; vivoTick(); setInterval(vivoTick, 1000).unref();   // só trabalha quando a atividade de alguém acaba
 const rentTick = () => { try { rent.tick(); } catch (e) { console.error('[aluguel]', e); } }; rentTick(); setInterval(rentTick, +process.env.RENT_TICK_MS || 60000).unref();
 const vipTick = () => { try { vip.tick(); } catch (e) { console.error('[vip]', e); } }; vipTick(); setInterval(vipTick, +process.env.VIP_TICK_MS || 60000).unref();

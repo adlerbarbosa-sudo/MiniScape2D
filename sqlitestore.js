@@ -42,9 +42,9 @@ function open(file) {
                 st.upU.run(name, u.password, u.role, u.playerData ? JSON.stringify(u.playerData) : null); cache.users.set(name, { pw: u.password, role: u.role, ref: u.playerData });
             }
             for (const name of [...cache.users.keys()]) if (!seen.has(name)) { st.delU.run(name); cache.users.delete(name); }
-            const kv = { worldData: db.worldData, itemDB: db.itemDB, npcDB: db.npcDB, chat: db.chat, chatVer: db.chatVer, mapVersion: db.mapVersion, trades: db.trades, guilds: db.guilds, gbase: db.gbase, market: db.market, mobDeaths: db.mobDeaths, specialQuests: db.specialQuests, specialClaims: db.specialClaims, specialProg: db.specialProg, draco: db.draco, ilv: db.ilv, ilg: db.ilg, engage: db.engage, royal: db.royal, rent: db.rent, vivo: db.vivo, vip: db.vip, recov: db.recov, adminEnv: db.adminEnv, secV: db.secV, toggles: db.toggles };
+            const kv = { worldData: db.worldData, itemDB: db.itemDB, npcDB: db.npcDB, chat: db.chat, chatVer: db.chatVer, mapVersion: db.mapVersion, trades: db.trades, guilds: db.guilds, gbase: db.gbase, market: db.market, mobDeaths: db.mobDeaths, specialQuests: db.specialQuests, specialClaims: db.specialClaims, specialProg: db.specialProg, draco: db.draco, ilv: db.ilv, ilg: db.ilg, engage: db.engage, royal: db.royal, rent: db.rent, vivo: db.vivo, rei: db.rei, vip: db.vip, recov: db.recov, adminEnv: db.adminEnv, secV: db.secV, toggles: db.toggles };
             for (const k of Object.keys(kv)) {
-                const big = k === 'worldData' || k === 'itemDB' || k === 'npcDB' || k === 'vivo';   // vivo: vivosrv.js troca o objeto quando muda
+                const big = k === 'worldData' || k === 'itemDB' || k === 'npcDB' || k === 'vivo' || k === 'rei';   // vivo e rei: vivosrv.js e reisrv.js trocam o objeto quando muda
                 if (big && cache.kv.get(k) === kv[k]) continue;   // objetos grandes: compara por referência
                 const s = JSON.stringify(kv[k] === undefined ? null : kv[k]); if (!big && cache.kv.get(k) === s) continue;
                 st.upK.run(k, s); cache.kv.set(k, big ? kv[k] : s);
