@@ -29,7 +29,7 @@
     let askMap = ''; const ask = (p) => { if (askMap !== p.map) { askMap = p.map; seq = 0; } p.mk = seq; };   // mapa novo: pede tudo
     function onSync(d) {
         const v = d.mk; if (!v) return; if (!v.s) { on = false; seq = 0; eu = 0; others = {}; sala = []; hud(); return; } on = true; seq = v.s;
-        if (v.eu !== undefined) mine(v.eu); if (v.p) others = v.p; if (v.sala) sala = v.sala; else if (v.p) sala = []; if (v.h) hp = v.h; if (v.f) hold = v.f; if (v.g) v.g.forEach((e, k) => setTimeout(blow, k * 110, e)); hud();
+        if (v.eu !== undefined) mine(v.eu); if (v.p) { others = v.t ? v.p : Object.assign({}, others, v.p); for (const w in others) if (!others[w]) delete others[w]; } if (v.sala) sala = v.sala; else if (v.t) sala = []; if (v.h) hp = v.t ? v.h : Object.assign({}, hp, v.h); if (v.f) hold = v.t ? v.f : Object.assign({}, hold, v.f); if (v.g) v.g.forEach((e, k) => setTimeout(blow, k * 110, e)); hud();
     }
     function mine(v) {
         const was = eu; eu = v || 0; if (eu) eu.at = performance.now(); if (eu && eu.fim && (!was || !was.fim || was.id !== eu.id)) finish(eu);
@@ -57,12 +57,12 @@
     /* lugar de cada um atrás de quem contratou: dois a dois, na trilha. Trilha curta (acabou de chegar): em volta da pessoa */
     function post(t, k, n) {
         const cart = !!(window.Carv && Carv.has(t.who)), end = t.p[t.p.length - 1][2], back = cart ? 70 + Math.floor(k / 2) * 78 : 44 + Math.floor(k / 2) * 40, L = end - t.p[0][2]; if (L < back + 6) { const o = FAN[k % 4], x = t.b.x + o[0], y = t.b.y + 8 + o[1]; return freeAt(x, y) ? [x, y] : [t.b.x + o[0] * 0.3, t.b.y + 8 + o[1] * 0.3]; }
-        const q = at(t, end - back), side = cart ? (k % 2 ? 1 : -1) * 46 : n < 2 ? 0 : (k % 2 ? 1 : -1) * 15, d = Math.hypot(q[3] || 0, q[4] || 0) || 1, x = q[0] - (q[4] || 0) / d * side, y = q[1] + 8 + (q[3] || 0) / d * side; return side && !freeAt(x, y) ? [q[0], q[1] + 8] : [x, y];
+        const q = at(t, end - back), side = cart ? (k % 2 ? 1 : -1) * 46 : n < 2 ? 0 : (k % 2 ? 1 : -1) * 21, d = Math.hypot(q[3] || 0, q[4] || 0) || 1, x = q[0] - (q[4] || 0) / d * side, y = q[1] + 8 + (q[3] || 0) / d * side; if (!side || freeAt(x, y)) return [x, y]; const z = at(t, end - back - (k % 2) * 30); return [z[0], z[1] + 8];
     }
     const mobBy = (id) => { const L = here() && here().entities; if (L) for (const e of L) if (e && e.type === 'enemy' && String(e.id) === String(id)) return e; return null; };
     /* em volta do monstro: um de cada lado, os de longe a distância */
     function stance(u, e, k) {
-        const w = e.w || 30, cx = e.x + w / 2, by = e.y + (e.h || 30); if (u.k === 'arqueiro' || u.k === 'curandeiro') { const dx = u.x - cx, dy = u.y - by, d = Math.hypot(dx, dy) || 1, R = (u.k === 'arqueiro' ? 150 : 125) + w * 0.3; if (d > R - 25 && d < R + 35) return [u.x, u.y]; const x = cx + dx / d * R, y = by + dy / d * R * 0.9; return freeAt(x, y) ? [x, y] : [u.x, u.y]; }
+        const w = e.w || 30, cx = e.x + w / 2, by = e.y + (e.h || 30); if (u.k === 'arqueiro' || u.k === 'curandeiro') { const dx = u.x - cx, dy = u.y - by, d = Math.hypot(dx, dy) || 1, R = (u.k === 'arqueiro' ? 150 : 125) + w * 0.3; if (d > R - 25 && d < R + 35) return [u.x, u.y]; const a0 = Math.atan2(dy, dx); for (const t of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.2, -2.2]) { const x = cx + Math.cos(a0 + t) * R, y = by + Math.sin(a0 + t) * R * 0.9; if (freeAt(x, y)) return [x, y]; } return [u.x, u.y]; }
         const sg = u._sg || (u._sg = u.x < cx ? -1 : 1), r = w * 0.42 + 20; for (const s of [sg, -sg]) { const x = cx + s * r, y = by + 2 + (k % 3) * 11; if (freeAt(x, y)) return [x, y]; } return [cx + sg * r, by + 6];
     }
     const HOLA = ['Vamos nessa!', 'Pode contar comigo.', 'Aonde vamos?', 'Bora trabalhar.'], TCHAU = ['Foi um prazer!', 'Até a próxima!', 'Contrato cumprido. Tchau!', 'Se precisar, estou na guilda.'], MAL = ['Fica para a próxima.', 'Preciso ir. Boa sorte!'], PAPO = ['Está quieto demais...', 'Que caminho a gente pega?', 'Minha bota precisa de outra sola.', 'Já trabalhei com gente pior.', 'Se aparecer dragão, eu cobro mais. Brincadeira.', 'Ouviu isso?', 'Guardei um pão para depois.'];
@@ -144,7 +144,7 @@
     }
     const quiet = (g, f) => { const s = g.strokeText, t = g.fillText; g.strokeText = g.fillText = () => { }; try { f(); } finally { delete g.strokeText; delete g.fillText; if (g.fillText !== t) { g.strokeText = s; g.fillText = t; } } };   // de longe, sem nome
     function tag(g, x, y, n, c, sub) { g.save(); g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.8)'; g.font = 'bold 11px Arial'; g.fillStyle = c; g.strokeText(n, x, y); g.fillText(n, x, y); if (sub) { g.font = 'italic 10px Georgia, serif'; g.strokeText(sub, x, y - 13); g.fillStyle = '#ffd27a'; g.fillText(sub, x, y - 13); } g.restore(); }
-    const paint = (g, o) => { const u = o.mr; if (u.desk) return person(g, u, 'Contratos de mercenários (NPC)', 420); person(g, u, u.title || (u.who ? 'Mercenário de ' + u.who + ' (NPC)' : RANK[u.r] + ', ' + KIND[u.k].toLowerCase() + ' (NPC)'), u.who === currentUser ? 260 : 200); };
+    const paint = (g, o) => { const u = o.mr; if (u.desk) return person(g, u, 'Contratos de mercenários (NPC)', 300); person(g, u, u.title || (u.who === currentUser ? 'NPC' : u.who ? 'Mercenário (NPC)' : RANK[u.r] + ', ' + KIND[u.k].toLowerCase() + ' (NPC)'), u.near || (u.who === currentUser ? 260 : 120)); };
     function draw(g) {
         const T = performance.now(); if (!shots.length) return; shots = shots.filter((s) => T - s.t < 340); for (const s of shots) { if (T < s.t) continue; const f = (T - s.t) / 340, ex = s.e.x + (s.e.w || 30) / 2, ey = s.e.y + (s.e.h || 30) / 2, x = s.x + (ex - s.x) * f, y = s.y + (ey - s.y) * f - Math.sin(f * Math.PI) * 12; g.save(); g.translate(Math.round(x), Math.round(y)); if (s.m) { g.fillStyle = '#8fd8ff'; g.fillRect(-4, -4, 8, 8); g.fillStyle = '#eafaff'; g.fillRect(-2, -2, 4, 4); } else { g.rotate(Math.atan2(ey - s.y, ex - s.x)); g.fillStyle = '#6a4522'; g.fillRect(-12, -1, 18, 2); g.fillStyle = '#d8dde4'; g.fillRect(6, -2, 5, 4); g.fillStyle = '#e8e2d2'; g.fillRect(-14, -3, 4, 6); } g.restore(); }
     }
