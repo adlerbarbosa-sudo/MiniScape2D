@@ -111,10 +111,11 @@
     }
     function flee(o, a, e) { const x = o._x === undefined ? a.b[0] : o._x, y = o._y === undefined ? a.b[1] : o._y; return slide(x, y, x - e.x - 15, y - e.y - 15, 120 * budgetDt); }
     const sfx2 = (n, x, y) => { const d = Math.hypot(player.x - x, player.y - y); if (d < 420) try { Sfx.play(n, Math.max(0.06, 0.4 - d / 1100)); } catch (e) { } };
-    let last = 0, budgetDt = 0.016, mapSeen = '';
+    let last = 0, budgetDt = 0.016, mapSeen = '', listOf = null;
     function step() {
         const T = performance.now(); budgetDt = Math.min(0.05, (T - last) / 1000 || 0); last = T; const m = here(); if (!on || !m || !m.entities || building()) { if (ents.size) clear(); return; }
         if (mapSeen !== currentMap) { mapSeen = currentMap; for (const [, o] of ents) rm(o); ents.clear(); budget = 4; } else budget = Math.min(1, budget + 0.2);
+        if (m.entities !== listOf) { listOf = m.entities; const mine = new Set(ents.values()); for (let j = listOf.length - 1; j >= 0; j--) { const e = listOf[j]; if (e && e.vv && !mine.has(e)) listOf.splice(j, 1); } }   // mapa recarregado a partir de uma cópia: tira as cópias dos moradores
         const t = paused ? 0 : now(); if (!t) return;
         for (const i in N) {
             const a = N[i], show = seen(i, a); let o = ents.get(i); if (!show) { if (o) { rm(o); ents.delete(i); } continue; }
