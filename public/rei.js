@@ -38,7 +38,7 @@
     let msg = null, told = 0;
     const freeLine = (x, y, m) => { try { return !Art.isWater(m, x, y) && LOS.clear(x, y, player.x, player.y - 8, m.entities) && !solidsNear({ x: x - 12, y: y - 12 }, m.entities, 24, 24).some((o) => { const h = getHitbox(o); return h && x > h.x - 12 && x < h.x + h.w + 12 && y > h.y - 6 && y < h.y + h.h + 10; }); } catch (e) { return true; } };
     function messenger() {
-        const m = gameMaps[currentMap]; if (msg && (!V.c || msg.map !== currentMap)) { rm(msg); msg = null; }
+        const m = gameMaps[currentMap]; if (msg && (!V.c || msg.map !== currentMap)) { if (V.c && !msg.lida) told = 0; rm(msg); msg = null; }   // mudou de mapa sem ler: ele vai atrás
         if (!V.c || !m || !m.entities) return; const t = performance.now();
         if (!msg) {
             if (told === V.c || /^(casa|fenda)/.test(currentMap) || player.stats.hp <= 0 || fighting() || modal() || !st || !st.c) return; let s = null; for (let i = 0; i < 24 && !s; i++) { const a = Math.random() * 6.283, d = 330 - i * 8, x = player.x + Math.cos(a) * d, y = player.y + Math.sin(a) * d * 0.7; if (x > 40 && y > 60 && x < (m.width || 800) - 40 && y < (m.height || 600) - 30 && freeLine(x, y, m)) s = [x, y]; } if (!s) return;
@@ -183,5 +183,5 @@
         setInterval(() => { try { if (!inGame()) return; messenger(); foes(); draw(); if (put.length && gameMaps[put[0].map] && gameMaps[put[0].map].entities.indexOf(put[0]) < 0) marks(); } catch (e) { console.error('[rei]', e); } }, 100);
     }
     window.addEventListener('load', wire);
-    window.Rei = { ask, onSync, quest, target, king, html, click, blocks, gole, letter, act, state: () => st, view: () => V, _: { fight: mine, haz: () => haz, goles: () => goles, conta, dica, audience } };
+    window.Rei = { ask, onSync, quest, target, king, html, click, blocks, gole, letter, act, state: () => st, view: () => V, _: { fight: mine, haz: () => haz, goles: () => goles, conta, dica, audience, msg: () => msg, volta: () => { if (msg) rm(msg); msg = null; told = 0; } } };
 })();
