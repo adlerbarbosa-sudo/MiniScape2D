@@ -58,6 +58,7 @@
     "test:crowd": "node tests/crowd.js",
     "test:pace": "node tests/pace.js",
     "test:leve": "node tests/leve.js",
+    "test:praca": "node tests/praca.js",
     "test:touchitems": "node tests/touchitems.js",
     "test:rooted": "node tests/rooted.js",
     "test:password": "node tests/password.js",

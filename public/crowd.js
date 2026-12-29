@@ -30,14 +30,16 @@
             if (data.pf) all = Object.create(null);
             last = data.pn; const pl = data.pl || {};
             for (const u of data.pg || []) delete all[u];
-            for (const u in all) all[u].fx = [];   // magias são eventos: valem só na resposta em que chegaram
+            for (const u in all) { all[u].fx = []; all[u].miss++; }   // magias são eventos: valem só na resposta em que chegaram
             for (const u of Object.keys(pl)) {
-                const n = pl[u], o = all[u] || (all[u] = { x: 0, y: 0, facing: { x: 0, y: 1 }, actionAnim: 0, fx: [], age: 0 });
+                const n = pl[u], o = all[u] || (all[u] = { x: 0, y: 0, facing: { x: 0, y: 1 }, actionAnim: 0, fx: [], age: 0, miss: 0 });
                 if (n.s) { delete o.tr; delete o.st; delete o.pr; Object.assign(o, n.s); }
-                if (n.p) { o.x = n.p[0]; o.y = n.p[1]; o.facing = { x: n.p[2], y: n.p[3] }; o.actionAnim = n.p[4]; o.age = data.df ? since(data.t, n.p[5]) : n.p[5]; }
+                if (n.p) { o.miss = 0; o.x = n.p[0]; o.y = n.p[1]; o.facing = { x: n.p[2], y: n.p[3] }; o.actionAnim = n.p[4]; o.age = data.df ? since(data.t, n.p[5]) : n.p[5]; }
                 if (n.f) o.fx = n.f;
             }
-            for (const u in all) all[u].lastSeen = data.t - all[u].age;
+            /* sem posição nova = continua parado onde estava. Mas uma resposta sem ela pode ser só desencontro (ou a vez de outros, na praça cheia): espera a seguinte
+               antes de dar a pessoa por parada, senão quem está andando anda aos trancos */
+            for (const u in all) if (all[u].miss !== 1) all[u].lastSeen = data.t - all[u].age;
             data.players = all;
         }
     };

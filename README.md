@@ -105,6 +105,8 @@ Prédios, castelo, móveis, Fenda e relíquias continuam com o desenho deles, ma
 
 `npm run test:pace` (`tests/pace.js`) confere o ritmo da conversa com o servidor (`public/pace.js`): 10 envios por segundo para quem joga com outros no mapa ou move os monstros deles, 3 para quem está parado ou sozinho no mapa (parado, os outros são desenhados com 0,6 s de atraso em vez de 0,25 s, para continuarem andando liso), e golpes, troca de mapa e teleporte na hora. O save automático sai 2,5 s depois da primeira mudança e, jogando sem parar, 1 vez a cada 10 s; fechar ou minimizar a aba, sair, trocar e vender salvam na hora.
 
+**Servidor cheio** (`ritmo.js`): até uns 60 jogadores nada muda. Acima disso, o intervalo entre os envios cresce em degraus de 50 ms (até 300) para o total caber em `SYNC_ALVO` por segundo (padrão 600), e sobe mais um degrau se o servidor se atrasar; quando folga, volta sozinho. Golpes, troca de mapa e teleporte continuam na hora, e os outros são desenhados com o atraso que o intervalo pede. A resposta do sync leva só o que mudou desde a última que o navegador leu: o navegador manda `df: 1`, e `Crowd.read` (`public/crowd.js`) remonta a resposta inteira antes de o jogo ler. **Campo novo na resposta do sync** já entra nisso sozinho; se for um acontecimento do momento (vale uma vez só), ponha o nome nas duas listas, `ALWAYS` em `crowdsrv.js` e `OWN` em `public/crowd.js`. `npm run test:leve` (`tests/leve.js`, 1 segundo, sem navegador) confere que o remontado é igual à resposta inteira, até com respostas perdidas; `npm run test:praca` (`tests/praca.js`) põe 30 pessoas andando na tela e mede se alguma anda aos trancos.
+
 ## Variáveis de ambiente
 | Nome | Para quê |
 |---|---|
