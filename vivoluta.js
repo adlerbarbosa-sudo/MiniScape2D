@@ -61,7 +61,7 @@ module.exports = function createLuta(o) {
         const V = o.V(); if (!V) return; for (const q of list) {
             if (!Array.isArray(q) || typeof q[0] !== 'string' || !own(V.S.npc, q[0])) continue; const id = q[0], k = String(q[1]), n = V.S.npc[id], a = n.act; if (F[id] || !a || a.m !== m || n.luta || t < (free[id] || 0) || ['dorme', 'dentro', 'cura', 'caido', 'esconde', 'briga', 'reza', 'pasto', 'luta', 'acode'].includes(a.k)) continue;
             const p = at(m, k), sp = o.species(m, k), sm = mob(m, k); if (!p || !foe(sp) || (sm && (sm.isDead || sm.aggro || sm.hp < sm.maxHp)) || Object.values(F).some((f) => f.m === m && f.id === k)) continue;
-            const w = V.place(n), move = a.k === 'anda' || a.k === 'corre' || a.k === 'manca'; if (far(p, w) > (move ? 1100 : 420) || !wake(m, k)) continue; const d = V.S.day; if (n.emb && n.emb[0] === d && n.emb[1] >= 5) continue; n.emb = n.emb && n.emb[0] === d ? [d, n.emb[1] + 1] : [d, 1];   // no máximo 5 sustos por dia
+            const w = V.place(n), move = a.k === 'anda' || a.k === 'corre' || a.k === 'manca' || a.k === 'viaja'; if (far(p, w) > (move ? 1100 : 420) || !wake(m, k)) continue; const d = V.S.day; if (n.emb && n.emb[0] === d && n.emb[1] >= 5) continue; n.emb = n.emb && n.emb[0] === d ? [d, n.emb[1] + 1] : [d, 1];   // no máximo 5 sustos por dia
             begin(id, m, k, sp, 1, { x: p.x + (w.x < p.x ? -70 : 70), y: p.y }, t); if (!brave(n, sp)) { F[id].st = 2; F[id].fim = t + 5500; say(m, [id, k, 0, 0, 'Socorro!']); }
         }
     }
