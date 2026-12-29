@@ -56,7 +56,7 @@ function monta(R, o, c, h, r) {
         else { const n = g >= 4 ? 4 : 3; atos.push({ k, n, p: 0, xy: pontos(R, c.reg, n, r, [luta]) }); par += n * 22; }
     }
     atos.push({ k: 'luta', xy: [luta] }, { k: 'rei' });
-    return { id: S.hash(o.seed).toString(36), t: o.t, causa: c.causa, reg: c.reg, cid: c.cid, sp, alvo: boss ? '' : X.nomeAlvo(def, r), nome: c.nome || '', tipo, golpes, est: o.f.est, atos, i: 0, q: 0, cam: 0, par: Math.round(par), g: +g.toFixed(2), s: Math.floor(r() * 1e9) };
+    return { id: S.hash(o.seed).toString(36), t: o.t, causa: c.causa, reg: c.reg, cid: c.cid, sp, asp: boss ? P.slice().sort((a, b) => Math.abs(R.lv(a) - cl) - Math.abs(R.lv(b) - cl))[0] || sp : sp, alvo: boss ? '' : X.nomeAlvo(def, r), nome: c.nome || '', tipo, golpes, est: o.f.est, atos, i: 0, q: 0, cam: 0, par: Math.round(par), g: +g.toFixed(2), s: Math.floor(r() * 1e9) };
 }
 /* o que reitexto precisa saber */
 function contexto(R, m, j) {
