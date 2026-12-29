@@ -843,6 +843,9 @@ Vila de teste: Aldeburgo (`lumbridge`) e a Floresta Sombria. 12 moradores (2 ca�
 
 `node tools/sim_vivo.js [dias] [semente] [vazio|gente|guilda|cacada]` roda a economia acelerada. `npm run test:vivo` (`motor`, `luta`, `contrato`, `servidor`, `queda`, `jogo`) confere tudo.
 
+## IA na fala dos NPCs (`iafala.js`, `public/iafala.js`, `tools/ia_ponte.js`)
+Desligada por padrão: sem `IA_NPC` no ambiente, nada muda. A IA só escreve a fala do Taverneiro e sugere um botão de uma lista fechada; item, moeda, preço e missão continuam no servidor. Limites, custos e como ligar: `docs/ia-npcs.md`. Teste: `npm run test:iafala`.
+
 ## Cidades (remodelagem de 2026-12)
 - **`public/towns.js`**: a planta das 13 cidades (`H`), escrita com peças simples: `T.street` (rua), `T.plaza`, `T.row` (fileira de casas de frente para a rua), `T.bank`, `T.fountain`, `T.stall`, `T.bunting`, `T.npc`... Roda uma vez por cidade, quando o **admin entra**, depois dos pacotes embutidos (`packauto.js`), e salva no servidor; se o servidor recusar, tudo volta como estava. A marca é `mapa.c9 = VER`: para refazer as cidades num mundo já salvo, aumente `VER`.
 - **Tamanho**: `grow` em cada cidade abre o mapa em alguns cortes (`x: [[posição, quanto abre]]`); ruas, praça e água esticam, o resto anda junto (inclusive passagens, píeres e portas que vêm de outros mapas), e `expand` preenche o que abriu com ruas, casas e feira. Vila Real já é escrita no tamanho novo (`first: true`), com o castelo numa área murada com jardim.

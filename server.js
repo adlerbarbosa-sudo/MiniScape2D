@@ -39,6 +39,7 @@ const createRent = require('./houserent');         // aluguel das casas de jogad
 const createRoyal = require('./royalfavor');      // favores do Rei: provas, relíquias e acesso ao porão (royalfavor.js + public/royalfavor.js)
 
 const createVivo = require('./vivosrv');           // vila viva: NPCs que trabalham, compram e vendem (vivosrv.js, vivosim.js, vivodata.js + public/vivo.js)
+const iafala = require('./iafala');                // IA na fala dos NPCs, desligada por padrão (iafala.js + public/iafala.js)
 const createAccounts = require('./accounts');     // trocar e recuperar senha, senha do Admin (accounts.js + public/account.js)
 const createResume = require('./resumesrv');      // fechar salvando todos, código de volta e o que só existia na memória (resumesrv.js + public/resume.js)
 
@@ -1002,6 +1003,15 @@ const itemlv = createItemLevel({ getDB: () => db, sec, invRev, persistNow, markD
 try { itemlv.migrate(); } catch (e) { console.error('[raridade]', e); }   // uma vez só: peças já reforjadas ganham a raridade que mostravam
 app.post('/api/forge', auth, userLimit('forge', 40, 60000), (req, res) => { if (sec.lockedUntil(req.user)) return res.status(423).json({ error: 'Seu progresso está em pausa por alguns minutos. Tente mais tarde.' }); const r = itemlv.act(req.user, req.role, req.body, SEC_IP(req)); if (r.status) return res.status(r.status).json({ error: r.error }); res.json(r); });
 app.post('/api/vivo', auth, userLimit('vivo', 90, 60000), (req, res) => { if (sec.lockedUntil(req.user)) return res.status(423).json({ error: 'Seu progresso está em pausa por alguns minutos. Tente mais tarde.' }); const r = vivo.act(req.user, req.body, SEC_IP(req)); if (r.status) return res.status(r.status).json(Object.assign({ ok: false }, r, { status: undefined })); res.json(r); });
+/* IA na fala: IA_NPC=ponte (computador do dono, chave em IA_PONTE_CHAVE) ou IA_NPC=http (serviço no formato da OpenAI: IA_URL, IA_MODELO, IA_CHAVE, IA_TIN e IA_TOUT em reais por milhão). Sem IA_NPC nada disto existe */
+const IAE = process.env, iaPonte = IAE.IA_NPC === 'ponte' ? iafala.porPonte({ chave: IAE.IA_PONTE_CHAVE }) : null, ia = iaPonte || IAE.IA_NPC === 'http' ? iafala.criar({ modelo: iaPonte ? iaPonte.modelo : iafala.porHttp({ url: IAE.IA_URL, modelo: IAE.IA_MODELO, chave: IAE.IA_CHAVE, tin: +IAE.IA_TIN || 0, tout: +IAE.IA_TOUT || 0 }), lim: IAE.IA_ESPERA ? { espera: +IAE.IA_ESPERA } : {} }) : null;
+if (iaPonte) app.post('/api/ia/ponte', (req, res) => iaPonte.rota(req, res));
+if (ia) app.post('/api/ia/fala', auth, userLimit('ia', 30, 60000), async (req, res) => {
+    if (sec.lockedUntil(req.user)) return res.status(423).json({ error: 'Seu progresso está em pausa por alguns minutos. Tente mais tarde.' }); const b = req.body || {}, loja = vivo.act(req.user, { a: 'loja', s: 'taverna' }, SEC_IP(req)); if (!loja.ok) return res.status(400).json({ error: loja.error || 'Chegue mais perto.' });
+    const D = require('./vivodata'); loja.nomes = Object.fromEntries(Object.keys(D.DISH).map((k) => [k, D.DISH[k].n])); const r = await ia.falar({ user: req.user, npc: String(b.npc || ''), texto: b.texto, mundo: vivo.mundo(), loja, fama: vivo.fama(req.user), nova: (() => { const v = db.vip && hasOwn(db.vip, req.user) ? db.vip[req.user] : null; return !!v && v.born > 0 && Date.now() - v.born < 86400000; })() }); res.json(Object.assign({ ok: !r.erro }, r));
+});
+if (ia) app.get('/api/admin/ia', auth, adminOnly, userLimit('iaadm', 60, 60000), (req, res) => res.json(Object.assign({ ponte: iaPonte ? iaPonte.ligada() : null }, ia.painel())));
+app.get('/api/ia', (req, res) => res.json({ on: !!ia }));
 app.get('/api/admin/vivo', auth, adminOnly, userLimit('vivoadm', 120, 60000), (req, res) => res.json(vivo.adminView()));
 app.post('/api/admin/vivo', auth, adminOnly, userLimit('vivoadma', 120, 60000), (req, res) => { const r = vivo.adminAct(req.user, req.body, SEC_IP(req)); if (r.status) return res.status(r.status).json({ error: r.error }); res.json(r); });
 app.post('/api/ascend', auth, userLimit('ascend', 6, 60000), (req, res) => { if (sec.lockedUntil(req.user)) return res.status(423).json({ error: 'Seu progresso está em pausa por alguns minutos. Tente mais tarde.' }); dracoReply(res, draco.ascend(req.user, req.role, req.body, SEC_IP(req))); });
