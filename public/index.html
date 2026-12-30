@@ -2006,6 +2006,7 @@
             _solids.set(o, { cur, n: cur.length, x: o.x, y: o.y, l, t: now + 700 + Math.random() * 500 }); return l;
         }
         function mobStep(o, cur, ex, ey, ed, spd, ow, oh) {
+            if (o._fica > performance.now()) return false;   // chefe armando um golpe marcado no chão: não dá passo nenhum (rei.js, umbragor.js)
             let nx = o.x + (ex/ed)*spd; let ny = o.y + (ey/ed)*spd; let cx = false, cy = false;
             for (const wo of solidsNear(o, cur, ow, oh)) {
                 if(!blocks(wo)) continue;

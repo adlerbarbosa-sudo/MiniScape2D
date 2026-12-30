@@ -148,7 +148,7 @@
         info: (r) => ['Raio de ' + Math.round(at(P('d_cauda').rad, r)) + ' px, até 8 inimigos', 'Empurra, atordoa por 0,7 s e deixa lento por 2 s'],
         run(r) {
             const R = at(P('d_cauda').rad, r), l = aoe(px(), py(), R, 8, true).slice(); if (!l.length) return 'Nenhum inimigo perto o bastante para a cauda.'; const m = at(P('d_cauda').mult, r); play('d_cauda', { r: R });
-            l.forEach((o, i) => { hit(o, sdmg('combat', m), 'combat', '', 6 + i * 2); stun(o, 42); slow(o, 160, 0.4); const d = A.dirToward(o), cur = gameMaps[currentMap].entities; for (let k = 0; k < 6; k++) { const x = o.x + d[0] * 6, y = o.y + d[1] * 6; if (A.blockedAt(x + (o.w || 30) / 2, y + (o.h || 30) - 6, cur)) break; o.x = x; o.y = y; } }); player.actionAnim = 15; callout('Varredura de Cauda!', '#ff9a5a'); return true;
+            l.forEach((o, i) => { hit(o, sdmg('combat', m), 'combat', '', 6 + i * 2); stun(o, 42); slow(o, 160, 0.4); const d = A.dirToward(o), cur = gameMaps[currentMap].entities; for (let k = o._fica > performance.now() ? 6 : 0; k < 6; k++) { const x = o.x + d[0] * 6, y = o.y + d[1] * 6; if (A.blockedAt(x + (o.w || 30) / 2, y + (o.h || 30) - 6, cur)) break; o.x = x; o.y = y; } }); player.actionAnim = 15; callout('Varredura de Cauda!', '#ff9a5a'); return true;
         } });
     def('d_queda', { sk: 'combat', need: 'claw', col: '#ff6a2a', mp: [36, 40, 44], cd: [32, 29, 26], mult: [2.6, 3.2, 3.8], rad: [110, 125, 140], range: 260,
         info: (r) => ['Alcance do salto: 260 px. Cratera de ' + Math.round(at(P('d_queda').rad, r)) + ' px, até 8 inimigos', 'Atordoa por 1,2 s e deixa queimando', 'Só fora da cidade, das casas e do castelo'],
