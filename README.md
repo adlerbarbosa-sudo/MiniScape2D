@@ -826,7 +826,7 @@ Botão **Jornada** (ou tecla `L`; a `N` é dos Mímicos): recompensa diária com
 
 As 14 cidades vivem um dia de 20 minutos. Cada uma tem estoque, preços, cofre, gente e falta próprios.
 
-- **Quem é quem (`vivocidades.js`):** NPC que já está no mapa ganha casa, ofício e rotina pelo nome e pela figura. Quem tem loja, missão (`giver` em `quests.js`, `lore.js`) ou igreja fica no posto (`fica`), dia e noite. Os outros produzem, carregam ou defendem, e a cidade ganha gente nova até a maioria produzir ou carregar. NPC novo posto no Dev entra sozinho. Teto: 42 por cidade.
+- **Quem é quem (`vivocidades.js`):** NPC que já está no mapa ganha casa, ofício e rotina pelo nome e pela figura. Quem tem loja, missão (`giver` em `quests.js`, `lore.js`) ou igreja fica no posto (`fica`), dia e noite. Os outros produzem, carregam ou defendem, e a cidade ganha gente nova até a maioria produzir ou carregar. NPC novo posto no Dev entra sozinho. Teto: 52 por cidade.
 - **Cabeça (`vivomente.js`):** jeito (coragem, esforço, simpatia, generosidade, calma), humor com motivo, até 8 lembranças e relações. Tudo é regra e número, sem IA de conversa. O jeito muda decisões: que bicho caça, quando foge, quanto trabalha, com quem anda.
 - **Turno em pedaços:** entre um e outro a pessoa decide de novo (fome, ferimento, ferramenta quebrada, falta na cidade). Folga em rodízio: no máximo um terço do ofício por dia. Quem está de folga e tem coragem pode levar carga para vender fora.
 - **Comércio (`vivomundo.js`):** a cidade que tem de sobra manda caravaneiro à que precisa, a pé e pelos mapas de verdade. `auditoria()` soma cidades, estrada e perdas. Cidade sem jogador vive em números, uma por vez, a cada 45 s.
