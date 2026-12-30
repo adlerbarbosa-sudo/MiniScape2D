@@ -1,10 +1,9 @@
-tests/lutas.js #f8
-tests/wildlife.js #main 1
-tests/wildlife.js #main 2
-tests/wildlife.js #main 3
-tests/wildlife.js #f1
-tests/wildlife.js #f2
-tests/wildlife.js #f3
-tests/lab/cena7.js portao #f6
-tests/lab/cena7.js escolta #f4
-tests/vivo.js #f
+tests/lutas.js #g8
+tests/lab/cena7.js dragao #g0
+tests/lab/cena7.js portao #g6
+tests/lab/cena7.js portao #g7
+tests/lab/cena7.js escolta #g4
+tests/estrada.js #g
+tests/mobs.js #g
+tests/draconic.js #g
+tests/vivo.js #main 5
