@@ -1,5 +1,3 @@
-tests/lab/cena0.js #main 3
-tests/lab/cena2.js #5
-tests/lab/cena3.js #5
-tests/lab/cena5.js #3
-tests/estrada.js #4
+tests/lab/cena4.js #3
+tests/lab/cena3.js #6
+tests/estrada.js #5
