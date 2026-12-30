@@ -10,7 +10,7 @@
    POST /api/carv { a: 'banca', id } · { a: 'compra', id, i, q, cost } · { a: 'cargas' } · { a: 'aceita', o, t, fianca } · { a: 'entrega' } · { a: 'larga' } · { a: 'escolta', m, preco } · { a: "mapa" } */
 const D = require('./carvdata.js'), BAL = require('./public/balance.js'), createWorld = require('./vivoworld.js'), E = require('./public/econ.js');
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k), isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v), clamp = (v, a, b) => (v < a ? a : v > b ? b : v), nul = () => Object.create(null);
-const int = (v, a, b, d) => { v = Math.floor(Number(v)); return Number.isFinite(v) ? clamp(v, a, b) : d; }, DAY24 = 86400000, SAVE_MS = 60000, SEEN = 15000, LOG = 40, IDS = 9700000, PASSO = 2500, INV = 100;
+const int = (v, a, b, d) => { v = Math.floor(Number(v)); return Number.isFinite(v) ? clamp(v, a, b) : d; }, DAY24 = 86400000, SAVE_MS = 60000, SEEN = 15000, LOG = 40, IDS = 9800000, PASSO = 2500, INV = 100;
 const cleanDB = (d) => (isObj(d) ? { on: d.on !== false, d: typeof d.d === 'string' && d.d.length < 300000 ? d.d : '' } : { on: true, d: '' });
 
 module.exports = function createCarv(o) {   // o: como em mercsrv.js, mais { merc, vivo(), itemDB }
@@ -19,6 +19,8 @@ module.exports = function createCarv(o) {   // o: como em mercsrv.js, mais { mer
     const on = (e, fn) => { (subs[e] || (subs[e] = [])).push(fn); }, emit = (e, d) => { for (const fn of subs[e] || []) try { fn(JSON.parse(JSON.stringify(d))); } catch (er) { console.error('[caravanas] ' + e, er); } };
     const rule = (k) => (own(S.rule, k) ? S.rule[k] : D.RULES[k][0]), say = (x) => { S.log.push([now(), x]); if (S.log.length > LOG) S.log.shift(); }, map2 = (m) => { if (m) vm[m] = ++seq; }, me = (u) => { vu[u] = ++seq; };
     const defOf = (sp) => (typeof sp === 'string' && db().npcDB && own(db().npcDB, sp) ? db().npcDB[sp] : null), maps = () => db().worldData || {}, mapName = (m) => (maps()[m] && maps()[m].name) || m, motor = () => { const v = o.vivo && o.vivo(); return v && typeof v.rotas === 'function' && typeof v.embarca === 'function' && typeof v.chega === 'function' ? v : null; };
+    /* o motor das cidades tem caravanas próprias, por sorteio: com estas aqui ligadas, ele só calcula as rotas */
+    let fora = ''; const assume = (x) => { const v = o.vivo && o.vivo(); if (fora === x || !v || typeof v.caravanas !== 'function' || !motor()) return; try { v.caravanas(x); fora = x; } catch (e) { } };
     const cities = () => Object.keys(D.CITIES).filter((c) => maps()[c] && Array.isArray(maps()[c].entities)), MERC = nul(); D.MERCHANTS.forEach((q) => { MERC[q[0]] = q; });
 
     /* ============================ MAPA ============================ */
@@ -135,7 +137,7 @@ module.exports = function createCarv(o) {   // o: como em mercsrv.js, mais { mer
 
     /* ============================ RELÓGIO ============================ */
     function tick() {
-        if (!cfg().on || !load()) return; const a = process.hrtime.bigint(), t = now(), dt = clamp((t - S.t2) / 1000 || 1, 0, 5); S.t2 = t; const want = Math.min(rule('caravanas'), D.MERCHANTS.length);
+        if (!cfg().on) return assume('dentro'); if (!load()) return; assume('fora'); const a = process.hrtime.bigint(), t = now(), dt = clamp((t - S.t2) / 1000 || 1, 0, 5); S.t2 = t; const want = Math.min(rule('caravanas'), D.MERCHANTS.length);
         if (S.car.length < want && cities().length > 2 && (!tick.nb || t - tick.nb > 4000)) { tick.nb = t; const free = D.MERCHANTS.filter((q) => !S.car.some((v) => v.me === q[0]) && cities().includes(q[3])); if (free.length) { const q = free[Math.floor(rnd() * free.length)]; born(q[0], q[3]); } } else if (S.car.length > want) { const i = S.car.findIndex((v) => v.est === 'parada'); if (i >= 0) { map2(S.car[i].cid); S.car.splice(i, 1); } }
         if (t - S.dia > 60000) { const n = S.dia ? Math.min(10, (t - S.dia) / D.DAY) : 0; S.dia = t; for (const c of Object.keys(S.est)) for (const i of Object.keys(S.est[c])) S.est[c][i] = Math.max(0, S.est[c][i] - D.ALVO * D.GASTA * n); }
         for (const v of S.car) {

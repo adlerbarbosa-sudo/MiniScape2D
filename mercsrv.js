@@ -120,6 +120,8 @@ module.exports = function createMerc(o) {   // o: { getDB, sec, invRev, persistN
         if (!S) return; const k = key(m, id), g = dano[k]; delete dano[k]; if (segura[k]) { delete segura[k]; if (m) map2h(m); }
         const L = new Set(); if (own(S.con, u)) L.add(u); if (g) for (const q of Object.keys(g.by)) L.add(q); for (const q of L) { const c = own(S.con, q) ? S.con[q] : null; if (!c || c.fim || !c.alvo.sp || c.alvo.sp !== sp || c.map !== m || !c.m.length) continue; c.alvo.feito++; me(q); if (c.alvo.feito >= c.alvo.n) end(q, 'alvo'); }
     }
+    /* força de quem está de pé com a conta: { n, dps } ou null (as missões do Rei fazem o alvo crescer junto) */
+    function forca(u) { const c = S && own(S.con, u) ? S.con[u] : null; if (!c || c.fim) return null; let n = 0, dps = 0; for (const i of c.m) { const q = S.npc[i]; if (q.st !== 'contrato') continue; n++; dps += BAL.dmgBase(q.lv, BAL.typRating(q.lv)) * cls(q).dano * 0.86 / (cls(q).ritmo / 1000) * rule('forca'); } return n ? { n, dps: Math.round(dps * 10) / 10 } : null; }
     const parte = (m, id) => { const g = dano[key(m, id)], mx = o.maxHp(m, id); return g && mx > 0 ? Math.min(1, g.tot / mx) : 0; };
     const map2h = (m) => { vh[m] = ++seq; };
     const blow = (n) => { const b = BAL.dmgBase(n.lv, BAL.typRating(n.lv)); return BAL.rollDmg(BAL.rangeOf(b * cls(n).dano), rnd) * rule('forca') * (n.hp < 0.3 ? 0.7 : 1); };
@@ -199,6 +201,6 @@ module.exports = function createMerc(o) {   // o: { getDB, sec, invRev, persistN
         if (!cfg().on || !load()) return no(400, 'Os mercenários estão desligados.'); if (b.op === 'regra' && own(D.RULES, b.i) && Number.isFinite(Number(b.v))) { S.rule[b.i] = clamp(Number(b.v), D.RULES[b.i][1], D.RULES[b.i][2]); } else if (b.op === 'padrao') S.rule = {}; else if (b.op === 'encerra' && typeof b.u === 'string' && own(S.con, b.u)) end(b.u, 'servidor'); else if (b.op === 'cura') { for (const i in NAMED) if (S.npc[i].st === 'ferido' || S.npc[i].st === 'folga') { S.npc[i].hp = 1; freeUp(i); } map2('aventureiros'); } else return no(400, 'Não deu para fazer isso.');
         o.sec.slog('ADMIN-MERC', user, ip, JSON.stringify(b).slice(0, 120), true); store(true); o.persistNow(); return adminView();
     }
-    return { on, tick, view, act, onHit, onKill, parte, empresta, devolve, fretePreco, adminView, adminAct, store: () => store(true), rebind: () => { S = null; vm = nul(); vu = nul(); vh = nul(); dano = nul(); segura = nul(); hv = nul(); fv = nul(); pv = nul(); ev = []; }, cleanDB, _: { S: () => load(), spent, open, pick, share, quote, end, drop, mine, refund, pay, back, charge, segura: () => segura, dano: () => dano, setSeq: (n) => { seq = n; } } };
+    return { on, tick, view, act, onHit, onKill, parte, forca, empresta, devolve, fretePreco, adminView, adminAct, store: () => store(true), rebind: () => { S = null; vm = nul(); vu = nul(); vh = nul(); dano = nul(); segura = nul(); hv = nul(); fv = nul(); pv = nul(); ev = []; }, cleanDB, _: { S: () => load(), spent, open, pick, share, quote, end, drop, mine, refund, pay, back, charge, segura: () => segura, dano: () => dano, setSeq: (n) => { seq = n; } } };
 };
 module.exports.cleanDB = cleanDB;

@@ -7,5 +7,5 @@ run(async () => {
     await L.evaluate(() => switchMap('covil', 870, 760)); await sleep(3000);
     await cut(async () => { await L.evaluate(() => { player.destX = 850; player.destY = 560; }); await sleep(2600); await S.shot(L, 'a5-covil'); await S.fight(L, 'dragon_boss'); for (let i = 0; i < 40; i++) { await sleep(1000); if (i === 5) await S.shot(L, 'a6-luta'); if (i === 11) await S.shot(L, 'a7-luta'); const q = await L.evaluate(() => { const o = gameMaps.covil.entities.find((x) => x.dbKey === 'dragon_boss'); return [o.active !== false, Math.round(o.hp), Math.round(player.stats.hp), Merc.eu() && Merc.eu().fim, JSON.stringify(Merc._.hold())]; }); if (i % 4 === 0) console.log(JSON.stringify(q)); if (!q[0]) break; } await S.stopFight(L); await sleep(1500); await S.shot(L, 'a8-fim'); await sleep(3000); await S.shot(L, 'a9-indo'); await sleep(3500); });
     console.log('restam na tela', await L.evaluate(() => Merc.n() + ' ' + JSON.stringify(Merc.eu()).slice(0, 300))); console.log(JSON.stringify((await S.adm('merc', undefined)).log));
-    await S.stopVideo(L, 'mercenarios', cuts, 'scale=960:-2'); await S.end();
+    await S.stopVideo(L, 'mercenarios', cuts, 'crop=928:752:4:4,scale=928:-2'); await S.end();
 });
