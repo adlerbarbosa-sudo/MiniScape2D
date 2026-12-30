@@ -1,35 +1,14 @@
-tests/lutas.js #k
-tests/estrada.js #k
-tests/merc.js #k
-tests/carv.js #k
-tests/vivo.js #k
-tests/rei.js #k
-tests/invasao.js #k
-tests/smoke.js #k
-tests/focus.js #k
-tests/basicattack.js #k
-tests/mobs.js #k
-tests/walk.js #k
-tests/spells.js #k
-tests/rift.js #k
-tests/colosso.js #k
-tests/umbragor.js #k
-tests/pace.js #k
-tests/guildward.js #k
-tests/wildlife.js #k
-tests/draconic.js #k
-tests/missoes.js #k
-tests/lutas.js #junto
-tests/estrada.js #junto
-tests/vivo.js #junto
-tests/rei.js #junto
-tests/invasao.js #junto
-tests/smoke.js #junto
-tests/planta.js #junto
-tests/guia.js #junto
-tests/maps.js #junto
-tests/borders.js #junto
-tests/guildward.js #junto
-tests/walk.js #junto
-tests/lab/cena7.js portao #junto
-tests/missoes.js #main 1
+tests/estrada.js #junto1
+tests/estrada.js #junto2
+tests/estrada.js #junto3
+tests/estrada.js #junto4
+tests/estrada.js #l1
+tests/estrada.js #l2
+tests/estrada.js #l3
+tests/guildward.js #l1
+tests/guildward.js #l2
+tests/guildward.js #l3
+tests/guildward.js #main 1
+tests/guildward.js #main 2
+tests/vivo.js #junto2
+tests/vivo.js #junto3
