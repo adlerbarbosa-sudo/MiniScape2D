@@ -17,7 +17,7 @@ function doors() {   // roda no navegador do admin, em cópias do mundo
 function fixes() {
     const out = [], w = JSON.parse(JSON.stringify(gameMaps)); if (MapFix.pending(w).length) out.push('sobrou mapa sem retoque: ' + MapFix.pending(w)); const s = JSON.stringify(w); if (MapFix.apply(w).length || JSON.stringify(w) !== s) out.push('rodar de novo mudou o mundo');
     const m = gameMaps.costa_ossos; m.entities.forEach((o) => { if (/^(boulder|deadtree)$/.test(o.kind) && Art.isWater(m, o.x + o.w / 2, o.y + o.h * 0.8)) out.push('pedra ou árvore no mar em ' + o.x + ',' + o.y); });
-    const p = gameMaps.porto_mares, r = p.entities.find((o) => o.id === 'pk_road_som_porto_mares_r'); if (!r || r.color !== '#7a5a3a') out.push('píer de Porto de Marés'); else for (let y = 1330; y < p.height - 10; y += 10) if (Art.isWater(p, r.x + r.w / 2, y)) { out.push('píer cortado em ' + y); break; }
+    const p = gameMaps.porto_mares, S = (p.edges || []).find((e) => e.d === 's'), r = p.entities.find((o) => o.id === 'pk_road_som_porto_mares_r'); if (p.c9 >= 3) { for (let y = 1480; y < p.height - 10; y += 10) if (Art.isWater(p, (S.a + S.b) / 2, y)) { out.push('ponte cortada em ' + y); break; } } else if (!r || r.color !== '#7a5a3a') out.push('píer de Porto de Marés'); else for (let y = 1330; y < p.height - 10; y += 10) if (Art.isWater(p, r.x + r.w / 2, y)) { out.push('píer cortado em ' + y); break; }
     const ed = { mina: JSON.parse(JSON.stringify(gameMaps.mina)) }; delete ed.mina.c11; ed.mina.ed = 1; ed.mina.entities.find((o) => o.id === 'pk_road_sol_mina_colinas_r').x = 1500; const e0 = JSON.stringify(ed.mina.entities); MapFix.apply(ed); if (JSON.stringify(ed.mina.entities) !== e0) out.push('mexeu em mapa editado no Dev');
     return out;
 }

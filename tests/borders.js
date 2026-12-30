@@ -61,7 +61,7 @@ function paint() {   // o relevo existe, some nas passagens e emenda entre os bl
         let page = await enter(); await page.waitForFunction(() => !window._worldHold && gameMaps.deserto && gameMaps.deserto.c12, null, { timeout: 60000 });
         const bak = (await page.evaluate(async () => (await api('/admin/worldbackups')).list)).filter((f) => f.rims); ok(bak.length === 1, 'cópia do mundo guardada antes da troca');
         const old = JSON.parse(fs.readFileSync(path.join(dir, 'backups', bak[0].file), 'utf8')).worldData;
-        const r = await page.evaluate(compare, old); show(r.out, 'nada bloqueado e nada além das pedras saiu'); ok(r.count.maps >= 24 && r.count.after < r.count.before * 0.75, r.count.maps + ' mapas, de ' + r.count.before + ' para ' + r.count.after + ' peças');
+        const r = await page.evaluate(compare, old); show(r.out, 'nada bloqueado e nada além das pedras saiu'); ok(r.count.maps >= 20 /* as cidades com planta já nascem sem esse excesso */ && r.count.after < r.count.before * 0.75, r.count.maps + ' mapas, de ' + r.count.before + ' para ' + r.count.after + ' peças');
         const w = await page.evaluate(async () => (await api('/map')).worldData); ok(Object.values(w).filter((m) => m.c12 === 2).length === r.count.maps, 'mundo gravado no servidor');
         show(await page.evaluate(rules), 'o que o Dev colocou fica, e rodar de novo não muda nada'); show(await page.evaluate(paint), 'relevo pintado na beirada, sem emenda');
         const b = await page.evaluate(async (f) => { const q = await api('/admin/worldbackups', { file: f, what: 'tudo' }); return q.ok ? 'ok' : q.error; }, bak[0].file); await page.close();

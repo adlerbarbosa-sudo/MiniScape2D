@@ -7,7 +7,7 @@ CityPlan.PLANS.porto_mares = { build(old, warn) {
     const O = Obra, W = 3400, H = 2600, { m, T } = O.start('porto_mares', old, W, H, { x: 1700, y: 1260 }, warn), b = T.b, S = 'stone', D = '#cdb57a', P = '#7a5a3a', d = T.d, way = (p, w, k) => O.way(T, p, w, k), lot = (st, x, base, o) => O.lot(T, st, x, base, o); T.pathKind = D;
     const GN = 1700, GW = 1160, GS = 1700;
     /* ---------- a baía: margem em meia-lua; do outro lado, a praia de onde sai a estrada do Estaleiro ---------- */
-    const shore = (x) => 1470 + Math.pow(Math.abs(x - 1700) / 1700, 2.1) * 470 + O.wave(x, 1, 5), beach = (x) => (x < GS - 380 ? 9999 : 2440 - 26 * Math.sin(x / 210) + O.wave(x, 4, 8) + Math.max(0, 1 - (x - GS + 380) / 170) * 160);
+    const shore = (x) => 1470 + Math.pow(Math.abs(x - 1700) / 1700, 2.1) * 470 + O.wave(x, 1, 5) - Math.max(0, 200 - x) * 0.35, beach = (x) => (x < GS - 380 ? 9999 : 2440 - 26 * Math.sin(x / 210) + O.wave(x, 4, 8) + Math.max(0, 1 - (x - GS + 380) / 170) * 160);
     O.sea(T, (x, y) => y > shore(x) && y < beach(x), [0, 1400, W, H]);
     /* ---------- cais, ruas e píeres ---------- */
     const quay = [[250, 1800], [560, 1640], [900, 1505], [1300, 1418], [1700, 1400], [2100, 1418], [2500, 1505], [2840, 1640], [3150, 1800]], cais = way(quay, 118, S);

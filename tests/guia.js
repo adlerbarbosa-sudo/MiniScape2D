@@ -17,7 +17,7 @@ function rules() {
             out.exits++; const t = performance.now(), F = _.field(m, S, _.seeds(m, S, ex, 1.2)); out.slow = Math.max(out.slow, performance.now() - t);
             for (const a of arr[k] || []) {
                 const L = { map: k, m, S, F, ex }, id = k + ': ' + a[2] + ' > ' + ex.to; if (!_.trace(L, a[0], a[1])) { out.none.push(id); continue; } out.trails++;
-                L.P.forEach((q, i) => { if (Art.isWater(m, q[0], q[1] + 4)) out.wet.push(id); if (i && i < L.P.length - 1 && S.g[Math.floor(q[1] / 16) * S.C + Math.floor(q[0] / 16)]) out.wall.push(id); if (i && Art.leavesDeck(m, L.P[i - 1][0], L.P[i - 1][1], q[0], q[1])) out.falls++; });
+                L.P.forEach((q, i) => { if (Art.isWater(m, q[0], q[1] + 4)) out.wet.push(id); if (i && i < L.P.length - 1 && S.g[Math.floor(q[1] / 16) * S.C + Math.floor(q[0] / 16)]) out.wall.push(id); if (i && Art.leavesDeck(m, L.P[i - 1][0], L.P[i - 1][1], q[0], q[1])) { out.falls++; out.fell = (out.fell || []).concat(id + ' em ' + q.map(Math.round)); } });
                 const e = L.P[L.P.length - 1]; if (Math.hypot(e[0] - ex.x, e[1] - ex.y) > 100) out.far.push(id);
             }
         }
@@ -52,7 +52,7 @@ function follow() {
 
         if (run('regras')) jobs.push((async () => {
             const p = await open('Ana', PASS), r = await p.evaluate(rules); console.log('regras: ' + r.trails + ' trilhas, ' + r.exits + ' saídas');
-            ok(r.trails > 200 && !r.none.length, 'de toda chegada há trilha até toda saída' + (r.none.length ? ': ' + r.none.slice(0, 5) : '')); ok(!r.wall.length, 'nenhuma atravessa parede, casa ou árvore' + (r.wall.length ? ': ' + r.wall.slice(0, 5) : '')); ok(!r.wet.length && !r.falls, 'nem água, nem cai da ponte' + (r.wet.length ? ': ' + r.wet.slice(0, 5) : ''));
+            ok(r.trails > 200 && !r.none.length, 'de toda chegada há trilha até toda saída' + (r.none.length ? ': ' + r.none.slice(0, 5) : '')); ok(!r.wall.length, 'nenhuma atravessa parede, casa ou árvore' + (r.wall.length ? ': ' + r.wall.slice(0, 5) : '')); ok(!r.wet.length && !r.falls, 'nem água, nem cai da ponte' + (r.falls ? ': ' + r.fell.slice(0, 5) : '') + (r.wet.length ? ': ' + r.wet.slice(0, 5) : ''));
             ok(!r.far.length, 'e termina na saída' + (r.far.length ? ': ' + r.far.slice(0, 5) : '')); ok(!r.lost.length && !r.back.length, 'da vila se vai e volta de qualquer lugar do mapa-múndi' + (r.lost.length + r.back.length ? ': ' + r.lost + ' / ' + r.back : '')); ok((r.serra || []).join() === 'mina,trilha_serra', 'para a Trilha da Serra é pela Mina');
             ok((r.guild || [])[0] === 'vila_real', 'do Bairro das Guildas sai pela Vila Real'); ok(r.lock, 'porão do castelo: avisa que está fechado'); ok(!r.inner.length, 'loja, casa, base e mapa inventado não viram destino' + (r.inner.length ? ': ' + r.inner : '')); ok(r.slow < 400, 'preparar um mapa leva ' + r.slow.toFixed(0) + ' ms, uma vez');
             /* nada pesado por quadro */

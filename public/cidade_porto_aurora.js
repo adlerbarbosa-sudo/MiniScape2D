@@ -6,13 +6,13 @@
 CityPlan.PLANS.porto_aurora = { build(old, warn) {
     const O = Obra, W = 3000, H = 2500, { m, T } = O.start('porto_aurora', old, W, H, { x: 1560, y: 720 }, warn), b = T.b, S = 'stone', D = '#b99d63', P = '#7a5a3a', d = T.d, way = (p, w, k) => O.way(T, p, w, k), lot = (st, x, base, o) => O.lot(T, st, x, base, o); T.pathKind = D;
     const GN = 1560, GW = 700, X = 2060, DY0 = 1150, DY1 = 1520;
-    const cx = (y) => 900 + (y < 420 ? (420 - y) * 0.6 : 0) - (y > 1700 ? (y - 1700) * 0.45 : 0) + O.wave(y, 1, 12);
+    const cx = (y) => y > 610 && y < 800 ? 884 : 900 + (y < 420 ? (420 - y) * 0.6 : 0) - (y > 1700 ? (y - 1700) * 0.45 : 0) + O.wave(y, 1, 12);
     O.sea(T, (x, y) => x < cx(y) || (x < X && y > DY0 && y < DY1), [0, 0, X + 40, H]);
     /* ---------- cais em volta da doca, estrada do Porto e praça ---------- */
-    O.cells(T, S, (x, y) => x > 890 && x < X + 130 && y > DY0 - 100 && y < DY1 + 110 && !(x < X && y > DY0 && y < DY1), [880, 1000, 2240, 1700]); O.cells(T, S, (x, y) => x > cx(y) + 14 && x < cx(y) + 110 && y > 600 && y < DY0, [860, 600, 1100, 1160]);
+    O.cells(T, S, (x, y) => x > 890 && x < X + 130 && y > DY0 - 100 && y < DY1 + 110 && !(x < X && y > DY0 && y < DY1), [880, 1000, 2240, 1700]); O.cells(T, S, (x, y) => x > cx(y) + 4 && x < cx(y) + 110 && y > 600 && y < DY0, [860, 600, 1100, 1160]);
     way([[GN, 0], [1560, 640]], 108, S); O.ell(T, 1560, 690, 480, 170, S); way([[1100, 700], [960, GW]], 100, S); way([[1980, 700], [2150, 800], [2170, 1100]], 104, S); way([[1560, 800], [1560, 1090]], 96, S);
     way([[2180, 1590], [2150, 1780], [1700, 1850], [1200, 1840], [1010, 1700], [1000, 1600]], 78, D); way([[2150, 1790], [2160, 2100], [1800, 2220], [1300, 2210], [1080, 2060], [1060, 1800]], 74, D); way([[2180, 1330], [2480, 1350], [2700, 1180], [2690, 860], [2500, 660], [2230, 600], [1980, 680]], 78, D); way([[2480, 1360], [2640, 1600], [2580, 1880], [2170, 1960]], 74, D);
-    way([[1050, 1740], [960, 1742]], 70, D); const pier = (x, y, w, h) => b.paint(P, x, y, w, h, true); pier(0, GW - 50, 940, 100); pier(440, GW + 40, 84, 260); pier(560, 1700, 400, 84);
+    way([[1050, 1740], [960, 1742]], 70, D); const pier = (x, y, w, h) => b.paint(P, x, y, w, h, true); pier(0, GW - 50, 890, 100); pier(440, GW + 40, 84, 260); pier(560, 1700, 400, 84);
     /* ---------- praça ---------- */
     lot('i', 1085, 560, { v: 1 }); lot('v', 1650, 560, { v: 1, npc: ['mor_bento', 'Taverneiro Bento'] }); T.bank(1955, 560, 130); d('tavtable', 1640, 620); d('well', 1500, 690) ; d('noticeboard', 1330, 650); T.stall(2, 1170, 790, ['mor_peixe', 'Peixeiro Dito']); T.stall(1, 1350, 820, ['mor_rede', 'Rendeira Jacinta']); T.stall(3, 1640, 820, ['mor_queijo', 'Queijeira Olga']); T.stall(4, 1820, 790, null); d('bench', 1400, 640); d('bench', 1700, 690); d('planter', 1180, 640); d('planter', 1900, 640); d('flagpole', 1080, 640, { v: 1 });
     /* ---------- galpões de frente para a doca ---------- */

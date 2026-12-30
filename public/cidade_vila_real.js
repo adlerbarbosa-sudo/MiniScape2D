@@ -9,6 +9,7 @@ CityPlan.PLANS.vila_real = { build(old, warn) {
     /* ---------- avenida, estrada de portão a portão e ruas dos quatro bairros ---------- */
     way([[AX, 640], [AX, H]], 150, S); way([[0, GY], [1500, GY]], 130, S); way([[2500, GY], [W, GY]], 130, S); O.ell(T, AX, 1560, 620, 310, S); T.plazas.push([1380, 1250, 1240, 620]);
     way([[0, GG], [640, GG], [900, 2300], [1400, 2330], [2000, 2330], [2600, 2330], [3050, 2290], [3300, 2050], [3360, 1780], [3340, 1500]], 104, S);
+    b.paint(S, 0, GG - 52, 320, 104, true);   // trecho inteiro na beira: é por ele que guildward.js liga o Bairro das Guildas num mundo novo
     both((s) => {
         mw(s, [[1210, 1470], [1140, 1240], [1170, 1060], [1400, 1020], [2000, 1020]], 84, S);                              // rua do Muro do Rei
         mw(s, [[1150, 1180], [860, 1140], [660, 960], [650, 740], [780, 560], [1010, 540], [1180, 680], [1170, 900], [1160, 1060]], 74, D);   // alameda dos Nobres / dos Magos
@@ -41,7 +42,7 @@ CityPlan.PLANS.vila_real = { build(old, warn) {
     /* ---------- muralha e portões ---------- */
     b.wallLine(760, Y0, 3240, Y0); b.wallLine(760, Y0, 760, 330); b.wallLine(3240, Y0, 3240, 330); b.wallLine(X0, 330, 760, 330); b.wallLine(3240, 330, X1, 330); b.wallLine(X0, 330, X0, Y1, [[GY - 90, GY + 90], [GG - 84, GG + 84]]); b.wallLine(X1, 330, X1, Y1, [[GY - 90, GY + 90]]); b.wallLine(X0, Y1, X1, Y1, [[AX - 96, AX + 96]]);
     O.gate(T, 'w', GY, X0, 'Portão Oeste', 92); O.gate(T, 'e', GY, X1, 'Portão Leste', 92); O.gate(T, 's', AX, Y1, 'Portão da Avenida', 100); O.gate(T, 'w', GG, X0, 'Portão das Guildas', 86);
-    T.npc('guard_npc', 300, 1412, 'Guarda do Portão Oeste', null, 0); T.npc('guard_npc', 3710, 1412, 'Guarda do Portão Leste', null, 0); T.npc('mor_vigia', 2120, 2930, 'Vigia do Portão da Avenida', null, 0); T.npc('mor_vigia', 300, 2250, 'Vigia do Portão das Guildas', null, 0);
+    T.npc('guard_npc', 300, 1412, 'Guarda do Portão Oeste', null, 0); T.npc('guard_npc', 3710, 1412, 'Guarda do Portão Leste', null, 0);
     T.npc('guard_npc', AX - 100, 995, 'Capitão Reinaldo', null, 0); T.npc('guard_npc', AX + 200, 1130, 'Sentinela Real'); T.npc('guide_npc', 700, 1600, 'Guia de Vila Real');
     O.move(T, old, 'gw_placa', 200, 2400); const sg = (x, y, n) => { const s = d('sign', x, y); if (s) s.name = n; }; sg(540, 1610, 'Bairro das Guildas: portão oeste do sul, no fim da rua de pedra'); sg(270, 1620, 'Placa: ← Estrada do Rei'); sg(3680, 1620, 'Placa: Estrada das Areias →'); sg(1850, 2960, 'Placa: ↓ Estrada Sombria');
     /* ---------- moradores que passeiam ---------- */
