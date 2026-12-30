@@ -1,8 +1,10 @@
 # Créditos da trilha sonora
 
-Todas as faixas abaixo foram publicadas no **FreePD.com** como **domínio público (CC0)**:
-podem ser usadas, modificadas e distribuídas, inclusive comercialmente, sem atribuição obrigatória.
-Mesmo assim, deixamos os créditos registrados aqui como agradecimento aos compositores.
+Os arquivos vieram do **FreePD.com** (hoje fechado), que os oferecia como domínio público. Hoje os próprios autores
+oferecem a música deles com licença que pede crédito, então **mantenha os créditos** (jogo, página do itch.io, vídeos):
+
+- Kevin MacLeod (incompetech.com), Alexander Nakarada (creatorchords.com) e Rafael Krux (orchestralis.net): Creative Commons Atribuição 4.0, https://creativecommons.org/licenses/by/4.0/
+- Komiku, "La Citadelle": CC0 1.0 (Free Music Archive).
 
 Os arquivos foram reencodados (MP3 80 kbps, volume normalizado a -20 LUFS) e renomeados por contexto.
 
@@ -23,4 +25,4 @@ Os arquivos foram reencodados (MP3 80 kbps, volume normalizado a -20 LUFS) e ren
 | combat_rulers_of_our_lands.mp3 | Rulers of Our Lands | Rafael Krux | combate |
 | combat_black_knight.mp3 | Black Knight | Rafael Krux | combate |
 
-Fonte: https://freepd.com (cópia obtida do acervo CC0 https://github.com/SoundSafari/CC0-1.0-Music).
+Fonte: https://freepd.com (cópia obtida do acervo https://github.com/SoundSafari/CC0-1.0-Music).

@@ -445,7 +445,7 @@
     }
     /* quem recarrega ou reabre o jogo dentro da casa de outro volta para ela, e não para uma sala com os próprios móveis. Sem convite, sai para a rua */
     const hasDoor = (u) => { u = String(u).toLowerCase(); return Object.keys(gameMaps).some((k) => (gameMaps[k].entities || []).some((o) => o && o.type === 'house_door' && String(o.owner || '').trim().toLowerCase() === u)); };
-    function toStreet(msg) { const e = player.house && player.house.exit; hctx = null; if (e && gameMaps[e.m]) switchMap(e.m, e.x, e.y); else switchMap('lumbridge', 1000, 800); if (msg) setActionText(msg, '#e74c3c'); }
+    function toStreet(msg) { const e = player.house && player.house.exit; hctx = null; if (e && gameMaps[e.m]) switchMap(e.m, e.x, e.y); else respawnAtVillage(); if (msg) setActionText(msg, '#e74c3c'); }
     async function resumeVisit() {
         let owner = player.house.at; if (!owner) { let v = ''; try { v = sessionStorage.getItem('ms_casa') || ''; } catch (e) { } if (v.indexOf(me() + '|') === 0) owner = v.slice(me().length + 1); }   // ms_casa: visitas começadas antes de o dono ir no save
         if (!owner && !hasDoor(me())) { setTimeout(() => { if (currentMap === 'casa') toStreet(); }, 0); return; }   // save antigo de uma visita: quem não tem casa ficaria sozinho numa sala vazia
