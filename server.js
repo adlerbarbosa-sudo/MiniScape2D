@@ -841,12 +841,19 @@ function vetCatalog(raw, what, extra) {
     if (extra) extra(out); return { cat: out };
 }
 /* cópia especial antes da primeira remodelagem das cidades (public/towns.js, marca m.c9): fica fora do rodízio das 20 e nunca é apagada. Lança erro se não gravar. */
-const BAK_RE = /^(world|cidades|biomas|bordas|emendas)-[\dTZ\-]+\.json$/;
+const BAK_RE = /^(world|cidades|plantas|biomas|bordas|emendas)-[\dTZ\-]+\.json$/;
 function keepBeforeCities(old, next) {
-    if (!old || !Object.keys(next).some((k) => next[k] && next[k].c9 > 0 && hasOwn(old, k) && next[k].c9 > (old[k].c9 || 0) && !old[k].c9x)) return;
+    if (!old || !Object.keys(next).some((k) => next[k] && next[k].c9 > 0 && hasOwn(old, k) && next[k].c9 > (old[k].c9 || 0) && !(old[k].c9 >= 2) && !old[k].c9x)) return;
     const dir = path.join(DATA_DIR, 'backups'); fs.mkdirSync(dir, { recursive: true });
     const f = path.join(dir, 'cidades-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json'); fs.writeFileSync(f + '.tmp', JSON.stringify({ worldData: old, itemDB: db.itemDB, npcDB: db.npcDB, why: 'antes das cidades novas' }), 'utf8'); fs.renameSync(f + '.tmp', f);
     console.log('[mundo] cópia antes das cidades novas: ' + f);
+}
+/* e antes de trocar uma cidade pela planta nova (public/cityplan.js, m.c9 de 2 para 3) */
+function keepBeforePlans(old, next) {
+    if (!old || !Object.keys(next).some((k) => next[k] && next[k].c9 >= 3 && hasOwn(old, k) && old[k].c9 === 2)) return;
+    const dir = path.join(DATA_DIR, 'backups'); fs.mkdirSync(dir, { recursive: true });
+    const f = path.join(dir, 'plantas-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json'); fs.writeFileSync(f + '.tmp', JSON.stringify({ worldData: old, itemDB: db.itemDB, npcDB: db.npcDB, why: 'antes da planta nova da cidade' }), 'utf8'); fs.renameSync(f + '.tmp', f);
+    console.log('[mundo] cópia antes da planta nova: ' + f);
 }
 /* a mesma coisa antes da primeira transição de biomas (public/biomes.js, marca m.c10) */
 function keepBeforeBiomes(old, next) {
@@ -871,7 +878,7 @@ function keepBeforeSeams(old, next) {
 }
 function listWorldBackups() {
     const dir = path.join(DATA_DIR, 'backups'); let fl = []; try { fl = fs.readdirSync(dir).filter((f) => BAK_RE.test(f)); } catch (_) { }
-    return fl.map((f) => { const st = fs.statSync(path.join(dir, f)); return { file: f, at: st.mtimeMs, size: st.size, cities: f.startsWith('cidades-'), biomes: f.startsWith('biomas-'), rims: f.startsWith('bordas-'), seams: f.startsWith('emendas-') }; }).sort((a, b) => b.at - a.at);
+    return fl.map((f) => { const st = fs.statSync(path.join(dir, f)); return { file: f, at: st.mtimeMs, size: st.size, cities: f.startsWith('cidades-'), plans: f.startsWith('plantas-'), biomes: f.startsWith('biomas-'), rims: f.startsWith('bordas-'), seams: f.startsWith('emendas-') }; }).sort((a, b) => b.at - a.at);
 }
 /* mapas das cidades como eram antes da versão 1 (cópia mais recente de cada um que ainda não tinha a marca c9): public/towns.js refaz a partir deles */
 function cityBases() {
@@ -882,15 +889,15 @@ function cityBases() {
     }
     return out;
 }
-/* volta para uma cópia: what = 'cidades' (só os mapas remodelados e as portas que levam a eles) ou 'tudo'. O que volta ganha c9x: não é remodelado de novo. */
+/* volta para uma cópia: what = 'cidades' (só os mapas remodelados e as portas que levam a eles) ou 'tudo'. O que volta ganha c9x (ou c9y, se era de antes da planta nova, public/cityplan.js): não é remodelado de novo. */
 function restoreWorld(file, what, who) {
     if (typeof file !== 'string' || !BAK_RE.test(file) || (what !== 'cidades' && what !== 'tudo')) return { ok: false, error: 'Cópia inválida.' };
     let w = null; try { w = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'backups', file), 'utf8')).worldData; } catch (_) { } if (!w || typeof w !== 'object') return { ok: false, error: 'Não consegui ler essa cópia.' };
     const now = db.worldData || {}, ids = Object.keys(w).filter((k) => what === 'tudo' || (hasOwn(now, k) && now[k].c9 > 0)); if (!ids.length) return { ok: false, error: 'Nenhuma cidade remodelada para voltar.' };
     const set = new Set(ids), next = what === 'tudo' ? {} : Object.assign({}, now);
     lastWorldBak = 0; backupWorld(db.worldData, 'antes de ' + who + ' voltar a cópia ' + file);
-    ids.forEach((k) => { next[k] = w[k]; if (now[k] && ((now[k].c9 || 0) > (w[k].c9 || 0) || now[k].c9x) && !(w[k].c9 >= 2)) next[k].c9x = 1; if (now[k] && (now[k].c10 || now[k].c10x) && !w[k].c10) next[k].c10x = 1; if (now[k] && now[k].c12 && !w[k].c12) next[k].c12 = 1; if (now[k] && now[k].c13 && !w[k].c13) next[k].c13 = now[k].c13; });
-    if (what === 'cidades') Object.keys(next).forEach((k) => { if (set.has(k) || !hasOwn(w, k)) return; ((next[k] && next[k].entities) || []).forEach((o) => { if (!o || !set.has(o.destMap)) return; const p = (w[k].entities || []).find((q) => q && q.id === o.id && q.destMap === o.destMap); if (p) { o.destX = p.destX; o.destY = p.destY; } }); });
+    ids.forEach((k) => { next[k] = w[k]; if (now[k] && ((now[k].c9 || 0) > (w[k].c9 || 0) || now[k].c9x) && !(w[k].c9 >= 2)) next[k].c9x = 1; if (now[k] && (now[k].c9 >= 3 || now[k].c9y) && !(w[k].c9 >= 3)) next[k].c9y = 1; if (now[k] && (now[k].c10 || now[k].c10x) && !w[k].c10) next[k].c10x = 1; if (now[k] && now[k].c12 && !w[k].c12) next[k].c12 = 1; if (now[k] && now[k].c13 && !w[k].c13) next[k].c13 = now[k].c13; });
+    if (what === 'cidades') Object.keys(next).forEach((k) => { if (set.has(k) || !hasOwn(w, k)) return; ((next[k] && next[k].entities) || []).forEach((o) => { if (!o || !set.has(o.destMap)) return; const p = (w[k].entities || []).find((q) => q && q.id === o.id && q.destMap === o.destMap); if (p) { o.destX = p.destX; o.destY = p.destY; } }); ((next[k] && next[k].edges) || []).forEach((e) => { const p = set.has(e.to) && (w[k].edges || []).find((q) => q && q.id === e.id); if (p) { e.ta = p.ta; e.tb = p.tb; } }); });   // e as estradas dos vizinhos voltam a dar no portão antigo
     tidyFires(next, true); db.worldData = next; worldStr = JSON.stringify(next); db.mapVersion = Math.max(Date.now(), db.mapVersion + 1); persistNow(); sec.slog('WORLD-RESTORE', who, '', file + ' (' + what + '): ' + ids.length + ' mapa(s)', true); return { ok: true, maps: ids.length };
 }
 let lastWorldBak = 0;
@@ -963,7 +970,7 @@ app.post('/api/save', (req, res) => {
             for (const n of rent.strip(wv.world)) { refetch = true; wv.warns.unshift('a casa de ' + n + ' foi encerrada por falta de aluguel: a porta ficou sem dono. Libere o aluguel e defina o dono de novo.'); }
             const s = JSON.stringify(wv.world);
             if (s !== worldStr) {
-                try { keepBeforeCities(db.worldData, wv.world); keepBeforeBiomes(db.worldData, wv.world); keepBeforeRims(db.worldData, wv.world); keepBeforeSeams(db.worldData, wv.world); } catch (e) { console.error('[mundo] cópia antes da troca falhou:', e.message); return res.status(500).json({ error: 'Não foi possível guardar a cópia do mundo antigo; os mapas não foram trocados.', code: 'BACKUP' }); }
+                try { keepBeforeCities(db.worldData, wv.world); keepBeforePlans(db.worldData, wv.world); keepBeforeBiomes(db.worldData, wv.world); keepBeforeRims(db.worldData, wv.world); keepBeforeSeams(db.worldData, wv.world); } catch (e) { console.error('[mundo] cópia antes da troca falhou:', e.message); return res.status(500).json({ error: 'Não foi possível guardar a cópia do mundo antigo; os mapas não foram trocados.', code: 'BACKUP' }); }
                 backupWorld(db.worldData, 'antes do save de ' + req.user);
                 const nOld = db.worldData ? Object.keys(db.worldData).length : 0, nNew = Object.keys(wv.world).length;
                 db.worldData = wv.world; worldStr = s; changed = true;
