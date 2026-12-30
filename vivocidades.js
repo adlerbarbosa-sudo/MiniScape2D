@@ -6,6 +6,8 @@
    • Cada cidade produz umas coisas e gasta outras: o que falta só chega de fora. É o que faz a mercadoria andar (vivomundo.js).
    Nada aqui muda o mapa salvo. */
 const D0 = require('./vivodata.js'), { hash } = require('./vivomente.js');
+/* quem aparece em alguma missão (public/quests.js): não sai do lugar nem para comer, para o jogador sempre achar */
+const MISSAO = (() => { try { return new Set([...require('fs').readFileSync(require('path').join(__dirname, 'public', 'quests.js'), 'utf8').matchAll(/'([a-z][a-z0-9_]{3,})'/g)].map((m) => m[1])); } catch (e) { return new Set(); } })();
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k), slug = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 28);
 
 /* ============================ MERCADORIAS DO MUNDO ============================ as de vivodata.js e mais estas. alvo = para 12 moradores */
@@ -47,7 +49,7 @@ const GENTE = 'Abel,Alba1,Anahí1,Aníbal,Ariel,Aurora1,Baltar,Bia1,Breno,Caetan
 const TIT = { cacador: ['Caçador', 'Caçadora'], lenhador: ['Lenhador', 'Lenhadora'], minerador: ['Minerador', 'Mineradora'], lavrador: ['Lavrador', 'Lavradora'], pescador: ['Pescador', 'Pescadora'], pastor: ['Pastor', 'Pastora'], coletor: ['Herbalista', 'Herbalista'], guarda: ['Guarda', 'Guarda'], caravaneiro: ['Caravaneiro', 'Caravaneira'], mercenario: ['Mercenário', 'Mercenária'] };
 const CORPO = { cacador: 'fisher', lenhador: 'farmer', minerador: 'smith', lavrador: 'farmer', pescador: 'fisher', pastor: 'farmer', coletor: 'guide', guarda: 'guard', caravaneiro: 'merchant', mercenario: 'guard' }, PELE = ['#f1c27d', '#e0ac7a', '#c98f63', '#8d5a3a', '#a8744a'], ROUPA = ['#7a5a34', '#5d7a3a', '#a8452f', '#6a7078', '#3f6f8f', '#8a4a6a', '#b8793a', '#4a5a3a'];
 const DIR = { w: ['portao_o', 'oeste'], e: ['portao_l', 'leste'], n: ['portao_n', 'norte'], s: ['portao_s', 'sul'] };
-const VOCACAO = [[/florista|yasmin/, 'coletor'], [/peixeir/, 'pescador'], [/rendeir/, 'pastor'], [/viajante|estivador/, 'caravaneiro'], [/recruta/, 'mercenario'], [/acendedor/, 'guarda']];   // quem mora na cidade sem loja nem missão: o ofício que combina com o nome
+const VOCACAO = [[/florista|yasmin/, 'coletor'], [/peixeir/, 'pescador'], [/dona_eulalia/, 'coletor'], [/rendeir/, 'pastor'], [/viajante|estivador/, 'caravaneiro'], [/recruta/, 'mercenario'], [/acendedor/, 'guarda']];   // quem mora na cidade sem loja nem missão: o ofício que combina com o nome
 const HOME = ['cottage', 'cabin', 'stone_house', 'townhouse', 'longhouse', 'tent', 'manor'], ROCK = ['rock_iron', 'rock_coal', 'rock_copper', 'rock_tin', 'rock_gold', 'rock_mithril'];
 const ehCidade = (m) => !!m && !m.inner && own(CIDADES, m._k || '');
 
@@ -69,8 +71,10 @@ module.exports = function montar(W, N) {   // W: mundo salvo, N: catálogo de NP
             if (!o.fixo && (d.shopStr || !/^(mor_|bg_|guard_npc|guarda_real)/.test(e.dbKey || '') || job === 'artesao')) o.fica = 1; if (job === 'guarda' && !o.fica) o.posto = 1; if (!o.fica && !o.fixo && ['mercador', 'padre', 'mago', 'guia', 'nobre', 'curandeiro'].includes(job)) o.fica = 1; if (o.fica && o.job === 'guarda') o.job = 'guarda'; add(key0, o);
         };
         for (const e of m.entities) if (e && e.type === 'npc') gente(id, e); if (lojaF) for (const e of W[lojaF].entities) if (e && e.type === 'npc') gente(lojaF, e); if (lojaT) for (const e of W[lojaT].entities) if (e && e.type === 'npc') gente(lojaT, e);
+        if (base && Object.values(NP).filter((o) => o.db && /^Guarda do Port/.test(o.n)).length >= 4) for (const k of Object.keys(D0.NPCS)) if (D0.NPCS[k].job === 'guarda') { delete NP[k]; cnt.guarda--; }   // a Aldeburgo nova já tem um guarda em cada portão
         /* a missão do pajem e as da guarda: quem dá está sempre no lugar, dia e noite */
         { const G = Object.values(NP).filter((o) => o.db === 'guard_npc'), q = G.find((o) => /^Capit/.test(o.n)) || G[0]; if (q && !q.fica) { q.fica = 1; delete q.posto; } for (const o of Object.values(NP)) if (o.db === 'mor_pajem') o.fica = 1; }
+        for (const o of Object.values(NP)) if ((o.fica || o.fixo) && MISSAO.has(o.db)) o.da = 1;
         /* ---------- caça, terra, água e pedra em volta ---------- */
         const FAZ = {}, quer = base ? { cacador: 1, lenhador: F.lenha, minerador: F.metal, lavrador: ['Wheat', 'Potato'], coletor: F.ervas } : C.faz || {}, ECO = {}, HUNT = {}, PREY = Object.assign({}, D0.PREY);
         if (quer.cacador) {
@@ -86,17 +90,21 @@ module.exports = function montar(W, N) {   // W: mundo salvo, N: catálogo de NP
         /* ---------- quem já morava aqui sem ofício ganha um de verdade ---------- pelo nome, ou onde há menos gente para o que a cidade precisa. Criança continua criança */
         const livres = (job) => Object.values(NP).filter((o) => o.job === job && !o.fica).length, pede = (job) => ({ lavrador: 3, cacador: 2.6, pescador: 2.2, minerador: 1.3, pastor: 1.2, coletor: 1.1, lenhador: 0.8 }[job] || 1), menos = () => Object.keys(FAZ).filter((j) => j !== 'minerador' || mina).sort((a, b) => livres(a) / pede(a) - livres(b) / pede(b))[0];
         for (const o of Object.values(NP)) if (!o.fica && !o.fixo && own(D0.META, o.job) && !FAZ[o.job]) o.job = 'povo';
-        for (const o of Object.values(NP)) if (o.job === 'povo' && !o.fica && !o.fixo) { const s = slug(o.n), h = VOCACAO.find((q) => q[0].test(s)); o.job = h && (!own(D0.META, h[1]) || FAZ[h[1]]) ? h[1] : menos() || 'povo'; }
+        for (const o of Object.values(NP)) if (o.job === 'povo' && !o.fica && !o.fixo) { const s = slug(o.n); if (/peixeir/.test(s) && !FAZ.pescador) { o.job = 'mercador'; o.fica = 1; continue; } const h = VOCACAO.find((q) => q[0].test(s)); o.job = h && (!own(D0.META, h[1]) || FAZ[h[1]]) ? h[1] : menos() || 'povo'; }
         /* ---------- gente que falta ---------- */
         let vez = hash(id) % GENTE.length; const nasce = (job) => { let g; do { g = GENTE[vez++ % GENTE.length]; } while (used.has(g[0]) && used.size < GENTE.length); used.add(g[0]); const n = TIT[job][g[1]] + ' ' + g[0], h = hash(n); add(chave(n), { n, job, novo: 1, look: [CORPO[job], job === 'guarda' ? '#5a6a86' : job === 'mercenario' ? ['#7a3f33', '#4b5a3c', '#5b4a6e', '#6a5232'][h & 3] : (h & 1) && C.cor ? C.cor : ROUPA[(h >>> 3) % ROUPA.length], PELE[(h >>> 7) % PELE.length]] }); };
         for (const job of Object.keys(C.n || {})) if (FAZ[job]) while (livres(job) < C.n[job]) nasce(job); while (!base && livres('guarda') < (C.guardas || 2)) nasce('guarda'); while (Object.values(NP).filter((o) => o.job === 'caravaneiro' && !o.fica).length < ((C.n || {}).caravaneiro || 1)) nasce('caravaneiro'); while (livres('mercenario') < (MERC[id] || 1)) nasce('mercenario');
         /* a maioria produz ou carrega: enquanto quem fica no posto, defende e brinca for mais gente, chega quem trabalhe */
-        const gira = (o) => !o.fica && !o.fixo && (own(FAZ, o.job) || o.job === 'caravaneiro' || o.job === 'aprendiz'); for (let q = 0; q < 24; q++) { const N1 = Object.values(NP), w = N1.filter(gira).length; if (w >= (N1.length - w) * 1.25 || N1.length >= 42) break; nasce(q % 4 === 3 && livres('caravaneiro') < 4 ? 'caravaneiro' : menos()); }
+        const gira = (o) => !o.fica && !o.fixo && (own(FAZ, o.job) || o.job === 'caravaneiro' || o.job === 'aprendiz'); for (let q = 0; q < 34; q++) { const N1 = Object.values(NP), w = N1.filter(gira).length; if (w >= (N1.length - w) * 1.25 || N1.length >= 52) break; nasce(q % 4 === 3 && livres('caravaneiro') < 4 ? 'caravaneiro' : menos()); }
         /* caçador a mais pede mata mais cheia, senão a caça acaba e eles voltam de mãos vazias */
         if (!base) { const k = Math.max(1, livres('cacador') / 1.4); for (const r of Object.keys(ECO)) for (const sp of Object.keys(ECO[r].sp)) ECO[r].sp[sp][0] = Math.round(ECO[r].sp[sp][0] * k); }
         /* ---------- portões ---------- */
         const GATE = {}, THREAT = {}, PL = {}, G = []; for (const e of m.edges || []) { const [key, n] = DIR[e.d] || []; if (!key || GATE[key]) continue; GATE[key] = n; G.push(key); PL[key] = [{ m: id, edge: e.to, gate: 1 }]; if (base && D0.THREAT[key]) { THREAT[key] = D0.THREAT[key]; continue; } if (!selvagem(e.to)) continue; const L = W[e.to].entities.filter((x) => x && x.type === 'enemy' && N[x.dbKey] && N[x.dbKey].behavior === 'aggressive' && N[x.dbKey].group !== 'chefe' && N[x.dbKey].hp <= 460); if (L.length) { const sp = {}; for (const x of L) sp[x.dbKey] = (sp[x.dbKey] || 0) + 1; const k = Object.keys(sp).sort((a, b) => sp[b] - sp[a] || (a < b ? -1 : 1))[0]; THREAT[key] = [k, 38 + Math.min(14, Math.round(N[k].hp / 30)), 6 + Math.min(2, Math.round(N[k].maxHit / 35)), 3]; } }
-        { let i = 0; for (const o of Object.values(NP)) if (o.job === 'guarda' && !o.fica && (!base || !GATE[o.posto])) o.posto = G.length ? G[i++ % G.length] : ''; }
+        {   /* guarda que já está perto de um portão é dele; os outros vão para o que tem menos gente */
+            const L = Object.values(NP).filter((o) => o.job === 'guarda' && !o.fica && (!base || !GATE[o.posto])), pt = (g) => { const e = m.edges.find((x) => (DIR[x.d] || [])[0] === g), h = (e.a + e.b) / 2; return e.d === 'w' ? [0, h] : e.d === 'e' ? [m.width, h] : e.d === 'n' ? [h, 0] : [h, m.height]; }, tem = (g) => Object.values(NP).filter((o) => o.job === 'guarda' && o.posto === g).length;
+            for (const o of L) { o.posto = ''; const p = o.e && o.e[0] === id && m.entities.find((x) => x && x.id === o.e[1]); if (p) { const [g, d] = G.map((q) => [q, Math.hypot(pt(q)[0] - p.x, pt(q)[1] - p.y)]).sort((a, b) => a[1] - b[1])[0] || []; if (g && d < 800 && !tem(g)) o.posto = g; } }
+            for (const o of L) if (!o.posto) o.posto = G.slice().sort((a, b) => tem(a) - tem(b))[0] || '';
+        }
         /* ---------- lugares ---------- cada um é uma lista de buscas; vale a primeira que achar */
         const h = (st) => ({ m: id, t: 'house', style: st }), d = (k, many) => ({ m: id, t: 'decor', kind: k, many: many ? 1 : 0 }), balcao = ['shop_counter', 'bar', 'counter'], centro = Object.values(NP).filter((o) => o.e && o.e[0] === id).map((o) => ({ m: id, t: 'npc', id: o.e[1] }));
         Object.assign(PL, {

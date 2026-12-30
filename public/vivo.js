@@ -24,7 +24,7 @@
         if (d.t) { const o = d.t - Date.now(); off = Math.abs(o - off) > 1500 || !off ? o : off + (o - off) * 0.1; }
         const v = d.vv; if (!v) return; if (!v.s) { if (on) { on = false; seq = 0; clear(); } return; } if (v.m !== currentMap || (!v.all && veio !== v.m)) return; on = true; seq = v.s; paused = !!v.p;
         if (v.all) { if (veio !== v.m || (raid && !v.r)) clear(); veio = v.m; for (const i in N) if (!v.n || !v.n[i]) delete N[i]; const c = v.v; CID = c ? { id: c[0], n: c[1], smith: c[2], cook: c[3], lf: c[4], lt: c[5], gear: c[6] } : null; V = c ? c[0] : ''; cv = null; talk = []; }
-        (v.w || []).forEach((w) => { W[w[0]] = { n: w[1], job: w[2], look: w[3], e: w[4], db: w[5], fica: w[6], m: v.m }; if (!w[4] && !w[5]) delete npcDB['vv_' + w[0]]; });
+        (v.w || []).forEach((w) => { const q = W[w[0]], o = q && ents.get(w[0]); if (o && (q.n !== w[1] || q.job !== w[2] || q.e !== w[4] || q.db !== w[5])) { rm(o); ents.delete(w[0]); } W[w[0]] = { n: w[1], job: w[2], look: w[3], e: w[4], db: w[5], fica: w[6], m: v.m }; if (!w[4] && !w[5]) delete npcDB['vv_' + w[0]]; });
         for (const i in v.n || {}) { const a = v.n[i], b = [a[5], a[6]]; N[i] = { k: a[0], m: a[1] || v.m, t0: v.b + a[2] * 100, t1: v.b + a[3] * 100, i: a[4] || undefined, a: b, b: a.length > 7 ? [a[7], a[8]] : b.slice() }; }
         for (const i in v.q || {}) { const o = ents.get(i), T = performance.now(), x = eu(v.q[i]); if (o && x && x !== o._peU && !(T - o._peT < 40000)) { o._pe = o._peU = x; o._peT = T; } }   // pensou alto: por que mudou de atividade
         al = v.al || {}; hurt = v.h || {}; if (v.f) talk = v.f; cv = v.c || null; wet = !!v.ch; hot(); if (v.g) v.g.forEach((e, k) => setTimeout(blow, k * 130, e)); const old = raid; raid = v.r || null; if (old && (!raid || raid.id !== old.id)) dropRaid(old); if (raid && currentMap === raid.m && (!old || old.id !== raid.id)) { const t = 'Monstros no portão ' + ({ portao_o: 'oeste', portao_l: 'leste', portao_n: 'norte', portao_s: 'sul' }[raid.g] || '') + '! Os guardas estão indo.'; say(t, '#ff9d3a'); ring(9, 0.32); }
@@ -137,7 +137,7 @@
     function step() {
         const T = performance.now(); budgetDt = Math.min(0.05, (T - last) / 1000 || 0); last = T; const m = here(); if (!on || !m || !m.entities || building()) { if (ents.size) clear(); return; }
         if (mapSeen !== currentMap) { mapSeen = currentMap; for (const [, o] of ents) rm(o); ents.clear(); budget = 4; } else budget = Math.min(1, budget + 0.2);
-        if (m.entities !== listOf) { listOf = m.entities; const mine = new Set(ents.values()); for (let j = listOf.length - 1; j >= 0; j--) { const e = listOf[j]; if (e && e.vv && !mine.has(e)) listOf.splice(j, 1); } }   // mapa recarregado a partir de uma cópia: tira as cópias dos moradores
+        if (m.entities !== listOf) { listOf = m.entities; const mine = new Set(ents.values()); for (let j = listOf.length - 1; j >= 0; j--) { const e = listOf[j]; if (e && e.vv && !mine.has(e)) listOf.splice(j, 1); } for (const [i, o] of ents) if (o.vvp && !listOf.includes(o)) { ents.delete(i); lar.delete(o); } }   // mapa recarregado a partir de uma cópia: tira as cópias dos moradores e solta a peça antiga, a nova assume
         const t = paused ? 0 : now(); if (!t) return;
         const cel = document.documentElement.classList.contains('touch') ? 16 : 30; let vis = 0;
         for (const i in N) {

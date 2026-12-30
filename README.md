@@ -105,6 +105,10 @@ Prédios, castelo, móveis, Fenda e relíquias continuam com o desenho deles, ma
 
 `npm run test:pace` (`tests/pace.js`) confere o ritmo da conversa com o servidor (`public/pace.js`): 10 envios por segundo para quem joga com outros no mapa ou move os monstros deles, 3 para quem está parado ou sozinho no mapa (parado, os outros são desenhados com 0,6 s de atraso em vez de 0,25 s, para continuarem andando liso), e golpes, troca de mapa e teleporte na hora. O save automático sai 2,5 s depois da primeira mudança e, jogando sem parar, 1 vez a cada 10 s; fechar ou minimizar a aba, sair, trocar e vender salvam na hora.
 
+**Servidor cheio** (`ritmo.js`): até uns 60 jogadores nada muda. Acima disso, o intervalo entre os envios cresce em degraus de 50 ms (até 300) para o total caber em `SYNC_ALVO` por segundo (padrão 600), e sobe mais um degrau se o servidor se atrasar; quando folga, volta sozinho. Golpes, troca de mapa e teleporte continuam na hora, e os outros são desenhados com o atraso que o intervalo pede. A resposta do sync leva só o que mudou desde a última que o navegador leu: o navegador manda `df: 1`, e `Crowd.read` (`public/crowd.js`) remonta a resposta inteira antes de o jogo ler. **Campo novo na resposta do sync** já entra nisso sozinho; se for um acontecimento do momento (vale uma vez só), ponha o nome nas duas listas, `ALWAYS` em `crowdsrv.js` e `OWN` em `public/crowd.js`. `npm run test:leve` (`tests/leve.js`, 1 segundo, sem navegador) confere que o remontado é igual à resposta inteira, até com respostas perdidas; `npm run test:praca` (`tests/praca.js`) põe 30 pessoas andando na tela e mede se alguma anda aos trancos.
+
+`npm run test:itch` (`tests/itch.js`, aceita `servidor` ou `jogo`) confere o jogo dentro do itch.io (`itchpack.js`): o pacote roda na moldura de outro site e fala com o servidor, pacote velho abre a versão nova ali mesmo, e qualquer outro site continua barrado. Para montar o arquivo que se envia: `node itchpack.js https://dragonmoor.duckdns.org dragonmoor-itch.zip`. Reenviar a cada mudança do jogo é opcional.
+
 ## Variáveis de ambiente
 | Nome | Para quê |
 |---|---|
@@ -112,6 +116,7 @@ Prédios, castelo, móveis, Fenda e relíquias continuam com o desenho deles, ma
 | `ADMIN_USER` | nome da conta admin (padrão `Admin`) |
 | `DATA_DIR` | pasta do `database.json`. No Render, aponte para um **Disk** persistente (ex.: `/data`) para não perder contas. |
 | `PORT` | porta (padrão 3000) |
+| `ITCH` | `0` fecha o acesso pelo itch.io (padrão: ligado) |
 | `TRUST_PROXY` | de quem aceitar `X-Forwarded-For` (IP real do jogador). Padrão: `loopback` (Caddy/nginx na mesma máquina); com `RENDER` definido, `1`. Aceita número de saltos, `true`/`false` ou lista de IPs/sub-redes. Sem proxy na frente, o IP não pode ser forjado para furar os limites por IP |
 | `REG_PER_IP_HOUR` | contas novas por IP por hora (padrão 5; `0` = sem limite) |
 | `SECURITY_STRICT` | `1` (padrão) aplica as correções da validação de save/sync; `0` só registra no `security.log` (modo observação) |
@@ -135,8 +140,8 @@ O jogo é **cliente-autoritativo** (inventário, XP, moedas e posição nascem n
 - Só admin altera mundo, itens, NPCs, cargos, backup/restauração e dá itens; toda rota admin confere a sessão e o cargo **no servidor**.
 
 **Rede e cabeçalhos**
-- Sem CORS aberto: só mesma origem (chamadas de outro site são recusadas; `file://` só em loopback). `x-powered-by` desligado.
-- CSP (`default-src 'self'`, sem frames, `object-src 'none'`; `unsafe-inline` ainda é necessário porque o cliente tem script/estilo inline), `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, HSTS em HTTPS.
+- Sem CORS aberto: só mesma origem e os jogos hospedados no itch.io (`https://*.itch.zone`, sem cookies; chamadas de outro site são recusadas; `file://` só em loopback). `x-powered-by` desligado.
+- CSP (`default-src 'self'`, só o itch.io abre o jogo em moldura (`frame-ancestors`; com `ITCH=0`, ninguém), `object-src 'none'`; `unsafe-inline` ainda é necessário porque o cliente tem script/estilo inline), `nosniff`, `Referrer-Policy`, `Permissions-Policy`, HSTS em HTTPS.
 - Limite de corpo por rota (login/chat 4 KB, social/casa/mercado 16 KB, sync 64 KB, save 8 MB, restore 30 MB), JSON profundo/`__proto__`/NaN são recusados ou limpos.
 - Arquivos sensíveis (`database.json`, `.env`, `security.log`, dumps) não são servidos; `%00`, `\` e `..` nas URLs dão 400/404.
 - `deploy/hook.js`: HMAC `timingSafeEqual`, payload máx. 2 MB, só `refs/heads/main`, escuta em 127.0.0.1.
@@ -340,6 +345,7 @@ Também adiciona 38 criaturas novas (mescladas em `npcDB` só se ainda não exis
 ## Rede, grupo, troca e SQLite
 - `wsserver.js`: WebSocket em `/ws` sem dependências. O cliente (`public/net.js`) usa WebSocket para o sync e cai para HTTP sozinho se o host não suportar (tenta 3 vezes e desiste). Nada muda no jogo se o WebSocket não funcionar.
 - `chatsrv.js` e `public/fala.js`: a conversa. Cada linha tem a hora (`t`, crescente, também é o número da linha) e quem falou (`u`); o navegador mostra data e hora no relógio de quem lê e faz o balão sobre a cabeça de quem fala (HTML por cima do canvas; `Fala.mark` recebe o ponto do desenho do jogador, montado, voando ou em forma de dragão). Fala de grupo e de guilda só chega, em linha ou balão, a quem é do grupo ou da guilda. Entrar com a senha começa a conversa do zero (`cs` na sessão); recarregar ou voltar de uma atualização continua a mesma. O servidor guarda as últimas 50 linhas por até 12 h, só para essa volta, e o convite de casa espera a pessoa entrar por até 30 dias. Teste: `node tests/fala.js`.
+- `onlinesrv.js` e `public/online.js`: quem está online, mensagens entre dois jogadores e bloqueio (abas **Online** e **Mensagens** da janela Social; ações por `social.js`). `GET /api/online` devolve só `{ n }`, sem login, para a tela de entrada; a conta é refeita no máximo a cada 5 s. O Admin não entra no número nem na lista, e o mapa de ninguém sai do servidor (só "neste mapa"). Limites: 3 mensagens sem resposta, 6 conversas novas a cada 10 min, convite repetido espera 30 s (2 min se foi recusado), 8 convites por minuto. Mensagens ficam na memória por até 12 h e atravessam o reinício em `live.json`; bloqueios ficam em `db.blocks`. Teste: `npm run test:online`.
 - `social.js`: grupo (até 5, vida dos membros na tela, chat só do grupo com `/g texto`) e troca entre jogadores em fases: convite, oferta, os dois confirmam, cada lado tira as peças da mochila para um depósito salvo no personagem, só então cada um recebe. Se algo falhar, o depósito volta. Trocas pendentes ficam gravadas no banco até os dois confirmarem. Itens encantados não são trocáveis.
 - `STORAGE=sqlite` (opcional, Node 22.5+): grava em `database.sqlite` (uma linha por conta, só o que mudou) em vez de `database.json`. Na primeira execução o `database.json` existente é importado e mantido. Sem a variável, tudo continua como antes. Backups por hora em `backups/` (`.sqlite` neste modo). O `deploy/oracle-setup.sh` já liga `STORAGE=sqlite` (instalação nova ou reexecução). Num servidor que já está no ar: `echo STORAGE=sqlite | sudo tee -a /etc/miniscape.env && sudo systemctl restart miniscape`. Depois de ligar, não tire a variável (o servidor recusa iniciar sem ela para não subir com o JSON antigo).
 
@@ -816,6 +822,7 @@ Botão **Jornada** (ou tecla `L`; a `N` é dos Mímicos): recompensa diária com
 - **Altura x base**: o que ocupa o chão é só a BASE. Construções, decoração, árvores, minérios e bigorna usam `getHitbox` (parte de baixo); os pés das construções (`foot` em `catalog.js`) ficaram mais rasos e as entradas de masmorra (`edges.js`) só bloqueiam a metade de baixo. Na casa, móveis altos têm `bf` em `FURN` (fração de baixo que ocupa o chão): a estante e outros encostam a base na parede e o desenho sobe sobre ela; colocação, limites e sobreposição usam a base (`footOf`/`fpOf`).
 - Celeiro: o telhado estava vazado; agora tem a empena de tábuas com acabamento. Taverna: a placa fica presa à parede, abaixo do beiral.
 
+<<<<<<< HEAD
 ## Missões vivas: o humor de cada NPC (`mvsrv.js`, `mvvivo.js`, `mvmotor.js`, `mvmundo.js`, `mvfatos.js`, `mvvoz.js`, `mvpt.js`, `mvdata.js`, `public/mv.js`, `public/mvadm.js`, `public/mvperfil.js`)
 Todo NPC tem ofício, jeito e um dia. O que aconteceu com ele vira pensamentos com valor (-15 "Voltou da caça sem nada", +13 "A caçada foi ótima"); a soma dá o humor; o fato mais forte decide o que ele pede. Dia bom e dia ruim pedem coisas diferentes, não a mesma tarefa com outro texto.
 - **Histórias intactas.** As missões de `quests.js`, da guilda, diárias e do Rei não passam por aqui. O "!" e o "?" continuam sendo delas; o pedido do dia é um balão com o rosto do NPC (borda dourada: tem pedido; verde: entregue aqui).
@@ -831,9 +838,17 @@ Todo NPC tem ofício, jeito e um dia. O que aconteceu com ele vira pensamentos c
 - **Teste:** `npm run test:mv` (`texto`, `motor`, `conta`, `mundo`, `servidor`, `queda`, `jogo`).
 
 ## Vila viva: moradores que trabalham, compram e vendem (`vivodata.js`, `vivosim.js`, `vivoluta.js`, `vivoworld.js`, `vivosrv.js`, `public/vivo.js`, `public/vivoadm.js`)
+=======
+## Mundo vivo: NPCs que trabalham, compram, vendem e viajam (`vivodata.js`, `vivocidades.js`, `vivomente.js`, `vivosim.js`, `vivomundo.js`, `vivoluta.js`, `vivoworld.js`, `vivosrv.js`, `public/vivo.js`, `public/vivoadm.js`)
+>>>>>>> origin/claude/project-thread-1f1h2o
 
-Vila de teste: Aldeburgo (`lumbridge`) e a Floresta Sombria. 12 moradores (2 caçadores, lenhador, minerador, lavradora, aprendiz, ferreiro, taverneiro e 4 guardas) vivem um dia de 20 minutos: caçam, colhem, vendem na forja e na taverna, comem, conversam e dormem.
+As 14 cidades vivem um dia de 20 minutos. Cada uma tem estoque, preços, cofre, gente e falta próprios.
 
+- **Quem é quem (`vivocidades.js`):** NPC que já está no mapa ganha casa, ofício e rotina pelo nome e pela figura. Quem tem loja, missão (`giver` em `quests.js`, `lore.js`) ou igreja fica no posto (`fica`), dia e noite; quem aparece em `quests.js` (`da`) não sai nem para comer. Guarda perto de um portão é daquele portão. Os outros produzem, carregam ou defendem, e a cidade ganha gente nova até a maioria produzir ou carregar. NPC novo posto no Dev entra sozinho. Teto: 52 por cidade.
+- **Cabeça (`vivomente.js`):** jeito (coragem, esforço, simpatia, generosidade, calma), humor com motivo, até 8 lembranças e relações. Tudo é regra e número, sem IA de conversa. O jeito muda decisões: que bicho caça, quando foge, quanto trabalha, com quem anda.
+- **Turno em pedaços:** entre um e outro a pessoa decide de novo (fome, ferimento, ferramenta quebrada, falta na cidade). Folga em rodízio: no máximo um terço do ofício por dia. Quem está de folga e tem coragem pode levar carga para vender fora.
+- **Comércio (`vivomundo.js`):** a cidade que tem de sobra manda caravaneiro à que precisa, a pé e pelos mapas de verdade. `auditoria()` soma cidades, estrada e perdas. Cidade sem jogador vive em números, uma por vez, a cada 45 s.
+- **Mercenários** moram na cidade, treinam, leem o quadro e reforçam o portão enquanto não têm contrato (`livres`, `empresta`, `devolve`).
 - **Por evento, não por quadro.** Cada morador tem uma atividade com começo e fim (`act`). O servidor só trabalha quando uma acaba (umas 0,15 por segundo na vila inteira) e manda o PLANO, só quando muda (`vv` no sync). O navegador calcula o caminho uma vez e anima pelo relógio do servidor.
 - **Conta fechada.** Moeda e mercadoria só nascem ou somem pelos registros de `flow`. `audit()` refaz a soma; o painel do Admin mostra se fecha.
 - **Preço** anda no máximo 2% por dia do jogo, entre 0,75 e 1,75 da base, conforme o estoque sobre o alvo. Peça da vitrine nunca fica abaixo de 0,9.
@@ -841,21 +856,22 @@ Vila de teste: Aldeburgo (`lumbridge`) e a Floresta Sombria. 12 moradores (2 ca�
 - **Nunca trava:** os básicos (`BASICS`) não acabam, 8 pratos ficam para os moradores, e uma caravana socorre se a comida acabar.
 - **Compra e entrega** usam o caminho do Ferreiro: grava a mochila, o servidor cobra na mochila gravada e sobe o `irev`. A peça da vitrine não vai ao mercado nem à troca por 3 dias (`db.vivo.hold`).
 - **O ferreiro desta vila não compra dos jogadores** (`Vivo.noSell()`): quem quer ajudar usa o quadro de encomendas. As outras cidades continuam como antes.
-- **Bichos:** cada região tem uma população que se reproduz. Com poucos, o monstro do mapa demora de 1 a 8 vezes mais para voltar, os caçadores mudam de presa e a carne encarece.
+- **Bichos:** cada região tem uma população que se reproduz. Com menos da metade, o monstro do mapa demora mais para voltar (até 4 vezes), os caçadores mudam de presa e a carne encarece.
 - **Portões:** ataques de noite. Os guardas correm para o portão e a força depende da arma, da comida e da prática. Jogador pode ajudar.
 - **Luta à vista (`vivoluta.js`):** com jogador no mapa, caça e briga são golpe a golpe, com o servidor decidindo os dois lados. A caça mansa foge e pode escapar; lobo, javali e monstro revidam (`Vivo.threat`); bicho bravo ataca quem passa perto (o navegador que move os bichos avisa em `va`, o servidor confere em `ambush`). Bicho em que um jogador bate é do jogador: o morador larga. Sem ninguém olhando, o mesmo turno sai em números (`work`), com risco parecido; o que já foi visto conta na cota (`feito`).
 - **Ninguém morre.** Com pouca saúde a pessoa foge; em zero cai (`caido`, 40 s). Um vizinho perto larga tudo e acode; jogador que toca na pessoa também levanta (`a: 'ajuda'`, fama uma vez por dia do jogo e por morador). Sem ajuda, perde metade da carga. Depois vai mancando para a igreja e o turno daquele dia acaba.
 - **A vila reage:** ataque no portão (sino rápido; quem não é guarda corre para casa e depois volta ao que fazia), chuva (`vivoworld.rain` é a mesma conta de `env.js`; mudou lá, muda aqui) manda para a taverna quem está à toa na rua, a carroça da caravana cruza a vila de 4 em 4 dias, o sino toca às 6, 12 e 18 h, a janela apaga quando o dono deita (`Vivo.dark`), guardas andam de tocha, e as conversas na mesa contam o que está no registro da vila (`gossip`). Cachorro e gato são só da tela (não aparecem na qualidade Baixa).
 - **Lugares** são buscas no mapa salvo (`PLACES`), não coordenadas: cidade redesenhada, os moradores se mudam sozinhos. Um mapa `taverna...` com portal na vila passa a ser usado como interior.
-- **Guardado** em `db.vivo` (uns 15 KB), fora do mundo salvo. Dev > Vila viva liga, desliga (a loja volta a ser a de antes), recomeça e controla os recursos.
+- **Guardado** em `db.vivo.c` (uma parte por cidade, até 16 KB cada, uns 160 KB no total; no SQLite, uma linha por cidade), fora do mundo salvo. Dev > Mundo vivo mostra quem trabalha e o que cada ofício rendeu, liga, desliga (a loja volta a ser a de antes), recomeça e controla os recursos.
 
-**Vila viva: o que os outros sistemas podem ler** (contrato `v: 1`; só acrescentar campos, nunca mudar o sentido de um que existe). No `server.js`, `vivo` é o objeto:
+**Mundo vivo: o que os outros sistemas podem ler** (contrato `v: 2`; só acrescentar campos, nunca mudar o sentido de um que existe). No `server.js`, `vivo` é o objeto:
 - `vivo.mundo()`: `{ v, on, t, dia, hora, chuva, refeicoes, falta[], sobra[], bichos[], encomendas[], npcs[], fatos[], ataque, ultimoAtaque }`. `falta` e `sobra`: `{ item, nome, tem, alvo, nivel, dias }` (nivel 1 = no alvo; falta é abaixo de 0,35; `dias` = há quantos dias do jogo falta). `bichos`: `{ mapa, regiao, bicho, nome, tem, cabem, nivel }`. `fatos`: `{ t, texto, tipo }`, os últimos 20 (`perigo`, `caca`, `falta`, `caravana`, `enc`, `pratica`, `vila`). `ataque`: o de agora, ou null; `ultimoAtaque`: `{ id, venceu, quantos, ajudou[] }`. É cópia, refeita no máximo a cada 3 s. Vila desligada ou ainda dormindo: `on: 0` e listas vazias.
 - `vivo.fama(conta)`: `{ n, grau, titulo, proximo }`, grau 0 a 3 (50, 200, 600). Vale com a vila desligada e não some quando o Admin recomeça a vila.
 - `vivo.addFama(conta, q, motivo)`: soma até 200 por vez, só conta que existe; devolve a fama nova. Hoje dão fama: encomenda entregue, levantar um morador (5, uma vez por dia do jogo por morador) e defender o portão (8, para quem tirou pelo menos 10% da vida de um monstro).
-- `vivo.on(evento, fn)`: `fama { user, grau, titulo, n, por }` (subiu de grau), `ataque { id, venceu, quantos, ajudou }` (acabou), `ajuda { user, npc }`, `entrega { user, item, qty }`. Erro em quem escuta não derruba a vila.
+- `vivo.on(evento, fn)`: `fama { user, grau, titulo, n, por }` (subiu de grau), `ataque { id, venceu, quantos, ajudou }` (acabou), `ajuda { user, npc }`, `entrega { user, item, qty }`. Erro em quem escuta não derruba a vila. Também: `falta`, `humor`, `caiu` e `caravana`.
+- `vivo.cidades()`, `cidade(id)` (com `trabalho`, o censo), `npc(ref)`, `npcDe(mapa, nome, x, y)`, `lembra`, `anima`, `conta`, `recebe`, `rotas`, `embarca`, `chega`, `perde`, `viagens`, `caravanas('fora')`, `livres`, `empresta`, `devolve`. `ref` = `cidade/nome_sem_acento`.
 
-`node tools/sim_vivo.js [dias] [semente] [vazio|gente|guilda|cacada]` roda a economia acelerada. `npm run test:vivo` (`motor`, `luta`, `contrato`, `servidor`, `queda`, `jogo`) confere tudo.
+`node tools/sim_mundo.js banco.json [dias] [vazio|guilda|monopolio|sabota|soltas|cacada]` roda o mundo acelerado (`OF=1` mostra quanto cada ofício rende). `npm run test:vivo` (`motor`, `luta`, `contrato`, `mundo`, `servidor`, `queda`, `jogo`) confere tudo.
 
 ## Cidades (remodelagem de 2026-12)
 - **`public/towns.js`**: a planta das 13 cidades (`H`), escrita com peças simples: `T.street` (rua), `T.plaza`, `T.row` (fileira de casas de frente para a rua), `T.bank`, `T.fountain`, `T.stall`, `T.bunting`, `T.npc`... Roda uma vez por cidade, quando o **admin entra**, depois dos pacotes embutidos (`packauto.js`), e salva no servidor; se o servidor recusar, tudo volta como estava. A marca é `mapa.c9 = VER`: para refazer as cidades num mundo já salvo, aumente `VER`.
