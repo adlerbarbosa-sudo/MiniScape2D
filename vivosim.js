@@ -166,6 +166,7 @@ function make(world, S) {
     function servico(id) {
         const n = S.npc[id], j = J[id], P = [], f = frac(S.t), i = ids.indexOf(id), post = 'p:' + id, w = D.POSTO[n.job] || 'atende'; if (n.hp < 50) { P.push({ to: 'igreja' }, { k: 'descansa', dur: 0.12, r: 'se cura na porta da igreja' }); return P; }
         if (f < 0.225 || f > 0.8) { n.pr = 'ficou de plantão'; P.push({ to: post }, { k: 'vela', until: 0.24 + rnd() * 0.03 }); return P; }
+        if (D.NPCS[id].da) { n.pr = D.POR[n.job] || 'atende quem chega'; P.push({ to: post }); if (f < 0.46) P.push({ k: w, until: 0.47 + rnd() * 0.04 }); if (f < 0.55) P.push({ k: 'come', dur: 0.03, r: 'almoça no posto' }); P.push({ k: w, until: 0.78 }, { k: 'vela', until: 0.245 }); return P; }   // tem missão: não sai do lugar
         n.pr = D.POR[n.job] || 'atende quem chega'; if (f < 0.46) P.push({ to: post }, { k: w, until: 0.47 + rnd() * 0.04 }); if (f < 0.55) P.push({ to: 'mesa', n: i }, { k: 'come', dur: 0.035, r: 'foi almoçar' }); if (f < 0.68) P.push({ to: post }, { k: w, until: 0.68 + rnd() * 0.03 });
         if (rnd() * 100 < 30 + j.simpatia * 0.6) P.push({ to: 'mesa', n: i }, { k: 'come', dur: 0.03 }, { k: 'conversa', until: 0.76 + rnd() * 0.03, i: 2, r: 'conversa depois do expediente' }); else P.push({ to: 'praca', n: i }, { k: 'passeia', until: 0.74 + rnd() * 0.03, r: 'estica as pernas' }); P.push({ to: post }, { k: 'vela', until: 0.245 }); return P;
     }
