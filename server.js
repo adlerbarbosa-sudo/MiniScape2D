@@ -248,6 +248,17 @@ function loadDB() {
     return migrated;
 }
 let db = loadDB();
+/* antes da primeira vez com o mundo vivo: uma cópia do banco como ele estava, fora do rodízio das outras (nunca é apagada). healthz diz `cp` quando ela existe */
+let copiaVivo = 0;
+try {
+    const dir = path.join(DATA_DIR, 'backups'), tem = () => { try { return fs.readdirSync(dir).some((f) => /^antes-do-mundo-vivo-.*\.(sqlite|json)$/.test(f)); } catch (e) { return false; } };
+    if (!(db.vivo && db.vivo.w) && Object.keys(db.users || {}).length && !tem()) {
+        fs.mkdirSync(dir, { recursive: true }); const f = path.join(dir, 'antes-do-mundo-vivo-' + new Date().toISOString().replace(/[:.]/g, '-')), json = path.join(DATA_DIR, 'database.json');
+        if (sql) { sql.snapshot(f + '.sqlite.tmp'); fs.renameSync(f + '.sqlite.tmp', f + '.sqlite'); } else if (fs.existsSync(json)) { fs.copyFileSync(json, f + '.json.tmp'); fs.renameSync(f + '.json.tmp', f + '.json'); }
+        console.log('[DB] cópia antes do mundo vivo: ' + f);
+    }
+    if (tem()) copiaVivo = 1;
+} catch (e) { console.error('[DB] a cópia antes do mundo vivo falhou:', e.message); }
 let humor = null;   // missões vivas (mvsrv.js)
 let vivo = null;   // vila viva (criada no fim: precisa de quase tudo)
 let estrada = null;   // mercenários e caravanas (idem)
@@ -631,7 +642,7 @@ const accounts = createAccounts({ getDB: () => db, sec, hashPw, checkPw, findUse
     slot: async (fn) => { if (hashing >= 12) return undefined; hashing++; try { return await fn(); } finally { hashing--; } } });
 
 /* ---------------- ROTAS ---------------- */
-app.get('/healthz', (req, res) => { res.set('Cache-Control', 'no-store'); if (itch.origin(req.headers.origin)) res.set({ 'Access-Control-Allow-Origin': req.headers.origin, Vary: 'Origin' }); const o = { ok: true, players: social.people.count(), boot: resume.BOOT, ver: CLIENT_VER, pk: CLIENT_PK, xr: +process.env.XP_RATE > 0 ? +process.env.XP_RATE : undefined, n: resume.expected() }; if (resume.closing) o.closing = 1; res.json(o); });
+app.get('/healthz', (req, res) => { res.set('Cache-Control', 'no-store'); if (itch.origin(req.headers.origin)) res.set({ 'Access-Control-Allow-Origin': req.headers.origin, Vary: 'Origin' }); const o = { ok: true, players: social.people.count(), boot: resume.BOOT, ver: CLIENT_VER, pk: CLIENT_PK, xr: +process.env.XP_RATE > 0 ? +process.env.XP_RATE : undefined, n: resume.expected() }; if (copiaVivo) o.cp = 1; if (resume.closing) o.closing = 1; res.json(o); });
 
 /* tela de entrada: só o número de jogadores conectados, sem nome nenhum e sem contar o Admin. A conta é refeita no máximo a cada 5 s, não importa quantos perguntem */
 app.get('/api/online', rateLimit('online', 60, 60000), (req, res) => { res.set('Cache-Control', 'public, max-age=10'); res.json({ n: social.people.count() }); });
