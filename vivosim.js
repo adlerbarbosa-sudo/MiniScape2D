@@ -426,7 +426,7 @@ function make(world, S) {
         if (b.op === 'saude' && n) { n.hp = clamp(int(b.v, 1, 100, 100), 1, 100); S.seq++; return 'saúde de ' + b.npc + ' = ' + n.hp; }
         if (b.op === 'caravana') { const r = caravan(true); cart(1, 1); return 'caravana ' + r.buy; }
         if (b.op === 'quadro') { board(8); S.seq++; return 'refez o quadro (' + S.enc.length + ' encomendas)'; }
-        if (b.op === 'ataque' && !S.raid) { raidStart(own(D.THREAT, b.v) ? b.v : pick(Object.keys(D.THREAT))); return 'ataque ' + S.raid.g; }
+        if (b.op === 'ataque' && !S.raid) { raidStart(own(D.THREAT, b.v) ? b.v : pick(Object.keys(D.THREAT))); return S.raid ? 'ataque ' + S.raid.g : 'ninguém no portão'; }
         if (b.op === 'bicho' && S.eco[b.r] && own(S.eco[b.r], b.i)) { S.eco[b.r][b.i] = clamp(S.eco[b.r][b.i] + q, 2, D.ECO[b.r].sp[b.i][0]); return b.i + ' em ' + b.r; }
         if (b.op === 'regra' && own(D.RULES, b.i) && Number.isFinite(Number(b.v))) { const R = D.RULES[b.i]; S.rule[b.i] = clamp(Number(b.v), R[1], R[2]); return b.i + ' = ' + S.rule[b.i]; }
         return '';
@@ -444,8 +444,15 @@ function clean(d) {
     let mudou = 0; for (const id of Object.keys(D.NPCS)) if (!isObj(d.npc[id])) { d.npc[id] = novo(id); mudou = 1; }   // gente nova no mapa entra na cidade
     for (const id of Object.keys(D.NPCS)) { const n = d.npc[id]; if (!isObj(n) || !own(D.JOBS, n.job) || !Number.isFinite(n.c) || !isObj(n.bag)) return null; for (const k of Object.keys(n.bag)) if (!own(D.RAW, k) || !(n.bag[k] > 0)) delete n.bag[k]; if (!Array.isArray(n.plan)) n.plan = []; if (!isObj(n.act) || !Array.isArray(n.act.a) || !Array.isArray(n.act.b) || !Number.isFinite(n.act.t1)) { n.act = null; n.plan = []; } else if (n.act.k === 'briga' && !isObj(n.vez)) { n.act = null; n.plan = []; } MENTE.clean(n); for (const k of ['h0', 'h1']) if (n[k] && !(Array.isArray(n[k]) && n[k].length === 7 && Number.isFinite(n[k][0]))) delete n[k]; for (const p of n.plan) if (!isObj(p)) { n.plan = []; break; } if (n.bico && !(isObj(n.bico) && own(D.FAZ, n.bico.j))) delete n.bico; }
     for (const k of Object.keys(d.npc)) if (!own(D.NPCS, k)) { delete d.npc[k]; mudou = 1; } for (const s of SHOPS) { const sh = d.shop[s]; if (!isObj(sh) || !Number.isFinite(sh.c) || !isObj(sh.raw) || !Array.isArray(sh.vit)) return null; for (const k of Object.keys(sh.raw)) if (!own(D.RAW, k)) delete sh.raw[k]; sh.vit = sh.vit.filter((v) => isObj(v) && own(D.GEAR, v.i) && Number.isInteger(v.id)); }
+    /* ataque no portão com a cidade redesenhada no meio: quem defendia pode não existir mais, e o portão pode ter mudado de lugar. O ataque acaba ali, sem vencedor */
+    if (d.raid && (mudou || !isObj(d.raid) || !own(D.THREAT, d.raid.g) || !Array.isArray(d.raid.mob) || !Array.isArray(d.raid.ga) || !d.raid.ga.every((k) => own(D.NPCS, k)))) d.raid = null;
+    if (!d.raid) for (const n of Object.values(d.npc)) { if (n.luta) n.luta = 0; if (n.act && n.act.k === 'luta') { n.act = null; n.plan = []; } }
     if (!isObj(d.prato) || !isObj(d.idx) || !isObj(d.eco) || !Array.isArray(d.enc) || !Array.isArray(d.campo) || !Number.isFinite(d.tes)) return null;
-    for (const k of FOODS) if (!Number.isInteger(d.prato[k]) || d.prato[k] < 0) d.prato[k] = 0; for (const k of [...RAWS, ...FOODS, ...GEARS]) if (!Number.isFinite(d.idx[k])) d.idx[k] = 1;
+    for (const k of FOODS) if (!Number.isInteger(d.prato[k]) || d.prato[k] < 0) d.prato[k] = 0; for (const k of [...RAWS, ...FOODS, ...GEARS]) if (!Number.isFinite(d.idx[k])) d.idx[k] = 1; for (const k of Object.keys(d.idx)) if (!own(D.RAW, k) && !own(D.DISH, k) && !own(D.GEAR, k)) delete d.idx[k];
+    /* bicho ou mata que não está mais em volta (mudou de mapa numa obra): sai da conta, e quem caçava lá escolhe de novo */
+    for (const r of Object.keys(d.eco)) if (!own(D.ECO, r)) delete d.eco[r]; else if (isObj(d.eco[r])) for (const sp of Object.keys(d.eco[r])) if (!own(D.ECO[r].sp, sp)) delete d.eco[r][sp];
+    for (const n of Object.values(d.npc)) { if (n.presa && !own(D.PREY, n.presa)) delete n.presa; if (n.reg && !own(D.ECO, n.reg)) delete n.reg;
+        const foi = (h) => isObj(h) && 'sp' in h && (!own(D.PREY, h.sp) || ('r' in h && !(own(D.ECO, h.r) && own(D.ECO[h.r].sp, h.sp)))); if ((n.vez && foi(n.vez.i)) || (n.act && foi(n.act.i)) || n.plan.some((q) => foi(q.i))) { n.act = null; n.plan = []; delete n.vez; } }
     for (const r of Object.keys(D.ECO)) { if (!isObj(d.eco[r])) d.eco[r] = {}; for (const sp of Object.keys(D.ECO[r].sp)) if (!Number.isFinite(d.eco[r][sp])) d.eco[r][sp] = D.ECO[r].sp[sp][0] * 0.6; }
     for (const c of d.campo) if (!isObj(c) || !own(D.CROPS, c.c) || !Number.isFinite(c.d)) { c.c = Object.keys(D.CROPS)[0]; c.d = dayNo(d.t); }
     if (d.cv && !(isObj(d.cv) && ['t0', 't1', 't2', 't3'].every((k) => Number.isFinite(d.cv[k])))) d.cv = null;

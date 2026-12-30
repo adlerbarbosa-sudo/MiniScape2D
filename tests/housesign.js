@@ -31,7 +31,7 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FALHOU ') + m); if (!c) f
             const base = _casaT.y + _casaT.h, sy = HouseSign.sortY(_d); o.front = sy > base && sy < base + 1; const n = HouseSign.nail(_d); o.dbg = [sy, base, n, _d, currentMap, HouseSign.home(_d)]; o.above = n.y < _d.y && n.y > _casaT.y && n.x > _casaT.x && n.x < _casaT.x + _casaT.w;
             o.ents = gameMaps.vila_real.entities.filter((e) => e.type === 'house_door' && e.id === 987654).length; o.keys = Object.keys(_d).sort().join();
             o.tilt = {}; for (const m of ['flat', 'tilt']) { Tilt.set(m); o.tilt[m] = _seen().join(); } Tilt.set('flat');
-            const c = document.createElement('canvas'); c.width = 1280; c.height = 800; const g = c.getContext('2d'); HouseSign.draw(g, _d, 0); const size = HouseSign._signs.size;
+            const c = document.createElement('canvas'); c.width = 1280; c.height = 800; const g = c.getContext('2d'); g.translate(640 - n.x, 400 - n.y); HouseSign.draw(g, _d, 0); const size = HouseSign._signs.size;
             /* custo: comparado, na mesma hora e na mesma máquina, com o navegador só pintando a mesma imagem girada. Assim máquina lenta não reprova e plaquinha pesada não passa */
             let im = null; HouseSign.draw({ save() { }, restore() { }, translate() { }, rotate() { }, drawImage(...a) { im = a; } }, _d, 0);
             const run = (f) => { const t0 = performance.now(); for (let i = 0; i < 1000; i++) f(i / 60); g.getImageData(0, 0, 1, 1); return (performance.now() - t0) / 1000; }, med = (l) => l.sort((a, b) => a - b)[l.length >> 1], ours = [], bare = [];
