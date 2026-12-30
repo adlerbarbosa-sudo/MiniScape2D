@@ -1,3 +1,2 @@
-tests/lab/cena7.js dragao #h0
-tests/lab/cena7.js portao #h6
-tests/lutas.js #h8
+tests/lab/cena7.js dragao #i0
+tests/lab/cena7.js dragao #i1
