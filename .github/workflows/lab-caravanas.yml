@@ -36,7 +36,7 @@ jobs:
       - run: which ffmpeg || sudo apt-get install -y ffmpeg >/dev/null 2>&1 || true
       - run: |
           mkdir -p saida; R="${L%%#*}"; echo "== $L"
-          case "$L" in *'#main'*) git worktree add -q /tmp/hoje origin/main; cp -r tests/lab /tmp/hoje/tests/; ln -s $PWD/node_modules /tmp/hoje/node_modules; ln -s $PWD/saida /tmp/hoje/saida; cd /tmp/hoje;; esac
+          case "$L" in *'#main'*) git worktree add -q /tmp/hoje origin/main; cp -r tests/lab /tmp/hoje/tests/; ln -s $PWD/node_modules /tmp/hoje/node_modules; ln -s $PWD/saida /tmp/hoje/saida; cd /tmp/hoje;; *'#base'*) git worktree add -q /tmp/hoje b242c21; ln -s $PWD/node_modules /tmp/hoje/node_modules; cd /tmp/hoje;; esac
           timeout 1200 node $R || echo "SAIU COM ERRO $?"
       - run: node tests/lab/envia.js
         if: always()
