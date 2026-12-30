@@ -98,9 +98,9 @@
         if (!cv) { if (!later(ctx)) callOrig('drawBuilding', this, arguments); return; }
         ctx.fillStyle = 'rgba(0,0,0,0.24)'; ctx.beginPath(); ctx.ellipse(o.x + ow / 2 + 6, o.y + oh - 2, ow * 0.5, Math.max(6, oh * 0.06), 0, 0, TAU); ctx.fill();
         const X = rnd(o.x - ML * sx), Y = rnd(o.y - MT * sy); front(ctx, cv, X, Y);
-        const seed = (typeof o.id === 'number' ? o.id : 1) % 97;
+        const seed = (typeof o.id === 'number' ? o.id : 1) % 97, dk = root.Vivo ? Vivo.dark(o) : 0;   // dk: o morador apagou a luz para dormir
         cv._rec.forEach((r, i) => {   // o que se mexe na casa, por cima do desenho parado
-            if (r.k === 'win') windowLight(ctx, X, Y, r, t, seed);
+            if (r.k === 'win') windowLight(ctx, X, Y, r, t, seed, dk);
             else if (r.k === 'smoke') smoke(ctx, X + (r.m.a * r.a[0] + r.m.e) * U, Y + (r.m.d * r.a[1] + r.m.f) * U, t, seed + i);
             else if (r.k === 'glass') glassPart(ctx, X, Y, r, base + '|' + i + (r.key ? '|' + r.key(o) : ''), t, o);
             else if (r.k === 'live') movingPart(ctx, X, Y, r, base + '|' + i, t + seed * 0.37);
@@ -111,9 +111,9 @@
     /* luz da janela: a chama lá dentro clareia e esmaece devagar, com um halo quente em volta */
     let _halo = null; const dot = window.Atlas ? Atlas.rect : (g, c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };   // retângulo com a cor tirada da folha (atlas.js)
     function halo() { if (_halo) return _halo; const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), r = g.createRadialGradient(16, 16, 1, 16, 16, 16); r.addColorStop(0, 'rgba(255,196,96,1)'); r.addColorStop(1, 'rgba(255,170,70,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); return (_halo = root.Atlas ? Atlas.still(c) : c); }
-    function windowLight(ctx, X, Y, r, t, seed) {
-        const m = r.m, a = r.a, x = X + rnd(m.a * a[0] + m.e) * U, y = Y + rnd(m.d * a[1] + m.f) * U, w = Math.max(1, rnd(m.a * a[2])) * U, h = Math.max(1, rnd(m.d * a[3])) * U, k = Art.winLevel(a[0], a[1], t, seed);
-        dot(ctx, 'rgba(48,20,16,' + (0.46 * (1 - k)).toFixed(2) + ')', x, y, w, h);
+    function windowLight(ctx, X, Y, r, t, seed, dk) {
+        const m = r.m, a = r.a, x = X + rnd(m.a * a[0] + m.e) * U, y = Y + rnd(m.d * a[1] + m.f) * U, w = Math.max(1, rnd(m.a * a[2])) * U, h = Math.max(1, rnd(m.d * a[3])) * U, k = Art.winLevel(a[0], a[1], t, seed) * (1 - (dk || 0));
+        dot(ctx, 'rgba(48,20,16,' + (0.46 * (1 - k) + 0.38 * (dk || 0)).toFixed(2) + ')', x, y, w, h);
         const R = Math.max(w, h) * 1.25, pa = ctx.globalAlpha; ctx.globalAlpha = pa * 0.34 * k; ctx.drawImage(halo(), x + w / 2 - R, y + h / 2 - R, R * 2, R * 2); ctx.globalAlpha = pa;
     }
     /* parte móvel (bandeira, placa pendurada, sino, pás do moinho): poucos quadros em pixel art, guardados no cache */

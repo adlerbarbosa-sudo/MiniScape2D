@@ -139,7 +139,7 @@
         });
         return b;
     }
-    function shopActive() { const tab = $('tab-npc'); return !!(shopNpc && shopNpc.shopStr && tab && tab.classList.contains('active-tab')); }
+    function shopActive() { const tab = $('tab-npc'); return !!(!(window.Vivo && Vivo.noSell()) && shopNpc && shopNpc.shopStr && tab && tab.classList.contains('active-tab')); }
     function renderSell() {
         const b = sellBox(); if (!b || !ready()) return;
         if (!shopActive()) { if (b.innerHTML) { b.innerHTML = ''; sellSig = ''; } return; }

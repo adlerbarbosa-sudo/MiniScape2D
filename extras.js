@@ -84,6 +84,7 @@ module.exports = function createExtras(ctx) {
                 if (MIMIC.NAMES.has(item)) return err('Itens Mímicos são pessoais e não podem ser vendidos.');
                 if (RELIC_NAMES.has(item)) return err('Relíquias do Rei são pessoais e não podem ser vendidas.');
                 if (HORDA.has(item)) return err('Peças da Horda são pessoais e não podem ser vendidas.');
+                { const h = ctx.held && !m.done['c:' + user + ':' + b.nonce] ? ctx.held(user, item, 0) : ''; if (h) return err(h); }   // comprada na vila viva há menos de 3 dias
                 if (typeof b.nonce !== 'string' || !NONCE_RE.test(b.nonce)) return err('Não foi possível concluir. Tente de novo.');
                 const id = user + ':' + b.nonce;
                 if (hasOwn(m.listings, id) || m.done['c:' + id]) return { ok: true, id };   // repetido: já publicado (ou já vendido/retirado: o nonce nunca vale duas vezes)

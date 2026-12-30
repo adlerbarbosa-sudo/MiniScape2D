@@ -4,7 +4,7 @@
     'use strict';
     const MARGIN = 300;   // folga em volta da tela: quem vem chegando já aparece andando
     let last = 0, all = Object.create(null), view = null, keep = Object.create(null), mobs = Object.create(null);
-    const OWN = { t: 1, pn: 1, pf: 1, pl: 1, pg: 1, cr: 1, sm: 1, sx: 1, dx: 1, df: 1, kills: 1, idle: 1, chat: 1, mobPos: 1, mobPosD: 1, mpa: 1, wf: 1, iv: 1, gm: 1, toggles: 1, social: 1, mpFull: 1, boss: 1 };   // boss: traz tempo restante, que conta a partir da chegada (life.js); eventos do momento: nunca são repetidos (a mesma lista de crowdsrv.js)
+    const OWN = { t: 1, pn: 1, pf: 1, pl: 1, pg: 1, cr: 1, sm: 1, sx: 1, dx: 1, df: 1, kills: 1, idle: 1, chat: 1, mobPos: 1, mobPosD: 1, mpa: 1, wf: 1, iv: 1, gm: 1, toggles: 1, social: 1, mpFull: 1, boss: 1, vv: 1, mv: 1, mk: 1, ck: 1, rk: 1 };   // boss: traz tempo restante, que conta a partir da chegada (life.js); eventos do momento: nunca são repetidos (a mesma lista de crowdsrv.js)
     /* o servidor manda só o que mudou no resto da resposta: aqui ela volta a ficar completa antes de o jogo ler */
     function fill(data) {
         if (data.pf) { keep = Object.create(null); mobs = Object.create(null); }

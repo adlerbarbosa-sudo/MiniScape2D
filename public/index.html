@@ -337,6 +337,16 @@
     <script src="seat.js"></script>
     <script src="fala.js"></script>
     <script src="kingguard.js"></script>
+    <script src="vivo.js"></script>
+    <script src="mvperfil.js"></script>
+    <script src="mv.js"></script>
+    <script src="vivoadm.js"></script>
+    <script src="mvadm.js"></script>
+    <script src="merc.js"></script>
+    <script src="carv.js"></script>
+    <script src="mercadm.js"></script>
+    <script src="rei.js"></script>
+    <script src="reiadm.js"></script>
     <script src="royaladmin.js"></script>
     <script src="sqadmin.js"></script>
     <script src="devinv.js"></script>
@@ -970,7 +980,7 @@
                     else { const d = {}; let k = 0; for (const id in mp) { const l = _mpLast[id]; if (!l || l.x !== mp[id].x || l.y !== mp[id].y || l.a !== mp[id].a) { d[id] = mp[id]; k++; } } payload.mpd = 1; if (k) payload.mobD = d; }
                     _mpSnap = mp; _mpLast = mp; _mpSentMap = payload.map; _mpv = null; _mpHaveMap = '';
                 } else if (_mpv && _mpHaveMap === payload.map) { payload.mpv = _mpv; payload.mpm = _mpHaveMap; }
-                _mpWasHost = isMapHost; Wildlife.send(payload); Crowd.ask(payload); if (window.Invasao) payload.iv = Invasao.sig(); payload.gm = Missoes.sig();
+                _mpWasHost = isMapHost; Wildlife.send(payload); Crowd.ask(payload); if (window.Invasao) payload.iv = Invasao.sig(); if (window.Vivo) Vivo.ask(payload); if (window.MV) MV.ask(payload); if (window.Rei) Rei.ask(payload); if (window.Merc) Merc.ask(payload); if (window.Carv) Carv.ask(payload); payload.gm = Missoes.sig();
                 let data;
                 try { data = await (window.Net ? Net.sync(payload) : api('/sync', payload)); if (data && data._status >= 500) throw new Error('fora do ar'); } catch(e) { if (window.Resume) Resume.failed(); Wildlife.undo(); if (window.Idle) Idle.undo(_ac); if (_mpSnap) _mpFull = true; pendingCombatLogs = sentLogs.concat(pendingCombatLogs); lastEqStr = ''; lastLookStr = ''; if (payload.tp) window._tpPending = true; throw e; }
                 if (data && data.code === 'session_replaced') { onSessionReplaced(); isSyncing = false; return; }
@@ -997,6 +1007,10 @@
                 try { if (window.GuildBase) GuildBase.onSync(data); } catch (e) { console.error(e); }   // estandartes e base da guilda
                 try { Missoes.onSync(data); } catch (e) { console.error(e); }   // missões da guilda aceitas, para o menu de missões
                 try { if (window.RoyalFavor) RoyalFavor.onSync(data); } catch (e) { console.error(e); }   // favores do Rei
+                try { if (window.Vivo) Vivo.onSync(data); } catch (e) { console.error(e); }   // vila viva
+                try { if (window.MV) MV.onSync(data); } catch (e) { console.error(e); }   // missões vivas: humor dos NPCs
+                try { if (window.Merc) Merc.onSync(data); if (window.Carv) Carv.onSync(data); } catch (e) { console.error(e); }   // mercenários e caravanas
+                try { if (window.Rei) Rei.onSync(data); } catch (e) { console.error(e); }   // missões do Rei
                 try { if (window.Invasao) Invasao.onSync(data); } catch (e) { console.error(e); }   // invasão: quantos faltam, vitória e baús
 
                 if (window.DropSync && data.drops) { DropSync.onSync(data.drops, data.dmine); DropSync.onDep(data.dep); }
@@ -1056,9 +1070,10 @@
         }
         function buildWorldCopy() {
             const tempMaps = JSON.parse(JSON.stringify(gameMaps));
+            if (window.Vivo) Vivo.casa(tempMaps);   // morador do mapa que está andando vai salvo no lugar dele
             for (const _k in tempMaps) { if (/^casa_/.test(_k) || _k === 'fenda') delete tempMaps[_k]; }
             if (tempMaps.casa && tempMaps.casa.entities) tempMaps.casa.entities = tempMaps.casa.entities.filter(o => o && !o.hf);
-            for (const _k in tempMaps) { const _m = tempMaps[_k]; if (_m && _m.entities) _m.entities = _m.entities.filter(o => o && !o.wb && !o.nf && !DropSync.lit(o)); }   // o chefe de mundo é temporário   // móveis são pessoais de cada jogador
+            for (const _k in tempMaps) { const _m = tempMaps[_k]; if (_m && _m.entities) _m.entities = _m.entities.filter(o => o && !o.wb && !o.nf && !o.vv && !DropSync.lit(o)); }   // o chefe de mundo é temporário   // móveis são pessoais de cada jogador
             // itens no chão: só entram no mundo salvo os colocados pelo Dev (wi). Drops de monstros e itens largados por jogadores (np) são temporários e NUNCA persistem; "pego" (tk) é estado do jogador, não do mundo.
             for (const _k in tempMaps) { const _m = tempMaps[_k]; if (_m && _m.entities) { _m.entities = _m.entities.filter(o => !(o.type === 'ground_item' && (o.np || o.owner || !o.wi))); _m.entities.forEach(o => { if (o.type === 'ground_item') { if (o.tk) o.active = true; delete o.tk; delete o.rt; o.life = 999999; } }); } }
             for (let map in tempMaps) { if (tempMaps[map] && tempMaps[map].entities) { tempMaps[map].entities.forEach(obj => { if(obj && obj.aggroTarget) obj.aggroTarget = null; if (obj && obj.type === 'enemy') { obj.active = true; if (obj.maxHp > 0) obj.hp = obj.maxHp; delete obj._kd; delete obj._lootDeferred; } }); } }   // monstro mortos nunca vão para o mundo salvo (quem está morto é o servidor)
@@ -1247,6 +1262,7 @@
             if(isBankOpen) { transferToBank(index); return; } const item = player.inventory[index]; if(!item) return;
             if(item.type === 'equipment') { if(!item.slot || !(item.slot in player.equipment)) { setActionText('Este item não pode ser equipado.', '#e74c3c'); return; } { const _rq = window.Stats && Stats.canEquip(item); if (_rq && !_rq.ok) { setActionText(_rq.msg, '#e74c3c'); return; } } if(item.stackable && item.slot === 'ammo') { let curAm = player.equipment.ammo; player.equipment.ammo = player.inventory.splice(index, 1)[0]; if(curAm && !addInvItem(curAm.name, curAm.qty)) player.inventory.push(curAm); } else { player.inventory.splice(index, 1); if(player.equipment[item.slot]) player.inventory.push(player.equipment[item.slot]); player.equipment[item.slot] = item; } } 
             else if(window.Oracao && Oracao.bone(item.name)) Oracao.bury(item.name);   // ossos: XP de Oração e Fé (oracao.js)
+            else if(item.type === 'consumable' && window.Rei && Rei.gole(item)) { }   // na luta final do Rei a cura é contada
             else if(item.type === 'consumable') { if(item.mp > 0) { const _mp = Balance.mpOf(item.mp); player.stats.mp = Math.min(player.stats.maxMp, player.stats.mp + _mp); setActionText(`Restaurou ${_mp} MP.`, '#3498db'); } if(item.buff && window.Content) Content.applyBuff(item.buff); if(item.heal > 0) { const _hl = Balance.healOf(item.heal), _h0 = player.stats.hp; player.stats.hp = Math.min(player.stats.maxHp, player.stats.hp + _hl); setActionText(`Curou ${player.stats.hp - _h0} HP.`); try { Fx.dmg(floatingTexts, player.x, player.y - 50, player.stats.hp - _h0, 'heal'); } catch (e) { } } removeInvItem(item.name, 1); } 
             else if(item.name === 'Tinderbox') { if(window.Progress ? Progress.fireLog() : getInvCount('Logs') >= 1) { const _lg = window.Progress ? Progress.fireLog() : 'Logs'; removeInvItem(_lg, 1); let curM = gameMaps[currentMap]; if(curM){ if(!curM.entities) curM.entities = []; curM.entities.push({ id: newEntId(), type: 'fire', name: 'Fire', x: player.x - 15, y: player.y - 15, w: 30, h: 30, active: true, life: 1000 }); } addXP('firemaking', window.Progress ? Progress.fireXp(_lg) : 40); setActionText("Acendeu fogo!"); saveDataLogic(); } else { setActionText("Você precisa de Lenha.", "#e74c3c"); } } 
             else if(item.bait && window.Fishing) { Fishing.selectBait(item.name); hideTooltip(); updateUI(); return; }
@@ -1515,6 +1531,7 @@
         
         // --- SISTEMAS DE FÍSICA DE ATAQUE E COLISÃO ---
         function getHitbox(o) {
+            if (o.vv || o.vvp) return null;   // morador da vila viva anda o dia todo: não prende ninguém
             let hw = o.w || 30; let hh = o.h || 30; let hx = o.x; let hy = o.y;
             if (o.foot) return { x: o.foot.x, y: o.foot.y, w: o.foot.w, h: o.foot.h };   // móvel da casa: o que o desenho ocupa (housefurn.js)
             if (o.type === 'decor') { const hb = window.Art ? Art.hitboxFor(o) : null; return o.kind === 'crates' && window.NatGroup ? NatGroup.hit(o, hb) : hb; }   // decoração não sólida = sem colisão
@@ -1531,7 +1548,7 @@
 
         /* ---- em que o jogador está mexendo ----
            A parede da casa (type 'house') não faz nada sozinha e fica por cima da porta: ela nunca pode ganhar da porta, venha antes ou depois dela na lista do mapa. */
-        const usable = (o) => !!o && o.active && !!o.type && (!['ground_item', 'paint', 'decor', 'house_wall'].includes(o.type) || (o.type === 'decor' && ((!!window.Draco && Draco.isAltar(o)) || (!!window.Ninfas && Ninfas.is(o)) || (!!window.Seat && Seat.is(o)) || !!o.gfn)));
+        const usable = (o) => !!o && o.active && !!o.type && (!['ground_item', 'paint', 'decor', 'house_wall'].includes(o.type) || (o.type === 'decor' && ((!!window.Draco && Draco.isAltar(o)) || (!!window.Ninfas && Ninfas.is(o)) || (!!window.Seat && Seat.is(o)) || !!o.gfn || (!!window.Vivo && Vivo.isBoard(o)))));
         const isDoor = (o) => o.type === 'house_door' || o.type === 'portal';
         function doorOf(h, cur) { return cur.find((d) => d && d.active && (d.type === 'house_door' || d.look === 'shop') && d.x + (d.w || 44) / 2 > h.x && d.x + (d.w || 44) / 2 < h.x + h.w && d.y + (d.h || 44) > h.y + h.h * 0.5 && d.y < h.y + h.h + 20); }
         function doorBase(o, cur) { const x = o.x + (o.w || 30) / 2, b = o.y + (o.h || 30), h = cur.find((q) => q && q.active && q.type === 'house' && x > q.x && x < q.x + q.w && b > q.y + q.h * 0.5 && o.y < q.y + q.h + 20); return h ? Math.max(b, h.y + h.h) : 0; }   // chão da frente de uma porta de casa ou de torre; 0: passagem solta, sem casa
@@ -1543,22 +1560,22 @@
             let best = null, bd = Infinity;
             for (const o of cur) {
                 if (o && o.type === 'house' && window.Oracao && Oracao.isChurch(o) && Oracao.atChurch(o)) { if (30 < bd) { bd = 30; best = o; } continue; }   // na frente da igreja: rezar, se não houver nada mais perto
-                if (!usable(o) || o.type === 'house' || (o.type === 'house_door' && player.y < o.y)) continue; const w = o.w || 30, h = o.h || 30, d = Math.hypot(player.x - (o.x + w / 2), player.y - (o.y + h / 2));
+                if (!usable(o) || o.type === 'house' || (o.type === 'house_door' && player.y < o.y) || (o.vv && window.Merc && Merc.skip(o))) continue; const w = o.w || 30, h = o.h || 30, d = Math.hypot(player.x - (o.x + w / 2), player.y - (o.y + h / 2));
                 if (d >= 45 + w / 2 && !atDoor(o, cur) && !(window.NatGroup && NatGroup.touch(o)) && !((TOUCH.has(o.type) || o.type === 'house_door') && nearRect(o, 20))) continue;
                 const b = isDoor(o) || o.type === 'decor' ? o : getHitbox(o) || o, bw = b.w || 30, bh = b.h || 30, e = Math.hypot(Math.max(b.x - player.x, 0, player.x - b.x - bw), Math.max(b.y - player.y, 0, player.y - b.y - bh)) + d / 1000 - (atDoor(o, cur) ? 60 : 0);   // até a beirada; empate: o meio mais perto. Parado bem na frente da porta, ela ganha do morador que passa ao lado e do altar da ninfa
-                const e2 = window.Seat && Seat.is(o) ? e + (Seat.on() ? 0 : 60) : e;   // assento: só se não houver mais nada por perto (sentado, o Espaço levanta)
+                const e2 = window.Seat && Seat.is(o) ? e + (Seat.on() ? 0 : 60) : (o.vv || (o.vvp && !o.shopStr)) && o.type === 'npc' ? e + (o.vv ? 40 : 0) : e;   // assento: só se não houver mais nada por perto (sentado, o Espaço levanta)
                 if (e2 < bd) { bd = e2; best = o; }
             }
             return best;
         }
         function entityAt(cur, x, y, at) {   // clique: a peça de cima; a porta ganha da casa e da copa da árvore, e clicar na casa vale como clicar na porta dela
             let top = null, door = null;
-            for (let i = cur.length - 1; i >= 0; i--) { const o = cur[i]; if (!o || !(usable(o) || (o.active && o.type === 'ground_item')) || x < o.x || x > o.x + (o.w || 30) || y < o.y || y > o.y + (o.h || 30)) continue; if (!top || top.type === 'house') top = o; if (!door && isDoor(o)) door = o; }
+            for (let i = cur.length - 1; i >= 0; i--) { const o = cur[i]; if (!o || !(usable(o) || (o.active && o.type === 'ground_item')) || x < o.x || x > o.x + (o.w || 30) || y < o.y || y > o.y + (o.h || 30)) continue; if (!top || top.type === 'house' || (top.vv && !o.vv && top.type === 'npc' && o.type !== 'house')) top = o; if (!door && isDoor(o)) door = o; }   // morador da vila viva que passa na frente não rouba o clique de porta, loja, bicho ou árvore
             if (at && at.sx !== undefined && window.TiltWalls && !door && (!top || top.type === 'house' || top.type === 'tree')) top = TiltWalls.houseAt(at.sx, at.sy) || top;   // câmera inclinada: a casa fica em pé, e o clique na fachada ou no telhado caía no chão atrás dela
             if (currentMap === 'casa' && at) { const c = getCameraOffset(); top = HouseRoom.pick(at.sx !== undefined ? at.sx : x + c.x, at.sy !== undefined ? at.sy : y + c.y) || top; }   // dentro de casa: o móvel que aparece debaixo do clique
             if (at && at.sx !== undefined && window.Seat && !door && (!top || top.type === 'tree' || Seat.is(top))) top = Seat.pick(at.sx, at.sy) || top;
             if (window.NatGroup && at && !door && (!top || String(top.type).startsWith('rock'))) top = NatGroup.pick(x, y, at) || top;   // paredão de minério: vale a pedra que aparece debaixo do clique
-            if (!top) return null; if (door && (top.type === 'house' || top.type === 'tree')) return door;
+            if (!top) return null; if (door && (top.type === 'house' || top.type === 'tree' || (top.vv && top.type === 'npc'))) return door;
             return top.type === 'house' ? doorOf(top, cur) || top : top;
         }
         let _stand = null;
@@ -1675,6 +1692,8 @@
             if (!tObj || !tObj.type || !tObj.active) return;
 
             if (tObj.type === 'ground_item') { if (Math.hypot(player.x - (tObj.x + 10), player.y - (tObj.y + 10)) < 60) { DropSync.pick(tObj); } return; }
+            if ((window.Merc && Merc.touch(tObj)) || (window.Carv && Carv.touch(tObj))) return;   // mercenário, mercador, despachante
+            if (window.Vivo && Vivo.touch(tObj)) return;   // vila viva: morador, quadro de encomendas
             if (tObj.type === 'npc') { openShop(npcDB[tObj.dbKey]); return; }
             if (tObj.type === 'bank') { if (window.Bank) Bank.open(); return; }
             if (tObj.type === 'portal') { switchMap(tObj.destMap, tObj.destX, tObj.destY); return; }
@@ -1741,6 +1760,7 @@
             Object.keys(ks).forEach((key) => { if (!(ks[key] > 0) || !m || !m.entities) return; const o = m.entities.find((x) => x && x.type === 'enemy' && String(x.id) === key); if (!o || !o.dbKey) return; o._kd = Date.now(); try { dropLootNow({ dbKey: o.dbKey, x: o.x, y: o.y, map: mapId }, true); } catch (er) { console.error(er); } });
         }
         function applyDamage(t, dmg, sT, maxHit) {
+            if (t.rk && window.Rei && Rei.blocks(t)) return;   // o alvo da missão do Rei é de uma pessoa só
             if (dmg > 0 && window.Resume) Resume.hit();   // atacou: acaba a trégua de quem acabou de voltar
             let _cr = false; if (window.Stats && dmg > 0) { const _r = Stats.rollAttack(dmg); dmg = _r.dmg; _cr = _r.crit; const _h = Stats.lifestealHeal(dmg); if (_h > 0 && player.stats.hp < player.stats.maxHp) { player.stats.hp = Math.min(player.stats.maxHp, player.stats.hp + _h); Fx.dmg(floatingTexts, player.x, player.y - 50, _h, 'heal'); } }
             const _hp0 = Math.max(0, Number(t.hp) || 0), _dealt = (t.type === 'enemy' && dmg > 0) ? Math.min(dmg, _hp0) : 0;   // sem overkill: o XP conta só a vida que o alvo ainda tinha
@@ -2146,6 +2166,9 @@
                             if (o.aggroTarget === currentUser) threat = { x: player.x, y: player.y };
                             else if (otherPlayers[o.aggroTarget]) { const op = otherPlayers[o.aggroTarget]; threat = { x: op.displayX !== undefined ? op.displayX : op.x, y: op.displayY !== undefined ? op.displayY : op.y }; }
                         }
+                        const vt = !threat && window.Vivo ? Vivo.threat(o) : null; if (vt) threat = vt;   // vila viva: revida ao morador que luta com ele, ou foge do caçador
+                        const mt = (window.Merc && Merc.threat(o)) || (window.Carv && Carv.threat(o)) || null; if (mt) threat = mt;   // um mercenário segura este monstro, ou ele ataca uma caravana
+                        if (beh === 'aggressive' && simulate && !threat && !o.aggroTarget && window.Vivo) Vivo.scent(o, cxm, cym, def.range || 100);
                         if (threat) {
                             if (simulate) Wildlife.stop(o);
                             let ex = threat.x - cxm; let ey = threat.y - cym; let ed = Math.hypot(ex, ey) || 1;
@@ -2154,7 +2177,7 @@
                             } else {
                                 const reach = def.reach || Math.max(22, ow * 0.45 + 10);
                                 if (ed > reach) { if (simulate) mobStep(o, cur, ex, ey, ed, Math.min(spd * 0.95, 1.4), ow, oh); }
-                                else if (o.aggroTarget === currentUser && o.attackCooldown <= 0 && !(window.Resume && Resume.shield()) && (!window.LOS || LOS.clear(cxm, cym, player.x, player.y - 8, cur))) {   // cada jogador sofre o próprio dano (e só se o bicho enxerga: nada de golpe pela parede)
+                                else if (o.aggroTarget === currentUser && !mt && o.attackCooldown <= 0 && !(window.Resume && Resume.shield()) && (!window.LOS || LOS.clear(cxm, cym, player.x, player.y - 8, cur))) {   // cada jogador sofre o próprio dano (e só se o bicho enxerga: nada de golpe pela parede)
                                     // golpe do monstro: acerta com chance por nível (Defesa), dano da tabela por nível, reduzido pela Defesa/armadura; só dano SOFRIDO dá XP de Vitalidade e Defesa
                                     const _ml = mobLevel(def), _dl = player.stats.skills.defence ? player.stats.skills.defence.level : 1, _hit = Math.random() < Balance.mobHitChance(_ml, _dl);
                                     let rD = _hit ? Math.round(Balance.mobDamage(def) * (o.iv && o.force > 1 ? o.force : 1) * (def.adm ? 1 : Balance.levelEdge(_ml, Balance.combatLevel(player.stats.skills)))) : 0, fD = 0; o.attackCooldown = 70;
@@ -2172,11 +2195,12 @@
                             if (beh === 'skittish') {   // veado/coelho fogem só de chegar perto
                                 let best = null, bd = def.range || 100;
                                 const chk = (x, y) => { const d = Math.hypot(x - cxm, y - cym); if (d < bd) { bd = d; best = { x, y, d }; } };
-                                chk(player.x, player.y); Object.keys(otherPlayers).forEach(u => { const op = otherPlayers[u]; chk(op.displayX !== undefined ? op.displayX : op.x, op.displayY !== undefined ? op.displayY : op.y); });
+                                chk(player.x, player.y); Object.keys(otherPlayers).forEach(u => { const op = otherPlayers[u]; chk(op.displayX !== undefined ? op.displayX : op.x, op.displayY !== undefined ? op.displayY : op.y); }); if (window.Vivo) Vivo.near(chk);
                                 if (best) { mobStep(o, cur, cxm - best.x, cym - best.y, best.d || 1, Math.min(spd * 1.6, 2.2), ow, oh); fled = true; o._wt = 0; Wildlife.stop(o); }
                             }
                             if (!fled && !Wildlife.step(o, cur, curM, spd, ow, oh, _wtick)) {   // come, cisca, bebe (wildlife.js) ou passeia perto do ponto de origem, com pausas
-                                if (o._wt > 0) { o._wt--; const ex = o.destX - o.x, ey = o.destY - o.y, ed = Math.hypot(ex, ey); if (ed > 2) { if (mobStep(o, cur, ex, ey, ed, spd * 0.35, ow, oh)) o._stuck = 0; else if (++o._stuck > 20) { o._wt = 0; o._stuck = 0; } } else o._wt = 0; }
+                                if (o._wt > 0) { o._wt--; const ex = o.destX - o.x, ey = o.destY - o.y, ed = Math.hypot(ex, ey); if (ed > 2) { if (mobStep(o, cur, ex, ey, ed, spd * 0.35, ow, oh)) o._stuck = 0; else if (++o._stuck > 20) { o._wt = 0; o._hs = o._hs > 0 ? o._hs : 0; if (Math.abs(o.x - o.homeX) + Math.abs(o.y - o.homeY) <= 260) o._stuck = 0; } } else o._wt = 0; }
+                                else if (Math.abs(o.x - o.homeX) + Math.abs(o.y - o.homeY) > 260 && (o._idle = Math.min(o._idle || 0, 60) - 1) <= 0) { const hx = o.homeX - o.x, hy = o.homeY - o.y, hd = Math.hypot(hx, hy) || 1, t = o._stuck > 20 || o._hs > 0 ? (o._hs = (o._hs > 0 ? o._hs : 4) - 1, (o.id & 1 ? 1 : -1) * (0.9 + Math.random() * 0.9)) : (Math.random() - 0.5) * 0.4, st = Math.min(hd, 170); o._stuck = 0; o.destX = o.x + (hx * Math.cos(t) - hy * Math.sin(t)) / hd * st; o.destY = o.y + (hx * Math.sin(t) + hy * Math.cos(t)) / hd * st; o._wt = 600; o._idle = 20; }   // longe de casa (fugiu, foi beber): volta andando, contornando o que barra
                                 else { o._idle = (o._idle === undefined ? Math.random() * 200 : o._idle) - 1; if (o._idle <= 0) { const R = (beh === 'passive' || beh === 'skittish') ? 110 : 70, a = Math.random() * 6.283, r = 20 + Math.random() * R; o.destX = Math.max(20, Math.min(mapW - ow - 20, o.homeX + Math.cos(a) * r)); o.destY = Math.max(20, Math.min(mapH - oh - 20, o.homeY + Math.sin(a) * r)); o._wt = 320; o._idle = 90 + Math.random() * 260; } }
                             }
                         }
@@ -2190,14 +2214,14 @@
         // --- SISTEMA DE ARTE (art.js / artworld.js): tudo desenhado em canvas ---
         function drawMonster(ctx, o) {
             const def = npcDB[o.dbKey];
-            let tx, ty; if (o.aggroTarget === currentUser) { tx = player.x; ty = player.y; } else if (o.aggroTarget && otherPlayers[o.aggroTarget]) { tx = otherPlayers[o.aggroTarget].x; ty = otherPlayers[o.aggroTarget].y; } else { tx = player.x; ty = player.y; }
+            let tx, ty; const mt = o.type === 'enemy' ? (window.Merc && Merc.threat(o)) || (window.Carv && Carv.threat(o)) : null; if (mt) { tx = mt.x; ty = mt.y; } else if (o.aggroTarget === currentUser) { tx = player.x; ty = player.y; } else if (o.aggroTarget && otherPlayers[o.aggroTarget]) { tx = otherPlayers[o.aggroTarget].x; ty = otherPlayers[o.aggroTarget].y; } else if (o.type === 'enemy' && window.Vivo && Vivo.threat(o)) { const q = Vivo.threat(o); tx = q.x; ty = q.y; } else { tx = player.x; ty = player.y; }
             if (o.type === 'enemy' && window.Art && Art.isWater && mobMedium(o) !== 'fly' && Art.isWater(gameMaps[currentMap], o.x + (o.w || 30) / 2, o.y + (o.h || 30) - 3)) {   // dentro da água: só a parte de cima aparece
                 Art.drawSubmerged(ctx, o.x + (o.w || 30) / 2, o.y + (o.h || 30), o.w || 30, o.h || 30, mobMedium(o) === 'swim' ? 0.72 : 0.58, performance.now() / 1000, () => Art.drawCreature(ctx, o, def, tx, ty));
             } else Art.drawCreature(ctx, o, def, tx, ty);
         }
 
         function renderEntity(ctx, o, isHologram = false) {
-            const T = performance.now() / 1000; const t = o.type;
+            const T = performance.now() / 1000; const t = o.type; if (o.mvp) return MV.paint(ctx, o); if (o.vvq) return Vivo.paint(ctx, o); if (o.mr) return Merc.paint(ctx, o); if (o.cv) return Carv.paint(ctx, o);   // vila viva: carroça, cachorro e gato; mercenários e caravanas
             if (!isHologram && window.SpellTerrain && SpellTerrain.draw(ctx, o, T)) return;   // quebrado por magia ou se remontando
             if (t === 'paint') { if (o.room && window.World2) World2.drawRoom(ctx, o, T); else if (!HouseRoom.rug(ctx, o)) Art.drawPaint(ctx, o, T); }
             else if (FarmGround.is(o)) FarmGround.one(ctx, o, T);   // canteiro avulso (visão fantasma); os do mapa são desenhados com o chão
@@ -2412,6 +2436,7 @@
 
                 ctx.restore(); 
                 if (window.Env) Env.draw(ctx, canvas, offset, mapObj, VW, { x: player.x, y: player.y, renderX: renderPX, renderY: renderPY }, T);
+                if (window.MV && MV.on()) { ctx.save(); ctx.translate(offset.x, offset.y); MV.top(ctx); ctx.restore(); }   // humor e falas dos NPCs por cima da noite, para dar para ler
                 if (currentMap === 'fenda' && window.Fendas) Fendas.drawTop(ctx, LW, LH, offset);
                 if (window.MapEdit && isDevBuildMode) { ctx.save(); ctx.translate(offset.x, offset.y); MapEdit.drawOverlay(ctx); ctx.restore(); }   // contorno e aviso do editor por cima da noite
                 if (window.Edges) Edges.drawFade(ctx, LW, LH);

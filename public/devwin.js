@@ -6,11 +6,11 @@
     'use strict';
     const $ = (id) => document.getElementById(id), KEY = 'ms_devwin', GRID = 'map-grid-ui';
     const admin = () => { try { return userRole === 'admin' && UIWin.desk(); } catch (e) { return false; } };
-    const SIZE = { [GRID]: [820, 600], 'dev-map': [380, 640], 'dev-map-manager': [560, 700], 'dev-inv': [500, 640] }, MIN = [280, 180];   // em medidas da interface (x UIWin.z())
+    const SIZE = { [GRID]: [820, 600], 'dev-map': [380, 640], 'dev-map-manager': [560, 700], 'dev-inv': [500, 640], 'dev-vila': [620, 760], 'dev-mv': [620, 760], 'dev-rei': [600, 700] }, MIN = [280, 180];   // em medidas da interface (x UIWin.z())
     const out = {}, kept = new Set(); let mem = {}, layer = null, top = 1, bar = null;   // out: partes soltas; kept: devolvidas que ainda não foram reabertas no painel
     try { mem = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { }
     const save = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) { } };
-    const idOf = (b) => ((/openDevSub\('([\w-]+)'/.exec(b.getAttribute('onclick') || '') || [])[1]) || { 'btn-dev-sq': 'dev-sq', 'btn-dev-gifts': 'dev-gifts', 'btn-dev-pets': 'dev-pets', 'btn-dev-inv': 'dev-inv', 'btn-dev-casas': 'dev-casas' }[b.id] || '';
+    const idOf = (b) => ((/openDevSub\('([\w-]+)'/.exec(b.getAttribute('onclick') || '') || [])[1]) || { 'btn-dev-sq': 'dev-sq', 'btn-dev-gifts': 'dev-gifts', 'btn-dev-pets': 'dev-pets', 'btn-dev-inv': 'dev-inv', 'btn-dev-casas': 'dev-casas', 'btn-dev-vila': 'dev-vila', 'btn-dev-mv': 'dev-mv', 'btn-dev-rei': 'dev-rei' }[b.id] || '';
     const tabOf = (id) => [...document.querySelectorAll('#tab-dev .dev-sub-btn')].find((b) => idOf(b) === id);
     const nameOf = (id) => (id === GRID ? 'Grade de mapas' : (tabOf(id) || {}).textContent || 'Dev');
     const active = () => idOf(document.querySelector('#tab-dev .dev-sub-btn.active') || document.createElement('i'));
