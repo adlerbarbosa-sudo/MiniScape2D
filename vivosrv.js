@@ -56,8 +56,8 @@ module.exports = function createVivo(o) {   // o: { getDB, sec, invRev, persistN
     /* bicho morto por jogador numa região de caça conta para todas as cidades que caçam lá */
     const daqui = (map) => { const l = []; if (pronto && cfg().on) for (const c of M.C.values()) if (own(c.D.ECO, map)) l.push(c); return l; };
     function onKill(user, sp, map) { if (sp) for (const c of daqui(map)) c.V.killed(map, sp); } const wild = (map) => daqui(map).length > 0;
-    /* região com pouco bicho: quem morre demora mais a voltar (de 1x a 8x) */
-    function slow(map, sp) { let f = 1; if (sp) for (const c of daqui(map)) if (own(c.D.ECO[map].sp, sp)) f = Math.min(f, c.V.full(map, sp)); return 1 + 7 * Math.pow(1 - Math.min(1, f), 1.5); }
+    /* região com pouco bicho (menos da metade): quem morre demora mais a voltar, até 4 vezes. Com caça normal, o jogador não sente diferença */
+    function slow(map, sp) { let f = 1; if (sp) for (const c of daqui(map)) if (own(c.D.ECO[map].sp, sp)) f = Math.min(f, c.V.full(map, sp)); return 1 + 3 * Math.max(0, 1 - f / 0.5); }
 
     /* com gente olhando, caça e guarda são luta de verdade (vivoluta.js). Servidor que acabou de voltar espera 45 s: quem estava lutando retoma o bicho dele primeiro */
     const boot = now(), acordou = (t) => t - boot > (o.wait === undefined ? 45000 : o.wait), luta = (c) => createLuta({ V: () => c.V, mobs: o.mobs, mobPos: o.mobPos, players: o.players, species: o.species, maxHp: o.maxHp, noteDeath: o.noteDeath, size: (m) => { const w = db().worldData[m] || {}; return [w.width || 800, w.height || 600]; }, item: (k) => (c.D.RAW[k] || { n: k }).n, def: (sp) => (sp && db().npcDB && own(db().npcDB, sp) ? db().npcDB[sp] : null), livre: (m, id) => !Object.keys(L).some((k) => k !== c.id && L[k].tem(m, id)) });
