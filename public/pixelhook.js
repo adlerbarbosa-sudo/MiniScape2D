@@ -36,7 +36,7 @@
         const big = DIE.big, real = DIE.p, p = big ? (real < 0.62 ? real * 0.7 : 0.434 + (real - 0.62) * 1.49) : real, s = U * scale, w = r.cv.width * s, h = r.cv.height * s, bw = r.shw || r.cv.width, bh = r.dead || r.fy;   // bw/bh = tamanho do corpo, sem a margem do golpe
         const pre = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
         ctx.save(); ctx.translate(Math.round(x), Math.round(y)); if (flip) ctx.scale(-1, 1);
-        if (p > 0.12) { if (bw > bh + 1) { ctx.translate(0, -bh * s * 0.62); ctx.scale(1, -1); } else { const k = big ? Math.min(1, (real - 0.17) / 0.24) : 1, q = k * k * (k < 1 ? 1 : 1 + 0.05 * sin(Math.min(1, (real - 0.41) / 0.1) * PI)); ctx.rotate(-PI / 2 * (big && k >= 1 ? 2 - q : q)); ctx.translate(-bh * s * 0.15 * q, 0); } }   // bicho de 4 patas: patas para cima; bípede: tomba para trás; o grande vai tombando, bate no chão e fica um instante
+        if (p > 0.12) { if (big && bw > bh + 1) { const k = Math.min(1, (real - 0.17) / 0.22), q = k * k * (3 - 2 * k), b = sin(Math.max(0, Math.min(1, (real - 0.39) / 0.1)) * PI) * 0.04; ctx.rotate(0.07 * q); ctx.scale(1 + 0.05 * q, 1 - 0.4 * q + b); } else if (bw > bh + 1) { ctx.translate(0, -bh * s * 0.62); ctx.scale(1, -1); } else { const k = big ? Math.min(1, (real - 0.17) / 0.24) : 1, q = k * k * (k < 1 ? 1 : 1 + 0.05 * sin(Math.min(1, (real - 0.41) / 0.1) * PI)); ctx.rotate(-PI / 2 * (big && k >= 1 ? 2 - q : q)); ctx.translate(-bh * s * 0.15 * q, 0); } }   // bicho de 4 patas: patas para cima; os grandes de 4 patas e os dragões: as pernas cedem e o corpo desaba; bípede: tomba para trás; o grande vai tombando, bate no chão e fica um instante
         const blink = p > 0.45 && (Math.floor(p * 40) & 1);
         ctx.globalAlpha *= p < 0.45 ? 1 : Math.max(0, 1 - (p - 0.45) / 0.55);
         if (!blink) ctx.drawImage(r.cv, -r.fx * s, -r.fy * s, w, h);
@@ -137,11 +137,11 @@
         }
         const D = PX.Mob.SP[sp];
         const w = root.Wildlife && !DIE ? Wildlife.pose(o, a, sp) : null;   // pastando, ciscando, bebendo (wildlife.js)
-        const view = a.view || 'side';
+        const view = D.own && DIE && DIE.big ? 'side' : a.view || 'side';   // dragão cai de lado
         const s = ow / D.w, g = mobGait(a, D, s * U * (D.big || 1)), act = mobAct(o, a, now, tx, ty);
         const r = D.own ? D.fly(o, a, { view, g, act, now, dead: !!DIE, c1: (def && def.c1) || '#8e44ad', c2: (def && def.c2) || '#f1c27d' })   // dragões (dragonkin.js): andam, correm, pulam, voam e pousam
             : PX.Mob.frame(sp, { view, w: g, run: a.run, act, c1: (def && def.c1) || '#8e44ad', c2: (def && def.c2) || '#f1c27d', v: kind ? kind.v : '', t: now + a.seed, gz: w ? w.gz : 0, br: D.hum && !DIE ? BREATH[Math.floor((now * 0.42 + Math.abs(a.seed || 0) % 1) * 6) % 6] : 0 });
-        const fly = D.own ? r.z * s : (D.fly || 0) * s * (1 + sin(now * 2 + a.seed) * 0.12);
+        const fly = D.own ? r.z * s * (DIE ? Math.max(0, 1 - DIE.p * 3) : 1) : (D.fly || 0) * s * (1 + sin(now * 2 + a.seed) * 0.12);
         if (shadowsOn()) { const sw = Math.max(8, (D.shw || r.cv.width) * U * s * (r.scale || 1) * 0.3); ctx.fillStyle = 'rgba(0,0,0,0.26)'; ctx.beginPath(); ctx.ellipse(fx, fy - 1, D.hum ? 10 * s * (r.scale || 1) : sw, (D.hum ? 3 : 3.4) * s, 0, 0, TAU); ctx.fill(); }
         const side = r.view === 'side';   // o avanço do golpe já está desenhado no sprite (corpo inteiro), por isso não se desloca a figura aqui
         blit(ctx, r, fx, fy - fly, s * (r.scale || 1), side ? a.face < 0 : false, a.hurt);

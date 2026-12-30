@@ -32,7 +32,7 @@
         if (v.eu !== undefined) mine(v.eu); if (v.p) { others = v.t ? v.p : Object.assign({}, others, v.p); for (const w in others) if (!others[w]) delete others[w]; } if (v.sala) sala = v.sala; else if (v.t) sala = []; if (v.h) hp = v.t ? v.h : Object.assign({}, hp, v.h); if (v.f) hold = v.t ? v.f : Object.assign({}, hold, v.f); if (v.g) v.g.forEach((e, k) => setTimeout(blow, k * 110, e)); hud();
     }
     function mine(v) {
-        const was = eu; eu = v || 0; if (eu) eu.at = performance.now(); if (eu && eu.fim && (!was || !was.fim || was.id !== eu.id)) finish(eu);
+        const was = eu; eu = v || 0; if (eu) eu.at = performance.now(); if (eu && eu.fim && (!was || !was.fim || was.id !== eu.id)) { const c = eu; setTimeout(() => finish(c), c.fim[0] === 'alvo' && c.alvo && (npcDB[c.alvo[0]] || {}).w >= 56 ? 1200 : 0); }   // bicho grande: o aviso espera o corpo cair
         if (eu && !eu.fim && was && was.id === eu.id && eu.alvo && was.alvo && eu.alvo[2] > was.alvo[2] && eu.alvo[3] > 1) say('Contrato: ' + eu.alvo[1] + ' ' + eu.alvo[2] + ' de ' + eu.alvo[3], '#ffd27a');
     }
 
