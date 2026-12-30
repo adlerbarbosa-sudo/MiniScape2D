@@ -6,7 +6,7 @@
    Praça cheia (mais de CROWD pessoas na tela): a posição de cada um vai em respostas alternadas (só no ritmo rápido, ver ritmo.js; "cr" avisa o navegador, que desenha os outros com um pouco mais de atraso para continuarem andando liso).
    trim: o resto da resposta (versões, itens do chão, vida dos monstros...) também só vai quando muda; public/crowd.js completa com o que já tinha. */
 const FAR_MS = 1000, NEAR = 1400, CROWD = 24;
-const ALWAYS = new Set(['t', 'pn', 'pf', 'pl', 'pg', 'cr', 'kills', 'idle', 'chat', 'mobPos', 'mobPosD', 'mpa', 'wf', 'iv', 'gm', 'serverMobs', 'toggles', 'social', 'mpFull', 'players']);   // eventos do momento, ou que já têm controle próprio de mudança
+const ALWAYS = new Set(['t', 'pn', 'pf', 'pl', 'pg', 'cr', 'kills', 'idle', 'chat', 'mobPos', 'mobPosD', 'mpa', 'wf', 'iv', 'gm', 'serverMobs', 'toggles', 'social', 'mpFull', 'players', 'vv', 'mv', 'mk', 'ck', 'rk']);   // eventos do momento, ou que já têm controle próprio de mudança
 const r1 = (v) => Math.round(v * 10) / 10, CLOCK = 1e6;
 const RAW = Symbol('pl');   // "pl" já em texto: numa praça cheia a mesma posição vai para todo mundo, então ela vira texto uma vez só (encode)
 function encode(out) { const s = JSON.stringify(out), raw = out && out[RAW]; return raw ? s.slice(0, -1) + ',"pl":{' + raw + '}}' : s; }

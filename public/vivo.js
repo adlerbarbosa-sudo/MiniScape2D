@@ -235,13 +235,13 @@
 
     /* ---------- lojas ---------- */
     const smithHere = () => on && !!CID && !!CID.gear && currentMap === CID.lf, barHere = () => on && !!CID && (currentMap === V || currentMap === CID.lt); let cur = null, shopData = null, coinsAt = -1;
-    const noSell = () => cur === 'forja' && smithHere(), arrow = (t) => (t > 0 ? '<i class="vv-up" title="O preço está subindo">▲</i>' : t < 0 ? '<i class="vv-dn" title="O preço está caindo">▼</i>' : ''), coins = () => getInvCount('Coins');
+    const noSell = () => cur === 'forja' && smithHere() && !(shopData && shopData.s === 'forja' && shopData.compra), arrow = (t) => (t > 0 ? '<i class="vv-up" title="O preço está subindo">▲</i>' : t < 0 ? '<i class="vv-dn" title="O preço está caindo">▼</i>' : ''), coins = () => getInvCount('Coins');
     function shopHtml(r) {
         const pr = (x) => `<b class="vv-pr">${fn(x.cost)} 🪙 ${arrow(x.tr)}</b>`; let h = '';
         if (r.s === 'forja') {
             h += `<h4 class="vv-h">Vitrine de hoje</h4><p class="vv-p">Tudo aqui foi feito na forja, com o que a vila trouxe. Acabou, só quando ele fizer outra.</p>`;
             h += r.vit.length ? r.vit.slice().sort((a, b) => a.cost - b.cost).map((v) => { const lv = window.ItemLv && ItemLv.has(v.i) ? ItemLv.row(v.i).a + v.up : 0; return `<div class="shop-item vv-it" data-tip="${esc(v.i)}" data-lv="${lv}">${Icons.html(v.i, 30)}<span class="vv-g"><b>${esc(nm(v.i))}</b><small>${lv ? 'Nível ' + lv + ' · ' : ''}por ${esc(r.by)}</small></span><button class="shop-btn" data-vv="peca" data-id="${v.id}" data-cost="${v.cost}" ${r.left < 1 || coins() < v.cost ? 'disabled' : ''}>${pr(v)}</button></div>`; }).join('') : '<p class="vv-p">A vitrine está vazia. O ferreiro precisa de ferro, carvão e couro.</p>';
-            h += `<p class="vv-p vv-n">${r.left > 0 ? 'Você ainda pode levar ' + r.left + (r.left === 1 ? ' peça' : ' peças') + ' hoje.' : 'O limite de hoje acabou. Amanhã tem mais.'} O ferreiro desta vila não compra dos jogadores: para ajudar, veja o quadro de encomendas.</p><h4 class="vv-h">Sempre à venda</h4>`;
+            h += `<p class="vv-p vv-n">${r.left > 0 ? 'Você ainda pode levar ' + r.left + (r.left === 1 ? ' peça' : ' peças') + ' hoje.' : 'O limite de hoje acabou. Amanhã tem mais.'}${r.compra ? '' : ' O ferreiro daqui não compra dos jogadores: para ajudar, veja o quadro de encomendas.'}</p><h4 class="vv-h">Sempre à venda</h4>`;
         } else {
             h += `<h4 class="vv-h">Cardápio de hoje</h4>` + r.pratos.map((p) => `<div class="shop-item vv-it${p.q ? '' : ' vv-0'}" data-tip="${esc(p.i)}">${Icons.html(p.i, 30)}<span class="vv-g"><b>${esc(nm(p.i))}</b><small>${p.q ? 'restam ' + p.q : 'em falta'}</small></span>${p.q ? `<button class="shop-btn" data-vv="prato" data-i="${esc(p.i)}" data-q="${p.q}" data-cost="${p.cost}" ${r.left < 1 || coins() < p.cost ? 'disabled' : ''}>${pr(p)}</button>` : ''}</div>`).join('');
             h += `<p class="vv-p vv-n">${r.spare < 1 ? 'A comida que sobrou é dos moradores. Leve caça ao quadro de encomendas para o cardápio voltar.' : r.left > 0 ? 'Você ainda pode levar ' + r.left + ' pratos hoje.' : 'O limite de hoje acabou. Amanhã tem mais.'}</p><h4 class="vv-h">Sempre à venda</h4>`;
@@ -300,7 +300,7 @@
     /* ============================ LIGAÇÕES ============================ */
     window.addEventListener('load', () => setTimeout(() => {
         const os = window.openShop; if (typeof os === 'function') window.openShop = function (d) {
-            cur = null; const old = $('vv-shop'); if (old) old.remove(); const s = d && online() ? (smithHere() && d === npcDB[CID.smith] ? 'forja' : barHere() && CID.cook && d === npcDB[CID.cook] ? 'taverna' : null) : null; if (s) cur = s; const r = os.apply(this, arguments); if (s) openLive(s); try { faixa(d); } catch (e) { } return r;
+            cur = null; shopData = null; const old = $('vv-shop'); if (old) old.remove(); const s = d && online() ? (smithHere() && d === npcDB[CID.smith] ? 'forja' : barHere() && CID.cook && d === npcDB[CID.cook] ? 'taverna' : null) : null; if (s) cur = s; const r = os.apply(this, arguments); if (s) openLive(s); try { faixa(d); } catch (e) { } return r;
         };
         if (window.ItemLv && ItemLv.busy) { const ob = ItemLv.busy; ItemLv.busy = () => ob() || busy; }
         const ot = window.showTooltip; if (typeof ot === 'function') window.showTooltip = function (it) { ot.apply(this, arguments); try { if (it && it.mk) { const d = $('tooltip').querySelector('.tt-desc'); if (d && !$('tooltip').querySelector('.vv-mk')) d.insertAdjacentHTML('afterend', '<div class="vv-mk">Feito por: ' + esc(it.mk) + '</div>'); } } catch (e) { } };
