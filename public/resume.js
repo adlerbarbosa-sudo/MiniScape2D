@@ -7,6 +7,7 @@
     'use strict';
     const KEY = 'ms_volta', AWAY = 15 * 60000, SHIELD = 5000, FR = 60, $ = (id) => document.getElementById(id), sleepers = new Set();
     let phase = '', forcing = false, saved = false, leaving = false, code = null, boot = '', nextTry = 0, fail0 = 0, fails = 0, crowd = 1, shieldTo = 0, stopAt = 0, touched = 0, newVer = 0;
+    const reopen = () => { if (window.MS_HOME) location.replace('index.html'); else location.reload(); };   // no pacote do itch.io (itchpack.js), quem sabe se saiu versão nova é a página de abertura
     const now = () => Date.now(), playing = () => { try { return !!currentUser && !isOfflineMode && !_sessionDead && !!authToken; } catch (e) { return false; } }, rift = () => { try { return !!(window.Fendas && Fendas.active()); } catch (e) { return false; } };
     /* espera que acorda antes se a pessoa voltar para a aba ou a internet voltar */
     const sleep = (ms) => new Promise((ok) => { const f = () => { clearTimeout(t); sleepers.delete(f); ok(); }, t = setTimeout(f, ms); sleepers.add(f); }), wake = () => { [...sleepers].forEach((f) => f()); };
@@ -143,7 +144,7 @@
         phase = 'wait'; await comeBack(kind);
     }
     async function finalSave() { try { return (await saveDataNow(false, { wait: true, final: true })) === true; } catch (e) { return false; } }
-    async function probe() { const c = new AbortController(), t = setTimeout(() => c.abort(), 5000); try { const r = await fetch('/healthz', { cache: 'no-store', signal: c.signal }); if (!r.ok) return null; const h = await r.json(); return h && h.ok && h.boot ? h : null; } catch (e) { return null; } finally { clearTimeout(t); } }
+    async function probe() { const c = new AbortController(), t = setTimeout(() => c.abort(), 5000); try { const r = await fetch((window.MS_HOME || '') + '/healthz', { cache: 'no-store', signal: c.signal }); if (!r.ok) return null; const h = await r.json(); return h && h.ok && h.boot ? h : null; } catch (e) { return null; } finally { clearTimeout(t); } }
     const pause = (n) => Math.min(10000, 900 * Math.pow(1.45, n)) * (0.7 + Math.random() * 0.6);   // 0,9 s, 1,3 s, 1,9 s... até ~10 s, cada um num ritmo
     const spread = (n) => Math.random() * Math.min(15000, 300 + (n | 0) * 60);                        // a multidão não chega toda no mesmo instante: ~6 s para 100 jogadores
     async function comeBack(kind) {
@@ -165,7 +166,7 @@
     }
     /* a mesma versão nova não faz a página recarregar sem parar: duas vezes em 5 minutos e chega */
     const TRY = 'ms_nova'; function may(v) { try { const o = JSON.parse(sessionStorage.getItem(TRY) || 'null'), same = !!o && o.v === v && now() - o.t < 300000, n = same ? o.n + 1 : 1; if (n > 2) return false; sessionStorage.setItem(TRY, JSON.stringify({ v, n, t: same ? o.t : now() })); return true; } catch (e) { return true; } }
-    function reload() { leaving = true; if (code) { code.w = window.__BUILD; alive(0); } show('Tudo pronto', 'Voltando para o jogo...'); location.reload(); }
+    function reload() { leaving = true; if (code) { code.w = window.__BUILD; alive(0); } show('Tudo pronto', 'Voltando para o jogo...'); reopen(); }
     function closing(n) { crowd = Math.max(1, n | 0); stop('up'); }
 
     /* o jogo já está em versão nova e esta página não (ex.: ficou dormindo durante a atualização): recarrega numa hora calma e volta sozinho */
@@ -204,7 +205,7 @@
     }
     function settle() {
         if (!newer || !door()) return; const m = $('login-msg');
-        if (quiet()) { const v = newer; newer = ''; if (may(v)) { leaving = true; location.reload(); } return; }
+        if (quiet()) { const v = newer; newer = ''; if (may(v)) { leaving = true; reopen(); } return; }
         if (m && !m.innerText) m.innerText = 'Saiu versão nova do jogo. Ela abre assim que você entrar.';
     }
     setInterval(() => { if (!door()) return; if (now() >= lookAt) look(); else settle(); }, 3000);
@@ -213,7 +214,7 @@
     function update(data) {
         if (!data || !data.back || !data.ver || !window.__BUILD || data.ver === window.__BUILD || window._newChar || document.documentElement.classList.contains('voltando') || !may(data.ver)) return false;
         entered(data); const k = read(); if (!k || k.c !== data.back) return false;
-        leaving = true; show('Abrindo a versão nova', 'Entrando como ' + data.username + '...'); location.reload(); return true;
+        leaving = true; show('Abrindo a versão nova', 'Entrando como ' + data.username + '...'); reopen(); return true;
     }
 
     /* o sync conta aqui o que aconteceu com cada pedido */

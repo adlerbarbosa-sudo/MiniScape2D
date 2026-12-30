@@ -10,6 +10,8 @@
     <meta name="application-name" content="Dragonmoor">
     <meta name="apple-mobile-web-app-title" content="Dragonmoor">
     <link rel="stylesheet" href="ui.css">
+    <script>/* dentro de outro site (itch.io), o navegador pode proibir guardar dados: o jogo segue com uma memória que vale só enquanto a página está aberta */
+    ['localStorage', 'sessionStorage'].forEach(function (k) { try { window[k].getItem('ms'); } catch (e) { var m = {}; try { Object.defineProperty(window, k, { configurable: true, value: { getItem: function (a) { return Object.prototype.hasOwnProperty.call(m, a) ? m[a] : null; }, setItem: function (a, v) { m[a] = String(v); }, removeItem: function (a) { delete m[a]; } } }); } catch (x) { } } });</script>
     <script src="atalhos.js"></script>
     <script src="resume.js"></script>
 </head>
@@ -374,7 +376,7 @@
         let selectedDevEntity = 'tree'; let devViewMode = 'list'; const imgCache = {};
         let keys = { w: false, a: false, s: false, d: false, arrowup: false, arrowdown: false, arrowleft: false, arrowright: false };
 
-        const API_BASE = (window.location.protocol === 'file:') ? 'http://localhost:3000/api' : '/api';
+        const API_BASE = (window.location.protocol === 'file:') ? 'http://localhost:3000/api' : (window.MS_HOME || '') + '/api';   // MS_HOME: endereço do servidor quando a página está no itch.io (itchpack.js)
         let pendingCombatLogs = [], pendingLoot = []; const INV_SLOTS = 100;
         // Pilhas: um único slot guarda até STACK_MAX (inteiro seguro de 32 bits) de qualquer item empilhável; Coins nunca se divide em várias pilhas.
         const STACK_MAX = 2147483647; window.STACK_MAX = STACK_MAX;
