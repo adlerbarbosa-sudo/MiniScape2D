@@ -219,6 +219,8 @@
         if (!(hi > 0)) { const mh = Number(def.maxHit) || 0; if (!(mh > 0)) return 0; hi = mh; lo = Math.max(1, Math.floor(mh * 0.6)); }
         if (!(lo >= 0)) lo = Math.floor(hi * 0.6); const r = rnd || Math.random; return lo + Math.floor(r() * (hi - lo + 1));
     }
+    /* bicho pesado bate mais devagar e mais forte: mesmo dano por minuto. Volta quantos quadros há entre dois golpes (70 = 1,17 s) */
+    const mobCad = (def) => (def && def.maxHit > 0 && (Number(def.w) || 30) >= 56 ? 105 : 70);
     function mobLevelOf(def) { if (!def) return 1; if (def.level > 0) return def.level; return legacyLevel(def); }
 
     /* ============================ TETOS DO SERVIDOR (generosos: nunca punir jogo limpo) ============================ */
@@ -303,7 +305,7 @@
         HP_BASE, HP_PER_LEVEL, MP_BASE, MP_PER_LEVEL, MIN_MP, CLASS_BONUS, RACE_BONUS, maxHpForLevel, maxMpForLevel, maxHp, maxMp, hpRegenTick, MP_REGEN_FLAT, HEAL_MULT, MP_MULT, healOf, mpOf, FLAT_HP, FLAT_MP,
         LEVEL_POWER, RATING_W, LO, HI, weaponMult, dmgBase, rangeOf, playerDmgRange, rollDmg, avgOf,
         ARMOR_W, DEF_K, RED_CAP, defRating, dmgReduction, mobHitChance, levelEdge, combatLevel, relevance, xpFromDealt, damageTakenXp,
-        reqLevel, TIERS, MOBS, typRating, typArmor, typDefR, mobTable, mobSpec, legacyLevel, MOB_HP_LVL, BOSS_HP_LVL, MAX_MOB_HP, MAX_MOB_XP, hpPerLevel, mobHp, defaultXp, mobXpBase, mobXpFor, xpPerHp, admDamage, applyMob, applyNpcDB, applyWorld, mobDamage, mobLevelOf,
+        reqLevel, TIERS, MOBS, typRating, typArmor, typDefR, mobTable, mobSpec, legacyLevel, MOB_HP_LVL, BOSS_HP_LVL, MAX_MOB_HP, MAX_MOB_XP, hpPerLevel, mobHp, defaultXp, mobXpBase, mobXpFor, xpPerHp, admDamage, applyMob, applyNpcDB, applyWorld, mobDamage, mobCad, mobLevelOf,
         ratingMax, critMax, hitCap, dmgPerSecCap, clientSkillPerSec, MAX_TREE_HP, MAX_TREE_MP, maxHpAllowed, maxMpAllowed, XP_BUDGET, roleXpMul, VIP, VIP_XP, perks, OUTFITS, canWear, VIP_EMOTES, FOUNDER_TITLE, earlyMul, EVENT_XP_CAP,
         SKILL_NAMES, SKILL_KEYS, convertOld, migratePlayer, fmtNum, fmtK, fixDesc
     };

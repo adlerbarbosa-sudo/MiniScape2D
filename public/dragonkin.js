@@ -520,7 +520,7 @@
             /* o: criatura · a: estado · q: { g quadro da passada, act pose do golpe, now, view, c1, c2, dead } */
             fly(o, a, q) {
                 const P = a.pl || (a.pl = {}), mv = a.mv > 0.35, act = q.act | 0; const chase = mv && (a.run || !!o.aggroTarget); if (!q.dead) pilot(C, P, q.now, { mv, run: chase, busy: act > 0 || !!o.aggroTarget });
-                const st = P.st || 'chao', v = q.view, sh = (m, i, h) => shot(id, v, m, i, q.c1, q.c2, h), r = st === 'pulo' ? sh('take', flo(P.f * N)) : st === 'pouso' ? sh('land', flo(P.f * N)) : st === 'air' ? (act ? sh('fatk', act - 1) : sh('air', flo(P.u * N), Math.round(P.h * 3))) : act ? sh('atk', act - 1) : q.g >= 0 ? (chase && P.r > 0.06 ? sh('run', a.run ? q.g : flo(P.g * N)) : sh('walk', q.g)) : sh('idle', flo((q.now + a.seed) * 5));
+                const st = P.st || 'chao', v = q.view, sh = (m, i, h) => shot(id, v, m, i, q.c1, q.c2, h), r = q.dead ? sh('idle', flo(Math.abs(a.seed || 0) * 5)) : st === 'pulo' ? sh('take', flo(P.f * N)) : st === 'pouso' ? sh('land', flo(P.f * N)) : st === 'air' ? (act ? sh('fatk', act - 1) : sh('air', flo(P.u * N), Math.round(P.h * 3))) : act ? sh('atk', act - 1) : q.g >= 0 ? (chase && P.r > 0.06 ? sh('run', a.run ? q.g : flo(P.g * N)) : sh('walk', q.g)) : sh('idle', flo((q.now + a.seed) * 5));
                 return { cv: r.cv, fx: r.fx, fy: r.fy, scale: 1, alpha: 1, view: v, shw: this.shw, dead: this.dead, z: (P.z || 0) * C.z * U };
             },
             /* desenhos que ele vai precisar (warm.js): parado, passada e a corridinha com o pulo na vista de agora */

@@ -33,10 +33,10 @@
 
     /* morte: clarão, tomba de lado (90°, continua nítido), pisca e vira poeira de pixels */
     function blitDie(ctx, r, x, y, scale, flip) {
-        const p = DIE.p, s = U * scale, w = r.cv.width * s, h = r.cv.height * s, bw = r.shw || r.cv.width, bh = r.dead || r.fy;   // bw/bh = tamanho do corpo, sem a margem do golpe
+        const big = DIE.big, real = DIE.p, p = big ? (real < 0.62 ? real * 0.7 : 0.434 + (real - 0.62) * 1.49) : real, s = U * scale, w = r.cv.width * s, h = r.cv.height * s, bw = r.shw || r.cv.width, bh = r.dead || r.fy;   // bw/bh = tamanho do corpo, sem a margem do golpe
         const pre = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
         ctx.save(); ctx.translate(Math.round(x), Math.round(y)); if (flip) ctx.scale(-1, 1);
-        if (p > 0.12) { if (bw > bh + 1) { ctx.translate(0, -bh * s * 0.62); ctx.scale(1, -1); } else { ctx.rotate(-PI / 2); ctx.translate(-bh * s * 0.15, 0); } }   // bicho de 4 patas: patas para cima; bípede: tomba para trás
+        if (p > 0.12) { if (big && bw > bh + 1) { const k = Math.min(1, (real - 0.17) / 0.22), q = k * k * (3 - 2 * k), b = sin(Math.max(0, Math.min(1, (real - 0.39) / 0.1)) * PI) * 0.04; ctx.rotate(0.07 * q); ctx.scale(1 + 0.05 * q, 1 - 0.4 * q + b); } else if (bw > bh + 1) { ctx.translate(0, -bh * s * 0.62); ctx.scale(1, -1); } else { const k = big ? Math.min(1, (real - 0.17) / 0.24) : 1, q = k * k * (k < 1 ? 1 : 1 + 0.05 * sin(Math.min(1, (real - 0.41) / 0.1) * PI)); ctx.rotate(-PI / 2 * (big && k >= 1 ? 2 - q : q)); ctx.translate(-bh * s * 0.15 * q, 0); } }   // bicho de 4 patas: patas para cima; os grandes de 4 patas e os dragões: as pernas cedem e o corpo desaba; bípede: tomba para trás; o grande vai tombando, bate no chão e fica um instante
         const blink = p > 0.45 && (Math.floor(p * 40) & 1);
         ctx.globalAlpha *= p < 0.45 ? 1 : Math.max(0, 1 - (p - 0.45) / 0.55);
         if (!blink) ctx.drawImage(r.cv, -r.fx * s, -r.fy * s, w, h);
@@ -53,12 +53,12 @@
         const og = root.Fx.drawGhosts;
         root.Fx.drawGhosts = function (ctx, drawFn) {
             if (!PX.on()) return og.apply(this, arguments);
-            // mesmo ciclo de vida do original (26 quadros), mas com a animação de morte em pixel
+            // mesmo ciclo de vida do original (26 quadros; 72 em bicho grande), mas com a animação de morte em pixel
             return og.call(this, ctx, (c, o) => {
-                const now = performance.now(); if (!o._pxDie) o._pxDie = now; const p = Math.min(1, (now - o._pxDie) / 433);
+                const now = performance.now(); if (!o._pxDie) o._pxDie = now; const p = Math.min(1, (now - o._pxDie) / ((o._dn || 26) * 1000 / 60));
                 const cx = o.x + (o.w || 30) / 2, fy = o.y + (o.h || 30), ga = c.globalAlpha, gc = c.globalCompositeOperation;
                 c.save(); c.translate(cx, fy); c.scale(1 / (1 + p * 0.25), 1 / Math.max(0.3, 1 - p * 0.55)); c.translate(-cx, -fy); if (root.Tilt && root.Tilt.on()) root.Tilt.at(c, fy);   // desfaz o achatamento do efeito antigo
-                c.globalAlpha = gc === 'lighter' ? 0 : 1; DIE = { p };
+                c.globalAlpha = gc === 'lighter' ? 0 : 1; DIE = { p, big: (o._dn || 26) > 40 };
                 try { drawFn(c, o); } finally { DIE = null; c.restore(); c.globalAlpha = ga; }
             });
         };
@@ -101,18 +101,18 @@
        O dano sai quando attackCooldown volta a 70; nos últimos quadros da espera, com o alvo ao alcance, o bicho já se recolhe. */
     const HITMS = [[4, 45], [5, 90], [6, 160], [7, 235], [8, 315], [9, 390]];
     function mobAct(o, a, now, tx, ty) {
-        const cd = o.attackCooldown || 0, last = a.lcd || 0; a.lcd = cd;
+        const cd = o.attackCooldown || 0, last = a.lcd || 0; a.lcd = cd; if (!a.lento) a.lento = Math.min(1.6, Math.max(1.1, (o.w || 30) / 70));   // corpo grande, golpe mais demorado
         if (DIE) return 0;
-        if (cd > last + 5 && cd >= 66 && cd <= 70) a.hitT = now - (a.pre ? 0 : -0.07);   // sem preparo (primeiro golpe): mostra o recolhimento bem rápido
+        if (cd > last + 5 && cd >= 66) a.hitT = now - (a.pre ? 0 : -0.07);   // sem preparo (primeiro golpe): mostra o recolhimento bem rápido
         const pre = a.pre | 0, dn = (a.n || 0) - (a.an || 0); a.an = a.n || 0; a.pre = 0;
         if (a.hitT) {
-            const ms = (now - a.hitT) * 1000; if (ms < 0) return ms < -35 ? 2 : 3;
+            const ms = (now - a.hitT) * 1000 / a.lento; if (ms < 0) return ms < -35 ? 2 : 3;
             for (const h of HITMS) if (ms < h[1]) { if (h[0] >= 8 && a.mv > 0.6) break; return h[0]; }   // o alvo fugiu: volta a correr em vez de deslizar parado
             a.hitT = 0;
         }
-        if ((cd > 0 || (pre && pre < 24)) && cd <= 12 && o.aggroTarget && tx !== undefined && a.mv < 0.5) {
+        if ((cd > 0 || (pre && pre < 24)) && cd <= 18 && (o.aggroTarget || now * 1000 - (o._dm || -1e9) < 300) && tx !== undefined && a.mv < 0.5) {
             const ow = o.w || 30, oh = o.h || 30, dx = tx - (o.x + ow / 2), dy = (ty === undefined ? o.y + oh / 2 : ty) - (o.y + oh / 2), R = Math.max(22, ow * 0.45 + 10) + 14;
-            if (dx * dx + dy * dy < R * R) { a.pre = pre ? pre + dn : 1; return cd > 9 ? 1 : cd > 6 ? 2 : 3; }
+            if (dx * dx + dy * dy < R * R) { a.pre = pre ? pre + dn : 1; return cd > 13 ? 1 : cd > 8 ? 2 : 3; }
         }
         return 0;
     }
@@ -137,14 +137,14 @@
         }
         const D = PX.Mob.SP[sp];
         const w = root.Wildlife && !DIE ? Wildlife.pose(o, a, sp) : null;   // pastando, ciscando, bebendo (wildlife.js)
-        const view = a.view || 'side';
+        const view = D.own && DIE && DIE.big ? 'side' : a.view || 'side';   // dragão cai de lado
         const s = ow / D.w, g = mobGait(a, D, s * U * (D.big || 1)), act = mobAct(o, a, now, tx, ty);
         const r = D.own ? D.fly(o, a, { view, g, act, now, dead: !!DIE, c1: (def && def.c1) || '#8e44ad', c2: (def && def.c2) || '#f1c27d' })   // dragões (dragonkin.js): andam, correm, pulam, voam e pousam
             : PX.Mob.frame(sp, { view, w: g, run: a.run, act, c1: (def && def.c1) || '#8e44ad', c2: (def && def.c2) || '#f1c27d', v: kind ? kind.v : '', t: now + a.seed, gz: w ? w.gz : 0, br: D.hum && !DIE ? BREATH[Math.floor((now * 0.42 + Math.abs(a.seed || 0) % 1) * 6) % 6] : 0 });
-        const fly = D.own ? r.z * s : (D.fly || 0) * s * (1 + sin(now * 2 + a.seed) * 0.12);
+        const fly = D.own ? r.z * s * (DIE ? Math.max(0, 1 - DIE.p * 3) : 1) : (D.fly || 0) * s * (1 + sin(now * 2 + a.seed) * 0.12);
         if (shadowsOn()) { const sw = Math.max(8, (D.shw || r.cv.width) * U * s * (r.scale || 1) * 0.3); ctx.fillStyle = 'rgba(0,0,0,0.26)'; ctx.beginPath(); ctx.ellipse(fx, fy - 1, D.hum ? 10 * s * (r.scale || 1) : sw, (D.hum ? 3 : 3.4) * s, 0, 0, TAU); ctx.fill(); }
         const side = r.view === 'side';   // o avanço do golpe já está desenhado no sprite (corpo inteiro), por isso não se desloca a figura aqui
-        blit(ctx, r, fx, fy - fly, s * (r.scale || 1), side ? a.face < 0 : false, a.hurt);
+        blit(ctx, r, fx, fy - fly, s * (r.scale || 1), side ? (DIE ? (o._df = o._df || (a.face < 0 ? -1 : 1)) : a.face) < 0 : false, a.hurt);
         if (w) Wildlife.fx(ctx, o, w, sp, fx, fy);
     };
 
