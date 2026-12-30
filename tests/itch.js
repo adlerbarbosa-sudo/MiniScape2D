@@ -35,7 +35,7 @@ async function jogo() {
     const login = async (f, u, pw) => { await f.waitForSelector('#auth-user', { timeout: 30000 }); await f.waitForFunction(() => typeof login === 'function', null, { timeout: 30000 }); await f.fill('#auth-user', u); await f.fill('#auth-pass', pw); await f.evaluate(() => document.querySelector('.login-box button[type=submit]').click()); await f.waitForFunction(() => { try { return !!currentUser && gameLoopStarted; } catch (e) { return false; } }, null, { timeout: 60000 }); await sleep(1500); };
     try {
         await up(); const a = await (await br.newContext()).newPage(); await a.goto(GAME); await login(a.mainFrame(), 'Admin', PW); await sleep(9000); await a.evaluate(async () => { worldDirty = true; await saveDataNow(); }); await a.close();
-        await reg('Direto'); const d = await (await br.newContext()).newPage(); await d.goto(GAME); await login(d.mainFrame(), 'Direto', 'Abacate!9x');
+        await reg('Direto'); const d = await (await br.newContext()).newPage(); await d.goto(GAME); await login(d.mainFrame(), 'Direto', 'Abacate!9x'); await sleep(5500);   // a contagem de online é refeita a cada 5 s
         const errs = [], bad = [], see = (p) => { p.on('pageerror', (e) => errs.push(e.message)); p.on('response', (r) => { if (r.status() >= 400) bad.push(r.status() + ' ' + r.url()); }); };
         const c = await br.newContext({ viewport: { width: 1280, height: 720 } }), p = await c.newPage(); see(p); await p.goto(PAGE); let f = await frame(p, /jogo\.html/);
         ok(true, 'abre pelo pacote'); await f.waitForFunction(() => typeof register === 'function', null, { timeout: 30000 });
