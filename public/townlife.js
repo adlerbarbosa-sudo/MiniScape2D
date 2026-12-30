@@ -9,6 +9,7 @@
     const A = window.Art; if (!A || !A.tickAll || !A.fxDraw) return;
     const SPEED = 38, NEAR = 78, TAU = Math.PI * 2; let last = 0, mapSeen = null, birds = [], flies = [];
     const R = new WeakMap();   // estado do passeio de cada morador
+    window.TownHome = (o) => { const r = R.get(o); return r ? [r.px, r.py] : null; };   // de onde o morador saiu: é onde ele mora no mapa salvo (vivo.js)
     const feet = (o) => [o.x + (o.w || 30) / 2, o.y + (o.h || 44)];
     const low = () => !!(window.Quality && Quality.level === 0);
     function route(o) {
@@ -37,7 +38,8 @@
         if (typeof gameMaps === 'undefined' || typeof player === 'undefined' || !player) return; const m = gameMaps[currentMap]; if (!m) return;
         if (m !== mapSeen) { mapSeen = m; enter(m); }
         if (!(m.c9 > 0) && !m.indoor) return;
-        if (!(typeof isDevBuildMode !== 'undefined' && isDevBuildMode)) for (const o of m.entities) if (o && o.walk && !o.vvp && o.type === 'npc' && o.active !== false) step(o, dt);   // vvp: quem manda é o mundo vivo (vivo.js)
+        const dev = typeof isDevBuildMode !== 'undefined' && isDevBuildMode; if (dev) for (const o of m.entities) { const r = o && o.walk && R.get(o); if (r) { if (!o.vvp) { o.x = r.px; o.y = r.py; } R.delete(o); } }   // editor aberto: cada um no seu lugar, e o Dev pode mudar esse lugar
+        if (!dev && !(window.Vivo && Vivo.on())) for (const o of m.entities) if (o && o.walk && !o.vvp && o.type === 'npc' && o.active !== false) step(o, dt);   // vvp: quem manda é o mundo vivo (vivo.js)
         for (const b of birds) {
             b.t -= dt; const d = Math.hypot(player.x - b.x, player.y - b.y);
             if (b.st === 0) { if (d < 66) { const a = Math.atan2(b.y - player.y, b.x - player.x) + (Math.random() - 0.5); b.st = 1; b.t = 1.6; b.vx = Math.cos(a) * 130; b.vy = Math.sin(a) * 70; b.face = b.vx < 0 ? -1 : 1; } else if (b.t <= 0) { b.t = 1 + Math.random() * 3; b.nx = b.hx + (Math.random() - 0.5) * 36; b.ny = b.hy + (Math.random() - 0.5) * 16; } if (b.nx !== undefined) { const dx = b.nx - b.x, dy = b.ny - b.y, k = Math.hypot(dx, dy); if (k > 1.5) { b.x += dx / k * 16 * dt; b.y += dy / k * 16 * dt; b.face = dx < 0 ? -1 : 1; } else b.nx = undefined; } }

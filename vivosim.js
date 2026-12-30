@@ -123,7 +123,7 @@ function make(world, S) {
         /* satisfeito: tem moeda, comida e a vila não precisa. Quem é persistente trabalha assim mesmo mais vezes */
         const cheio = !needed(job) && load(n) > D.YIELD[job] * 2, farto = !needed(job) && goods[job].every(glut);   // cheio: ninguém comprou o que já trouxe
         if (farto && !n.bico && D.SWAP.includes(n.job) && !cheio) { const b = falta(n.job); if (b && rnd() < 0.35 + j.generosidade / 160) { n.bico = { j: b, ate: today + 3 }; n.pr = 'falta ' + nomeOf(pior(b)).toLowerCase() + ' na vila'; say(who(id) + ' largou o ofício por uns dias para ajudar: falta ' + nomeOf(pior(b)).toLowerCase() + '.', 'gente'); feel(id, 6, 'está ajudando a vila'); return morning(id); } }
-        if (cheio || (comfy(n) && !needed(job) && (farto || rnd() < 0.78 - j.esforco / 180))) { n.pr = cheio ? 'ninguém comprou o que trouxe' : 'tem o bastante e a vila também'; feel(id, cheio ? -8 : 6, cheio ? 'a carga não vendeu' : 'tirou o dia para descansar'); if (load(n)) shops(id, P); return P.concat(livre(id)); }
+        if (cheio || (comfy(n) && !needed(job) && (farto || rnd() < 0.78 - j.esforco / 180))) { n.pr = cheio ? 'ninguém comprou o que trouxe' : 'tem o bastante e a vila também'; feel(id, cheio ? -8 : 6, cheio ? 'a carga não vendeu' : 'tirou o dia para descansar'); n.fo = today; if (load(n)) shops(id, P); return P.concat(livre(id)); }
         P.push({ turno: 1, until: 0.565 + j.esforco / 1400 + (needed(job) ? 0.05 : 0) }, { fecha: 1 }); eve(id, P); return P;
     }
     /* o próximo pedaço do turno. Volta os passos dele, ou null quando o trabalho de hoje acabou. É aqui que a pessoa muda de ideia no meio do dia */
@@ -431,7 +431,7 @@ function make(world, S) {
     function repensa(id, why) { const n = S.npc[id], a = n.act; if (!a || ['briga', 'caido', 'luta', 'cura'].includes(a.k)) return false; if (WORKS.has(a.k)) work(id, a, clamp((S.t - a.t0) / Math.max(1, a.t1 - a.t0), 0, 1)); cut(id, [], false); n.plan = []; if (why) n.pr = why; return true; }
     /* sai da rua a serviço de outra frente (escolta, missão) até a hora marcada */
     function empresta(id, ate, why) { const n = S.npc[id]; repensa(id, why); const p = pos(n); n.plan = []; n.pr = why; n.act = { k: 'servico', m: '-', a: [p.x, p.y], b: [p.x, p.y], t0: S.t, t1: ate }; n.s = ++S.seq; }
-    return { S, D, ev, M, J, empresta, born, gone, say, repensa, feel, jobOf, goods, hold, release, wound, win, missed, fall, help, cota, gossip, cart, who, advance, nextAt, price, want, ratio, stockOf, goalOf, gearPrice, quote, buy, orderQuote, deliver, hit, killed, admin, rule, tier, used, left, live, full, fome, board, caravan, raidStart, shift, power, audit: () => audit(S), totals: () => totals(S), frac: () => frac(S.t), place: now_pos };
+    return { S, D, ev, M, J, empresta, born, gone, say, repensa, ficha, feel, jobOf, goods, hold, release, wound, win, missed, fall, help, cota, gossip, cart, who, advance, nextAt, price, want, ratio, stockOf, goalOf, gearPrice, quote, buy, orderQuote, deliver, hit, killed, admin, rule, tier, used, left, live, full, fome, board, caravan, raidStart, shift, power, audit: () => audit(S), totals: () => totals(S), frac: () => frac(S.t), place: now_pos };
 }
 
 /* estado lido do disco: o que estiver torto volta ao padrão, e a conta (base) recomeça dali */
