@@ -144,7 +144,7 @@
         const fly = D.own ? r.z * s * (DIE ? Math.max(0, 1 - DIE.p * 3) : 1) : (D.fly || 0) * s * (1 + sin(now * 2 + a.seed) * 0.12);
         if (shadowsOn()) { const sw = Math.max(8, (D.shw || r.cv.width) * U * s * (r.scale || 1) * 0.3); ctx.fillStyle = 'rgba(0,0,0,0.26)'; ctx.beginPath(); ctx.ellipse(fx, fy - 1, D.hum ? 10 * s * (r.scale || 1) : sw, (D.hum ? 3 : 3.4) * s, 0, 0, TAU); ctx.fill(); }
         const side = r.view === 'side';   // o avanço do golpe já está desenhado no sprite (corpo inteiro), por isso não se desloca a figura aqui
-        blit(ctx, r, fx, fy - fly, s * (r.scale || 1), side ? a.face < 0 : false, a.hurt);
+        blit(ctx, r, fx, fy - fly, s * (r.scale || 1), side ? (DIE ? (o._df = o._df || (a.face < 0 ? -1 : 1)) : a.face) < 0 : false, a.hurt);
         if (w) Wildlife.fx(ctx, o, w, sp, fx, fy);
     };
 
