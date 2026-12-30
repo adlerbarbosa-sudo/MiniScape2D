@@ -1,9 +1,0 @@
-tests/focus.js #e1
-tests/focus.js #e2
-tests/focus.js #e3
-tests/focus.js #e4
-tests/focus.js #main 1
-tests/focus.js #main 2
-tests/focus.js #main 3
-tests/focus.js #main 4
-tests/lutas.js #e1

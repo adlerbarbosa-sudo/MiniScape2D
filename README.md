@@ -856,6 +856,7 @@ Um jeito só de lutar para mercenários, escolta, bandidos, guardas e moradores.
 - **Colisão:** quem luta escolhe um lado do monstro, para na distância de um golpe (`Duelo.toque`) e planta os pés. Só volta a andar se o outro se afastar de verdade. O bicho faz igual (`Duelo.mira`), por isso ninguém empurra ninguém; vários bichos no mesmo alvo cercam em vez de empilhar. Quem fica dentro do corpo de um bicho grande sai para a beirada (`Duelo.empurra`).
 - **Ritmo:** golpe de NPC dura 430 ms. O do jogador, 380 ms (era 250), com a mesma cadência e o mesmo dano, e insistir no ataque não recomeça o balanço. Bicho grande (56 px ou mais de corpo) bate a cada 1,75 s em vez de 1,17 s, com 1,5 vez o dano por golpe (`Balance.mobCad`): o dano por minuto é o mesmo.
 - **Quem cai é quem estava de pé:** o corpo que cai leva a ficha do monstro junto (`_def` em `fx.js`), porque alvos do Rei e outros temporários saem da tabela na hora da morte.
+- **Chefe parado enquanto arma o golpe:** quem prende é `o._fica` (hora até quando ele não dá passo), lido em `mobStep`. Não mudar `o.x` dentro do desenho: `drawSmooth` desfaz logo depois, a conta do jogo segue andando por baixo e o chefe pula quando solta.
 - Testes: `npm run test:lutas`.
 
 ## Mundo vivo: NPCs que trabalham, compram, vendem e viajam (`vivodata.js`, `vivocidades.js`, `vivomente.js`, `vivosim.js`, `vivomundo.js`, `vivoluta.js`, `vivoworld.js`, `vivosrv.js`, `public/vivo.js`, `public/vivoadm.js`)
