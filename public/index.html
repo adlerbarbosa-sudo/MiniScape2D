@@ -1612,7 +1612,7 @@
             const foc = liveFocus();
             if (foc) {   // já tem alvo marcado: bate nele ou vai atrás dele, nunca no vizinho
                 const fx = foc.x + (foc.w||30)/2, fy = foc.y + (foc.h||30)/2, reach = rangedWeapon() ? range : Math.max(range, (foc.w||30)/2 + 14);
-                if (Math.hypot(player.x - fx, player.y - fy) < reach && (!window.LOS || LOS.playerTo(foc, cur))) cEnemy = foc;
+                if ((!rangedWeapon() && (foc.w || 30) >= 56 ? Duelo.vao(fx, foc.y + (foc.h || 30), player.x, player.y + 8) < Duelo.toque(foc) + 14 : Math.hypot(player.x - fx, player.y - fy) < reach) && (!window.LOS || LOS.playerTo(foc, cur))) cEnemy = foc;
                 else { if (rangedWeapon() ? rangedTarget !== foc : (player.pendingAutoAction !== foc || Math.hypot(player.destX - fx, player.destY - fy) > 24)) setPendingAction(foc); return; }   // Ctrl segurado repete: não refaz a rota à toa
             }
             else for(let o of cur) { if(o && o.active && o.type === 'enemy') { let d = Math.hypot(player.x - (o.x + (o.w||30)/2), player.y - (o.y + (o.h||30)/2)); if(d < minDEnemy && (!window.LOS || LOS.playerTo(o, cur))) { minDEnemy = d; cEnemy = o; } } }
@@ -2096,7 +2096,7 @@
                         if(Math.abs(mx) > Math.abs(my)) { player.facing.x = mx > 0 ? 1 : -1; player.facing.y = 0; } else { player.facing.x = 0; player.facing.y = my > 0 ? 1 : -1; }
                     } else {
                         if (!player.pendingAutoAction) { player.x = player.destX; player.y = player.destY; } 
-                        else { let t = player.pendingAutoAction; player.pendingAutoAction = null; if (t.type === 'fishing_spot' || t.type === 'tree' || String(t.type).startsWith('rock')) { player.destX = player.x; player.destY = player.y; } const d2x = t.x + (t.w||30)/2 - player.x; const d2y = t.y + (t.h||30)/2 - player.y; if(Math.abs(d2x) > Math.abs(d2y)) { player.facing.x = d2x > 0 ? 1 : -1; player.facing.y = 0; } else { player.facing.x = 0; player.facing.y = d2y > 0 ? 1 : -1; } tryInteract(t); }
+                        else { let t = player.pendingAutoAction; player.pendingAutoAction = null; if (t.type === 'enemy' || t.type === 'fishing_spot' || t.type === 'tree' || String(t.type).startsWith('rock')) { player.destX = player.x; player.destY = player.y; } const d2x = t.x + (t.w||30)/2 - player.x; const d2y = t.y + (t.h||30)/2 - player.y; if(Math.abs(d2x) > Math.abs(d2y)) { player.facing.x = d2x > 0 ? 1 : -1; player.facing.y = 0; } else { player.facing.x = 0; player.facing.y = d2y > 0 ? 1 : -1; } tryInteract(t); }
                     }
                 }
 

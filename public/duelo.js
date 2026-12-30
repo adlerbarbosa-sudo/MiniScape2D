@@ -19,14 +19,15 @@
 
     /* u: { id, x, y } (pés) · e: o monstro · o: { longe: distância de quem atira, v: passo, recua: 1 = espadachim, solta(x, y): chão livre, vai(x, y, v): dá um passo } */
     function anda(u, e, o) {
-        const T = performance.now(), cx = e.x + (e.w || 30) / 2, by = e.y + (e.h || 30), R = toque(e), livre = o.solta || (() => true); let d = u.du; if (!d || d.e !== e.id) d = u.du = { e: e.id, st: 0, a: null, x: u.x, y: u.y, mal: 0, kt: 0 };
+        const T = performance.now(), cx = e.x + (e.w || 30) / 2, by = e.y + (e.h || 30), R = toque(e), solta = o.solta || (() => true), livre = (x, y) => solta(x, y) && solta(u.x + (x - u.x) * 0.35, u.y + (y - u.y) * 0.35) && solta(u.x + (x - u.x) * 0.7, u.y + (y - u.y) * 0.7); let d = u.du; if (!d || d.e !== e.id) d = u.du = { e: e.id, st: 0, a: null, x: u.x, y: u.y, mal: 0, kt: 0 };
         const g = vao(cx, by, u.x, u.y);
         if (o.longe) {   // de longe: fica parado atirando; se o monstro encosta, corre um tanto e para de novo
-            const L = o.longe + corpo(e); if (d.st === 1) { if ((g < R + 30 && T > d.kt) || g > L + 70) d.st = 0; else { marca(u.id, u.x, u.y, T); return 1; } }
+            const L = o.longe + corpo(e); let c = u.duc; if (!c || T - c.T > 4000) c = u.duc = { x: u.x, y: u.y, T }; c.T = T;   // c: onde a luta começou; recua em volta dali, não foge do mapa
+            if (d.st === 1) { if ((g < R + 30 && T > d.kt) || g > L + 70) d.st = 0; else { marca(u.id, u.x, u.y, T); return 1; } }
             if (d.st === 0) {
-                const a0 = Math.atan2((u.y - by) / Y, u.x - cx); let p = null; if (g > R + 60 && g < L + 40 && !ocupado(u.id, u.x, u.y, T)) p = [u.x, u.y]; for (const t of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3]) { if (p) break; const x = cx + Math.cos(a0 + t) * L, y = by + Math.sin(a0 + t) * L * Y; if (livre(x, y) && !ocupado(u.id, x, y, T)) p = [x, y]; } p = p || [u.x, u.y]; d.x = p[0]; d.y = p[1]; d.st = 2; d.ini = T;
+                const a0 = Math.atan2((u.y - by) / Y, u.x - cx); let p = null; if (g > R + 60 && g < L + 40 && !ocupado(u.id, u.x, u.y, T)) p = [u.x, u.y]; for (const t of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3]) { if (p) break; const x = cx + Math.cos(a0 + t) * L, y = by + Math.sin(a0 + t) * L * Y; if (hyp(x - c.x, y - c.y) < 150 + corpo(e) && livre(x, y) && !ocupado(u.id, x, y, T)) p = [x, y]; } p = p || [u.x, u.y]; d.x = p[0]; d.y = p[1]; d.st = 2; d.ini = T;
             }
-            if (hyp(d.x - u.x, d.y - u.y) < 7 || T - d.ini > 2600) { d.st = 1; d.kt = T + 2600; return 1; } o.vai(d.x, d.y, o.v || 165); return 0;
+            if (hyp(d.x - u.x, d.y - u.y) < 7 || T - d.ini > 2600) { d.st = 1; d.kt = T + 3600; return 1; } o.vai(d.x, d.y, o.v || 165); return 0;
         }
         const ponto = (a) => [cx + Math.cos(a * D2R) * R, by + 2 + Math.sin(a * D2R) * R * Y];
         if (d.st === 1) {   // plantado: só sai do lugar se o monstro foi embora ou se ficou por cima dele

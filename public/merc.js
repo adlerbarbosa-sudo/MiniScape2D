@@ -79,7 +79,7 @@
         const T = performance.now(), down = hp[u.id] === 0; u.hp = hp[u.id] === undefined ? 100 : hp[u.id]; if (u.x === undefined || Math.hypot(p[0] - u.x, p[1] - u.y) > 760) { u.x = p[0]; u.y = p[1]; u.in = T; }
         if (down) { if (!u.down) { u.down = T; sfx2('hurt', u); } return; } u.down = 0;
         let e = null; if (u.foe && T - u.ft < 3400) e = mobBy(u.foe); if (!e || e.active === false) { e = null; for (const q in hold) if (hold[q] === u.id) { e = mobBy(q); if (e && e.active === false) e = null; if (e) break; } } if (!e && follow && follow.me && eu.luta) { const q = (typeof focusTarget !== 'undefined' && focusTarget) || null; if (q && q.type === 'enemy' && q.active && q.hp < q.maxHp && Math.hypot(q.x - player.x, q.y - player.y) < 360) e = q; }
-        if (e) { u.free = true; if (duel(u, e) || T - (u.sh || 0) < Duelo.GOLPE) face(u, e.x + (e.w || 30) / 2 - u.x, 0); u.war = T; return; } u.du = null;
+        if (e) { u.free = true; if (duel(u, e) || T - (u.sh || 0) < Duelo.GOLPE) face(u, e.x + (e.w || 30) / 2 - u.x, 0); u.war = T; if (u.du && u.du.st === 1 && e.hp < e.maxHp && T - Math.max(u.sh || 0, u.du.ini || 0) > 3000 + (u.sd % 5) * 160) strike(u, e, 0); return; } u.du = null;   // já deu a parte dele: segue lutando, sem tirar vida
         const d = Math.hypot(p[0] - u.x, p[1] - u.y), v = clamp(d * 2.7, 96, 900); if (d > 3) { const x0 = u.x, y0 = u.y; walk(u, p[0], p[1], v); u.st = d > 60 && Math.hypot(u.x - x0, u.y - y0) < v * dt * 0.35 ? (u.st || 0) + dt : 0; if (u.st > 1.2) { u.x = p[0]; u.y = p[1]; u.st = 0; puff(u.x, u.y - 14); } }
         else if (follow && follow.still > 1.5) face(u, follow.b.x - u.x, (follow.b.y - u.y) * 0.4);
     }
