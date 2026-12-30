@@ -2162,6 +2162,7 @@
                         if (beh === 'aggressive' && !o.aggroTarget && !(window.Resume && Resume.shield()) && !(o._seen > 0) && player.stats.hp > 0 && Math.hypot(player.x - cxm, player.y - cym) < ((def.range || 100) * (window.Env ? Env.rangeMul() : 1)) && (!window.LOS || LOS.clear(cxm, cym, player.x, player.y - 8, cur))) {
                             o._seen = 90; o.aggroTarget = currentUser; pendingCombatLogs.push({ id: o.id, dmg: 0, aggro: currentUser, maxHp: o.maxHp });
                         }
+                        if (ow >= 56 && !harmless) { const z = Duelo.empurra(o, player.x, player.y + 8, window.Merc && Merc.freeAt); if (z && !offBridge(player.x, player.y, z[0], z[1] - 8)) { const parado = Math.hypot(player.destX - player.x, player.destY - player.y) < 2; player.x = z[0]; player.y = z[1] - 8; if (parado) { player.destX = player.x; player.destY = player.y; } } }   // o corpo do bicho grande ocupa espaço: quem ficou dentro dele sai para a beirada
                         let threat = null;   // quem está atacando este monstro
                         if (o.aggroTarget) {
                             if (o.aggroTarget === currentUser) threat = { x: player.x, y: player.y };

@@ -53,7 +53,12 @@
         const sx = x + Math.cos(m.a) * R, sy = y + Math.sin(m.a) * R * Y; if (m.go && (hyp(sx - cx, sy - by) < 5 || (L.size < 2 && g <= R + 2))) m.go = 0;
         return { x, y: y - 14, npc: 1, go: m.go, sx, sy: sy - (o.h || 30) / 2, perto: g < R + 12 };
     }
+    /* quem está de pé dentro do corpo de um bicho grande escorrega para a beirada, pela frente ou pelo lado, um pouco por quadro */
+    function empurra(o, x, y, livre) {
+        if (!(o.hp > 0) || o.active === false) return null; const cx = o.x + (o.w || 30) / 2, by = o.y + (o.h || 30), R = corpo(o) + 6; if (vao(cx, by, x, y) >= R) return null;
+        let dx = x - cx, dy = y - by; if (dy < 0) { dy *= 0.25; if (Math.abs(dx) < 12) dx = dx < 0 ? -12 : 12; } else if (Math.abs(dx) < 1 && dy < 1) dy = 1; const d = hyp(dx, dy) || 1, p = [x + dx / d * 1.7, y + dy / d * 1.7]; return !livre || livre(p[0], p[1]) ? p : null;
+    }
     const gesto = (sh, T) => { const a = T - (sh || -1e9); return a < GOLPE ? Math.max(1, Math.round(15 - a / GOLPE * 14.6)) : 0; };
     const pose = (sh, T) => { const a = T - (sh || -1e9); return a < IMPACTO ? 0.1 + a / IMPACTO * 0.25 : a < IMPACTO + 190 ? 1 : 0.08; };   // para quem segura ferramenta (moradores): recolhe, acerta, volta
-    window.Duelo = { anda, mira, gesto, pose, toque, vao, GOLPE, IMPACTO, _: { pes, roda } };
+    window.Duelo = { anda, mira, empurra, gesto, pose, toque, vao, GOLPE, IMPACTO, _: { pes, roda } };
 })();
