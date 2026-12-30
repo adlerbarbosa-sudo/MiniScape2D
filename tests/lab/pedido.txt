@@ -1,5 +1,10 @@
-tests/lutas.js #e8
-tests/vivo.js #main 1
-tests/vivo.js #e
+tests/lutas.js #f8
+tests/wildlife.js #main 1
 tests/wildlife.js #main 2
-tests/wildlife.js #e
+tests/wildlife.js #main 3
+tests/wildlife.js #f1
+tests/wildlife.js #f2
+tests/wildlife.js #f3
+tests/lab/cena7.js portao #f6
+tests/lab/cena7.js escolta #f4
+tests/vivo.js #f
