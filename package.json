@@ -66,6 +66,7 @@
     "test:chat": "node tests/fala.js",
     "test:ground": "node tests/ground.js",
     "test:atalhos": "node tests/atalhos.js",
+    "test:online": "node tests/online.js",
     "test:fps": "node tests/fps.js",
     "test:atlas": "node tests/atlas.js",
     "test:market": "node tests/market.js",

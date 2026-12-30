@@ -55,7 +55,7 @@
     <div id="login-overlay" data-cena="1">
         <canvas id="login-scene" aria-hidden="true"></canvas>
         <div class="login-wrap">
-            <div class="login-logo"><h1><picture><source media="(max-height: 560px), (max-height: 740px) and (max-aspect-ratio: 21/20)" srcset="login/marca-baixa.png" width="796" height="208"><img src="login/marca.png" width="796" height="524" alt="Dragonmoor: As Terras do Dragão" draggable="false"></picture></h1></div>
+            <div class="login-logo"><h1><picture><source media="(max-height: 560px), (max-height: 740px) and (max-aspect-ratio: 21/20)" srcset="login/marca-baixa.png" width="796" height="208"><img src="login/marca.png" width="796" height="524" alt="Dragonmoor: As Terras do Dragão" draggable="false"></picture></h1><p id="login-online" role="status" hidden></p></div>
             <form class="login-box" onsubmit="event.preventDefault(); LoginTela.send();" autocomplete="on" data-tab="entrar">
                 <div class="login-tabs" role="tablist" aria-label="Conta">
                     <button type="button" role="tab" id="tab-conta" aria-controls="login-panel" aria-selected="true" data-tab="entrar">Já tenho conta</button>
@@ -198,6 +198,7 @@
     <script src="world2.js"></script>
     <script src="maps2.js"></script>
     <script src="maps3.js"></script>
+    <script src="online.js"></script>
     <script src="net.js"></script>
     <script src="crowd.js"></script>
     <script src="pace.js"></script>

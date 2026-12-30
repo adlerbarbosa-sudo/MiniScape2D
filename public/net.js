@@ -65,8 +65,8 @@
         if (s.invite && !invSeen[s.invite.from]) { invSeen[s.invite.from] = Date.now(); showInvite(s.invite.from); }
         if (!s.invite) invSeen = {};
         if (s.ginvite && !invSeen['g:' + s.ginvite.from]) { invSeen['g:' + s.ginvite.from] = Date.now(); showGuildInvite(s.ginvite); }
-        renderTradeUI();
-        const m = $('custom-modal-box'), ov = $('custom-modal-overlay'); if (m && ov && ov.style.display !== 'none' && m.dataset.social === '1' && !s.trade && m.querySelector('#soc-box') && !(document.activeElement && /^soc-g(name|inv-name)$/.test(document.activeElement.id))) renderSocialModal();
+        renderTradeUI(); Online.onState(s); dots();
+        const m = $('custom-modal-box'), ov = $('custom-modal-overlay'); if (m && ov && ov.style.display !== 'none' && m.dataset.social === '1' && !s.trade && m.querySelector('#soc-box') && !Online.shown() && !(document.activeElement && /^soc-g(name|inv-name)$/.test(document.activeElement.id))) renderSocialModal();   // Online e Mensagens se atualizam sozinhas, sem redesenhar a janela (online.js)
     }
     let invSeen = {}, trQty = '1'; const N = (n) => (window.fmtNum ? fmtNum(n) : n);
 
@@ -158,7 +158,7 @@
         if (_pxT) return groupNear(); _pxT = setTimeout(() => { const o = _px; _px = {}; _pxT = 0; Object.keys(o).forEach((k) => { socialCall('party_xp', { s: k, x: Math.round(o[k] * 100) }, true).catch(() => { }); }); }, 1200);
         return groupNear();
     };
-    function groupNear() { let c = 0; try { if (!S.party) return 0; S.party.members.forEach((m) => { const o = otherPlayers[m.u]; if (m.u !== window.currentUser && o && o.map === netMap() && Math.hypot((o.x || 0) - player.x, (o.y || 0) - player.y) < 1100) c++; }); } catch (e) { } return c; }
+    function groupNear() { let c = 0; try { if (!S.party) return 0; S.party.members.forEach((m) => { const o = otherPlayers[m.u]; if (m.u !== currentUser && o && o.map === netMap() && Math.hypot((o.x || 0) - player.x, (o.y || 0) - player.y) < 1100) c++; }); } catch (e) { } return c; }
     window.guildBonus = () => (S.guild ? S.guild.bonus || 0 : 0);
     function place() {
         const c = document.getElementById('gameCanvas'); const r = c ? c.getBoundingClientRect() : { right: window.innerWidth - 20, top: 10 };
@@ -168,12 +168,13 @@
     function mkUi() {
         if (btn) return;
         const css = document.createElement('style');
-        css.textContent = '.soc-btn{position:fixed;z-index:60;padding:4px 12px;font:700 .78rem serif;color:#f0e2bd;background:linear-gradient(#5a3d1e,#3a2410);border:2px solid #c9a24a;border-radius:8px;cursor:pointer}.soc-hud{position:fixed;z-index:59;width:150px;display:none;background:linear-gradient(#2a1c0e,#1b110a);border:2px solid #c9a24a;border-radius:10px;padding:5px 8px 6px;font:700 .72rem serif;color:#f0e2bd;pointer-events:none;box-shadow:0 2px 8px #0008}.soc-hud .h{display:flex;justify-content:space-between;color:#e8c46a;font-size:.7rem;letter-spacing:.5px;border-bottom:1px solid #6a4a1a;padding-bottom:2px;margin-bottom:3px}.soc-hud .r{margin:4px 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.soc-hud .r small{float:right;font:.62rem sans-serif;opacity:.85}.soc-hud .b{height:6px;margin-top:1px;background:#000a;border:1px solid #000;border-radius:4px;overflow:hidden}.soc-hud .b i{display:block;height:100%;background:linear-gradient(#7be07f,#2f9a3c)}.soc-hud .b i.m{background:linear-gradient(#f2d36a,#c08a1e)}.soc-hud .b i.l{background:linear-gradient(#e0523f,#a12a1e)}.soc-b{background:#3a2a18;color:#f0e2bd;border:1px solid #8a6a2a;border-radius:6px;padding:4px 10px;cursor:pointer;margin:2px;font:inherit}.soc-b:disabled{opacity:.45;cursor:default}.soc-b.ok{border-color:#5ab26a;background:#24452b}.soc-col{flex:1;min-width:0}.soc-it{display:inline-block;margin:2px;padding:2px 6px;background:#0004;border:1px solid #6a4a1a;border-radius:6px;font-size:.78rem}';
+        css.textContent = '.soc-btn{position:fixed;z-index:60;padding:4px 12px;font:700 .78rem serif;color:#f0e2bd;background:linear-gradient(#5a3d1e,#3a2410);border:2px solid #c9a24a;border-radius:8px;cursor:pointer}.soc-btn i{position:absolute;top:-7px;right:-7px;min-width:16px;height:16px;border-radius:8px;background:#d6301f;color:#fff;font:700 .62rem sans-serif;line-height:16px;text-align:center;font-style:normal;border:1px solid #fff5}.soc-hud{position:fixed;z-index:59;width:150px;display:none;background:linear-gradient(#2a1c0e,#1b110a);border:2px solid #c9a24a;border-radius:10px;padding:5px 8px 6px;font:700 .72rem serif;color:#f0e2bd;pointer-events:none;box-shadow:0 2px 8px #0008}.soc-hud .h{display:flex;justify-content:space-between;color:#e8c46a;font-size:.7rem;letter-spacing:.5px;border-bottom:1px solid #6a4a1a;padding-bottom:2px;margin-bottom:3px}.soc-hud .r{margin:4px 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.soc-hud .r small{float:right;font:.62rem sans-serif;opacity:.85}.soc-hud .b{height:6px;margin-top:1px;background:#000a;border:1px solid #000;border-radius:4px;overflow:hidden}.soc-hud .b i{display:block;height:100%;background:linear-gradient(#7be07f,#2f9a3c)}.soc-hud .b i.m{background:linear-gradient(#f2d36a,#c08a1e)}.soc-hud .b i.l{background:linear-gradient(#e0523f,#a12a1e)}.soc-b{background:#3a2a18;color:#f0e2bd;border:1px solid #8a6a2a;border-radius:6px;padding:4px 10px;cursor:pointer;margin:2px;font:inherit}.soc-b:disabled{opacity:.45;cursor:default}.soc-b.ok{border-color:#5ab26a;background:#24452b}.soc-col{flex:1;min-width:0}.soc-it{display:inline-block;margin:2px;padding:2px 6px;background:#0004;border:1px solid #6a4a1a;border-radius:6px;font-size:.78rem}';
         document.head.appendChild(css);
-        btn = document.createElement('button'); btn.className = 'soc-btn'; btn.textContent = 'Social'; btn.style.display = 'none'; btn.onclick = openSocial; document.body.appendChild(btn);
+        btn = document.createElement('button'); btn.className = 'soc-btn'; btn.innerHTML = 'Social<i style="display:none"></i>'; btn.style.display = 'none'; btn.onclick = openSocial; document.body.appendChild(btn);
         hud = document.createElement('div'); hud.className = 'soc-hud'; document.body.appendChild(hud);
         window.addEventListener('resize', place);
     }
+    function dots() { const i = btn && btn.querySelector('i'), n = Online.unread(); if (i) { i.textContent = n > 99 ? '99+' : n; i.style.display = n ? '' : 'none'; } const t = document.querySelector('#soc-box [data-st=dm]'); if (t) { let d = t.querySelector('.w-dot'); if (!n) { if (d) d.remove(); } else { if (!d) { d = document.createElement('i'); d.className = 'w-dot'; t.appendChild(d); } d.textContent = n > 99 ? '99+' : n; } } }   // mensagens por ler
     function renderHud() {
         if (!hud) return; const p = S.party;
         if (!p) { hud.style.display = 'none'; return; }
@@ -181,14 +182,14 @@
         hud.innerHTML = `<div class="h"><span>GRUPO</span><span>${p.members.length}</span></div>` + p.members.map((m) => { const pc = m.maxHp ? Math.max(0, Math.min(100, Math.round(m.hp / m.maxHp * 100))) : 0; return `<div class="r" style="opacity:${m.on ? 1 : .45}">${m.u === p.leader ? '<span style="color:#f1c40f">★</span> ' : ''}${esc(m.u)}<small>${m.on ? m.hp + '/' + m.maxHp : 'off'}</small><div class="b"><i class="${pc < 30 ? 'l' : pc < 60 ? 'm' : ''}" style="width:${pc}%"></i></div></div>`; }).join('');
     }
     function showGuildInvite(i) {
-        openModal(`<h3 style="margin:0 0 8px">Convite de guilda</h3><p><b>${esc(i.from)}</b> convidou você para a guilda <b>${esc(i.name)}</b>.</p><div style="text-align:right"><button class="soc-b" id="soc-gyes">Aceitar</button><button class="soc-b" id="soc-gno">Recusar</button></div>`);
+        openModal(`<h3 style="margin:0 0 8px">Convite de guilda</h3><p><b>${esc(i.from)}</b> convidou você para a guilda <b>${esc(i.name)}</b>.</p><div style="text-align:right"><button class="soc-b on-x" id="soc-bl">Bloquear</button><button class="soc-b" id="soc-gyes">Aceitar</button><button class="soc-b" id="soc-gno">Recusar</button></div>`);
         const b = $('custom-modal-box'); if (b) b.dataset.social = '0';
-        $('soc-gyes').onclick = async () => { closeModal(); await socialCall('guild_accept'); }; $('soc-gno').onclick = async () => { closeModal(); await socialCall('guild_decline'); };
+        $('soc-gyes').onclick = async () => { closeModal(); await socialCall('guild_accept'); }; $('soc-gno').onclick = async () => { closeModal(); await socialCall('guild_decline'); }; $('soc-bl').onclick = async () => { closeModal(); await socialCall('guild_decline'); Online.block(i.from); };
     }
     function showInvite(from) {
-        openModal(`<h3 style="margin:0 0 8px">Convite de grupo</h3><p><b>${esc(from)}</b> convidou você para um grupo.</p><div style="text-align:right"><button class="soc-b" id="soc-yes">Aceitar</button><button class="soc-b" id="soc-no">Recusar</button></div>`);
+        openModal(`<h3 style="margin:0 0 8px">Convite de grupo</h3><p><b>${esc(from)}</b> convidou você para um grupo.</p><div style="text-align:right"><button class="soc-b on-x" id="soc-bl">Bloquear</button><button class="soc-b" id="soc-yes">Aceitar</button><button class="soc-b" id="soc-no">Recusar</button></div>`);
         const b = $('custom-modal-box'); if (b) b.dataset.social = '0';
-        $('soc-yes').onclick = async () => { closeModal(); await socialCall('party_accept'); }; $('soc-no').onclick = async () => { closeModal(); await socialCall('party_decline'); };
+        $('soc-yes').onclick = async () => { closeModal(); await socialCall('party_accept'); }; $('soc-no').onclick = async () => { closeModal(); await socialCall('party_decline'); }; $('soc-bl').onclick = async () => { closeModal(); await socialCall('party_decline'); Online.block(from); };
     }
     function nearby() {
         const out = []; try { Object.keys(otherPlayers).forEach((u) => { const o = otherPlayers[u]; if (o && o.map === netMap()) out.push({ u, d: Math.round(Math.hypot((o.x || 0) - player.x, (o.y || 0) - player.y)) }); }); } catch (e) { }
@@ -196,11 +197,12 @@
     }
     let socTab = '';
     function renderSocialModal() {
-        const p = S.party, me = window.currentUser, gl = S.guild; const lead = p && p.leader === me; if (!socTab) socTab = p ? 'party' : 'near';
+        const p = S.party, me = currentUser, gl = S.guild; const lead = p && p.leader === me; if (!socTab) socTab = p ? 'party' : 'on';
         const row = (l, r, off) => `<div class="hub-row"${off ? ' style="opacity:.55"' : ''}><div class="g">${l}</div><div>${r}</div></div>`; let h = '';
-        if (socTab === 'party') {
+        if (socTab === 'on' || socTab === 'dm') h = Online.body(socTab);
+        else if (socTab === 'party') {
             if (p) h += p.members.map((m) => row(`${m.u === p.leader ? '★ ' : ''}<b>${esc(m.u)}</b><small>${m.on ? 'Vida ' + m.hp + '/' + m.maxHp : 'offline'}</small>`, lead && m.u !== me ? `<button class="soc-b" data-kick="${esc(m.u)}">Expulsar</button>` : '', !m.on)).join('') + `<p>Converse só com o grupo no chat: <b>/g mensagem</b></p><button class="soc-b" id="soc-leave">Sair do grupo</button>`;
-            else h += '<p>Você não está em um grupo. Convide alguém na aba <b>Por perto</b>.</p>';
+            else h += '<p>Você não está em um grupo. Convide alguém na aba <b>Online</b>.</p>';
         } else if (socTab === 'guild') {
             if (gl) {
                 const pc = gl.next ? (gl.xp > gl.base ? Math.max(1.5, Math.min(100, Math.round((gl.xp - gl.base) / (gl.next - gl.base) * 1000) / 10)) : 0) : 100;
@@ -209,14 +211,15 @@
             else h += '<p>Você não tem guilda. Crie a sua ou espere um convite.</p><div class="soc-form"><input class="hub-in" id="soc-gname" maxlength="16" placeholder="Nome da guilda"><button class="soc-b" id="soc-gnew">Criar guilda</button></div>';
         } else {
             const list = nearby();
-            h += list.length ? list.map((o) => row(`<b>${esc(o.u)}</b><small>${o.d > 300 ? 'chegue mais perto para trocar' : 'ao seu lado'}</small>`, `<button class="soc-b" data-inv="${esc(o.u)}" ${p && !lead ? 'disabled' : ''}>Convidar para o grupo</button>${gl && gl.leader === me ? `<button class="soc-b" data-ginv="${esc(o.u)}">Guilda</button>` : ''}<button class="soc-b" data-trade="${esc(o.u)}" ${o.d > 300 ? 'disabled' : ''}>Trocar</button>`)).join('') : '<p>Ninguém neste mapa agora.</p>';
+            h += list.length ? list.map((o) => row(`<b>${esc(o.u)}</b><small>${o.d > 300 ? 'chegue mais perto para trocar' : 'ao seu lado'}</small>`, `<button class="soc-b" data-dm="${esc(o.u)}">Mensagem</button><button class="soc-b" data-inv="${esc(o.u)}" ${p && !lead ? 'disabled' : ''}>Convidar para o grupo</button>${gl && gl.leader === me ? `<button class="soc-b" data-ginv="${esc(o.u)}">Guilda</button>` : ''}<button class="soc-b" data-trade="${esc(o.u)}" ${o.d > 300 ? 'disabled' : ''}>Trocar</button>`)).join('') : '<p>Ninguém neste mapa agora.</p>';
         }
-        const SUB = { near: '<b>Por perto</b> Jogadores neste mapa: convide ou troque itens.', party: '<b>Grupo</b> Jogue junto e divida a XP.', guild: '<b>Guilda</b> Um time fixo, com bônus de XP.' }, old = document.getElementById('soc-body'), sc = old ? old.scrollTop : 0;
-        openModal(UIWin.frame({ id: 'soc-box', title: 'Social', icon: 'users', tabs: [['near', 'Por perto', 'user'], ['party', 'Grupo', 'users', p ? String(p.members.length) : 0], ['guild', 'Guilda', 'flag']], cur: socTab, attr: 'st', sub: SUB[socTab], body: h, bodyId: 'soc-body' }));
-        const b = $('custom-modal-box'); if (!b) return; b.dataset.social = '1'; document.getElementById('soc-body').scrollTop = sc;
+        const SUB = { on: Online.SUB.on, dm: Online.SUB.dm, near: '<b>Por perto</b> Jogadores neste mapa: convide ou troque itens.', party: '<b>Grupo</b> Jogue junto e divida a XP.', guild: '<b>Guilda</b> Um time fixo, com bônus de XP.' }, old = document.getElementById('soc-body'), sc = old ? old.scrollTop : 0;
+        openModal(UIWin.frame({ id: 'soc-box', title: 'Social', icon: 'users', tabs: [['on', 'Online', 'compass'], ['near', 'Por perto', 'user'], ['dm', 'Mensagens', 'chat', Online.unread() ? String(Online.unread()) : 0], ['party', 'Grupo', 'users', p ? String(p.members.length) : 0], ['guild', 'Guilda', 'flag']], cur: socTab, attr: 'st', sub: SUB[socTab], body: h, bodyId: 'soc-body' }));
+        const b = $('custom-modal-box'); if (!b) return; b.dataset.social = '1'; document.getElementById('soc-body').scrollTop = sc; Online.mount(socTab);
         b.onclick = async (ev) => {
             const t = ev.target.closest('button'); if (!t) return;
-            if (t.dataset.st) { socTab = t.dataset.st; document.getElementById('soc-body').scrollTop = 0; return renderSocialModal(); }
+            if (t.dataset.st) { Online.back(); socTab = t.dataset.st; document.getElementById('soc-body').scrollTop = 0; return renderSocialModal(); }
+            if (await Online.click(t)) return;
             if (t.dataset.inv) { const r = await socialCall('party_invite', { to: t.dataset.inv }); if (r && r.ok) note('Convite enviado a ' + t.dataset.inv + '.'); }
             else if (t.dataset.trade) { const r = await socialCall('trade_request', { to: t.dataset.trade }); if (r && r.ok) { closeModal(); note('Pedido de troca enviado.'); } }
             else if (t.dataset.kick) await socialCall('party_kick', { to: t.dataset.kick });
@@ -229,7 +232,7 @@
             else if (t.id === 'soc-gnew') { const v = $('soc-gname'); await socialCall('guild_create', { name: v ? v.value : '' }); }
         };
     }
-    function openSocial() { if (S.trade && (S.trade.st === 'open' || S.trade.st === 'invite')) { tradeKey = ''; renderTradeUI(); return; } renderSocialModal(); }
+    function openSocial(t) { if (S.trade && (S.trade.st === 'open' || S.trade.st === 'invite')) { tradeKey = ''; renderTradeUI(); return; } if (typeof t === 'string') socTab = t; else { Online.back(); if (Online.unread()) socTab = 'dm'; } renderSocialModal(); }
 
     /* ---------- janela de troca ---------- */
     let tradeKey = '';

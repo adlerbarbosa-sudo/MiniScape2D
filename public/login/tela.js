@@ -24,5 +24,9 @@
     const add = (f) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'login/' + f + '.js'; s.async = false; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
     function begin() { if (ov.style.display === 'none') return; Promise.all(['motor', 'pecas', 'mapa', 'dragoes', 'cena' + n].map(add)).then(() => { if (ov.style.display === 'none') return; scene = LoginKit.start($('login-scene'), LoginKit.scenes[n]); ov.classList.add('viva'); window._loginScene = scene; }).catch((e) => console.error('[entrada]', e)); }
     if (root.classList.contains('voltando')) setTimeout(begin, 1500); else setTimeout(begin, 0);   // voltando sozinho de uma atualização (resume.js): o jogo tem a vez
+    /* quantos estão jogando agora: o servidor manda só o número (GET /api/online). Sem resposta, a plaquinha não aparece */
+    const on = $('login-online'), num = (n) => (n > 0 ? '<b>' + n.toLocaleString('pt-BR') + '</b> ' + (n === 1 ? 'jogador online' : 'jogadores online') : 'Ninguém online agora. Seja o primeiro!'); let onT = 0;
+    async function count() { clearTimeout(onT); if (ov.style.display !== 'none' && !document.hidden) { try { const r = await fetch('/api/online'), d = r.ok ? await r.json() : null; if (d && Number.isInteger(d.n) && d.n >= 0) { on.innerHTML = num(d.n); on.classList.toggle('zero', !d.n); on.hidden = false; } } catch (e) { } } onT = setTimeout(count, ov.style.display === 'none' ? 5000 : 30000); }
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && ov.style.display !== 'none') count(); }); if (location.protocol !== 'file:') count();
     window.LoginTela = { send, show, tab: () => tab }; show('entrar');
 })();

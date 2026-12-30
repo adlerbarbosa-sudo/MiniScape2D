@@ -19,6 +19,7 @@ const path = require('path');
 const crypto = require('crypto');
 const util = require('util');
 const createSocial = require('./social');
+const createPeople = require('./onlinesrv');       // quem está online, mensagens e bloqueio (onlinesrv.js + public/online.js)
 const createGuildBase = require('./guildbase');
 const createChat = require('./chatsrv');        // conversa: hora de cada linha, quem lê o quê e entrada com o chat limpo (chatsrv.js + public/fala.js)
 const createExtras = require('./extras');
@@ -163,6 +164,7 @@ function normalizeDB(d) {
     out.guilds = Object.create(null);   // guildas (social.js): nome, líder, membros e XP; o que é da base (estandarte, baú, missões) é conferido em guildbase.js
     out.gbase = createGuildBase.cleanDB(d.gbase);
     if (d.guilds && typeof d.guilds === 'object') for (const id of Object.keys(d.guilds).slice(0, 2000)) { const g = d.guilds[id]; if (!g || typeof g !== 'object' || typeof g.name !== 'string' || !Array.isArray(g.members)) continue; const ms = g.members.filter((m) => typeof m === 'string' && hasOwn(out.users, m)).slice(0, 20); if (!ms.length) continue; out.guilds[String(id).slice(0, 40)] = createGuildBase.cleanGuild(g, { name: g.name.slice(0, 16), leader: ms.includes(g.leader) ? g.leader : ms[0], members: ms, xp: Math.max(0, Math.min(2e9, Math.floor(Number(g.xp) || 0))), t: Number(g.t) || 0 }); }
+    out.blocks = createPeople.cleanBlocks(d.blocks, out.users);   // quem cada jogador bloqueou (onlinesrv.js)
     out.draco = createDraco.cleanDB(d.draco, out.users);   // contas draconianas
     out.ilg = createItemLevel.cleanGems(d.ilg, out.users);   // gemas de raridade
     out.ilv = createItemLevel.cleanDB(d.ilv, out.users);   // nível e raridade de cada peça
@@ -501,7 +503,7 @@ function wildBite(map, L, now) {
 function wildView(map, now) { const w = wild[map], b = {}; if (w) for (const k of Object.keys(w.b)) if (wildLeft(w.b[k], now)) b[k] = [w.b[k].n, now - w.b[k].t]; return { v: w ? w.v : 0, b }; }
 const hostByMap = Object.create(null);       // map -> username do host
 const lastChat = Object.create(null);        // user -> timestamp
-const social = createSocial({ db, activePlayers, markDirty, itemlv: () => itemlv, guild: () => gbase });
+const social = createSocial({ db, activePlayers, markDirty, itemlv: () => itemlv, guild: () => gbase, check: (k, msg, t) => sec.chatCheck(k, msg, t), slog: (...a) => sec.slog(...a) });
 const chat = createChat({ getDB: () => db, markDirty, visible: (u, c) => social.chatVisible(u, c) });   // conversa, hora de cada linha e de onde cada um começa a ler (chatsrv.js)
 const crowd = createCrowd({ activePlayers });   // jogadores do mapa enviados aos poucos (crowdsrv.js)
 const extras = createExtras({ db, activePlayers, markDirty, itemlv: () => itemlv, knownItem: (n) => sec.knownItem(n), stackable: (n) => sec.stackable(n), whyShut: (owner, user) => rent.whyShut(owner, user), onGuest: (owner, guest) => tellGuest(owner, guest) });
@@ -523,6 +525,7 @@ const guestTold = new Map();
 function tellGuest(owner, guest) {
     const k = owner + '|' + guest, now = Date.now(); if (now - (guestTold.get(k) || 0) < 600000) return; if (guestTold.size > 2000) guestTold.clear(); guestTold.set(k, now);
     const w = db.worldData || {}, l = owner.toLowerCase(), mk = Object.keys(w).find(m => w[m] && Array.isArray(w[m].entities) && w[m].entities.some(o => o && o.type === 'house_door' && typeof o.owner === 'string' && o.owner.trim().toLowerCase() === l));
+    if (social.people.blocked(guest, owner)) return;
     chat.push({ sender: 'Casas', msg: owner + ' convidou você para visitar a casa. Para entrar, clique na porta com o nome ' + owner + (mk ? ' em ' + String(w[mk].name || mk).trim() : '') + '.', color: '#e0b84a', to: guest });
 }
 const chatFor = (user) => chat.view(user);
@@ -607,7 +610,10 @@ const accounts = createAccounts({ getDB: () => db, sec, hashPw, checkPw, findUse
     slot: async (fn) => { if (hashing >= 12) return undefined; hashing++; try { return await fn(); } finally { hashing--; } } });
 
 /* ---------------- ROTAS ---------------- */
-app.get('/healthz', (req, res) => { res.set('Cache-Control', 'no-store'); const o = { ok: true, players: Object.keys(activePlayers).length, boot: resume.BOOT, ver: CLIENT_VER, n: resume.expected() }; if (resume.closing) o.closing = 1; res.json(o); });
+app.get('/healthz', (req, res) => { res.set('Cache-Control', 'no-store'); const o = { ok: true, players: social.people.count(), boot: resume.BOOT, ver: CLIENT_VER, n: resume.expected() }; if (resume.closing) o.closing = 1; res.json(o); });
+
+/* tela de entrada: só o número de jogadores conectados, sem nome nenhum e sem contar o Admin. A conta é refeita no máximo a cada 5 s, não importa quantos perguntem */
+app.get('/api/online', rateLimit('online', 60, 60000), (req, res) => { res.set('Cache-Control', 'public, max-age=10'); res.json({ n: social.people.count() }); });
 
 app.post('/api/register', rateLimit('reg', 10, 60000), async (req, res) => {
     const rb = req.body || {};
@@ -1481,6 +1487,7 @@ const PORT = process.env.PORT || 3000, HOST = process.env.HOST || undefined;   /
     resume.add('drops', (clean) => (clean ? groundDrops : undefined), (d, off) => each(d, (m, l) => { if (okMap(m)) each(l, (s, v) => { if (U.SID_RE.test(s) && U.isObj(v) && typeof v.by === 'string' && Number.isFinite(v.exp) && (v.k === 'fire' || (sec.knownItem(v.item) && v.qty >= 1)) && !resume.wasTaken(s) && !(v.k === 'fire' && mapFireAt(m, v))) dropsOf(m)[s] = { k: v.k === 'fire' ? 'fire' : undefined, item: v.item, qty: v.qty, x: coord(v.x, 0), y: coord(v.y, 0), by: v.by, exp: v.exp + off, ...createItemLevel.okDrop(v.item, v) }; }); }));   // sem aviso (queda): quem largou publica de novo (drops.js)
     resume.add('dep', () => depleted, (d, off) => each(d, (m, l) => { if (okMap(m)) each(l, (id, v) => { if (ID_RE.test(id) && U.isObj(v) && Number.isFinite(v.exp)) (depleted[m] || (depleted[m] = Object.create(null)))[id] = { exp: v.exp + off, by: String(v.by || '') }; }); }));
     resume.add('party', () => social.partyDump(), (d) => social.partyLoad(d));
+    resume.add('dm', () => social.people.dump(), (d) => social.people.load(d));   // mensagens entre dois jogadores
     resume.add('rift', () => eng.riftDump(), (d, off) => eng.riftLoad(d, off));
     resume.add('idle', () => idle.dump(Date.now()), (d) => idle.load(d, Date.now()));
     resume.add('royal', () => 1, (d, off) => royal.pause(off));
