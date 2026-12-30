@@ -105,6 +105,10 @@ Prédios, castelo, móveis, Fenda e relíquias continuam com o desenho deles, ma
 
 `npm run test:pace` (`tests/pace.js`) confere o ritmo da conversa com o servidor (`public/pace.js`): 10 envios por segundo para quem joga com outros no mapa ou move os monstros deles, 3 para quem está parado ou sozinho no mapa (parado, os outros são desenhados com 0,6 s de atraso em vez de 0,25 s, para continuarem andando liso), e golpes, troca de mapa e teleporte na hora. O save automático sai 2,5 s depois da primeira mudança e, jogando sem parar, 1 vez a cada 10 s; fechar ou minimizar a aba, sair, trocar e vender salvam na hora.
 
+**Servidor cheio** (`ritmo.js`): até uns 60 jogadores nada muda. Acima disso, o intervalo entre os envios cresce em degraus de 50 ms (até 300) para o total caber em `SYNC_ALVO` por segundo (padrão 600), e sobe mais um degrau se o servidor se atrasar; quando folga, volta sozinho. Golpes, troca de mapa e teleporte continuam na hora, e os outros são desenhados com o atraso que o intervalo pede. A resposta do sync leva só o que mudou desde a última que o navegador leu: o navegador manda `df: 1`, e `Crowd.read` (`public/crowd.js`) remonta a resposta inteira antes de o jogo ler. **Campo novo na resposta do sync** já entra nisso sozinho; se for um acontecimento do momento (vale uma vez só), ponha o nome nas duas listas, `ALWAYS` em `crowdsrv.js` e `OWN` em `public/crowd.js`. `npm run test:leve` (`tests/leve.js`, 1 segundo, sem navegador) confere que o remontado é igual à resposta inteira, até com respostas perdidas; `npm run test:praca` (`tests/praca.js`) põe 30 pessoas andando na tela e mede se alguma anda aos trancos.
+
+`npm run test:itch` (`tests/itch.js`, aceita `servidor` ou `jogo`) confere o jogo dentro do itch.io (`itchpack.js`): o pacote roda na moldura de outro site e fala com o servidor, pacote velho abre a versão nova ali mesmo, e qualquer outro site continua barrado. Para montar o arquivo que se envia: `node itchpack.js https://dragonmoor.duckdns.org dragonmoor-itch.zip`. Reenviar a cada mudança do jogo é opcional.
+
 ## Variáveis de ambiente
 | Nome | Para quê |
 |---|---|
@@ -112,6 +116,7 @@ Prédios, castelo, móveis, Fenda e relíquias continuam com o desenho deles, ma
 | `ADMIN_USER` | nome da conta admin (padrão `Admin`) |
 | `DATA_DIR` | pasta do `database.json`. No Render, aponte para um **Disk** persistente (ex.: `/data`) para não perder contas. |
 | `PORT` | porta (padrão 3000) |
+| `ITCH` | `0` fecha o acesso pelo itch.io (padrão: ligado) |
 | `TRUST_PROXY` | de quem aceitar `X-Forwarded-For` (IP real do jogador). Padrão: `loopback` (Caddy/nginx na mesma máquina); com `RENDER` definido, `1`. Aceita número de saltos, `true`/`false` ou lista de IPs/sub-redes. Sem proxy na frente, o IP não pode ser forjado para furar os limites por IP |
 | `REG_PER_IP_HOUR` | contas novas por IP por hora (padrão 5; `0` = sem limite) |
 | `SECURITY_STRICT` | `1` (padrão) aplica as correções da validação de save/sync; `0` só registra no `security.log` (modo observação) |
@@ -135,8 +140,8 @@ O jogo é **cliente-autoritativo** (inventário, XP, moedas e posição nascem n
 - Só admin altera mundo, itens, NPCs, cargos, backup/restauração e dá itens; toda rota admin confere a sessão e o cargo **no servidor**.
 
 **Rede e cabeçalhos**
-- Sem CORS aberto: só mesma origem (chamadas de outro site são recusadas; `file://` só em loopback). `x-powered-by` desligado.
-- CSP (`default-src 'self'`, sem frames, `object-src 'none'`; `unsafe-inline` ainda é necessário porque o cliente tem script/estilo inline), `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, HSTS em HTTPS.
+- Sem CORS aberto: só mesma origem e os jogos hospedados no itch.io (`https://*.itch.zone`, sem cookies; chamadas de outro site são recusadas; `file://` só em loopback). `x-powered-by` desligado.
+- CSP (`default-src 'self'`, só o itch.io abre o jogo em moldura (`frame-ancestors`; com `ITCH=0`, ninguém), `object-src 'none'`; `unsafe-inline` ainda é necessário porque o cliente tem script/estilo inline), `nosniff`, `Referrer-Policy`, `Permissions-Policy`, HSTS em HTTPS.
 - Limite de corpo por rota (login/chat 4 KB, social/casa/mercado 16 KB, sync 64 KB, save 8 MB, restore 30 MB), JSON profundo/`__proto__`/NaN são recusados ou limpos.
 - Arquivos sensíveis (`database.json`, `.env`, `security.log`, dumps) não são servidos; `%00`, `\` e `..` nas URLs dão 400/404.
 - `deploy/hook.js`: HMAC `timingSafeEqual`, payload máx. 2 MB, só `refs/heads/main`, escuta em 127.0.0.1.
@@ -340,6 +345,7 @@ Também adiciona 38 criaturas novas (mescladas em `npcDB` só se ainda não exis
 ## Rede, grupo, troca e SQLite
 - `wsserver.js`: WebSocket em `/ws` sem dependências. O cliente (`public/net.js`) usa WebSocket para o sync e cai para HTTP sozinho se o host não suportar (tenta 3 vezes e desiste). Nada muda no jogo se o WebSocket não funcionar.
 - `chatsrv.js` e `public/fala.js`: a conversa. Cada linha tem a hora (`t`, crescente, também é o número da linha) e quem falou (`u`); o navegador mostra data e hora no relógio de quem lê e faz o balão sobre a cabeça de quem fala (HTML por cima do canvas; `Fala.mark` recebe o ponto do desenho do jogador, montado, voando ou em forma de dragão). Fala de grupo e de guilda só chega, em linha ou balão, a quem é do grupo ou da guilda. Entrar com a senha começa a conversa do zero (`cs` na sessão); recarregar ou voltar de uma atualização continua a mesma. O servidor guarda as últimas 50 linhas por até 12 h, só para essa volta, e o convite de casa espera a pessoa entrar por até 30 dias. Teste: `node tests/fala.js`.
+- `onlinesrv.js` e `public/online.js`: quem está online, mensagens entre dois jogadores e bloqueio (abas **Online** e **Mensagens** da janela Social; ações por `social.js`). `GET /api/online` devolve só `{ n }`, sem login, para a tela de entrada; a conta é refeita no máximo a cada 5 s. O Admin não entra no número nem na lista, e o mapa de ninguém sai do servidor (só "neste mapa"). Limites: 3 mensagens sem resposta, 6 conversas novas a cada 10 min, convite repetido espera 30 s (2 min se foi recusado), 8 convites por minuto. Mensagens ficam na memória por até 12 h e atravessam o reinício em `live.json`; bloqueios ficam em `db.blocks`. Teste: `npm run test:online`.
 - `social.js`: grupo (até 5, vida dos membros na tela, chat só do grupo com `/g texto`) e troca entre jogadores em fases: convite, oferta, os dois confirmam, cada lado tira as peças da mochila para um depósito salvo no personagem, só então cada um recebe. Se algo falhar, o depósito volta. Trocas pendentes ficam gravadas no banco até os dois confirmarem. Itens encantados não são trocáveis.
 - `STORAGE=sqlite` (opcional, Node 22.5+): grava em `database.sqlite` (uma linha por conta, só o que mudou) em vez de `database.json`. Na primeira execução o `database.json` existente é importado e mantido. Sem a variável, tudo continua como antes. Backups por hora em `backups/` (`.sqlite` neste modo). O `deploy/oracle-setup.sh` já liga `STORAGE=sqlite` (instalação nova ou reexecução). Num servidor que já está no ar: `echo STORAGE=sqlite | sudo tee -a /etc/miniscape.env && sudo systemctl restart miniscape`. Depois de ligar, não tire a variável (o servidor recusa iniciar sem ela para não subir com o JSON antigo).
 

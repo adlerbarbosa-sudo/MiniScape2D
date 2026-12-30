@@ -10,6 +10,8 @@
     <meta name="application-name" content="Dragonmoor">
     <meta name="apple-mobile-web-app-title" content="Dragonmoor">
     <link rel="stylesheet" href="ui.css">
+    <script>/* dentro de outro site (itch.io), o navegador pode proibir guardar dados: o jogo segue com uma memória que vale só enquanto a página está aberta */
+    ['localStorage', 'sessionStorage'].forEach(function (k) { try { window[k].getItem('ms'); } catch (e) { var m = {}; try { Object.defineProperty(window, k, { configurable: true, value: { getItem: function (a) { return Object.prototype.hasOwnProperty.call(m, a) ? m[a] : null; }, setItem: function (a, v) { m[a] = String(v); }, removeItem: function (a) { delete m[a]; } } }); } catch (x) { } } });</script>
     <script src="atalhos.js"></script>
     <script src="resume.js"></script>
 </head>
@@ -55,7 +57,7 @@
     <div id="login-overlay" data-cena="1">
         <canvas id="login-scene" aria-hidden="true"></canvas>
         <div class="login-wrap">
-            <div class="login-logo"><h1><picture><source media="(max-height: 560px), (max-height: 740px) and (max-aspect-ratio: 21/20)" srcset="login/marca-baixa.png" width="796" height="208"><img src="login/marca.png" width="796" height="524" alt="Dragonmoor: As Terras do Dragão" draggable="false"></picture></h1></div>
+            <div class="login-logo"><h1><picture><source media="(max-height: 560px), (max-height: 740px) and (max-aspect-ratio: 21/20)" srcset="login/marca-baixa.png" width="796" height="208"><img src="login/marca.png" width="796" height="524" alt="Dragonmoor: As Terras do Dragão" draggable="false"></picture></h1><p id="login-online" role="status" hidden></p></div>
             <form class="login-box" onsubmit="event.preventDefault(); LoginTela.send();" autocomplete="on" data-tab="entrar">
                 <div class="login-tabs" role="tablist" aria-label="Conta">
                     <button type="button" role="tab" id="tab-conta" aria-controls="login-panel" aria-selected="true" data-tab="entrar">Já tenho conta</button>
@@ -198,6 +200,7 @@
     <script src="world2.js"></script>
     <script src="maps2.js"></script>
     <script src="maps3.js"></script>
+    <script src="online.js"></script>
     <script src="net.js"></script>
     <script src="crowd.js"></script>
     <script src="pace.js"></script>
@@ -215,6 +218,8 @@
     <script src="packs.js"></script>
     <script src="packauto.js"></script>
     <script src="towns.js"></script>
+    <script src="cityplan.js"></script>
+    <script src="aldeburgo.js"></script>
     <script src="royalitems.js"></script>
     <script src="horda.js"></script>
     <script src="royalfavor.js"></script>
@@ -253,6 +258,7 @@
     <script src="vault.js"></script>
     <script src="castles.js"></script>
     <script src="smithshop.js"></script>
+    <script src="tavern.js"></script>
     <script src="lore.js"></script>
     <script src="windowview.js"></script>
     <script src="biomes.js"></script>
@@ -375,7 +381,7 @@
         let selectedDevEntity = 'tree'; let devViewMode = 'list'; const imgCache = {};
         let keys = { w: false, a: false, s: false, d: false, arrowup: false, arrowdown: false, arrowleft: false, arrowright: false };
 
-        const API_BASE = (window.location.protocol === 'file:') ? 'http://localhost:3000/api' : '/api';
+        const API_BASE = (window.location.protocol === 'file:') ? 'http://localhost:3000/api' : (window.MS_HOME || '') + '/api';   // MS_HOME: endereço do servidor quando a página está no itch.io (itchpack.js)
         let pendingCombatLogs = [], pendingLoot = []; const INV_SLOTS = 100;
         // Pilhas: um único slot guarda até STACK_MAX (inteiro seguro de 32 bits) de qualquer item empilhável; Coins nunca se divide em várias pilhas.
         const STACK_MAX = 2147483647; window.STACK_MAX = STACK_MAX;
@@ -913,7 +919,7 @@
                 }
                 updateChatUI();
                 
-                if(!isOfflineMode && !window._syncTimer) window._syncTimer = setInterval(syncMultiplayer, 100);
+                if(!isOfflineMode && !window._syncTimer) window._syncTimer = setInterval(syncMultiplayer, 50);
                 if(!gameLoopStarted) { gameLoopStarted = true; requestAnimationFrame(gameLoop); }
                 if (data.replaced) setTimeout(() => { try { setActionText('Você desconectou outra sessão desta conta.', '#f1c40f'); } catch (e) {} }, 1200);
             }, 100);
@@ -970,6 +976,7 @@
                 let data;
                 try { data = await (window.Net ? Net.sync(payload) : api('/sync', payload)); if (data && data._status >= 500) throw new Error('fora do ar'); } catch(e) { if (window.Resume) Resume.failed(); Wildlife.undo(); if (window.Idle) Idle.undo(_ac); if (_mpSnap) _mpFull = true; pendingCombatLogs = sentLogs.concat(pendingCombatLogs); lastEqStr = ''; lastLookStr = ''; if (payload.tp) window._tpPending = true; throw e; }
                 if (data && data.code === 'session_replaced') { onSessionReplaced(); isSyncing = false; return; }
+                if (!data.error) Crowd.read(data);   // completa a resposta e remonta data.players (crowd.js); antes de qualquer outra leitura
                 if (data.error) Wildlife.undo(); else Wildlife.recv(data.wf, payload.map);   // frutinhas dos arbustos
                 if (data.error && window.Idle) Idle.undo(_ac);
                 if (!data.error && window.Idle && Idle.onSync(data.idle)) return;   // desconectado por ficar parado: isSyncing continua ligado e nada mais é enviado
@@ -977,7 +984,6 @@
                 if (data.error) { if (data._status !== 401) pendingCombatLogs = sentLogs.concat(pendingCombatLogs); lastEqStr = ''; lastLookStr = ''; if (payload.tp) window._tpPending = true; isSyncing = false; return; }
 
                 if (window.Resume) Resume.ok(data);
-                Crowd.read(data);   // remonta data.players (crowd.js)
                 if (data.mpFull) _mpFull = true;
                 if (data.tgs) { if (data.toggles !== undefined) { _tgC = data.toggles; _tgS = data.tgs; } else data.toggles = _tgC; }
                 if (data.sos) { if (data.social !== undefined) { _soC = data.social; _soS = data.sos; } else data.social = _soC; }
@@ -1045,7 +1051,7 @@
         let _saveTimer = null;
         function saveDataLogic(manual = false, worldChanged = false) {
             if (_sessionDead) return;
-            if (worldChanged && userRole === 'admin') { worldDirty = true; if (window.SmithShop) SmithShop.edited(); }   // ferraria colocada, movida ou apagada: a porta e a loja acompanham (smithshop.js)
+            if (worldChanged && userRole === 'admin') { worldDirty = true; if (window.SmithShop) SmithShop.edited(); if (window.Tavern) Tavern.edited(); }   // ferraria colocada, movida ou apagada: a porta e a loja acompanham (smithshop.js); a taverna também (tavern.js)
             if (manual) { if (_saveTimer) { clearTimeout(_saveTimer); _saveTimer = null; } return saveDataNow(true); }
             if (worldChanged && _saveTimer) { clearTimeout(_saveTimer); _saveTimer = null; }
             if (!_saveTimer) _saveTimer = setTimeout(() => { _saveTimer = null; saveDataNow(false); }, Pace.saveIn(worldChanged));   // jogando sem parar: 1 save a cada 10 s (pace.js)
@@ -1563,7 +1569,7 @@
         let _stand = null;
         function headTo(o) {   // para onde andar ao clicar numa peça: casa e porta de casa, sempre o chão da FRENTE (o meio da casa é parede, e a rota ia parar atrás dela)
             let x = o.x + (o.w || 30) / 2, y = o.y + (o.h || 30) / 2; const cur = (gameMaps[currentMap] || {}).entities || [];
-            if (o.type === 'house') y = o.y + o.h + 16;
+            if (o.type === 'house') y = o.y + o.h + 16; else if (o.bal) y = o.y + (o.h || 44) + o.bal + 12;   // bal: quem atende atrás de um balcão, e a que distância os pés do freguês param
             else if (isDoor(o)) { const b = doorBase(o, cur); if (b) y = b + 16; else if (o.type === 'house_door') y = o.y + (o.h || 44) + 16; }
             _stand = null; if (window.NatGroup && String(o.type).startsWith('rock')) { const s = NatGroup.stand(o); if (s) { x = s.x; y = s.y; _stand = { o, x, y }; } }   // minério: para do lado de fora do grupo, encostado nele
             player.destX = x; player.destY = y; pfKey = '';   // rota nova a cada clique: no segundo clique no mesmo lugar valia a rota da outra vez, já gasta, e ele andava reto contra a parede
@@ -1999,7 +2005,7 @@
 
         const TOUCH = new Set(['portal', 'npc', 'bank', 'furnace', 'anvil', 'cauldron', 'enchant_table']);
         function nearRect(o, d) {   // o jogador está encostado no objeto (no desenho ou na base sólida)?
-            const near = (x, y, w, h) => Math.hypot(Math.max(x - player.x, 0, player.x - x - w), Math.max(y - player.y, 0, player.y - y - h)) < d; if (near(o.x, o.y, o.w || 30, (o.h || 30) + (o.sit || 0))) return true;
+            const near = (x, y, w, h) => Math.hypot(Math.max(x - player.x, 0, player.x - x - w), Math.max(y - player.y, 0, player.y - y - h)) < d; if (near(o.x, o.y, o.w || 30, (o.h || 30) + (o.sit || o.bal || 0))) return true;
             const b = getHitbox(o); return !!b && near(b.x, b.y, b.w, b.h);
         }
         function update() {

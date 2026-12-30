@@ -6,6 +6,7 @@
    Trocas terminadas ficam gravadas até os DOIS confirmarem, para nada se perder se alguém cair no meio. */
 
 const MIMIC = require('./mimicnames');
+const createPeople = require('./onlinesrv');
 const RELIC_NAMES = require('./public/royalitems').NAMES;
 const HORDA = require('./public/horda').NAMES;   // peças da invasão: também são pessoais
 const MAX_PARTY = 5, INVITE_MS = 60000, OPEN_IDLE_MS = 10 * 60000, COMMIT_MS = 20000, OFFLINE_MS = 120000, AWAY_MS = 20000, HOLD_MS = 90000, STALE_MS = 30 * 86400000;
@@ -24,6 +25,8 @@ module.exports = function createSocial(ctx) {
     function guildView(u) { const id = guildOf[u], g = id && db.guilds[id]; if (!g) return null; const l = gLvl(g); return { name: g.name, leader: g.leader, lvl: l, xp: g.xp | 0, next: l >= 11 ? 0 : 3000 * l * l, base: 3000 * (l - 1) * (l - 1), bonus: l - 1, members: g.members.map((m) => ({ u: m, on: online(m) })) }; }
     const parties = Object.create(null), partyOf = Object.create(null), invites = Object.create(null), tradeOf = Object.create(null);
     let seq = 1, holdUntil = 0; const away = Object.create(null);
+    const people = createPeople({ getDB: () => db, activePlayers, markDirty, online: (u) => online(u), check: ctx.check || (() => null), slog: ctx.slog || (() => { }), guildName: (u) => { const g = db.guilds[guildOf[u]]; return g ? g.name : ''; }, inParty: (u) => !!partyOf[u],
+        onBlock: (u, to) => { if (invites[u] && invites[u].from === to) delete invites[u]; if (ginv[u] && ginv[u].from === to) delete ginv[u]; } });   // quem está online, mensagens e bloqueio (onlinesrv.js)
     const now = () => Date.now();
     const online = (u) => !!activePlayers[u] && now() - activePlayers[u].lastSeen < 6000;
 
@@ -89,6 +92,7 @@ module.exports = function createSocial(ctx) {
         const inv = invites[u];
         const gi = ginv[u]; const out = { guild: guildView(u), ginvite: gi && gi.exp > now() && db.guilds[gi.gid] ? { from: gi.from, name: db.guilds[gi.gid].name } : null, party: partyView(u), invite: inv && parties[inv.pid] ? { from: inv.from } : null, trade: tradeView(u) };
         if (pend[u] && pend[u].length) { out.xp = pend[u]; pend[u] = []; }
+        const dm = people.view(u); if (dm) out.dm = dm;
         return out;
     }
     const err = (m) => ({ error: m });
@@ -105,18 +109,19 @@ module.exports = function createSocial(ctx) {
         if (!b || typeof b.a !== 'string') return err('Pedido inválido.');
         const me = activePlayers[u]; if (!me) return err('Você não está online.');
         const to = typeof b.to === 'string' && hasOwn(db.users, b.to) ? b.to : null;
+        { const r = people.act(u, b, to); if (r) return r; }
         switch (b.a) {
             case 'party_invite': {
-                if (!to || to === u || !online(to)) return err('Jogador indisponível.');
+                if (!to || to === u || !online(to)) return err('Jogador indisponível.'); { const why = people.inviteBlock('party', u, to); if (why) return err(why); }
                 let pid = partyOf[u];
                 if (!pid) { pid = 'p' + (seq++) + '_' + now().toString(36); parties[pid] = { id: pid, leader: u, members: [u] }; partyOf[u] = pid; }
                 const p = parties[pid]; if (p.leader !== u) return err('Só o líder convida.');
                 if (partyOf[to]) return err(to + ' já está em um grupo.');
                 if (p.members.length >= MAX_PARTY) return err('Grupo cheio.');
-                invites[to] = { from: u, pid, exp: now() + INVITE_MS }; return { ok: true };
+                invites[to] = { from: u, pid, exp: now() + INVITE_MS }; people.invited('party', u, to); return { ok: true };
             }
             case 'party_accept': { const inv = invites[u]; if (!inv || !parties[inv.pid]) return err('Convite expirado.'); if (partyOf[u]) return err('Você já está em um grupo.'); const p = parties[inv.pid]; if (p.members.length >= MAX_PARTY) return err('Grupo cheio.'); p.members.push(u); partyOf[u] = p.id; delete invites[u]; return { ok: true }; }
-            case 'party_decline': delete invites[u]; return { ok: true };
+            case 'party_decline': if (invites[u]) people.declined('party', invites[u].from, u); delete invites[u]; return { ok: true };
             case 'party_leave': dropFromParty(u); return { ok: true };
             case 'party_kick': { const p = parties[partyOf[u]]; if (!p || p.leader !== u) return err('Só o líder expulsa.'); if (!to || to === u || partyOf[to] !== p.id) return err('Jogador não encontrado no grupo.'); dropFromParty(to); return { ok: true }; }
 
@@ -138,15 +143,15 @@ module.exports = function createSocial(ctx) {
             }
             case 'guild_invite': {
                 const g = db.guilds[guildOf[u]]; if (!g) return err('Você não está em uma guilda.'); if (g.leader !== u) return err('Só o líder convida.');
-                if (!to || to === u || !online(to)) return err('Jogador indisponível.'); if (guildOf[to]) return err(to + ' já está em uma guilda.'); if (g.members.length >= G_MAX) return err('Guilda cheia.');
-                ginv[to] = { from: u, gid: guildOf[u], exp: now() + 60000 }; return { ok: true };
+                if (!to || to === u || !online(to)) return err('Jogador indisponível.'); { const why = people.inviteBlock('guild', u, to); if (why) return err(why); } if (guildOf[to]) return err(to + ' já está em uma guilda.'); if (g.members.length >= G_MAX) return err('Guilda cheia.');
+                ginv[to] = { from: u, gid: guildOf[u], exp: now() + 60000 }; people.invited('guild', u, to); return { ok: true };
             }
             case 'guild_accept': { const iv = ginv[u]; const g = iv && iv.exp > now() && db.guilds[iv.gid]; if (!g) return err('Convite expirado.'); if (guildOf[u]) return err('Você já está em uma guilda.'); if (g.members.length >= G_MAX) return err('Guilda cheia.'); g.members.push(u); guildOf[u] = iv.gid; delete ginv[u]; markDirty(); return { ok: true }; }
-            case 'guild_decline': delete ginv[u]; return { ok: true };
+            case 'guild_decline': if (ginv[u]) people.declined('guild', ginv[u].from, u); delete ginv[u]; return { ok: true };
             case 'guild_leave': { const why = ctx.guild ? ctx.guild().leaveBlock(u) : ''; if (why) return err(why); } guildLeave(u); return { ok: true };
             case 'guild_kick': { const g = db.guilds[guildOf[u]]; if (!g || g.leader !== u) return err('Só o líder expulsa.'); if (!to || to === u || guildOf[to] !== guildOf[u]) return err('Jogador não encontrado na guilda.'); guildLeave(to); return { ok: true }; }
             case 'trade_request': {
-                if (!to || to === u || !online(to)) return err('Jogador indisponível.');
+                if (!to || to === u || !online(to) || people.blocked(to, u)) return err('Jogador indisponível.'); if (people.blocked(u, to)) return err('Você bloqueou ' + to + '. Desbloqueie para trocar.');
                 if (tradeOf[u] || tradeOf[to]) return err('Um dos dois já está em uma troca.');
                 const a = activePlayers[to]; if (a.map !== me.map || Math.hypot(a.x - me.x, a.y - me.y) > 320) return err('Chegue perto de ' + to + ' para trocar.');
                 const id = 't' + (seq++) + '_' + now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -202,7 +207,7 @@ module.exports = function createSocial(ctx) {
         if (!Array.isArray(list)) return; holdUntil = now() + HOLD_MS;
         for (const p of list.slice(0, 2000)) { if (!p || typeof p.id !== 'string' || !/^p[\w]{1,30}$/.test(p.id) || parties[p.id] || !Array.isArray(p.members)) continue; const ms = p.members.filter((m) => typeof m === 'string' && hasOwn(db.users, m) && !partyOf[m]).slice(0, MAX_PARTY); if (ms.length < 2) continue; parties[p.id] = { id: p.id, leader: ms.includes(p.leader) ? p.leader : ms[0], members: ms }; ms.forEach((m) => { partyOf[m] = p.id; }); }
     }
-    function chatVisible(u, c) { if (c.guild) return c.guild === guildOf[u]; return !c.party || c.party === partyOf[u]; }
+    function chatVisible(u, c) { if (c.guild) return c.guild === guildOf[u]; if (c.party) return c.party === partyOf[u]; return !c.u || !people.blocked(u, c.u); }   // no chat de todos, quem você bloqueou não aparece
     function rebind(nd) { db = nd; if (!db.trades || typeof db.trades !== 'object') db.trades = Object.create(null); if (!db.guilds || typeof db.guilds !== 'object') db.guilds = Object.create(null); rebuildTrades(); rebuildGuilds(); }
-    return { act, view, partyDump, partyLoad, dropUser, chatVisible, rebind, partyOf: (u) => partyOf[u] || null, guildOf: (u) => guildOf[u] || null, guildName: (u) => { const g = db.guilds[guildOf[u]]; return g ? g.name : null; }, tick, _t: { parties, invites, tradeOf } };
+    return { act, view, people, partyDump, partyLoad, dropUser, chatVisible, rebind, partyOf: (u) => partyOf[u] || null, guildOf: (u) => guildOf[u] || null, guildName: (u) => { const g = db.guilds[guildOf[u]]; return g ? g.name : null; }, tick, _t: { parties, invites, tradeOf } };
 };
