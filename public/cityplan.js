@@ -21,7 +21,7 @@
     /* a forma vai para uma grade de 20 px por tipo de chão; no fim, flush() cobre cada grade com o menor número de retângulos */
     function cells(T, kind, inside, box) {
         const cw = Math.ceil(T.W / CELL), ch = Math.ceil(T.H / CELL), G = (T.grid = T.grid || {}), g = G[kind] = G[kind] || new Uint8Array(cw * ch);
-        for (let j = Math.max(0, Math.floor(box[1] / CELL)); j < Math.min(ch, Math.ceil(box[3] / CELL)); j++) for (let i = Math.max(0, Math.floor(box[0] / CELL)); i < Math.min(cw, Math.ceil(box[2] / CELL)); i++) if (inside(i * CELL + 10, j * CELL + 10)) { g[j * cw + i] = 1; T.b.mask.mark(PATH, i * CELL, j * CELL, CELL, CELL); }
+        for (let j = Math.max(0, Math.floor(box[1] / CELL)); j < Math.min(ch, Math.ceil(box[3] / CELL)); j++) for (let i = Math.max(0, Math.floor(box[0] / CELL)); i < Math.min(cw, Math.ceil(box[2] / CELL)); i++) if (inside(i * CELL + 10, j * CELL + 10)) { g[j * cw + i] = 1; T.b.mask.mark(kind === 'water' ? 2 : PATH, i * CELL, j * CELL, CELL, CELL); }
     }
     function flush(T, over) {   // over: chão que fica por cima (o de baixo não precisa desviar dele)
         const cw = Math.ceil(T.W / CELL), ch = Math.ceil(T.H / CELL), out = {};
@@ -44,7 +44,39 @@
     function lot(T, st, x, base, o) { o = o || {}; const q = T.house(st, x, base, Object.assign({ pots: false }, o)); if (o.path) { const P = [[q.dx, base - 2]].concat(o.path); way(T, P, o.pw || 44, o.pk || T.pathKind || DIRT); } return q; }
     function lamps(T, w, step, off, from, to) { const S = w.S || w, W = off; let acc = step * 0.5, last = S[0], k = 0; for (const p of S) { acc += Math.hypot(p[0] - last[0], p[1] - last[1]); if (acc >= step) { acc = 0; const dx = p[0] - last[0], dy = p[1] - last[1], L = Math.hypot(dx, dy) || 1, s = k % 2 ? 1 : -1, x = p[0] - dy / L * W * s, y = p[1] + dx / L * W * s + 6; if ((!from || (x > from[0] && x < from[2] && y > from[1] && y < from[3])) && !T.b.mask.hit(PATH, x - 10, y - 4, 20, 4) && !T.b.occHit(x - 14, y - 60, 28, 64, 2, 2)) { T.d('lamp', x - 10, y); k++; } } last = p; } }
     const DOORX = (h) => Math.round(h.x + (DOOR[h.style] || h.w / 3.5) * (h.w / Maps2.bsz(h.style)[0]) * (typeof SCALE_BUILD === 'number' ? SCALE_BUILD : 1.75));   // meio da porta, na medida do mundo
-    window.Obra = { spline, cells, flush, way, ell, lot, lamps, DOOR, ST, DOORX };
+    /* margem de água que segue uma linha: inside(x, y) diz onde é água; amp = quanto a beira ondula */
+    const wave = (v, s, amp) => (Math.sin(v / 97 + s) + Math.sin(v / 41 + s * 2.3) * 0.5) * (amp === undefined ? 14 : amp);
+    const sea = (T, inside, box) => cells(T, 'water', inside, box || [0, 0, T.W, T.H]);
+    /* peça que já existia e tem de continuar com o mesmo id, no lugar novo (x, y = canto) */
+    const move = (T, old, id, x, y, o) => { const q = old.entities.find((e) => e && String(e.id) === String(id)); if (!q) return null; const n = Object.assign({}, q, { x, y }, o); T.b.E.push(n); T.b.occAdd({ x: x - 10, y: y - 10, w: (n.w || 64) + 20, h: (n.h || 64) + 40, t: 'res' }); return n; };
+    /* passagem com enfeites em volta (boca de mina, arco de ruína): muda tudo junto, mantendo a passagem com o mesmo id */
+    function moveSet(T, old, id, x, y, r, kinds) {
+        const q = old.entities.find((e) => e && String(e.id) === String(id)); if (!q) return null; const dx = x - q.x, dy = y - q.y, cx = q.x + (q.w || 64) / 2, cy = q.y + (q.h || 64) / 2;
+        old.entities.forEach((e) => { if (!e || e.type !== 'decor' || !kinds.includes(e.kind) || Math.hypot(e.x + e.w / 2 - cx, e.y + e.h / 2 - cy) > r) return; const n = Object.assign({}, e, { id: T.b.nid(), x: e.x + dx, y: e.y + dy }); T.b.E.push(n); T.b.occAdd({ x: n.x, y: n.y, w: n.w, h: n.h, t: 'decor' }); });
+        return move(T, old, id, x, y);
+    }
+    /* moitas de árvore (ou outra coisa) com clareira entre elas */
+    const grove = (T, cx, cy, r, n, v, tk) => { const b = T.b, rnd = b.rnd; for (let i = 0, k = 0; i < n * 14 && k < n; i++) { const a = rnd() * 6.283, q = Math.sqrt(rnd()) * r; const e = b.tree(Math.round(cx + Math.cos(a) * q * 1.3 - 38), Math.round(cy + Math.sin(a) * q - 48), v ? v() : 0, { pad: 2, padT: -54, margin: 4 }); if (e) { k++; const t = typeof tk === 'function' ? tk() : tk; if (t) e.tk = t; } } };
+    /* muro com outra cor de pedra (sand, dark, snow) */
+    const wall = (T, tone, ...a) => { const n = T.b.E.length; T.b.wallLine(...a); T.b.E.slice(n).forEach((e) => { if (tone && /^wall_/.test(e.kind || '')) e.tone = tone; }); };
+    /* portão: duas torres e um guarda do lado de fora. d = lado do mapa; c = meio da estrada; l = linha do muro; hw = metade do vão */
+    function gate(T, d, c, l, name, hw, o) {
+        o = o || {}; hw = hw || 84; const tw = (x, base) => T.house('g', Math.round(x), Math.round(base), { v: o.v || 0, pots: false, name });
+        if (d === 'w' || d === 'e') { tw(l - 66, c - hw + 10); tw(l - 66, c + hw + 256); } else { const b = d === 'n' ? l + 75 : l + 40; tw(c - hw + 18 - 133, b); tw(c + hw - 18, b); }
+        if (o.guard) { const g = o.guard, q = d === 'w' ? [l - 100, c - hw + 14] : d === 'e' ? [l + 100, c - hw + 14] : d === 'n' ? [c - hw + 14, l - 60] : [c + hw - 6, l + 110]; T.npc(g[0], q[0], q[1], g[1], null, 0); }
+    }
+    /* junta tudo: água embaixo, chão, pedra, píer, coisas. at = { mapa vizinho: meio do portão }; over = chão que fica por cima dos outros na conta das peças */
+    const RANK = { '#3498db': 0, '#7f8c8d': 2, '#7a5a3a': 3 };
+    function finish(T, old, m, at, over) {
+        const forge = T.b.E.find((o) => o.type === 'house' && o.style === 'smithy'); old.entities.forEach((q) => {   // ferreiro que ainda está na rua: fica na frente da forja nova, e a loja (smithshop.js) o leva para dentro
+            if (!forge || !q || q.type !== 'npc' || q.active === false || !((window.SmithShop && SmithShop.isSmith(q)) || (typeof npcDB !== 'undefined' && (npcDB[q.dbKey] || {}).species === 'smith')) || T.b.E.some((o) => o.type === 'npc' && o.name === q.name)) return; T.npc(q.dbKey, forge.x + 70, forge.y + forge.h + 30, q.name);
+        });
+        flush(T, over || 'stone'); const b = T.b, rank = (o) => (RANK[o.color] === undefined ? 1 : RANK[o.color]), P = b.E.filter((o) => o.type === 'paint').map((o, i) => [o, i]).sort((p, q) => rank(p[0]) - rank(q[0]) || p[1] - q[1]).map((q) => q[0]), th = b.E.filter((o) => o.type !== 'paint');
+        P.concat(th).forEach((o) => { delete o._g; }); m.entities = P.concat(th).filter((o) => o.x >= 0 && o.y >= 0 && o.x + (o.w || 30) <= m.width && o.y + (o.h || 30) <= m.height);
+        m.edges = (old.edges || []).map((e) => { const c = at[e.to]; if (c === undefined) return Object.assign({}, e); const h = Math.round((e.b - e.a) / 2); return Object.assign({}, e, { a: c - h, b: c + h }); }); m.c11 = 1; return m;   // c11: os retoques do mapa velho (mapfix.js) não valem aqui
+    }
+    const start = (id, old, W, H, spawn, warn) => { const m = Object.assign({}, old, { width: W, height: H, spawn }), T = Towns.Town(Towns.IDX[id], id, m, old.entities.filter(Boolean), warn); return { m, T }; };
+    window.Obra = { spline, cells, flush, way, ell, lot, lamps, wave, sea, move, moveSet, grove, wall, gate, finish, start, DOOR, ST, DOORX };
 
     /* ============================ TROCA DA CIDADE ============================ */
     const SOFT = new Set(['ground_item', 'fishing_spot', 'farm_plot', 'rift_gate', 'rift_next', 'portal', 'house_door', 'fire', 'paint', 'enemy', 'npc']), HOMES = ['cottage', 'townhouse', 'stone_house', 'cabin', 'longhouse', 'manor'];
@@ -70,18 +102,18 @@
             if (Towns.generated(id, o)) return;
             if (o.type === 'portal') { if (/^(k|l|tv)_/.test(String(o.id)) || o.look === 'shop') return; set(to()); m.entities.push(o); return; }   // porta de loja e de castelo: quem cuida dela põe de novo
             if (o.type === 'npc') { if (m.entities.some((p) => p.type === 'npc' && p.name === o.name && p.dbKey === o.dbKey)) return; delete o.walk; delete o.homeX; delete o.homeY; set(to()); m.entities.push(o); return; }
-            gone++;
+            if (!/^(c\d+|gw|k|l|tv|pk|nm\d*)_/.test(String(o.id))) gone++;   // esses são retoques do próprio jogo no mapa velho, não peça posta à mão
         });
         return gone;
     }
     /* quem chega de fora: os vizinhos passam a dar no portão novo, e as saídas de casa, base e afins dão na praça */
     function arrivals(id, maps, old, m) {
         const solid = boxes(m), was = old.spawn || { x: old.width / 2, y: old.height / 2 };
-        (m.edges || []).forEach((e) => ((maps[e.to] && maps[e.to].edges) || []).forEach((f) => { if (f.id === e.id) { f.ta = e.a; f.tb = e.b; } }));
+        (m.edges || []).forEach((e) => ((maps[e.to] && maps[e.to].edges) || []).forEach((f) => { const o = (old.edges || []).find((q) => q.id === e.id); if (f.id === e.id || (o && f.to === id && f.td === e.d && Math.abs(f.ta - o.a) < 60)) {   /* passagem de pacote tem outro id na volta */ f.ta = e.a; f.tb = e.b; } }));
         Object.keys(maps).forEach((k) => ((maps[k] && maps[k].entities) || []).forEach((o) => { if (!o || o.destMap !== id || !isFinite(o.destX) || !isFinite(o.destY)) return; const p = Math.hypot(o.destX - was.x, o.destY - was.y) < 260 ? m.spawn : spot(m, o.destX * m.width / old.width, o.destY * m.height / old.height, solid); o.destX = p.x; o.destY = p.y; }));
     }
     /* cidade é lugar seguro: os bichos bravos que andavam dentro dela mudam para o mapa vizinho que a planta escolheu, longe da entrada */
-    const WILD = /^(slime|goblin|orc|wolf|rat|snake|boar|spider|skeleton|zombie|bandit)/;
+    const WILD = /^(slime|goblin|orc|wolf|rat|snake|boar|spider|skeleton|zombie|bandit|dire_wolf|venom_spider|forest_wisp|ent_|urso|raposa|deer|rabbit)/;
     function wildOut(id, maps, old, P) {
         const m = maps[P.wild]; if (!m || !Array.isArray(m.entities)) return 0; const solid = boxes(m), have = new Set(m.entities.map((o) => o && String(o.id))), E = (m.edges || []).map((e) => ({ x: e.d === 'w' ? 0 : e.d === 'e' ? m.width : (e.a + e.b) / 2, y: e.d === 'n' ? 0 : e.d === 's' ? m.height : (e.a + e.b) / 2 })); let n = 0;
         const list = old.entities.filter((o) => o && o.type === 'enemy' && o.active !== false && WILD.test(o.dbKey || '') && !have.has(String(o.id))), far = (x, y) => E.every((e) => Math.hypot(e.x - x, e.y - y) > 330);
@@ -117,5 +149,5 @@
         window._worldHold = (window._worldHold || 0) + 1;
         try { return await op.apply(this, arguments); } finally { try { await run(); } catch (e) { console.error('[planta]', e); } finally { window._worldHold--; } }
     }; PA.run._towns = PA.run._planta = true; }
-    window.CityPlan = { VER, PLANS, needs, apply, run, spot, boxes };
+    window.CityPlan = { VER, PLANS, needs, carry, apply, run, spot, boxes };
 })();
