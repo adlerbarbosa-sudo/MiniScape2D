@@ -164,10 +164,10 @@ function make(world, S) {
     }
     /* quem tem loja, missão ou aviso para dar: passa o dia no seu posto, e nunca entra em casa nem sai da cidade. Dá para achar a qualquer hora */
     function servico(id) {
-        const n = S.npc[id], j = J[id], P = [], f = frac(S.t), i = ids.indexOf(id), post = 'p:' + id, w = D.POSTO[n.job] || 'atende'; if (n.hp < 50) { P.push({ to: 'igreja' }, { k: 'descansa', dur: 0.12, r: 'se cura na porta da igreja' }); return P; }
+        const n = S.npc[id], j = J[id], P = [], f = frac(S.t), i = ids.indexOf(id), post = 'p:' + id, w = D.POSTO[n.job] || 'atende', L = ids.filter((q) => D.NPCS[q].fica), al = 0.4 + 0.17 * (L.indexOf(id) / Math.max(1, L.length)); if (n.hp < 50) { P.push({ to: 'igreja' }, { k: 'descansa', dur: 0.12, r: 'se cura na porta da igreja' }); return P; }
         if (f < 0.225 || f > 0.8) { n.pr = 'ficou de plantão'; P.push({ to: post }, { k: 'vela', until: 0.24 + rnd() * 0.03 }); return P; }
         if (D.NPCS[id].da) { n.pr = D.POR[n.job] || 'atende quem chega'; P.push({ to: post }); if (f < 0.46) P.push({ k: w, until: 0.47 + rnd() * 0.04 }); if (f < 0.55) P.push({ k: 'come', dur: 0.03, r: 'almoça no posto' }); P.push({ k: w, until: 0.78 }, { k: 'vela', until: 0.245 }); return P; }   // tem missão: não sai do lugar
-        n.pr = D.POR[n.job] || 'atende quem chega'; if (f < 0.46) P.push({ to: post }, { k: w, until: 0.47 + rnd() * 0.04 }); if (f < 0.55) P.push({ to: 'mesa', n: i }, { k: 'come', dur: 0.035, r: 'foi almoçar' }); if (f < 0.68) P.push({ to: post }, { k: w, until: 0.68 + rnd() * 0.03 });
+        n.pr = D.POR[n.job] || 'atende quem chega'; if (f < al - 0.01) P.push({ to: post }, { k: w, until: al }); if (f < al + 0.04) P.push({ to: 'mesa', n: i }, { k: 'come', dur: 0.035, r: 'foi almoçar' }); const ev = 0.62 + (al - 0.4) * 0.65; if (f < ev) P.push({ to: post }, { k: w, until: ev });
         if (rnd() * 100 < 30 + j.simpatia * 0.6) P.push({ to: 'mesa', n: i }, { k: 'come', dur: 0.03 }, { k: 'conversa', until: 0.76 + rnd() * 0.03, i: 2, r: 'conversa depois do expediente' }); else P.push({ to: 'praca', n: i }, { k: 'passeia', until: 0.74 + rnd() * 0.03, r: 'estica as pernas' }); P.push({ to: post }, { k: 'vela', until: 0.245 }); return P;
     }
     /* quem está junto se conhece melhor, ou se estranha */
@@ -178,13 +178,15 @@ function make(world, S) {
         /* quem tem de sobra e é generoso ajuda quem passa aperto */
         const q = S.npc[o]; if (x.generosidade > 58 && n.c > 90 && q.c < 8 && q.fome < 45) { n.c -= 12; q.c += 12; M.rel(o, id, 18); feel(o, 12, who(id) + ' ajudou na hora do aperto'); feel(id, 5, 'ajudou ' + who(o)); say(who(id) + ' deu umas moedas para ' + who(o) + ' comer.', 'gente'); }
     }
-    /* guarda: dois turnos. De dia vigiam O e N, de noite L e S; quem folga come e dorme. Os quatro atendem um ataque */
+    /* guarda: ronda e portão, e duas saídas, comer e dormir. Só sai quem acha metade da guarda no posto: portão nunca fica todo vazio */
+    const SAIU = new Set(['come', 'dorme', 'cura', 'dentro']);
     function watch(id) {
-        const n = S.npc[id], P = [], i = ids.indexOf(id), post = D.NPCS[id].posto; n.day = dayNo(S.t); n.pr = 'vigia o portão ' + (D.GATE[post] || '');
+        const n = S.npc[id], P = [], i = ids.indexOf(id), post = D.NPCS[id].posto, G = ids.filter((q) => q !== id && S.npc[q].job === 'guarda' && !D.NPCS[q].fica); n.day = dayNo(S.t); n.pr = 'vigia o portão ' + (D.GATE[post] || '');
         if (n.hp < 60) { P.push({ to: 'igreja' }, { k: 'cura', dur: 0.3 }); return P; }
-        if (!(n.tool > 0) || (n.kit === 'lanca' && skS() >= D.KIT.espada.sk && S.tes > 700 && rnd() < 0.3)) P.push({ to: 'forja' }, { k: 'dentro', at: 'forja_in', dur: 0.02, i: 'arma' });
-        P.push({ to: 'mesa', n: i }, { k: 'come', dur: 0.03 }); for (let q = 0; q < 3; q++) P.push({ to: post }, { k: 'guarda', dur: 0.11 + rnd() * 0.04 }, { to: post, n: 1 + (q % 2) }, { k: 'ronda', dur: 0.03 });
-        P.push({ to: 'casa', n: i }, { k: 'dorme', dur: 0.2 }); return P;
+        const fora = G.filter((q) => { const a = S.npc[q].act, p = S.npc[q].plan[0]; return !a || SAIU.has(a.k) || (a.k === 'anda' && p && SAIU.has(p.k)); }).length, vaga = fora < Math.max(1, Math.floor((G.length + 1) / 2)), sono = !(S.t - (n.sn || 0) < 0.55 * DAY), fome = n.fome < 60;
+        if (vaga && (!(n.tool > 0) || (n.kit === 'lanca' && skS() >= D.KIT.espada.sk && S.tes > 700 && rnd() < 0.3))) P.push({ to: 'forja' }, { k: 'dentro', at: 'forja_in', dur: 0.02, i: 'arma' });
+        if ((vaga && fome) || n.fome < 22) P.push({ to: 'mesa', n: i }, { k: 'come', dur: 0.03 }); else if (vaga && sono) { n.sn = S.t + 0.2 * DAY; P.push({ to: 'casa', n: i }, { k: 'dorme', dur: 0.2 }); }
+        P.push({ to: post }, { k: 'guarda', dur: 0.07 + rnd() * 0.05 }, { to: post, n: 1 + (i % 2) }, { k: 'ronda', dur: 0.03 }); return P;
     }
 
     /* espada de aluguel, enquanto não tem contrato: lê o quadro atrás de serviço, treina, reforça a guarda (o cofre paga) e conta história na taverna */
