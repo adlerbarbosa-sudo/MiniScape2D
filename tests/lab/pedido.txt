@@ -1,0 +1,8 @@
+tests/lab/cena7.js dragao #main 0
+tests/lab/cena7.js dragao #a0
+tests/lab/cena7.js gelo #main 2
+tests/lab/cena7.js gelo #a2
+tests/lab/cena7.js escolta #main 4
+tests/lab/cena7.js escolta #a4
+tests/lab/cena7.js portao #main 6
+tests/lab/cena7.js portao #a6

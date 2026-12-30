@@ -23,7 +23,7 @@
         ctx.fillStyle = k.fill; ctx.fillText(ft.text, 0, 0); ctx.restore(); ft.age += Fps.k; ft.life -= Fps.k;
     }
     // morte: o bicho encolhe, escurece e some (em vez de sumir de uma vez)
-    function ghost(o) { try { const c = Object.assign({}, o); c.active = true; ghosts.push({ o: c, age: 0 }); if (ghosts.length > 30) ghosts.shift(); } catch (e) {} }
+    function ghost(o) { try { const c = Object.assign({}, o); c.active = true; if (typeof npcDB !== 'undefined') c._def = npcDB[o.dbKey]; ghosts.push({ o: c, age: 0 }); if (ghosts.length > 30) ghosts.shift(); } catch (e) {} }
     function drawGhosts(ctx, drawFn) {
         for (let i = ghosts.length - 1; i >= 0; i--) {
             const g = ghosts[i], t = g.age, N = 26; g.age += Fps.k; if (t >= N) { ghosts.splice(i, 1); continue; }

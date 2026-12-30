@@ -101,18 +101,18 @@
        O dano sai quando attackCooldown volta a 70; nos últimos quadros da espera, com o alvo ao alcance, o bicho já se recolhe. */
     const HITMS = [[4, 45], [5, 90], [6, 160], [7, 235], [8, 315], [9, 390]];
     function mobAct(o, a, now, tx, ty) {
-        const cd = o.attackCooldown || 0, last = a.lcd || 0; a.lcd = cd;
+        const cd = o.attackCooldown || 0, last = a.lcd || 0; a.lcd = cd; if (!a.lento) a.lento = Math.min(1.6, Math.max(1.1, (o.w || 30) / 70));   // corpo grande, golpe mais demorado
         if (DIE) return 0;
-        if (cd > last + 5 && cd >= 66 && cd <= 70) a.hitT = now - (a.pre ? 0 : -0.07);   // sem preparo (primeiro golpe): mostra o recolhimento bem rápido
+        if (cd > last + 5 && cd >= 66) a.hitT = now - (a.pre ? 0 : -0.07);   // sem preparo (primeiro golpe): mostra o recolhimento bem rápido
         const pre = a.pre | 0, dn = (a.n || 0) - (a.an || 0); a.an = a.n || 0; a.pre = 0;
         if (a.hitT) {
-            const ms = (now - a.hitT) * 1000; if (ms < 0) return ms < -35 ? 2 : 3;
+            const ms = (now - a.hitT) * 1000 / a.lento; if (ms < 0) return ms < -35 ? 2 : 3;
             for (const h of HITMS) if (ms < h[1]) { if (h[0] >= 8 && a.mv > 0.6) break; return h[0]; }   // o alvo fugiu: volta a correr em vez de deslizar parado
             a.hitT = 0;
         }
-        if ((cd > 0 || (pre && pre < 24)) && cd <= 12 && o.aggroTarget && tx !== undefined && a.mv < 0.5) {
+        if ((cd > 0 || (pre && pre < 24)) && cd <= 18 && (o.aggroTarget || now * 1000 - (o._dm || -1e9) < 300) && tx !== undefined && a.mv < 0.5) {
             const ow = o.w || 30, oh = o.h || 30, dx = tx - (o.x + ow / 2), dy = (ty === undefined ? o.y + oh / 2 : ty) - (o.y + oh / 2), R = Math.max(22, ow * 0.45 + 10) + 14;
-            if (dx * dx + dy * dy < R * R) { a.pre = pre ? pre + dn : 1; return cd > 9 ? 1 : cd > 6 ? 2 : 3; }
+            if (dx * dx + dy * dy < R * R) { a.pre = pre ? pre + dn : 1; return cd > 13 ? 1 : cd > 8 ? 2 : 3; }
         }
         return 0;
     }
