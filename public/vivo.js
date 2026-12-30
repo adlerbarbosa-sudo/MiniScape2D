@@ -40,7 +40,7 @@
     /* ============================ CAMINHO ============================ */
     const Z = 16, paths = new Map(); let grid = null, gridOf = null, budget = 0;
     function ground(m) {   // chão do mapa: refeito quando ele muda de tamanho ou de peças
-        const key = m.entities.length - ents.size; if (grid && gridOf === m && Math.abs(grid.key - key) < 6) return grid; if (!window.Guia || !Guia._ || typeof getHitbox !== 'function') return null;
+        const key = m.entities.length - ents.size - (window.Merc ? Merc.n() : 0) - (window.Carv ? Carv.n() : 0); if (grid && gridOf === m && Math.abs(grid.key - key) < 6) return grid; if (!window.Guia || !Guia._ || typeof getHitbox !== 'function') return null;
         const s = Guia._.solids(m); if (!s) return null; for (const e of m.entities) if (e && e.type === 'fire' && e.active !== false && !e.vv) for (let y = Math.floor((e.y - 2) / Z); y <= (e.y + (e.h || 30) + 4) / Z; y++) for (let x = Math.floor((e.x - 6) / Z); x <= (e.x + (e.w || 30) + 6) / Z; x++) if (x >= 0 && y >= 0 && x < s.C && y < s.R) s.g[y * s.C + x] = 1;   // fogueira: ninguém passa por cima
         s.key = key; grid = s; gridOf = m; paths.clear(); return s;
     }

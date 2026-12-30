@@ -86,6 +86,7 @@ module.exports = function createRoyal(ctx) {
         const E = D().events; for (const id in E) { const e = E[id]; if (!e.active) continue; const p = progOf(id, user); if (!p || p.won || !openEv(e)) continue; expire(e, p, user); const t = e.trials[p.i]; if (t && (!t.mins || p.at)) fn(e, p, t); }
     }
     function onKill(user, species) { if (species) running(user, (e, p, t) => { if (t.k !== 'hunt' || t.species !== species) return; p.p++; bump(user); advance(e, p, user); }); }
+    function hunting(user, species) { let y = false; if (species) running(user, (e, p, t) => { if (t.k === 'hunt' && t.species === species) y = true; }); return y; }   // está numa prova desta espécie agora? (mercenário não ajuda: mercsrv.js)
     function onVisit(user, map) { running(user, (e, p, t) => { if (t.k !== 'tour' || t.maps[p.p] !== map) return; p.p++; bump(user); advance(e, p, user); }); }
 
     /* ---------- o que o jogador vê ---------- */
@@ -229,6 +230,6 @@ module.exports = function createRoyal(ctx) {
     }
     function tick() { const E = D().events; for (const id in E) { const e = E[id]; if (e.active && e.end && Date.now() >= e.end) { e.active = false; bump(); herald('O prazo de "' + e.name + '" acabou. O Rei encerrou o desafio.'); } } }
     setInterval(tick, 20000).unref();
-    return { state, act, adminList, adminAct, onKill, onVisit, sig, hasVault, canEnter, tick, pause, NAMES };
+    return { state, act, adminList, adminAct, onKill, hunting, onVisit, sig, hasVault, canEnter, tick, pause, NAMES };
 };
 module.exports.cleanDB = cleanDB;

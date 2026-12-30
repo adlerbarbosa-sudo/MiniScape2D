@@ -822,7 +822,6 @@ Botão **Jornada** (ou tecla `L`; a `N` é dos Mímicos): recompensa diária com
 - **Altura x base**: o que ocupa o chão é só a BASE. Construções, decoração, árvores, minérios e bigorna usam `getHitbox` (parte de baixo); os pés das construções (`foot` em `catalog.js`) ficaram mais rasos e as entradas de masmorra (`edges.js`) só bloqueiam a metade de baixo. Na casa, móveis altos têm `bf` em `FURN` (fração de baixo que ocupa o chão): a estante e outros encostam a base na parede e o desenho sobe sobre ela; colocação, limites e sobreposição usam a base (`footOf`/`fpOf`).
 - Celeiro: o telhado estava vazado; agora tem a empena de tábuas com acabamento. Taverna: a placa fica presa à parede, abaixo do beiral.
 
-<<<<<<< HEAD
 ## Missões vivas: o humor de cada NPC (`mvsrv.js`, `mvvivo.js`, `mvmotor.js`, `mvmundo.js`, `mvfatos.js`, `mvvoz.js`, `mvpt.js`, `mvdata.js`, `public/mv.js`, `public/mvadm.js`, `public/mvperfil.js`)
 Todo NPC tem ofício, jeito e um dia. O que aconteceu com ele vira pensamentos com valor (-15 "Voltou da caça sem nada", +13 "A caçada foi ótima"); a soma dá o humor; o fato mais forte decide o que ele pede. Dia bom e dia ruim pedem coisas diferentes, não a mesma tarefa com outro texto.
 - **Histórias intactas.** As missões de `quests.js`, da guilda, diárias e do Rei não passam por aqui. O "!" e o "?" continuam sendo delas; o pedido do dia é um balão com o rosto do NPC (borda dourada: tem pedido; verde: entregue aqui).
@@ -837,10 +836,21 @@ Todo NPC tem ofício, jeito e um dia. O que aconteceu com ele vira pensamentos c
 - **Segurança.** Entrega cobra e paga na mochila gravada e sobe o `irev`; derrotas contadas pelo servidor; lugares e conversas conferidos pela posição. Estado em `db.mv`, fora do mundo e da conta.
 - **Teste:** `npm run test:mv` (`texto`, `motor`, `conta`, `mundo`, `servidor`, `queda`, `jogo`).
 
-## Vila viva: moradores que trabalham, compram e vendem (`vivodata.js`, `vivosim.js`, `vivoluta.js`, `vivoworld.js`, `vivosrv.js`, `public/vivo.js`, `public/vivoadm.js`)
-=======
+## Mercenários e caravanas (`mercdata.js`, `mercsrv.js`, `carvdata.js`, `carvsrv.js`, `estrada.js`, `public/merc.js`, `public/carv.js`, `public/mercadm.js`)
+
+**Mercenários.** Na Casa dos Aventureiros há 16 com nome, preço, prática, amizade e folga, e recrutas quando eles estão ocupados. O jogador escolhe o alvo (as missões dele aparecem primeiro) e quem vai: até 2 contra criatura comum, até 4 contra chefe. Eles seguem, lutam, caem, são levantados, e vão embora quando o alvo cai, o tempo acaba ou o contrato é cancelado.
+- **O jogador ainda importa:** mercenário só bate no monstro em que o contratante bateu há menos de 8 s, tira no máximo 25% a 50% da vida dele (menos em chefe) e nunca dá o golpe final. Loot, missão e XP seguem as regras de sempre. Ficam fora do Colosso, invasão, portões, Fenda e da caça de uma prova do Rei em andamento (`royalfavor.hunting`).
+- **Sem posição pela rede:** o servidor manda quem está com quem, saúde e golpes (`mk` no sync, só o que mudou). Cada navegador faz o boneco andar na trilha do contratante: por onde a pessoa passou, ele passa. `Merc.threat(bicho)` diz se um mercenário segura o monstro; aí ele não ataca o jogador.
+- **Moeda:** cobrada na mochila gravada (`irev`), 30% é prêmio e volta se o alvo não cair, cancelar devolve parte. O que volta vai pelo correio. Limites: 8 contratos por conta em 24 h, 40 mercenários ao mesmo tempo no jogo todo.
+
+**Caravanas.** Sete mercadores viajam entre 13 cidades pelos mapas de verdade, com escolta da guilda. Na praça a carroça vira banca, com coisas da cidade de origem. O assalto é sorteado na saída pelo perigo da estrada contra a escolta, e corre com ou sem gente olhando; quem está perto pode defender. O que se perde não chega: o estoque da cidade cai e o frete para lá sobe.
+- **Viagem é plano:** `{ mapa, de, até, t0, t1 }`; o navegador acha o caminho na estrada (`Vivo._.find`) e anima pelo relógio do servidor. Os bandidos são criaturas comuns com id 9.800.000 em diante e a vida no servidor (`estrada.mob`, `estrada.fallen`).
+- **Carga do jogador:** o despachante de cada cidade oferece até 3 cargas. A mercadoria nunca entra na mochila. A carroça segue o dono de um mapa ao vizinho; teleporte larga ela na estrada (10 min). Fiança, prazo, frete por distância, risco e necessidade; teto por conta (6 cargas e 1.500 moedas em 24 h) e para o jogo todo (`cofre`).
+- **Estoque:** se o motor das cidades tiver `rotas()`, `embarca()` e `chega()`, é ele quem manda; sem isso vale o de `carvsrv.js`.
+
+`estrada.js` junta os dois para o `server.js` e para os outros sistemas: `estrada.on('caravana' | 'carga' | 'contrato' | 'fim' | 'defesa', fn)`, `estrada.viagens()`, `estrada.falta(cidade)`, `estrada.parte(mapa, monstro)`, `estrada.forca(conta)`. Guardado em `db.merc` e `db.carv`, fora do mundo salvo. Dev > Mercenários e caravanas mostra tudo, muda as regras e desliga (devolvendo o que foi pago). Testes: `npm run test:merc`, `npm run test:carv` (sem navegador) e `npm run test:estrada`.
+
 ## Mundo vivo: NPCs que trabalham, compram, vendem e viajam (`vivodata.js`, `vivocidades.js`, `vivomente.js`, `vivosim.js`, `vivomundo.js`, `vivoluta.js`, `vivoworld.js`, `vivosrv.js`, `public/vivo.js`, `public/vivoadm.js`)
->>>>>>> origin/claude/project-thread-1f1h2o
 
 As 14 cidades vivem um dia de 20 minutos. Cada uma tem estoque, preços, cofre, gente e falta próprios.
 
