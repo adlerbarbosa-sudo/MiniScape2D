@@ -123,7 +123,8 @@ function make(world, S) {
         /* satisfeito: tem moeda, comida e a vila não precisa. Quem é persistente trabalha assim mesmo mais vezes */
         const cheio = !needed(job) && load(n) > D.YIELD[job] * 2, farto = !needed(job) && goods[job].every(glut);   // cheio: ninguém comprou o que já trouxe
         if (farto && !n.bico && D.SWAP.includes(n.job) && !cheio) { const b = falta(n.job); if (b && rnd() < 0.35 + j.generosidade / 160) { n.bico = { j: b, ate: today + 3 }; n.pr = 'falta ' + nomeOf(pior(b)).toLowerCase() + ' na vila'; say(who(id) + ' largou o ofício por uns dias para ajudar: falta ' + nomeOf(pior(b)).toLowerCase() + '.', 'gente'); feel(id, 6, 'está ajudando a vila'); return morning(id); } }
-        if (cheio || (comfy(n) && !needed(job) && (farto || rnd() < 0.78 - j.esforco / 180))) { n.pr = cheio ? 'ninguém comprou o que trouxe' : 'tem o bastante e a vila também'; feel(id, cheio ? -8 : 6, cheio ? 'a carga não vendeu' : 'tirou o dia para descansar'); n.fo = today; if (load(n)) shops(id, P); return P.concat(livre(id)); }
+        const colegas = ids.filter((i) => !D.NPCS[i].fica && jobOf(S.npc[i]) === job), vaga = colegas.length < 2 || colegas.filter((i) => S.npc[i].fo === today).length < Math.ceil(colegas.length / 3);   // folga em rodízio: no máximo um terço do ofício por dia, para a roça e a mina nunca ficarem vazias
+        if (vaga && (cheio || (comfy(n) && !needed(job) && (farto || rnd() < 0.78 - j.esforco / 180)))) { n.pr = cheio ? 'ninguém comprou o que trouxe' : 'tem o bastante e a vila também'; feel(id, cheio ? -8 : 6, cheio ? 'a carga não vendeu' : 'tirou o dia para descansar'); n.fo = today; if (load(n)) shops(id, P); return P.concat(livre(id)); }
         P.push({ turno: 1, until: 0.565 + j.esforco / 1400 + (needed(job) ? 0.05 : 0) }, { fecha: 1 }); eve(id, P); return P;
     }
     /* o próximo pedaço do turno. Volta os passos dele, ou null quando o trabalho de hoje acabou. É aqui que a pessoa muda de ideia no meio do dia */
@@ -133,7 +134,7 @@ function make(world, S) {
         if (n.fome < 26 && fome() > 2 && n.parou !== 1) { n.parou = 1; n.pr = 'parou para comer'; return [{ to: 'mesa', n: home }, { k: 'come', dur: 0.03 }]; }
         if (load(n) > D.YIELD[job] * 2.1) { n.pr = 'não cabe mais nada na bolsa'; return null; }
         if (!n.bico && n.kit && !(n.tool > 0) && n.semf !== today) { n.semf = today; if (n.c >= D.KIT[D.TOOL[n.job]].preco) { n.pr = 'a ferramenta quebrou'; return [{ to: 'forja' }, { k: 'dentro', at: 'forja_in', dur: 0.03, i: 'ferramenta' }]; } }
-        if (!needed(job) && goods[job].every((k) => ratio(k) > 1.55)) { n.pr = 'já tem ' + nomeOf(goods[job][0]).toLowerCase() + ' de sobra na vila'; return null; }
+        if (!needed(job) && goods[job].every((k) => ratio(k) > 1.9)) { n.pr = 'já tem ' + nomeOf(goods[job][0]).toLowerCase() + ' de sobra na vila'; return null; }
         if (!n.fim && (j.esforco < 34 || (n.hu || 0) < -45) && f > 0.4 && rnd() < 0.5) { n.fim = 1; n.pr = (n.hu || 0) < -45 ? 'está sem ânimo hoje' : 'parou um pouco para descansar'; return [{ k: 'descansa', dur: 0.025 }]; }
         const dur = Math.min(0.085 + rnd() * 0.04, s.until - f), k = n.hj ? Object.keys(n.hj).length : 0, go = (at, act, i, q) => [{ to: at, n: home * 3 + today + (q === undefined ? Math.floor(f * 12) : q) }, { k: act, dur, i }];
         if (job === 'cacador') {
