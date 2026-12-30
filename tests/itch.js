@@ -39,6 +39,7 @@ async function jogo() {
         const errs = [], bad = [], see = (p) => { p.on('pageerror', (e) => errs.push(e.message)); p.on('response', (r) => { if (r.status() >= 400) bad.push(r.status() + ' ' + r.url()); }); };
         const c = await br.newContext({ viewport: { width: 1280, height: 720 } }), p = await c.newPage(); see(p); await p.goto(PAGE); let f = await frame(p, /jogo\.html/);
         ok(true, 'abre pelo pacote'); await f.waitForFunction(() => typeof register === 'function', null, { timeout: 30000 });
+        ok(await f.waitForFunction(() => { const e = document.getElementById('login-online'); return !e.hidden && /^1 jogador online$/.test(e.textContent); }, null, { timeout: 20000 }).then(() => true, () => false), 'tela de entrada mostra quantos estão online');
         await reg('Moldura'); await login(f, 'Moldura', 'Abacate!9x'); ok(true, 'entra com nome e senha');
         ok(await f.evaluate(() => document.scripts[5].src.startsWith(location.origin) && MS_HOME !== location.origin), 'arquivos vêm do itch.io e o jogo fala com o servidor');
         await sleep(3000); ok(await f.evaluate(() => Net.ping() !== null), 'canal com o servidor'); 
