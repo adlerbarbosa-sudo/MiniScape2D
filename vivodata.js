@@ -75,7 +75,7 @@ const RULES = {
     pecas: [3, 1, 50, 'Peças por conta em 24 h'], pecasG: [8, 1, 200, 'Peças por guilda em 24 h'], pratos: [15, 1, 500, 'Pratos por conta em 24 h'], pratosG: [40, 1, 2000, 'Pratos por guilda em 24 h'],
     pecasV: [40, 1, 2000, 'Peças que a vila vende por dia, somando todo mundo'], pratosV: [250, 1, 20000, 'Pratos que a vila vende por dia, somando todo mundo'], ganhoV: [4000, 0, 2000000, 'Moedas de encomenda por dia, somando todo mundo'],
     ganho: [400, 0, 100000, 'Moedas de encomenda por conta em 24 h'], ganhoG: [1200, 0, 500000, 'Moedas de encomenda por guilda em 24 h'], perigo: [0.3, 0, 1, 'Chance de ataque aos portões por noite'],
-    compra: [0, 0, 1, 'Ferreiro com vitrine compra dos jogadores: 1 sim, 0 não (vale em todas as cidades)']
+    compra: [1, 0, 1, 'Ferreiro com vitrine compra dos jogadores: 1 sim, 0 não (vale em todas as cidades)']
 };
 const SHARE = 0.3, SHARE_G = 0.6;   // de uma encomenda, uma conta entrega no máximo 30% e uma guilda 60%
 const PAY = 0.6;                     // morador paga 60% do preço do prato
