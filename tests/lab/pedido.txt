@@ -1,5 +1,5 @@
-tests/estrada.js #2
-tests/invasao.js #base
-tests/invasao.js #2
-tests/missoes.js #base
-tests/lab/cena6.js #1
+tests/lab/cena0.js #main 2
+tests/lab/cena2.js #4
+tests/lab/cena3.js #4
+tests/lab/cena5.js #2
+tests/estrada.js #3
