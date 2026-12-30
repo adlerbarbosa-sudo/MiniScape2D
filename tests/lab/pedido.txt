@@ -1,7 +1,9 @@
-tests/maps.js #m1
-tests/maps.js #m2
-tests/maps.js #main 1
-tests/maps.js #main 2
-tests/maps.js #cidades1
-tests/maps.js #cidades2
+tests/maps.js #n1
+tests/maps.js #n2
+tests/maps.js #junto1
+tests/maps.js #junto2
 tests/maps.js #junto3
+tests/estrada.js #n
+tests/estrada.js #junto
+tests/lutas.js #junto
+tests/lab/cena7.js escolta #junto
