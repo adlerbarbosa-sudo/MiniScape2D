@@ -10,6 +10,8 @@
     <meta name="application-name" content="Dragonmoor">
     <meta name="apple-mobile-web-app-title" content="Dragonmoor">
     <link rel="stylesheet" href="ui.css">
+    <script>/* dentro de outro site (itch.io), o navegador pode proibir guardar dados: o jogo segue com uma memória que vale só enquanto a página está aberta */
+    ['localStorage', 'sessionStorage'].forEach(function (k) { try { window[k].getItem('ms'); } catch (e) { var m = {}; try { Object.defineProperty(window, k, { configurable: true, value: { getItem: function (a) { return Object.prototype.hasOwnProperty.call(m, a) ? m[a] : null; }, setItem: function (a, v) { m[a] = String(v); }, removeItem: function (a) { delete m[a]; } } }); } catch (x) { } } });</script>
     <script src="atalhos.js"></script>
     <script src="resume.js"></script>
 </head>
@@ -55,7 +57,7 @@
     <div id="login-overlay" data-cena="1">
         <canvas id="login-scene" aria-hidden="true"></canvas>
         <div class="login-wrap">
-            <div class="login-logo"><h1><picture><source media="(max-height: 560px), (max-height: 740px) and (max-aspect-ratio: 21/20)" srcset="login/marca-baixa.png" width="796" height="208"><img src="login/marca.png" width="796" height="524" alt="Dragonmoor: As Terras do Dragão" draggable="false"></picture></h1></div>
+            <div class="login-logo"><h1><picture><source media="(max-height: 560px), (max-height: 740px) and (max-aspect-ratio: 21/20)" srcset="login/marca-baixa.png" width="796" height="208"><img src="login/marca.png" width="796" height="524" alt="Dragonmoor: As Terras do Dragão" draggable="false"></picture></h1><p id="login-online" role="status" hidden></p></div>
             <form class="login-box" onsubmit="event.preventDefault(); LoginTela.send();" autocomplete="on" data-tab="entrar">
                 <div class="login-tabs" role="tablist" aria-label="Conta">
                     <button type="button" role="tab" id="tab-conta" aria-controls="login-panel" aria-selected="true" data-tab="entrar">Já tenho conta</button>
@@ -198,6 +200,7 @@
     <script src="world2.js"></script>
     <script src="maps2.js"></script>
     <script src="maps3.js"></script>
+    <script src="online.js"></script>
     <script src="net.js"></script>
     <script src="crowd.js"></script>
     <script src="pace.js"></script>
@@ -215,6 +218,8 @@
     <script src="packs.js"></script>
     <script src="packauto.js"></script>
     <script src="towns.js"></script>
+    <script src="cityplan.js"></script>
+    <script src="aldeburgo.js"></script>
     <script src="royalitems.js"></script>
     <script src="horda.js"></script>
     <script src="royalfavor.js"></script>
@@ -253,6 +258,7 @@
     <script src="vault.js"></script>
     <script src="castles.js"></script>
     <script src="smithshop.js"></script>
+    <script src="tavern.js"></script>
     <script src="lore.js"></script>
     <script src="windowview.js"></script>
     <script src="biomes.js"></script>
@@ -332,10 +338,15 @@
     <script src="fala.js"></script>
     <script src="kingguard.js"></script>
     <script src="vivo.js"></script>
+    <script src="mvperfil.js"></script>
+    <script src="mv.js"></script>
     <script src="vivoadm.js"></script>
+    <script src="mvadm.js"></script>
     <script src="merc.js"></script>
     <script src="carv.js"></script>
     <script src="mercadm.js"></script>
+    <script src="rei.js"></script>
+    <script src="reiadm.js"></script>
     <script src="royaladmin.js"></script>
     <script src="sqadmin.js"></script>
     <script src="devinv.js"></script>
@@ -378,7 +389,7 @@
         let selectedDevEntity = 'tree'; let devViewMode = 'list'; const imgCache = {};
         let keys = { w: false, a: false, s: false, d: false, arrowup: false, arrowdown: false, arrowleft: false, arrowright: false };
 
-        const API_BASE = (window.location.protocol === 'file:') ? 'http://localhost:3000/api' : '/api';
+        const API_BASE = (window.location.protocol === 'file:') ? 'http://localhost:3000/api' : (window.MS_HOME || '') + '/api';   // MS_HOME: endereço do servidor quando a página está no itch.io (itchpack.js)
         let pendingCombatLogs = [], pendingLoot = []; const INV_SLOTS = 100;
         // Pilhas: um único slot guarda até STACK_MAX (inteiro seguro de 32 bits) de qualquer item empilhável; Coins nunca se divide em várias pilhas.
         const STACK_MAX = 2147483647; window.STACK_MAX = STACK_MAX;
@@ -916,7 +927,7 @@
                 }
                 updateChatUI();
                 
-                if(!isOfflineMode && !window._syncTimer) window._syncTimer = setInterval(syncMultiplayer, 100);
+                if(!isOfflineMode && !window._syncTimer) window._syncTimer = setInterval(syncMultiplayer, 50);
                 if(!gameLoopStarted) { gameLoopStarted = true; requestAnimationFrame(gameLoop); }
                 if (data.replaced) setTimeout(() => { try { setActionText('Você desconectou outra sessão desta conta.', '#f1c40f'); } catch (e) {} }, 1200);
             }, 100);
@@ -969,10 +980,11 @@
                     else { const d = {}; let k = 0; for (const id in mp) { const l = _mpLast[id]; if (!l || l.x !== mp[id].x || l.y !== mp[id].y || l.a !== mp[id].a) { d[id] = mp[id]; k++; } } payload.mpd = 1; if (k) payload.mobD = d; }
                     _mpSnap = mp; _mpLast = mp; _mpSentMap = payload.map; _mpv = null; _mpHaveMap = '';
                 } else if (_mpv && _mpHaveMap === payload.map) { payload.mpv = _mpv; payload.mpm = _mpHaveMap; }
-                _mpWasHost = isMapHost; Wildlife.send(payload); Crowd.ask(payload); if (window.Invasao) payload.iv = Invasao.sig(); if (window.Vivo) Vivo.ask(payload); if (window.Merc) Merc.ask(payload); if (window.Carv) Carv.ask(payload); payload.gm = Missoes.sig();
+                _mpWasHost = isMapHost; Wildlife.send(payload); Crowd.ask(payload); if (window.Invasao) payload.iv = Invasao.sig(); if (window.Vivo) Vivo.ask(payload); if (window.MV) MV.ask(payload); if (window.Rei) Rei.ask(payload); if (window.Merc) Merc.ask(payload); if (window.Carv) Carv.ask(payload); payload.gm = Missoes.sig();
                 let data;
                 try { data = await (window.Net ? Net.sync(payload) : api('/sync', payload)); if (data && data._status >= 500) throw new Error('fora do ar'); } catch(e) { if (window.Resume) Resume.failed(); Wildlife.undo(); if (window.Idle) Idle.undo(_ac); if (_mpSnap) _mpFull = true; pendingCombatLogs = sentLogs.concat(pendingCombatLogs); lastEqStr = ''; lastLookStr = ''; if (payload.tp) window._tpPending = true; throw e; }
                 if (data && data.code === 'session_replaced') { onSessionReplaced(); isSyncing = false; return; }
+                if (!data.error) Crowd.read(data);   // completa a resposta e remonta data.players (crowd.js); antes de qualquer outra leitura
                 if (data.error) Wildlife.undo(); else Wildlife.recv(data.wf, payload.map);   // frutinhas dos arbustos
                 if (data.error && window.Idle) Idle.undo(_ac);
                 if (!data.error && window.Idle && Idle.onSync(data.idle)) return;   // desconectado por ficar parado: isSyncing continua ligado e nada mais é enviado
@@ -980,7 +992,6 @@
                 if (data.error) { if (data._status !== 401) pendingCombatLogs = sentLogs.concat(pendingCombatLogs); lastEqStr = ''; lastLookStr = ''; if (payload.tp) window._tpPending = true; isSyncing = false; return; }
 
                 if (window.Resume) Resume.ok(data);
-                Crowd.read(data);   // remonta data.players (crowd.js)
                 if (data.mpFull) _mpFull = true;
                 if (data.tgs) { if (data.toggles !== undefined) { _tgC = data.toggles; _tgS = data.tgs; } else data.toggles = _tgC; }
                 if (data.sos) { if (data.social !== undefined) { _soC = data.social; _soS = data.sos; } else data.social = _soC; }
@@ -997,7 +1008,9 @@
                 try { Missoes.onSync(data); } catch (e) { console.error(e); }   // missões da guilda aceitas, para o menu de missões
                 try { if (window.RoyalFavor) RoyalFavor.onSync(data); } catch (e) { console.error(e); }   // favores do Rei
                 try { if (window.Vivo) Vivo.onSync(data); } catch (e) { console.error(e); }   // vila viva
+                try { if (window.MV) MV.onSync(data); } catch (e) { console.error(e); }   // missões vivas: humor dos NPCs
                 try { if (window.Merc) Merc.onSync(data); if (window.Carv) Carv.onSync(data); } catch (e) { console.error(e); }   // mercenários e caravanas
+                try { if (window.Rei) Rei.onSync(data); } catch (e) { console.error(e); }   // missões do Rei
                 try { if (window.Invasao) Invasao.onSync(data); } catch (e) { console.error(e); }   // invasão: quantos faltam, vitória e baús
 
                 if (window.DropSync && data.drops) { DropSync.onSync(data.drops, data.dmine); DropSync.onDep(data.dep); }
@@ -1049,7 +1062,7 @@
         let _saveTimer = null;
         function saveDataLogic(manual = false, worldChanged = false) {
             if (_sessionDead) return;
-            if (worldChanged && userRole === 'admin') { worldDirty = true; if (window.SmithShop) SmithShop.edited(); }   // ferraria colocada, movida ou apagada: a porta e a loja acompanham (smithshop.js)
+            if (worldChanged && userRole === 'admin') { worldDirty = true; if (window.SmithShop) SmithShop.edited(); if (window.Tavern) Tavern.edited(); }   // ferraria colocada, movida ou apagada: a porta e a loja acompanham (smithshop.js); a taverna também (tavern.js)
             if (manual) { if (_saveTimer) { clearTimeout(_saveTimer); _saveTimer = null; } return saveDataNow(true); }
             if (worldChanged && _saveTimer) { clearTimeout(_saveTimer); _saveTimer = null; }
             if (!_saveTimer) _saveTimer = setTimeout(() => { _saveTimer = null; saveDataNow(false); }, Pace.saveIn(worldChanged));   // jogando sem parar: 1 save a cada 10 s (pace.js)
@@ -1057,6 +1070,7 @@
         }
         function buildWorldCopy() {
             const tempMaps = JSON.parse(JSON.stringify(gameMaps));
+            if (window.Vivo) Vivo.casa(tempMaps);   // morador do mapa que está andando vai salvo no lugar dele
             for (const _k in tempMaps) { if (/^casa_/.test(_k) || _k === 'fenda') delete tempMaps[_k]; }
             if (tempMaps.casa && tempMaps.casa.entities) tempMaps.casa.entities = tempMaps.casa.entities.filter(o => o && !o.hf);
             for (const _k in tempMaps) { const _m = tempMaps[_k]; if (_m && _m.entities) _m.entities = _m.entities.filter(o => o && !o.wb && !o.nf && !o.vv && !DropSync.lit(o)); }   // o chefe de mundo é temporário   // móveis são pessoais de cada jogador
@@ -1248,6 +1262,7 @@
             if(isBankOpen) { transferToBank(index); return; } const item = player.inventory[index]; if(!item) return;
             if(item.type === 'equipment') { if(!item.slot || !(item.slot in player.equipment)) { setActionText('Este item não pode ser equipado.', '#e74c3c'); return; } { const _rq = window.Stats && Stats.canEquip(item); if (_rq && !_rq.ok) { setActionText(_rq.msg, '#e74c3c'); return; } } if(item.stackable && item.slot === 'ammo') { let curAm = player.equipment.ammo; player.equipment.ammo = player.inventory.splice(index, 1)[0]; if(curAm && !addInvItem(curAm.name, curAm.qty)) player.inventory.push(curAm); } else { player.inventory.splice(index, 1); if(player.equipment[item.slot]) player.inventory.push(player.equipment[item.slot]); player.equipment[item.slot] = item; } } 
             else if(window.Oracao && Oracao.bone(item.name)) Oracao.bury(item.name);   // ossos: XP de Oração e Fé (oracao.js)
+            else if(item.type === 'consumable' && window.Rei && Rei.gole(item)) { }   // na luta final do Rei a cura é contada
             else if(item.type === 'consumable') { if(item.mp > 0) { const _mp = Balance.mpOf(item.mp); player.stats.mp = Math.min(player.stats.maxMp, player.stats.mp + _mp); setActionText(`Restaurou ${_mp} MP.`, '#3498db'); } if(item.buff && window.Content) Content.applyBuff(item.buff); if(item.heal > 0) { const _hl = Balance.healOf(item.heal), _h0 = player.stats.hp; player.stats.hp = Math.min(player.stats.maxHp, player.stats.hp + _hl); setActionText(`Curou ${player.stats.hp - _h0} HP.`); try { Fx.dmg(floatingTexts, player.x, player.y - 50, player.stats.hp - _h0, 'heal'); } catch (e) { } } removeInvItem(item.name, 1); } 
             else if(item.name === 'Tinderbox') { if(window.Progress ? Progress.fireLog() : getInvCount('Logs') >= 1) { const _lg = window.Progress ? Progress.fireLog() : 'Logs'; removeInvItem(_lg, 1); let curM = gameMaps[currentMap]; if(curM){ if(!curM.entities) curM.entities = []; curM.entities.push({ id: newEntId(), type: 'fire', name: 'Fire', x: player.x - 15, y: player.y - 15, w: 30, h: 30, active: true, life: 1000 }); } addXP('firemaking', window.Progress ? Progress.fireXp(_lg) : 40); setActionText("Acendeu fogo!"); saveDataLogic(); } else { setActionText("Você precisa de Lenha.", "#e74c3c"); } } 
             else if(item.bait && window.Fishing) { Fishing.selectBait(item.name); hideTooltip(); updateUI(); return; }
@@ -1516,7 +1531,7 @@
         
         // --- SISTEMAS DE FÍSICA DE ATAQUE E COLISÃO ---
         function getHitbox(o) {
-            if (o.vv) return null;   // morador da vila viva anda o dia todo: não prende ninguém
+            if (o.vv || o.vvp) return null;   // morador da vila viva anda o dia todo: não prende ninguém
             let hw = o.w || 30; let hh = o.h || 30; let hx = o.x; let hy = o.y;
             if (o.foot) return { x: o.foot.x, y: o.foot.y, w: o.foot.w, h: o.foot.h };   // móvel da casa: o que o desenho ocupa (housefurn.js)
             if (o.type === 'decor') { const hb = window.Art ? Art.hitboxFor(o) : null; return o.kind === 'crates' && window.NatGroup ? NatGroup.hit(o, hb) : hb; }   // decoração não sólida = sem colisão
@@ -1548,7 +1563,7 @@
                 if (!usable(o) || o.type === 'house' || (o.type === 'house_door' && player.y < o.y) || (o.vv && window.Merc && Merc.skip(o))) continue; const w = o.w || 30, h = o.h || 30, d = Math.hypot(player.x - (o.x + w / 2), player.y - (o.y + h / 2));
                 if (d >= 45 + w / 2 && !atDoor(o, cur) && !(window.NatGroup && NatGroup.touch(o)) && !((TOUCH.has(o.type) || o.type === 'house_door') && nearRect(o, 20))) continue;
                 const b = isDoor(o) || o.type === 'decor' ? o : getHitbox(o) || o, bw = b.w || 30, bh = b.h || 30, e = Math.hypot(Math.max(b.x - player.x, 0, player.x - b.x - bw), Math.max(b.y - player.y, 0, player.y - b.y - bh)) + d / 1000 - (atDoor(o, cur) ? 60 : 0);   // até a beirada; empate: o meio mais perto. Parado bem na frente da porta, ela ganha do morador que passa ao lado e do altar da ninfa
-                const e2 = window.Seat && Seat.is(o) ? e + (Seat.on() ? 0 : 60) : o.vv && o.type === 'npc' ? e + 40 : e;   // assento: só se não houver mais nada por perto (sentado, o Espaço levanta)
+                const e2 = window.Seat && Seat.is(o) ? e + (Seat.on() ? 0 : 60) : (o.vv || (o.vvp && !o.shopStr)) && o.type === 'npc' ? e + (o.vv ? 40 : 0) : e;   // assento: só se não houver mais nada por perto (sentado, o Espaço levanta)
                 if (e2 < bd) { bd = e2; best = o; }
             }
             return best;
@@ -1566,7 +1581,7 @@
         let _stand = null;
         function headTo(o) {   // para onde andar ao clicar numa peça: casa e porta de casa, sempre o chão da FRENTE (o meio da casa é parede, e a rota ia parar atrás dela)
             let x = o.x + (o.w || 30) / 2, y = o.y + (o.h || 30) / 2; const cur = (gameMaps[currentMap] || {}).entities || [];
-            if (o.type === 'house') y = o.y + o.h + 16;
+            if (o.type === 'house') y = o.y + o.h + 16; else if (o.bal) y = o.y + (o.h || 44) + o.bal + 12;   // bal: quem atende atrás de um balcão, e a que distância os pés do freguês param
             else if (isDoor(o)) { const b = doorBase(o, cur); if (b) y = b + 16; else if (o.type === 'house_door') y = o.y + (o.h || 44) + 16; }
             _stand = null; if (window.NatGroup && String(o.type).startsWith('rock')) { const s = NatGroup.stand(o); if (s) { x = s.x; y = s.y; _stand = { o, x, y }; } }   // minério: para do lado de fora do grupo, encostado nele
             player.destX = x; player.destY = y; pfKey = '';   // rota nova a cada clique: no segundo clique no mesmo lugar valia a rota da outra vez, já gasta, e ele andava reto contra a parede
@@ -1745,6 +1760,7 @@
             Object.keys(ks).forEach((key) => { if (!(ks[key] > 0) || !m || !m.entities) return; const o = m.entities.find((x) => x && x.type === 'enemy' && String(x.id) === key); if (!o || !o.dbKey) return; o._kd = Date.now(); try { dropLootNow({ dbKey: o.dbKey, x: o.x, y: o.y, map: mapId }, true); } catch (er) { console.error(er); } });
         }
         function applyDamage(t, dmg, sT, maxHit) {
+            if (t.rk && window.Rei && Rei.blocks(t)) return;   // o alvo da missão do Rei é de uma pessoa só
             if (dmg > 0 && window.Resume) Resume.hit();   // atacou: acaba a trégua de quem acabou de voltar
             let _cr = false; if (window.Stats && dmg > 0) { const _r = Stats.rollAttack(dmg); dmg = _r.dmg; _cr = _r.crit; const _h = Stats.lifestealHeal(dmg); if (_h > 0 && player.stats.hp < player.stats.maxHp) { player.stats.hp = Math.min(player.stats.maxHp, player.stats.hp + _h); Fx.dmg(floatingTexts, player.x, player.y - 50, _h, 'heal'); } }
             const _hp0 = Math.max(0, Number(t.hp) || 0), _dealt = (t.type === 'enemy' && dmg > 0) ? Math.min(dmg, _hp0) : 0;   // sem overkill: o XP conta só a vida que o alvo ainda tinha
@@ -2003,7 +2019,7 @@
 
         const TOUCH = new Set(['portal', 'npc', 'bank', 'furnace', 'anvil', 'cauldron', 'enchant_table']);
         function nearRect(o, d) {   // o jogador está encostado no objeto (no desenho ou na base sólida)?
-            const near = (x, y, w, h) => Math.hypot(Math.max(x - player.x, 0, player.x - x - w), Math.max(y - player.y, 0, player.y - y - h)) < d; if (near(o.x, o.y, o.w || 30, (o.h || 30) + (o.sit || 0))) return true;
+            const near = (x, y, w, h) => Math.hypot(Math.max(x - player.x, 0, player.x - x - w), Math.max(y - player.y, 0, player.y - y - h)) < d; if (near(o.x, o.y, o.w || 30, (o.h || 30) + (o.sit || o.bal || 0))) return true;
             const b = getHitbox(o); return !!b && near(b.x, b.y, b.w, b.h);
         }
         function update() {
@@ -2183,7 +2199,8 @@
                                 if (best) { mobStep(o, cur, cxm - best.x, cym - best.y, best.d || 1, Math.min(spd * 1.6, 2.2), ow, oh); fled = true; o._wt = 0; Wildlife.stop(o); }
                             }
                             if (!fled && !Wildlife.step(o, cur, curM, spd, ow, oh, _wtick)) {   // come, cisca, bebe (wildlife.js) ou passeia perto do ponto de origem, com pausas
-                                if (o._wt > 0) { o._wt--; const ex = o.destX - o.x, ey = o.destY - o.y, ed = Math.hypot(ex, ey); if (ed > 2) { if (mobStep(o, cur, ex, ey, ed, spd * 0.35, ow, oh)) o._stuck = 0; else if (++o._stuck > 20) { o._wt = 0; o._stuck = 0; } } else o._wt = 0; }
+                                if (o._wt > 0) { o._wt--; const ex = o.destX - o.x, ey = o.destY - o.y, ed = Math.hypot(ex, ey); if (ed > 2) { if (mobStep(o, cur, ex, ey, ed, spd * 0.35, ow, oh)) o._stuck = 0; else if (++o._stuck > 20) { o._wt = 0; o._hs = o._hs > 0 ? o._hs : 0; if (Math.abs(o.x - o.homeX) + Math.abs(o.y - o.homeY) <= 260) o._stuck = 0; } } else o._wt = 0; }
+                                else if (Math.abs(o.x - o.homeX) + Math.abs(o.y - o.homeY) > 260 && (o._idle = Math.min(o._idle || 0, 60) - 1) <= 0) { const hx = o.homeX - o.x, hy = o.homeY - o.y, hd = Math.hypot(hx, hy) || 1, t = o._stuck > 20 || o._hs > 0 ? (o._hs = (o._hs > 0 ? o._hs : 4) - 1, (o.id & 1 ? 1 : -1) * (0.9 + Math.random() * 0.9)) : (Math.random() - 0.5) * 0.4, st = Math.min(hd, 170); o._stuck = 0; o.destX = o.x + (hx * Math.cos(t) - hy * Math.sin(t)) / hd * st; o.destY = o.y + (hx * Math.sin(t) + hy * Math.cos(t)) / hd * st; o._wt = 600; o._idle = 20; }   // longe de casa (fugiu, foi beber): volta andando, contornando o que barra
                                 else { o._idle = (o._idle === undefined ? Math.random() * 200 : o._idle) - 1; if (o._idle <= 0) { const R = (beh === 'passive' || beh === 'skittish') ? 110 : 70, a = Math.random() * 6.283, r = 20 + Math.random() * R; o.destX = Math.max(20, Math.min(mapW - ow - 20, o.homeX + Math.cos(a) * r)); o.destY = Math.max(20, Math.min(mapH - oh - 20, o.homeY + Math.sin(a) * r)); o._wt = 320; o._idle = 90 + Math.random() * 260; } }
                             }
                         }
@@ -2204,7 +2221,7 @@
         }
 
         function renderEntity(ctx, o, isHologram = false) {
-            const T = performance.now() / 1000; const t = o.type; if (o.vvq) return Vivo.paint(ctx, o); if (o.mr) return Merc.paint(ctx, o); if (o.cv) return Carv.paint(ctx, o);   // vila viva: carroça, cachorro e gato; mercenários e caravanas
+            const T = performance.now() / 1000; const t = o.type; if (o.mvp) return MV.paint(ctx, o); if (o.vvq) return Vivo.paint(ctx, o); if (o.mr) return Merc.paint(ctx, o); if (o.cv) return Carv.paint(ctx, o);   // vila viva: carroça, cachorro e gato; mercenários e caravanas
             if (!isHologram && window.SpellTerrain && SpellTerrain.draw(ctx, o, T)) return;   // quebrado por magia ou se remontando
             if (t === 'paint') { if (o.room && window.World2) World2.drawRoom(ctx, o, T); else if (!HouseRoom.rug(ctx, o)) Art.drawPaint(ctx, o, T); }
             else if (FarmGround.is(o)) FarmGround.one(ctx, o, T);   // canteiro avulso (visão fantasma); os do mapa são desenhados com o chão
@@ -2419,6 +2436,7 @@
 
                 ctx.restore(); 
                 if (window.Env) Env.draw(ctx, canvas, offset, mapObj, VW, { x: player.x, y: player.y, renderX: renderPX, renderY: renderPY }, T);
+                if (window.MV && MV.on()) { ctx.save(); ctx.translate(offset.x, offset.y); MV.top(ctx); ctx.restore(); }   // humor e falas dos NPCs por cima da noite, para dar para ler
                 if (currentMap === 'fenda' && window.Fendas) Fendas.drawTop(ctx, LW, LH, offset);
                 if (window.MapEdit && isDevBuildMode) { ctx.save(); ctx.translate(offset.x, offset.y); MapEdit.drawOverlay(ctx); ctx.restore(); }   // contorno e aviso do editor por cima da noite
                 if (window.Edges) Edges.drawFade(ctx, LW, LH);

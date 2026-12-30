@@ -1136,6 +1136,7 @@
             if (bandC && !hatCovers) { B.line(X, Y, X + 7, Y, bandC[2]); B.set(X + 2, Y, bandC[3]); B.set(X, Y + 1, bandC[1]); }
             if (o.veil && F) B.map(VEIL_S, X - 2, Y - 2, PX.pal({ extra: { W: PX.ramp(o.veil)[3], w: PX.ramp(o.veil)[2], u: PX.ramp(o.veil)[1] } }));
             if (beard) B.map(BEARD_S, X + 2, Y + 5, beard);
+            if (o.hu) feicao(B, o.hu, X, Y, SKN, !!beard, 1);
             hat(B, o, 'side', X, Y, P, PH); fit(2); drac(2);
             if (wk) weapon(B, wk, q.H[0], q.H[1], q.ang, o.wpnCol, o.t, o.wpnForm);
             if (o.prop) prop(B, o.prop, q.H[0], q.H[1], 'side');
@@ -1218,6 +1219,7 @@
             if (bandC && !hatCovers) { B.rect(X, Y, 8, 1, bandC[2]); B.set(X + 1, Y, bandC[3]); B.set(X + 2, Y, bandC[3]); B.set(X + 7, Y, bandC[1]); if (o.flower && !back) { B.set(X + 6, Y - 1, '#ffe0ea'); B.set(X + 5, Y, '#ff9cc0'); B.set(X + 7, Y, '#ff9cc0'); B.set(X + 6, Y + 1, '#e8689c'); B.set(X + 6, Y, '#ffd84a'); } }
             if (o.veil && F) B.map(back ? VEIL_B : VEIL_F, X - 1, Y - 2, PX.pal({ extra: { W: PX.ramp(o.veil)[3], w: PX.ramp(o.veil)[2], u: PX.ramp(o.veil)[1] } }));
             if (beard && !back) B.map(BEARD_F, X, Y + 4, beard);
+            if (o.hu && !back) feicao(B, o.hu, X, Y, SKN, !!beard);
             hat(B, o, view, X, Y, P, PH); fit(2); drac(2);
             if (!back && o.shield && wk !== 'bow') B.map(o.shield === 'book' ? SHIELD_BOOK : o.shield === 'heater' ? SHIELD_HEATER : SHIELD_ROUND, x + 7 - n1, y + 12 + sw, PS);
             if (back && o.shield && wk !== 'bow') B.map(SHIELD_SIDE, x - 3 + n1, y + 11, PS);
@@ -1262,6 +1264,19 @@
                 if (!back) { put(x, y + 5, Q.c); put(x, y + 6, Q.d); put(x + 1, y + 6, Q.c); put(x + 7, y + 5, Q.d); put(x + 7, y + 6, Q.s); put(x + 6, y + 6, Q.d); }
             }
         }
+    }
+    /* feições: o humor do NPC no rosto (public/mv.js). h: 1 feliz, 2 bravo, 3 triste, 4 preocupado, 5 cansado, 6 assustado, 7 ferido, 8 doente, 9 com fome */
+    function feicao(B, h, X, Y, SKN, beard, sd) {
+        const K = '#24140f', L = '#6a2a22', t = (c, m) => PX.mix(SKN[2], c, m), S = (x, y, c) => B.set(X + x, Y + y, c), brow = (o, i) => { if (sd) { S(5, o === i ? o : i, K); S(6, o, K); } else { S(1, o, K); S(2, i, K); S(5, i, K); S(6, o, K); } }, boca = (c, up) => { if (beard) return; if (sd) { S(6, 6, c); if (up) S(5, 6 - up, c); } else { S(3, 6, c); S(4, 6, c); if (up > 0) { S(2, 5, SKN[2]); S(2, 6, c); S(5, 6, c); } } }, cor = (c) => { if (sd) S(5, 6, c); else { S(1, 6, c); S(6, 6, c); } };
+        if (h === 1) { cor(t('#ff6a5a', 0.45)); if (!beard) { if (sd) { S(6, 6, L); } else { S(2, 6, L); S(3, 6, '#fff3e6'); S(4, 6, '#fff3e6'); S(5, 6, L); } } }
+        else if (h === 2) { cor(t('#e2402e', 0.5)); brow(2, 3); boca(K); }
+        else if (h === 3) { brow(3, 2); boca(L); if (sd) { S(5, 6, '#8fd0ff'); } else { S(1, 6, '#8fd0ff'); S(1, 7, '#c8e8ff'); } }
+        else if (h === 4) { brow(3, 2); boca(L); }
+        else if (h === 5) { const c = t('#5a4a86', 0.5); if (sd) { S(5, 6, c); S(5, 4, SKN[1]); S(6, 4, SKN[1]); } else { S(1, 6, c); S(2, 6, c); S(5, 6, c); S(6, 6, c); [1, 2, 5, 6].forEach((x) => S(x, 4, SKN[1])); } }
+        else if (h === 6) { brow(2, 2); if (sd) { S(5, 4, '#fff'); S(6, 4, K); S(6, 6, K); } else { S(2, 4, '#fff'); S(5, 4, '#fff'); S(3, 6, K); S(4, 6, K); if (!beard) { S(3, 7, K); S(4, 7, K); } } }
+        else if (h === 7) { const w = '#f1ead8', d = '#cfc4a8'; for (let i = 0; i < 8; i++) { S(i, 1, i > 5 ? d : w); S(i, 2, i > 5 ? d : w); } S(5, 1, '#c0392b'); S(5, 2, '#a02c20'); S(6, 1, '#c0392b'); if (sd) S(5, 6, w); else { S(5, 6, w); S(6, 6, w); S(1, 6, t('#8a3a6a', 0.5)); } boca(L); }
+        else if (h === 8) { const g = t('#7ab04a', 0.45); cor(g); if (sd) S(4, 6, g); else { S(2, 6, g); S(5, 6, g); S(0, 5, g); S(7, 5, g); } brow(3, 2); boca('#5a6a3a'); }
+        else if (h === 9) { const c = t('#6a5a4a', 0.4); cor(c); brow(3, 2); if (!beard) { if (sd) S(6, 6, K); else { S(3, 6, K); S(4, 6, K); S(3, 7, L); S(4, 7, L); } } }
     }
     function hat(B, o, view, x, y, P, PH) {
         const k = o.helm; if (!k || k === 'none') return;
@@ -1490,7 +1505,7 @@
     }
     const cycOf = g => ({ walk: GAIT[g].S / MDUTY.walk, run: GAIT[g].Sr / MDUTY.run });
 
-    function key(o) { return ['h', o.view, o.step == null ? o.frame : 's' + o.step, o.at == null ? 'k' + Math.round((o.atk || 0) * 8) : 'p' + Math.round(o.at * 10), o.br | 0, o.bl ? 1 : 0, STYLE.face, o.sex, o.race, o.hairStyle, o.skin, o.hair, o.shirt, o.pants, o.beard, o.armor, o.robe ? 1 : 0, o.helm, o.helmCol, o.wpn, o.wpnCol, o.wpnForm, o.shield, o.shieldCol, o.apron, o.cape, o.pack ? 1 : 0, o.prop, o.mini ? 1 : 0, o.ears, o.face, o.glow, o.ribs ? 1 : 0, o.brute ? 1 : 0, o.fur, o.bald ? 1 : 0, o.sit | 0, o.lift | 0, o.sink | 0, o.mask ? 1 : 0, o.draco || '', o.outfit || '', o.oid || '', o.mane ? 1 : 0, o.ride ? 1 : 0, o.box | 0, o.mnt ? 1 : 0, o.kid ? 1 : 0, o.skirt | 0, o.sleeve || '', o.band || '', o.trim || '', o.veil || ''].join('|') + (o.mob ? '|' + o.gait + '|' + o.mob.w + '|' + (o.mob.run ? 1 : 0) + '|' + o.mob.act : ''); }
+    function key(o) { return ['h', o.view, o.step == null ? o.frame : 's' + o.step, o.at == null ? 'k' + Math.round((o.atk || 0) * 8) : 'p' + Math.round(o.at * 10), o.br | 0, o.bl ? 1 : 0, STYLE.face, o.sex, o.race, o.hairStyle, o.skin, o.hair, o.shirt, o.pants, o.beard, o.armor, o.robe ? 1 : 0, o.helm, o.helmCol, o.wpn, o.wpnCol, o.wpnForm, o.shield, o.shieldCol, o.apron, o.cape, o.pack ? 1 : 0, o.prop, o.mini ? 1 : 0, o.ears, o.face, o.glow, o.ribs ? 1 : 0, o.brute ? 1 : 0, o.fur, o.bald ? 1 : 0, o.sit | 0, o.lift | 0, o.sink | 0, o.mask ? 1 : 0, o.draco || '', o.outfit || '', o.oid || '', o.mane ? 1 : 0, o.ride ? 1 : 0, o.box | 0, o.mnt ? 1 : 0, o.kid ? 1 : 0, o.skirt | 0, o.sleeve || '', o.band || '', o.trim || '', o.veil || '', o.hu | 0].join('|') + (o.mob ? '|' + o.gait + '|' + o.mob.w + '|' + (o.mob.run ? 1 : 0) + '|' + o.mob.act : ''); }
     function frameCanvas(o) { return PX.cached(key(o), () => (o.mob ? buildMob(o) : build(o)).canvas()); }
     PX.dracoPal = dracoPal;
     PX.Hum = { W, H, FX, FY, MFX: FX + 8, MFY: FY + 6, frameCanvas, build, cycOf, GAIT, grow, handOf, style: STYLE };

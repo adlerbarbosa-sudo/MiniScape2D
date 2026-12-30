@@ -2,7 +2,7 @@
 /* Dragonmoor — junta mercenários (mercsrv.js) e caravanas (carvsrv.js) num objeto só, para o server.js ter poucos ganchos.
    Os outros sistemas do servidor leem por aqui: estrada.on('caravana' | 'carga' | 'contrato' | 'fim' | 'defesa', fn) · estrada.viagens() · estrada.falta(cidade) · estrada.parte(mapa, monstro) · estrada.forca(conta) */
 const createMerc = require('./mercsrv.js'), createCarv = require('./carvsrv.js');
-module.exports = function createEstrada(o) {   // o: { getDB, sec, invRev, persistNow, markDirty, players, mobs, mobPos, species, maxHp, mail, special, prova, vivo }
+module.exports = function createEstrada(o) {   // o: { getDB, sec, invRev, persistNow, markDirty, players, mobs, mobPos, species, maxHp, mail, special, prova, golpe, soDono, junto, vivo }
     const merc = createMerc(o), carv = createCarv(Object.assign({}, o, { merc })), safe = (n, fn) => { try { return fn(); } catch (e) { console.error('[' + n + ']', e); return undefined; } };
     function tick() { safe('mercenários', () => merc.tick()); safe('caravanas', () => carv.tick()); }
     /* sync: mk e ck são os últimos números que o navegador tem. Só volta campo quando algo mudou */

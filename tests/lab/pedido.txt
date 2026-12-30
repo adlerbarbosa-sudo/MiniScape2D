@@ -1,3 +1,0 @@
-tests/lab/cena4.js #3
-tests/lab/cena3.js #6
-tests/estrada.js #5

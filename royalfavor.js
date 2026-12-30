@@ -82,6 +82,9 @@ module.exports = function createRoyal(ctx) {
         }
         bump(user);
     }
+    function award(user, why) {   // favor dado fora dos desafios do Admin: missão do Rei com nota alta (reisrv.js)
+        own(user).favors = Math.min(99, own(user).favors + 1); giftLog({ t: new Date().toISOString(), kind: 'royal-rei', to: user, name: why }); sec.slog('ROYAL-REI', user, '-', why, true); herald(user + ' cumpriu uma missão do Rei com louvor e recebeu um Favor!'); bump(user); return own(user).favors;
+    }
     function running(user, fn) {   // provas em andamento deste jogador (chamado a cada sync: sai logo quando não há evento)
         const E = D().events; for (const id in E) { const e = E[id]; if (!e.active) continue; const p = progOf(id, user); if (!p || p.won || !openEv(e)) continue; expire(e, p, user); const t = e.trials[p.i]; if (t && (!t.mins || p.at)) fn(e, p, t); }
     }
@@ -230,6 +233,6 @@ module.exports = function createRoyal(ctx) {
     }
     function tick() { const E = D().events; for (const id in E) { const e = E[id]; if (e.active && e.end && Date.now() >= e.end) { e.active = false; bump(); herald('O prazo de "' + e.name + '" acabou. O Rei encerrou o desafio.'); } } }
     setInterval(tick, 20000).unref();
-    return { state, act, adminList, adminAct, onKill, hunting, onVisit, sig, hasVault, canEnter, tick, pause, NAMES };
+    return { state, act, award, adminList, adminAct, onKill, hunting, onVisit, sig, hasVault, canEnter, tick, pause, NAMES };
 };
 module.exports.cleanDB = cleanDB;

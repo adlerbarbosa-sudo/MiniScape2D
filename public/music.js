@@ -1,4 +1,4 @@
-/* MiniScape 2D — trilha sonora medieval com faixas reais (domínio público / CC0, ver public/audio/music/CREDITS.md).
+/* MiniScape 2D — trilha sonora medieval com faixas reais (créditos obrigatórios, ver public/audio/music/CREDITS.md).
    Cada contexto (cidade, casa, ermos, terras altas, deserto, masmorra, lugares sombrios, combate) tem uma pequena playlist.
    As faixas tocam por streaming (<audio> ligado ao WebAudio), então passam pelos controles de Música/Geral/Sem som do menu.
    Troca de contexto = crossfade suave; ao voltar para um contexto, a faixa continua de onde parou.
