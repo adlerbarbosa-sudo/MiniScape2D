@@ -38,7 +38,9 @@ module.exports = function createRei(o) {   // o: { getDB, sec, royal, extras, pl
 
     /* ============================ O MUNDO ============================ a pressão sobe sozinha com o tempo e cai a cada bicho morto */
     const chance = (k) => (S.hash('p|' + Z.t0 + k) % 1000) / 1000, press = (m) => { const e = Z.p[m] || [chance(m) * 0.75, Z.t0]; return clamp(e[0] + (now() - e[1]) / (D.MUNDO.encheDias * DAY), 0, 1); }, morto = (sp) => Z.b[sp] || Z.t0 - Math.round(chance(sp) * 4 * DAY);
-    const olho = () => ({ p: press, b: morto, sinais: Z.sn, vivo: (() => { try { const v = o.vivo && o.vivo(); return v ? v.mundo() : null; } catch (e) { return null; } })() });
+    const olho = () => ({ p: press, b: morto, sinais: Z.sn, vivo: caca() });
+    /* a caça de todas as cidades, lida no máximo uma vez por minuto */
+    let cc = null; function caca() { const t = now(); if (cc && t - cc.t < 60000) return cc.v; let v = null; try { const w = o.vivo && o.vivo(); if (w) { v = w.mundo(); if (v && v.on && w.cidades) v = { on: 1, bichos: w.cidades().flatMap((c) => w.cidade(c.id).bichos) }; } } catch (e) { v = null; } cc = { t, v }; return v; }
     function sinal(causa, x) { if (!on() || !own(X.CAUSA, causa) || !isObj(x)) return; const c = x.cidade || x.cid; Z.sn = Z.sn.filter((s) => now() - s.t < D.MUNDO.sinalDias * DAY && !(s.causa === causa && s.cid === c && s.nome === x.nome)); Z.sn.push({ t: now(), causa, cid: typeof c === 'string' ? c.slice(0, 40) : '', reg: typeof x.reg === 'string' ? x.reg.slice(0, 40) : '', nome: typeof x.nome === 'string' ? x.nome.replace(/[<>]/g, '').slice(0, 30) : '', peso: clamp(num(x.peso, 1), 0, 1) }); if (Z.sn.length > 20) Z.sn.shift(); o.markDirty(); }
     const cnt = new Map();   // mortes em região tomada, por pessoa (5 = 1 ponto)
     function onKill(user, sp, map) {
@@ -124,7 +126,7 @@ module.exports = function createRei(o) {   // o: { getDB, sec, royal, extras, pl
     }
     /* a vila viva conta o que aconteceu */
     let ligado = null; function liga() { const v = o.vivo && o.vivo(); if (!v || !v.on || ligado === v) return; ligado = v; v.on('ajuda', (e) => feito(e.user, 'socorro', { cidade: e.cidade || 'lumbridge', detalhe: nomeNpc(e.npc) })); v.on('entrega', (e) => feito(e.user, 'encomenda', { cidade: e.cidade || 'lumbridge', n: e.qty })); v.on('ataque', (e) => { for (const u of e.ajudou || []) feito(u, 'portao', { cidade: e.cidade || 'lumbridge' }); if (!e.venceu) sinal('portao', { cidade: e.cidade || 'lumbridge' }); }); v.on('caiu', (e) => sinal('vinganca', { reg: e.mapa, cidade: e.cidade || String(e.ref || '').split('/')[0], nome: nomeNpc(e.ref) })); v.on('caravana', (e) => { if (e.estado === 'perdida' || e.estado === 'atacada') sinal('estrada', { cidade: e.para || e.cidade }); }); }
-    const nomeNpc = (i) => { try { const l = o.vivo().mundo().npcs, k = String(i).split('/').pop(), n = l.find((x) => x.id === k); return n ? n.nome : ''; } catch (e) { return ''; } };
+    const nomeNpc = (i) => { try { const w = o.vivo(), q = w.npc && w.npc(i); if (q) return q.nome; const l = o.vivo().mundo().npcs, k = String(i).split('/').pop(), n = l.find((x) => x.id === k); return n ? n.nome : ''; } catch (e) { return ''; } };
 
     /* ============================ O QUE VAI NO SYNC ============================ */
     const brief = (j) => { const m = j.m; if (!m) return 0; return { id: m.id, ti: m.ti, i: m.i, reg: m.reg, al: m.al, fim: m.fim, q: m.q, tn: rule('tentativas'), a: m.atos.map((a, i) => ({ k: a.k, x: m.at[i], p: a.p || 0, n: a.n || 0, sp: a.sp, xy: a.xy, f: a.f })), w: m.w ? { n: m.w.n } : undefined }; };
