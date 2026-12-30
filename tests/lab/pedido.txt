@@ -1,12 +1,2 @@
-tests/lutas.js #c1
-tests/lutas.js #c2
-tests/smoke.js #c
-tests/rei.js #c
-tests/spells.js #c
-tests/focus.js #c
-tests/mobs.js #c
-tests/invasao.js #c
-tests/estrada.js #c
-tests/vivo.js #c
-tests/draconic.js #c
-tests/rift.js #c
+tests/lab/cena7.js salto #main 2
+tests/lab/cena7.js salto #d2
