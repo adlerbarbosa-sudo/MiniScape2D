@@ -44,14 +44,18 @@
     }
 
     /* o monstro que luta com um NPC (pés em x, y; r = meio corpo de quem apanha). x, y: para onde olha · sx, sy: onde quer ficar · go: 1 anda, 0 fica */
-    const roda = new Map();   // em volta de cada um: o ângulo de cada atacante, para não ficarem empilhados
+    const roda = new Map(), chao = new Map();   // roda: o lado de cada atacante em cada alvo · chao: onde cada bicho está plantado ou vai plantar, para não ficarem empilhados
+    const vazio = (o, id, x, y, T, f) => {
+        for (const [k, q] of chao) { if (T - q.T > 700) { chao.delete(k); continue; } if (k !== o.id && (!q.go || k < o.id) && hyp(x - q.x, (y - q.y) / Y) < (corpo(o) + q.c + 5) * f) return false; }
+        for (const [k, q] of pes) if (k !== id && T - q.T < 500 && hyp(x - q.x, (y - q.y) / Y) < (corpo(o) + 11) * f) return false; return true;
+    };
     function mira(o, x, y, id, r) {
         const T = performance.now(), cx = o.x + (o.w || 30) / 2, by = o.y + (o.h || 30), R = toque(o) + (r || 0), g = vao(x, y, cx, by); let L = roda.get(id); if (!L) { if (roda.size > 60) roda.clear(); roda.set(id, L = new Map()); }
-        const a0 = Math.atan2((by - y) / Y, cx - x); let m = L.get(o.id); if (!m || T - m.T > 700) { m = { a: a0, T, go: g > R + 6 ? 1 : 0, w: o.w || 30 }; L.set(o.id, m); } m.T = T; o._dm = T;
-        if (!m.go) { if (g > R + 34) { m.go = 1; m.a = a0; } }
-        else if (L.size > 1) for (const [k, q] of L) { if (k === o.id) continue; if (T - q.T > 700) { L.delete(k); continue; } const falta = Math.min(1.2, (corpo(o) + Math.max(12, q.w * 0.36) + 8) / R); let dif = m.a - q.a; dif = Math.atan2(Math.sin(dif), Math.cos(dif)); if (Math.abs(dif) < falta && (q.go === 0 || k < o.id)) { m.a = q.a + (dif < 0 ? -falta : falta); } }
-        const sx = x + Math.cos(m.a) * R, sy = y + Math.sin(m.a) * R * Y; if (m.go && (hyp(sx - cx, sy - by) < 5 || (L.size < 2 && g <= R + 2))) m.go = 0;
-        return { x, y: y - 14, npc: 1, go: m.go, sx, sy: sy - (o.h || 30) / 2, perto: g < R + 12 };
+        const a0 = Math.atan2((by - y) / Y, cx - x), em = (a) => [x + Math.cos(a) * R, y + Math.sin(a) * R * Y]; let m = L.get(o.id); if (!m || T - m.T > 700) { m = { a: a0, T, go: g > R + 6 || !vazio(o, id, cx, by, T, 0.7) ? 1 : 0, v: 0 }; L.set(o.id, m); } m.T = T; o._dm = T;
+        if (!m.go && (g > R + 34 || (T > m.v && ((m.v = T + 600), !vazio(o, id, cx, by, T, 0.55))))) { m.go = 1; m.a = a0; m.v = 0; m.ini = T; }
+        if (m.go && T > m.v) { m.v = T + 350; let q = em(m.a); if (!vazio(o, id, q[0], q[1], T, 1)) for (const t of [0.45, -0.45, 0.9, -0.9, 1.35, -1.35, 1.8, -1.8, 2.3, -2.3, 2.8]) { q = em(a0 + t); if (vazio(o, id, q[0], q[1], T, 1)) { m.a = a0 + t; break; } } }
+        const s = em(m.a); if (m.go && (hyp(s[0] - cx, s[1] - by) < 5 || (g <= R + 2 && vazio(o, id, cx, by, T, 1)))) m.go = 0; chao.set(o.id, { x: m.go ? s[0] : cx, y: m.go ? s[1] : by, T, go: m.go, c: corpo(o) });
+        return { x, y: y - 14, npc: 1, go: m.go, sx: s[0], sy: s[1] - (o.h || 30) / 2, perto: g < R + 12 };
     }
     /* quem está de pé dentro do corpo de um bicho grande escorrega para a beirada, pela frente ou pelo lado, um pouco por quadro */
     function empurra(o, x, y, livre) {
