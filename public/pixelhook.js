@@ -33,10 +33,10 @@
 
     /* morte: clarão, tomba de lado (90°, continua nítido), pisca e vira poeira de pixels */
     function blitDie(ctx, r, x, y, scale, flip) {
-        const p = DIE.p, s = U * scale, w = r.cv.width * s, h = r.cv.height * s, bw = r.shw || r.cv.width, bh = r.dead || r.fy;   // bw/bh = tamanho do corpo, sem a margem do golpe
+        const big = DIE.big, real = DIE.p, p = big ? (real < 0.62 ? real * 0.7 : 0.434 + (real - 0.62) * 1.49) : real, s = U * scale, w = r.cv.width * s, h = r.cv.height * s, bw = r.shw || r.cv.width, bh = r.dead || r.fy;   // bw/bh = tamanho do corpo, sem a margem do golpe
         const pre = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
         ctx.save(); ctx.translate(Math.round(x), Math.round(y)); if (flip) ctx.scale(-1, 1);
-        if (p > 0.12) { if (bw > bh + 1) { ctx.translate(0, -bh * s * 0.62); ctx.scale(1, -1); } else { ctx.rotate(-PI / 2); ctx.translate(-bh * s * 0.15, 0); } }   // bicho de 4 patas: patas para cima; bípede: tomba para trás
+        if (p > 0.12) { if (bw > bh + 1) { ctx.translate(0, -bh * s * 0.62); ctx.scale(1, -1); } else { const k = big ? Math.min(1, (real - 0.17) / 0.24) : 1, q = k * k * (k < 1 ? 1 : 1 + 0.05 * sin(Math.min(1, (real - 0.41) / 0.1) * PI)); ctx.rotate(-PI / 2 * (big && k >= 1 ? 2 - q : q)); ctx.translate(-bh * s * 0.15 * q, 0); } }   // bicho de 4 patas: patas para cima; bípede: tomba para trás; o grande vai tombando, bate no chão e fica um instante
         const blink = p > 0.45 && (Math.floor(p * 40) & 1);
         ctx.globalAlpha *= p < 0.45 ? 1 : Math.max(0, 1 - (p - 0.45) / 0.55);
         if (!blink) ctx.drawImage(r.cv, -r.fx * s, -r.fy * s, w, h);
@@ -53,12 +53,12 @@
         const og = root.Fx.drawGhosts;
         root.Fx.drawGhosts = function (ctx, drawFn) {
             if (!PX.on()) return og.apply(this, arguments);
-            // mesmo ciclo de vida do original (26 quadros), mas com a animação de morte em pixel
+            // mesmo ciclo de vida do original (26 quadros; 72 em bicho grande), mas com a animação de morte em pixel
             return og.call(this, ctx, (c, o) => {
-                const now = performance.now(); if (!o._pxDie) o._pxDie = now; const p = Math.min(1, (now - o._pxDie) / 433);
+                const now = performance.now(); if (!o._pxDie) o._pxDie = now; const p = Math.min(1, (now - o._pxDie) / ((o._dn || 26) * 1000 / 60));
                 const cx = o.x + (o.w || 30) / 2, fy = o.y + (o.h || 30), ga = c.globalAlpha, gc = c.globalCompositeOperation;
                 c.save(); c.translate(cx, fy); c.scale(1 / (1 + p * 0.25), 1 / Math.max(0.3, 1 - p * 0.55)); c.translate(-cx, -fy); if (root.Tilt && root.Tilt.on()) root.Tilt.at(c, fy);   // desfaz o achatamento do efeito antigo
-                c.globalAlpha = gc === 'lighter' ? 0 : 1; DIE = { p };
+                c.globalAlpha = gc === 'lighter' ? 0 : 1; DIE = { p, big: (o._dn || 26) > 40 };
                 try { drawFn(c, o); } finally { DIE = null; c.restore(); c.globalAlpha = ga; }
             });
         };

@@ -1,5 +1,20 @@
-tests/lab/cena7.js dragao #c0
-tests/lab/cena7.js gelo #c2
-tests/lab/cena7.js escolta #c4
-tests/lab/cena7.js portao #c6
-tests/lutas.js #c8
+tests/lab/cena7.js gelo #d2
+tests/lutas.js #d8
+tests/lab/cena7.js escolta #d4
+tests/lab/cena7.js portao #d6
+tests/lab/cena7.js dragao #d0
+tests/focus.js #d
+tests/basicattack.js #d
+tests/mobs.js #d
+tests/wildlife.js #d
+tests/walk.js #d
+tests/smoke.js #d
+tests/estrada.js #d
+tests/vivo.js #d
+tests/rei.js #d
+tests/invasao.js #d
+tests/rift.js #d
+tests/colosso.js #d
+tests/pace.js #d
+tests/guildward.js #d
+tests/spells.js #d

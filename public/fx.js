@@ -22,11 +22,11 @@
         if (big) { ctx.strokeStyle = 'rgba(255,138,0,0.35)'; ctx.lineWidth = 8; ctx.strokeText(ft.text, 0, 0); }   // brilho do golpe forte (sem shadowBlur, que é lento)
         ctx.fillStyle = k.fill; ctx.fillText(ft.text, 0, 0); ctx.restore(); ft.age += Fps.k; ft.life -= Fps.k;
     }
-    // morte: o bicho encolhe, escurece e some (em vez de sumir de uma vez)
-    function ghost(o) { try { const c = Object.assign({}, o); c.active = true; if (typeof npcDB !== 'undefined') c._def = npcDB[o.dbKey]; ghosts.push({ o: c, age: 0 }); if (ghosts.length > 30) ghosts.shift(); } catch (e) {} }
+    // morte: o bicho encolhe, escurece e some (em vez de sumir de uma vez). _dn: quadros da queda, mais longa em bicho grande; _def: a ficha dele, que pode sair da tabela na hora da morte
+    function ghost(o) { try { const c = Object.assign({}, o); c.active = true; if (typeof npcDB !== 'undefined') c._def = npcDB[o.dbKey]; c._dn = (o.w || 30) >= 56 ? 72 : 26; ghosts.push({ o: c, age: 0 }); if (ghosts.length > 30) ghosts.shift(); } catch (e) {} }
     function drawGhosts(ctx, drawFn) {
         for (let i = ghosts.length - 1; i >= 0; i--) {
-            const g = ghosts[i], t = g.age, N = 26; g.age += Fps.k; if (t >= N) { ghosts.splice(i, 1); continue; }
+            const g = ghosts[i], t = g.age, N = g.o._dn || 26; g.age += Fps.k; if (t >= N) { ghosts.splice(i, 1); continue; }
             const o = g.o, cx = o.x + (o.w || 30) / 2, fy = o.y + (o.h || 30), p = t / N;
             ctx.save(); ctx.globalAlpha = 1 - p * p; ctx.translate(cx, fy); ctx.scale(1 + p * 0.25, 1 - p * 0.55); ctx.translate(-cx, -fy);
             try { drawFn(ctx, o); if (t < 4) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.6; drawFn(ctx, o); } } catch (e) { ghosts.splice(i, 1); }   // clarão do golpe final (sem ctx.filter, que tira o canvas da GPU)
