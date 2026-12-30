@@ -850,6 +850,14 @@ Todo NPC tem ofício, jeito e um dia. O que aconteceu com ele vira pensamentos c
 
 `estrada.js` junta os dois para o `server.js` e para os outros sistemas: `estrada.on('caravana' | 'carga' | 'contrato' | 'fim' | 'defesa', fn)`, `estrada.viagens()`, `estrada.falta(cidade)`, `estrada.parte(mapa, monstro)`, `estrada.forca(conta)`. Guardado em `db.merc` e `db.carv`, fora do mundo salvo. Dev > Mercenários e caravanas mostra tudo, muda as regras e desliga (devolvendo o que foi pago). Testes: `npm run test:merc`, `npm run test:carv` (sem navegador) e `npm run test:estrada`.
 
+## Lutas de NPC (`public/duelo.js`)
+
+Um jeito só de lutar para mercenários, escolta, bandidos, guardas e moradores. É posição e gesto no navegador: dano, vida e hora do golpe continuam com o servidor.
+- **Colisão:** quem luta escolhe um lado do monstro, para na distância de um golpe (`Duelo.toque`) e planta os pés. Só volta a andar se o outro se afastar de verdade. O bicho faz igual (`Duelo.mira`), por isso ninguém empurra ninguém; vários bichos no mesmo alvo cercam em vez de empilhar. Quem fica dentro do corpo de um bicho grande sai para a beirada (`Duelo.empurra`).
+- **Ritmo:** golpe de NPC dura 430 ms. O do jogador, 380 ms (era 250), com a mesma cadência e o mesmo dano, e insistir no ataque não recomeça o balanço. Bicho grande (56 px ou mais de corpo) bate a cada 1,75 s em vez de 1,17 s, com 1,5 vez o dano por golpe (`Balance.mobCad`): o dano por minuto é o mesmo.
+- **Quem cai é quem estava de pé:** o corpo que cai leva a ficha do monstro junto (`_def` em `fx.js`), porque alvos do Rei e outros temporários saem da tabela na hora da morte.
+- Testes: `npm run test:lutas`.
+
 ## Mundo vivo: NPCs que trabalham, compram, vendem e viajam (`vivodata.js`, `vivocidades.js`, `vivomente.js`, `vivosim.js`, `vivomundo.js`, `vivoluta.js`, `vivoworld.js`, `vivosrv.js`, `public/vivo.js`, `public/vivoadm.js`)
 
 As 14 cidades vivem um dia de 20 minutos. Cada uma tem estoque, preços, cofre, gente e falta próprios.
