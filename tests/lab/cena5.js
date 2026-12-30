@@ -12,5 +12,5 @@ run(async () => {
         if (!q.k) { console.log('sem carga', JSON.stringify(q)); break; } if (q.m === para && q.d && Math.hypot(q.d[0] + 40 - q.x, q.d[1] + 60 - q.y) < 160) break; await sleep(400);
     }
     await L.evaluate(() => clearInterval(window._go)); await cut(async () => { await sleep(1200); await S.shot(L, 'c6-chegou'); await L.evaluate(() => Carv.touch({ cv: { k: 'desk' } })); await sleep(1200); await S.shot(L, 'c7-entregar'); await L.click('[data-e="1"]'); await sleep(3000); await S.shot(L, 'c8-entregue'); }); console.log(JSON.stringify((await S.admin.evaluate(() => api('/admin/carv'))).log.slice(0, 5)));
-    await S.stopVideo(L, 'carga', cuts, 'crop=928:752:4:4,scale=928:-2'); await S.end();
+    await S.stopVideo(L, 'carga', cuts, 'scale=1120:-2'); await S.end();
 });
