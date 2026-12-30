@@ -1,7 +1,7 @@
-tests/estrada.js #junto1
-tests/estrada.js #junto2
-tests/estrada.js #junto3
-tests/estrada.js #junto4
-tests/estrada.js #junto5
-tests/estrada.js #junto6
-tests/lutas.js #junto2
+tests/maps.js #m1
+tests/maps.js #m2
+tests/maps.js #main 1
+tests/maps.js #main 2
+tests/maps.js #cidades1
+tests/maps.js #cidades2
+tests/maps.js #junto3
