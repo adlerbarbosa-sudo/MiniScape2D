@@ -338,7 +338,10 @@
     <script src="fala.js"></script>
     <script src="kingguard.js"></script>
     <script src="vivo.js"></script>
+    <script src="mvperfil.js"></script>
+    <script src="mv.js"></script>
     <script src="vivoadm.js"></script>
+    <script src="mvadm.js"></script>
     <script src="royaladmin.js"></script>
     <script src="sqadmin.js"></script>
     <script src="devinv.js"></script>
@@ -972,7 +975,7 @@
                     else { const d = {}; let k = 0; for (const id in mp) { const l = _mpLast[id]; if (!l || l.x !== mp[id].x || l.y !== mp[id].y || l.a !== mp[id].a) { d[id] = mp[id]; k++; } } payload.mpd = 1; if (k) payload.mobD = d; }
                     _mpSnap = mp; _mpLast = mp; _mpSentMap = payload.map; _mpv = null; _mpHaveMap = '';
                 } else if (_mpv && _mpHaveMap === payload.map) { payload.mpv = _mpv; payload.mpm = _mpHaveMap; }
-                _mpWasHost = isMapHost; Wildlife.send(payload); Crowd.ask(payload); if (window.Invasao) payload.iv = Invasao.sig(); if (window.Vivo) Vivo.ask(payload); payload.gm = Missoes.sig();
+                _mpWasHost = isMapHost; Wildlife.send(payload); Crowd.ask(payload); if (window.Invasao) payload.iv = Invasao.sig(); if (window.Vivo) Vivo.ask(payload); if (window.MV) MV.ask(payload); payload.gm = Missoes.sig();
                 let data;
                 try { data = await (window.Net ? Net.sync(payload) : api('/sync', payload)); if (data && data._status >= 500) throw new Error('fora do ar'); } catch(e) { if (window.Resume) Resume.failed(); Wildlife.undo(); if (window.Idle) Idle.undo(_ac); if (_mpSnap) _mpFull = true; pendingCombatLogs = sentLogs.concat(pendingCombatLogs); lastEqStr = ''; lastLookStr = ''; if (payload.tp) window._tpPending = true; throw e; }
                 if (data && data.code === 'session_replaced') { onSessionReplaced(); isSyncing = false; return; }
@@ -1000,6 +1003,7 @@
                 try { Missoes.onSync(data); } catch (e) { console.error(e); }   // missões da guilda aceitas, para o menu de missões
                 try { if (window.RoyalFavor) RoyalFavor.onSync(data); } catch (e) { console.error(e); }   // favores do Rei
                 try { if (window.Vivo) Vivo.onSync(data); } catch (e) { console.error(e); }   // vila viva
+                try { if (window.MV) MV.onSync(data); } catch (e) { console.error(e); }   // missões vivas: humor dos NPCs
                 try { if (window.Invasao) Invasao.onSync(data); } catch (e) { console.error(e); }   // invasão: quantos faltam, vitória e baús
 
                 if (window.DropSync && data.drops) { DropSync.onSync(data.drops, data.dmine); DropSync.onDep(data.dep); }
@@ -2206,7 +2210,7 @@
         }
 
         function renderEntity(ctx, o, isHologram = false) {
-            const T = performance.now() / 1000; const t = o.type; if (o.vvq) return Vivo.paint(ctx, o);   // vila viva: carroça, cachorro e gato
+            const T = performance.now() / 1000; const t = o.type; if (o.mvp) return MV.paint(ctx, o); if (o.vvq) return Vivo.paint(ctx, o);   // vila viva: carroça, cachorro e gato
             if (!isHologram && window.SpellTerrain && SpellTerrain.draw(ctx, o, T)) return;   // quebrado por magia ou se remontando
             if (t === 'paint') { if (o.room && window.World2) World2.drawRoom(ctx, o, T); else if (!HouseRoom.rug(ctx, o)) Art.drawPaint(ctx, o, T); }
             else if (FarmGround.is(o)) FarmGround.one(ctx, o, T);   // canteiro avulso (visão fantasma); os do mapa são desenhados com o chão
@@ -2421,6 +2425,7 @@
 
                 ctx.restore(); 
                 if (window.Env) Env.draw(ctx, canvas, offset, mapObj, VW, { x: player.x, y: player.y, renderX: renderPX, renderY: renderPY }, T);
+                if (window.MV && MV.on()) { ctx.save(); ctx.translate(offset.x, offset.y); MV.top(ctx); ctx.restore(); }   // humor e falas dos NPCs por cima da noite, para dar para ler
                 if (currentMap === 'fenda' && window.Fendas) Fendas.drawTop(ctx, LW, LH, offset);
                 if (window.MapEdit && isDevBuildMode) { ctx.save(); ctx.translate(offset.x, offset.y); MapEdit.drawOverlay(ctx); ctx.restore(); }   // contorno e aviso do editor por cima da noite
                 if (window.Edges) Edges.drawFade(ctx, LW, LH);

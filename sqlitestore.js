@@ -43,10 +43,10 @@ function open(file) {
                 st.upU.run(name, u.password, u.role, u.playerData ? JSON.stringify(u.playerData) : null); cache.users.set(name, { pw: u.password, role: u.role, ref: u.playerData });
             }
             for (const name of [...cache.users.keys()]) if (!seen.has(name)) { st.delU.run(name); cache.users.delete(name); }
-            const kv = { worldData: db.worldData, itemDB: db.itemDB, npcDB: db.npcDB, chat: db.chat, chatVer: db.chatVer, mapVersion: db.mapVersion, trades: db.trades, guilds: db.guilds, blocks: db.blocks, gbase: db.gbase, market: db.market, mobDeaths: db.mobDeaths, specialQuests: db.specialQuests, specialClaims: db.specialClaims, specialProg: db.specialProg, draco: db.draco, ilv: db.ilv, ilg: db.ilg, engage: db.engage, royal: db.royal, rent: db.rent, vivo: db.vivo, vip: db.vip, recov: db.recov, adminEnv: db.adminEnv, secV: db.secV, toggles: db.toggles };
+            const kv = { worldData: db.worldData, itemDB: db.itemDB, npcDB: db.npcDB, chat: db.chat, chatVer: db.chatVer, mapVersion: db.mapVersion, trades: db.trades, guilds: db.guilds, blocks: db.blocks, gbase: db.gbase, market: db.market, mobDeaths: db.mobDeaths, specialQuests: db.specialQuests, specialClaims: db.specialClaims, specialProg: db.specialProg, draco: db.draco, ilv: db.ilv, ilg: db.ilg, engage: db.engage, royal: db.royal, rent: db.rent, vivo: db.vivo, mv: db.mv, vip: db.vip, recov: db.recov, adminEnv: db.adminEnv, secV: db.secV, toggles: db.toggles };
             if (db.vivo && db.vivo.c) { const { c, ...resto } = db.vivo; kv.vivo = resto; for (const id of Object.keys(c)) kv['vivo:' + id] = c[id]; for (const k of [...cache.kv.keys()]) if (k.startsWith('vivo:') && !(k in kv)) kv[k] = ''; }   // só a cidade que mudou é regravada
             for (const k of Object.keys(kv)) {
-                const big = k === 'worldData' || k === 'itemDB' || k === 'npcDB';
+                const big = k === 'worldData' || k === 'itemDB' || k === 'npcDB' || k === 'mv';   // mv: mvsrv.js troca o objeto quando muda
                 if (big && cache.kv.get(k) === kv[k]) continue;   // objetos grandes: compara por referência
                 const cid = k.startsWith('vivo:'); if (cid && cache.kv.get(k) === kv[k]) continue; const s = JSON.stringify(kv[k] === undefined ? null : kv[k]); if (!big && cache.kv.get(k) === s) continue;
                 st.upK.run(k, s); cache.kv.set(k, big || cid ? kv[k] : s);

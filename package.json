@@ -74,6 +74,7 @@
     "test:guild": "node tests/guild.js",
     "test:itemlevel": "node tests/itemlevel.js",
     "test:vivo": "node tests/vivo.js",
+    "test:mv": "node tests/mv.js",
     "test:letters": "node tests/legivel.js",
     "test:guildward": "node tests/guildward.js",
     "test:invasion": "node tests/invasao.js",
