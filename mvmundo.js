@@ -3,11 +3,11 @@
    Refeito só quando o mundo muda (ver). Nada é coordenada fixa: NPC novo, cidade redesenhada ou mapa novo entram sozinhos. */
 const D = require('./mvdata.js'), P = require('./mvpt.js'), PF = require('./public/mvperfil.js'), BAL = require('./public/balance.js'), E = require('./public/econ.js');
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k), HID = /^(casa|guilda_|fenda|base_guilda$)/;
-module.exports = function createMundo(o) {   // o: { world, ver, npcs, items, extra(): [{ map, id, dbKey, name, vida }] (moradores da vila viva), regra(k) }
+module.exports = function createMundo(o) {   // o: { world, ver, npcs, items, extra(): [{ map, id, dbKey, name, vida, vv, ref, titulo }] (moradores do mundo vivo, mvvivo.js), quem(mapa, peça): ofício e jeito de quem tem nome próprio }
     let seen, X = null; const lv = new Map();
     function build() {
         const M = o.world() || {}, N = o.npcs() || {}, I = o.items() || {}, R = { cast: new Map(), at: {}, adj: {}, mobs: {}, res: {}, nome: {}, eid: {}, loja: {}, dist: new Map() }; lv.clear();
-        const put = (map, e, dbKey, def, ord) => { const k = map + ':' + dbKey + (ord ? '#' + ord : ''), nm = String(e.name || def.name || dbKey), pf = PF.perfil(dbKey, def, k); const c = { k, map, id: e.id, dbKey, ord, nome: def.name || nm, x: Math.round(e.x + (e.w || 30) / 2), y: Math.round(e.y + (e.h || 44)), pf, r: P.npc(def.name || nm, pf.g), vv: e.vv || '' }; R.cast.set(k, c); (R.at[map] || (R.at[map] = [])).push(c); R.eid[map + '|' + e.id] = k; };
+        const put = (map, e, dbKey, def, ord) => { const k = map + ':' + dbKey + (ord ? '#' + ord : ''), nm = String(e.name || def.name || dbKey), seu = !e.vv && !!def.name && nm !== def.name, pf = PF.perfil(dbKey, seu ? Object.assign({}, def, { name: nm, vida: Object.assign({ g: PF.sexo(nm) }, o.quem ? o.quem(map, e.id) : null, def.vida) }) : def, k); const c = { k, map, id: e.id, dbKey, ord: seu ? 0 : ord, nome: nm, x: Math.round(e.x + (e.w || 30) / 2), y: Math.round(e.y + (e.h || 44)), pf, r: P.npc(nm, pf.g), vv: e.vv || '', ref: e.ref || '' }; if (e.titulo) pf.titulo = e.titulo[pf.g === 'f' ? 1 : 0]; R.cast.set(k, c); (R.at[map] || (R.at[map] = [])).push(c); R.eid[map + '|' + e.id] = k; };
         for (const k of Object.keys(M)) {
             const m = M[k]; if (!m || !Array.isArray(m.entities)) continue; R.nome[k] = P.place(m.name || k); const a = R.adj[k] = [], mb = R.mobs[k] = {}, rs = R.res[k] = { tree: [], rock: {}, fish: [], farm: 0, home: [], deco: [] }, cnt = {}, L = [];
             for (const e of Array.isArray(m.edges) ? m.edges : []) if (e && e.to && M[e.to] && !HID.test(e.to)) a.push(e.to);
@@ -19,7 +19,7 @@ module.exports = function createMundo(o) {   // o: { world, ver, npcs, items, ex
             }
             L.sort((p, q) => (String(p.id) < String(q.id) ? -1 : 1)); for (const e of L) { const n = cnt[e.dbKey] = (cnt[e.dbKey] || 0) + 1; put(k, e, e.dbKey, N[e.dbKey], n - 1); }
         }
-        for (const e of o.extra ? o.extra() : []) put(e.map, { id: e.id, x: e.x || 0, y: e.y || 0, w: 0, h: 0, vv: e.vv, name: e.name }, e.dbKey, { name: e.name, vida: e.vida }, 0);
+        for (const e of o.extra ? o.extra() : []) put(e.map, { id: e.id, x: e.x || 0, y: e.y || 0, w: 0, h: 0, vv: e.vv, ref: e.ref, titulo: e.titulo, name: e.name }, e.dbKey, { name: e.name, vida: e.vida }, 0);
         for (const k of Object.keys(N)) for (const p of String((N[k] || {}).shopStr || '').split('|')) { const a = p.split(','), n = a[0].trim(), c = +a[1]; if (n && c > 0) { const q = Math.max(1, (I[n] && I[n].shopQty) || 1), u = c / q; if (!own(R.loja, n) || u < R.loja[n]) R.loja[n] = u; } }   // o preço mais baixo em que se compra cada coisa: missão nunca paga mais que isso
         X = R; X.v = seen; return R;
     }

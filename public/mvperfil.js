@@ -50,5 +50,8 @@
         const je = own(JEITO, v.je) ? v.je : (T && T[1]) || JK[hash('je:' + (id || k)) % JK.length], go = (Array.isArray(v.go) ? v.go.filter((x) => typeof x === 'string').slice(0, 3) : []); if (T && T[3]) go.push(T[3]); for (const x of OFICIO[of][2]) if (!go.includes(x)) go.push(x);
         return { of, je, g, go: go.slice(0, 3), titulo: OFICIO[of][g === 'f' ? 1 : 0], fora: v.off === 1 || (FORA.has(k) && v.off !== 0) ? 1 : 0, dev: own(v, 'of') || own(v, 'je') ? 1 : 0 };
     }
-    const M = { OFICIO, JEITO, PERFIL, FORA, perfil, hash }; if (typeof module === 'object' && module.exports) module.exports = M; else root.MVPerfil = M;
+    /* pelo nome: 'f', 'm' ou nada, se o nome não diz. Ofício que serve para os dois (guarda, vigia): decide o nome da pessoa */
+    const NEUTRO = /^(guarda|vigia|sentinela|herbalista|aprendiz|guia|artista|viajante|nômade|capitã?o?|mestre)$/i, FEM = /^(laís|anahí|inês|malu|filó|nair|íris|beatriz|matilde|zoraide|salete|nalu|yasmin|astrid|elise|yara|lorelei|aelin)$/i, MASC = /^(juca|zeca|joca|duca|noca|luca|costa)$/i;
+    function sexo(nome) { const [a, b] = String(nome || '').split(' '); if (NEUTRO.test(a)) return !b || /^(d[aeo]s?|em|real)$/i.test(b) ? 'm' : FEM.test(b) || (/a$/i.test(b) && !MASC.test(b)) ? 'f' : 'm'; if (/(eira|ora|triz|esa|isa|ária|óloga|[áã])$|^(maga|dona|menina|velha|moça|freira|madre)$/i.test(a)) return 'f'; return b && /(o|or|eiro)$|^(padre|irmão|seu|frei)$/i.test(a) ? 'm' : undefined; }
+    const M = { sexo, OFICIO, JEITO, PERFIL, FORA, perfil, hash }; if (typeof module === 'object' && module.exports) module.exports = M; else root.MVPerfil = M;
 })(typeof window !== 'undefined' ? window : this);

@@ -53,11 +53,19 @@ const NPCS = {
     ferreiro: { n: 'Ferreiro', job: 'ferreiro', fixo: 'forja' }, taverneiro: { n: 'Taverneiro', job: 'taverneiro', fixo: 'taverna' },
     guarda1: { n: 'Guarda Ravi', job: 'guarda', posto: 'portao_o' }, guarda2: { n: 'Guarda Lena', job: 'guarda', posto: 'portao_l' }, guarda3: { n: 'Guarda Caio', job: 'guarda', posto: 'portao_n' }, guarda4: { n: 'Guarda Ayla', job: 'guarda', posto: 'portao_s' }
 };
-const JOBS = { cacador: 'Caçador', lenhador: 'Lenhador', minerador: 'Minerador', lavrador: 'Lavrador', aprendiz: 'Aprendiz do ferreiro', ferreiro: 'Ferreiro', taverneiro: 'Taverneiro', guarda: 'Guarda' };
-const TOOL = { cacador: 'arco', lenhador: 'machado', minerador: 'picareta', lavrador: 'enxada', guarda: 'lanca' }, SWAP = ['cacador', 'lenhador', 'minerador', 'lavrador'];   // SWAP: profissões que o Admin pode trocar entre si
+/* nome do ofício, para qualquer pessoa */
+const JOBS = { pescador: 'Pesca', pastor: 'Pastoreio', coletor: 'Colheita de ervas', povo: 'Gente da cidade', crianca: 'Criança', mercador: 'Comércio', caravaneiro: 'Caravanas', padre: 'Igreja', mago: 'Magia', guia: 'Guia', nobre: 'Governo', curandeiro: 'Cura', artesao: 'Artesanato', mercenario: 'Mercenário', cacador: 'Caçador', lenhador: 'Lenhador', minerador: 'Minerador', lavrador: 'Lavrador', aprendiz: 'Aprendiz do ferreiro', ferreiro: 'Ferreiro', taverneiro: 'Taverneiro', guarda: 'Guarda' };
+const TOOL = { cacador: 'arco', lenhador: 'machado', minerador: 'picareta', lavrador: 'enxada', guarda: 'lanca', mercenario: 'lanca' }, SWAP = ['cacador', 'lenhador', 'minerador', 'lavrador'];   // SWAP: profissões que o Admin pode trocar entre si
 /* rendimento de um turno: quantas unidades (ou, na caça, quantos encontros) */
-const YIELD = { cacador: 7, lenhador: 15, minerador: 16, lavrador: 12 }, ORES = ['Iron Ore', 'Coal', 'Copper Ore', 'Tin Ore'], CROPS = { Wheat: { dias: 2, rende: 16 }, Potato: { dias: 2, rende: 9 } }, FIELDS = 3;
+const YIELD = { cacador: 7, lenhador: 15, minerador: 16, lavrador: 12, pescador: 11, pastor: 14, coletor: 11 }, META = { cacador: 60, lenhador: 42, minerador: 75, lavrador: 36, pescador: 60, pastor: 55, coletor: 50 },   // META: quanto vale, em moedas, um dia bom
+     ORES = ['Iron Ore', 'Coal', 'Copper Ore', 'Tin Ore'], CROPS = { Wheat: { dias: 2, rende: 16 }, Potato: { dias: 2, rende: 9 } }, FIELDS = 3;
 
+/* como cada ofício trabalha: at = lugar, k = atividade, g = o que traz (peso de cada coisa) */
+const FAZ = { cacador: { k: 'caca' }, lenhador: { at: 'arvores', k: 'corta', g: { Logs: 1 } }, minerador: { at: 'minas', k: 'minera', g: { 'Iron Ore': 1, Coal: 1, 'Copper Ore': 1, 'Tin Ore': 1 } }, lavrador: { at: 'lavoura', k: 'colhe' } };
+/* quem fica no posto: o que faz lá e como explica */
+const POSTO = { mago: 'estuda', padre: 'atende', guarda: 'guarda', pescador: 'pesca' }, POR = { mercador: 'cuida das vendas', padre: 'recebe quem precisa', mago: 'estuda magias antigas', guia: 'orienta quem chega', guarda: 'cuida da segurança', lavrador: 'vende o que a terra dá', pescador: 'pesca e vende equipamento', ferreiro: 'cuida da forja', taverneiro: 'cuida da cozinha', nobre: 'cuida dos assuntos da cidade', curandeiro: 'prepara remédios' };
+/* o que cada morador faz a cidade gastar por dia */
+const USO = {};
 /* ============================ PERIGO ============================ o que ronda cada portão: [espécie, vida, dano, quantos] */
 const THREAT = { portao_o: ['wolf_base', 40, 7, 2], portao_n: ['goblin_base', 34, 6, 3], portao_l: ['skeleton_base', 46, 8, 2], portao_s: ['goblin_base', 34, 6, 2] };
 
@@ -73,7 +81,7 @@ const PAY = 0.6;                     // morador paga 60% do preço do prato
 const RESERVE = 8;                   // pratos que ficam para os moradores: o jogador não compra os últimos
 const ORDER_MAX = 1.25;              // encomenda paga até 1,25 x a base da matéria-prima
 const HOLD = 3 * 86400000;           // o que sai da vitrine não vai ao mercado nem à troca por 3 dias reais
-const MONEY = { comfort: 90, float: { forja: 900, taverna: 500 }, tesouro: [400, 2500], ajuda: 40, imposto: 0.1, total: 5000 };   // ajuda: o que o Reino manda por dia quando o cofre está baixo
+const MONEY = { comfort: 90, float: { forja: 900, taverna: 500 }, tesouro: [400, 2500], ajuda: 40, soldo: 8, imposto: 0.1, total: 5000 };   // ajuda: o que o Reino manda por dia quando o cofre está baixo
 
 /* ============================ LUGARES ============================
    Cada lugar é uma busca no mapa salvo, na ordem: vale a primeira que achar. Cidade redesenhada: os moradores se mudam sozinhos.
@@ -85,9 +93,11 @@ const PLACES = {
     mesa: [{ in: /^taverna/, t: 'decor', kind: ['tavtable', 'stool', 'dining_table', 'bench'], many: 1 }, { m: V, t: 'decor', kind: ['tavtable'], many: 1 }, { m: V, t: 'decor', kind: ['bench'], many: 1 }],
     praca: [{ m: V, t: 'decor', kind: ['bench', 'fountain', 'well'], many: 1 }], quadro: [{ m: V, t: 'decor', kind: ['noticeboard'] }, { m: V, t: 'decor', kind: ['fountain', 'well'] }],
     lavoura: [{ m: V, t: 'decor', kind: ['scarecrow'], many: 1 }, { m: V, t: 'house', style: ['barn'] }], celeiro: [{ m: V, t: 'house', style: ['barn', 'windmill'] }], igreja: [{ m: V, t: 'house', style: ['church'] }],
-    casa: [{ m: V, t: 'house', style: HOME, many: 1 }],
+    casa: [{ m: V, t: 'house', style: HOME, many: 1 }], portao: [{ m: V, edge: 'mina', gate: 1 }],
     portao_o: [{ m: V, edge: 'floresta', gate: 1 }], portao_l: [{ m: V, edge: 'mina', gate: 1 }], portao_n: [{ m: V, edge: 'covil', gate: 1 }], portao_s: [{ m: V, edge: 'rio', gate: 1 }],
     'mata:floresta': [{ m: 'floresta', t: 'enemy', kind: ['deer_base', 'boar_base', 'rabbit_base', 'wolf_base'], many: 1 }], 'mata:trilha_elfica': [{ m: 'trilha_elfica', t: 'enemy', kind: ['deer_base', 'boar_base', 'wolf_base'], many: 1 }],
     arvores: [{ m: 'floresta', t: 'tree', many: 1 }, { m: V, t: 'tree', many: 1 }], minas: [{ m: 'mina', t: ['rock_iron', 'rock_coal', 'rock_copper', 'rock_tin'], many: 1 }]
 };
-module.exports = { DAY, RAW, DISH, GEAR, SMELT, KIT, BASICS, ECO, PREY, NPCS, JOBS, TOOL, SWAP, YIELD, ORES, CROPS, FIELDS, THREAT, RULES, SHARE, SHARE_G, PAY, RESERVE, ORDER_MAX, HOLD, MONEY, PLACES, VILLAGE: V };
+/* onde os caçadores vão (quanto vale a ida: 1 = perto), nome dos portões, quem cuida da forja e da taverna, por onde chega a caravana */
+const HUNT = { floresta: 1, trilha_elfica: 0.75 }, GATE = { portao_o: 'oeste', portao_l: 'leste', portao_n: 'norte', portao_s: 'sul' }, SMITH = 'ferreiro', COOK = 'taverneiro', ROAD = 'portao_l';
+module.exports = { CHUVA: [0, 0.75, 0.28], FAZ, META, POSTO, POR, USO, HUNT, GATE, SMITH, COOK, ROAD, NAME: 'Aldeburgo', DAY, RAW, DISH, GEAR, SMELT, KIT, BASICS, ECO, PREY, NPCS, JOBS, TOOL, SWAP, YIELD, ORES, CROPS, FIELDS, THREAT, RULES, SHARE, SHARE_G, PAY, RESERVE, ORDER_MAX, HOLD, MONEY, PLACES, VILLAGE: V };

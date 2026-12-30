@@ -1057,6 +1057,7 @@
         }
         function buildWorldCopy() {
             const tempMaps = JSON.parse(JSON.stringify(gameMaps));
+            if (window.Vivo) Vivo.casa(tempMaps);   // morador do mapa que está andando vai salvo no lugar dele
             for (const _k in tempMaps) { if (/^casa_/.test(_k) || _k === 'fenda') delete tempMaps[_k]; }
             if (tempMaps.casa && tempMaps.casa.entities) tempMaps.casa.entities = tempMaps.casa.entities.filter(o => o && !o.hf);
             for (const _k in tempMaps) { const _m = tempMaps[_k]; if (_m && _m.entities) _m.entities = _m.entities.filter(o => o && !o.wb && !o.nf && !o.vv && !DropSync.lit(o)); }   // o chefe de mundo é temporário   // móveis são pessoais de cada jogador
@@ -1516,7 +1517,7 @@
         
         // --- SISTEMAS DE FÍSICA DE ATAQUE E COLISÃO ---
         function getHitbox(o) {
-            if (o.vv) return null;   // morador da vila viva anda o dia todo: não prende ninguém
+            if (o.vv || o.vvp) return null;   // morador da vila viva anda o dia todo: não prende ninguém
             let hw = o.w || 30; let hh = o.h || 30; let hx = o.x; let hy = o.y;
             if (o.foot) return { x: o.foot.x, y: o.foot.y, w: o.foot.w, h: o.foot.h };   // móvel da casa: o que o desenho ocupa (housefurn.js)
             if (o.type === 'decor') { const hb = window.Art ? Art.hitboxFor(o) : null; return o.kind === 'crates' && window.NatGroup ? NatGroup.hit(o, hb) : hb; }   // decoração não sólida = sem colisão
@@ -1548,7 +1549,7 @@
                 if (!usable(o) || o.type === 'house' || (o.type === 'house_door' && player.y < o.y)) continue; const w = o.w || 30, h = o.h || 30, d = Math.hypot(player.x - (o.x + w / 2), player.y - (o.y + h / 2));
                 if (d >= 45 + w / 2 && !atDoor(o, cur) && !(window.NatGroup && NatGroup.touch(o)) && !((TOUCH.has(o.type) || o.type === 'house_door') && nearRect(o, 20))) continue;
                 const b = isDoor(o) || o.type === 'decor' ? o : getHitbox(o) || o, bw = b.w || 30, bh = b.h || 30, e = Math.hypot(Math.max(b.x - player.x, 0, player.x - b.x - bw), Math.max(b.y - player.y, 0, player.y - b.y - bh)) + d / 1000 - (atDoor(o, cur) ? 60 : 0);   // até a beirada; empate: o meio mais perto. Parado bem na frente da porta, ela ganha do morador que passa ao lado e do altar da ninfa
-                const e2 = window.Seat && Seat.is(o) ? e + (Seat.on() ? 0 : 60) : o.vv && o.type === 'npc' ? e + 40 : e;   // assento: só se não houver mais nada por perto (sentado, o Espaço levanta)
+                const e2 = window.Seat && Seat.is(o) ? e + (Seat.on() ? 0 : 60) : (o.vv || (o.vvp && !o.shopStr)) && o.type === 'npc' ? e + (o.vv ? 40 : 0) : e;   // assento: só se não houver mais nada por perto (sentado, o Espaço levanta)
                 if (e2 < bd) { bd = e2; best = o; }
             }
             return best;
@@ -2181,7 +2182,8 @@
                                 if (best) { mobStep(o, cur, cxm - best.x, cym - best.y, best.d || 1, Math.min(spd * 1.6, 2.2), ow, oh); fled = true; o._wt = 0; Wildlife.stop(o); }
                             }
                             if (!fled && !Wildlife.step(o, cur, curM, spd, ow, oh, _wtick)) {   // come, cisca, bebe (wildlife.js) ou passeia perto do ponto de origem, com pausas
-                                if (o._wt > 0) { o._wt--; const ex = o.destX - o.x, ey = o.destY - o.y, ed = Math.hypot(ex, ey); if (ed > 2) { if (mobStep(o, cur, ex, ey, ed, spd * 0.35, ow, oh)) o._stuck = 0; else if (++o._stuck > 20) { o._wt = 0; o._stuck = 0; } } else o._wt = 0; }
+                                if (o._wt > 0) { o._wt--; const ex = o.destX - o.x, ey = o.destY - o.y, ed = Math.hypot(ex, ey); if (ed > 2) { if (mobStep(o, cur, ex, ey, ed, spd * 0.35, ow, oh)) o._stuck = 0; else if (++o._stuck > 20) { o._wt = 0; o._hs = o._hs > 0 ? o._hs : 0; if (Math.abs(o.x - o.homeX) + Math.abs(o.y - o.homeY) <= 260) o._stuck = 0; } } else o._wt = 0; }
+                                else if (Math.abs(o.x - o.homeX) + Math.abs(o.y - o.homeY) > 260 && (o._idle = Math.min(o._idle || 0, 60) - 1) <= 0) { const hx = o.homeX - o.x, hy = o.homeY - o.y, hd = Math.hypot(hx, hy) || 1, t = o._stuck > 20 || o._hs > 0 ? (o._hs = (o._hs > 0 ? o._hs : 4) - 1, (o.id & 1 ? 1 : -1) * (0.9 + Math.random() * 0.9)) : (Math.random() - 0.5) * 0.4, st = Math.min(hd, 170); o._stuck = 0; o.destX = o.x + (hx * Math.cos(t) - hy * Math.sin(t)) / hd * st; o.destY = o.y + (hx * Math.sin(t) + hy * Math.cos(t)) / hd * st; o._wt = 600; o._idle = 20; }   // longe de casa (fugiu, foi beber): volta andando, contornando o que barra
                                 else { o._idle = (o._idle === undefined ? Math.random() * 200 : o._idle) - 1; if (o._idle <= 0) { const R = (beh === 'passive' || beh === 'skittish') ? 110 : 70, a = Math.random() * 6.283, r = 20 + Math.random() * R; o.destX = Math.max(20, Math.min(mapW - ow - 20, o.homeX + Math.cos(a) * r)); o.destY = Math.max(20, Math.min(mapH - oh - 20, o.homeY + Math.sin(a) * r)); o._wt = 320; o._idle = 90 + Math.random() * 260; } }
                             }
                         }
