@@ -220,6 +220,18 @@
     <script src="towns.js"></script>
     <script src="cityplan.js"></script>
     <script src="aldeburgo.js"></script>
+    <script src="cidade_vila_real.js"></script>
+    <script src="cidade_porto_mares.js"></script>
+    <script src="cidade_oasis.js"></script>
+    <script src="cidade_pedralta.js"></script>
+    <script src="cidade_vila_farol.js"></script>
+    <script src="cidade_aldeia_yara.js"></script>
+    <script src="cidade_sol_poente.js"></script>
+    <script src="cidade_invernia.js"></script>
+    <script src="cidade_corvalia.js"></script>
+    <script src="cidade_vila_alta.js"></script>
+    <script src="cidade_porto_aurora.js"></script>
+    <script src="cidade_silvaluz.js"></script>
     <script src="royalitems.js"></script>
     <script src="horda.js"></script>
     <script src="royalfavor.js"></script>
@@ -337,6 +349,7 @@
     <script src="seat.js"></script>
     <script src="fala.js"></script>
     <script src="kingguard.js"></script>
+    <script src="duelo.js"></script>
     <script src="vivo.js"></script>
     <script src="mvperfil.js"></script>
     <script src="mv.js"></script>
@@ -957,7 +970,7 @@
             if (!(window.Resume && Resume.forcing()) && !Pace.due({ map: netMap(), acted: !!(window.Idle && Idle.acted), hits: pendingCombatLogs.length > 0, tp: !!window._tpPending, me: Math.round(player.x) + ',' + Math.round(player.y) + ',' + player.facing.x + ',' + player.facing.y + ',' + (player.actionAnim > 0) })) return;   // nada novo em volta: espera um pouco mais (pace.js)
             isSyncing = true;
             try {
-                let payload = { gc: window.GuildBase ? GuildBase.cape() : 0, rz: 1, x: player.x, y: player.y, map: netMap(), facing: player.facing, actionAnim: player.actionAnim, combatLogs: pendingCombatLogs, chatVer: lastChatVer, title: player.title || '' }; { const lk = window.Stats ? Math.round(Stats.get().luck) : 0; if (lk > 0) payload.lk = lk; } if (window.Life) { const _em = Life.pendingEmote(); if (_em) payload.emote = _em; }
+                let payload = { gc: window.GuildBase ? GuildBase.cape() : 0, rz: 1, x: player.x, y: player.y, map: netMap(), facing: player.facing, actionAnim: Math.ceil(player.actionAnim), combatLogs: pendingCombatLogs, chatVer: lastChatVer, title: player.title || '' }; { const lk = window.Stats ? Math.round(Stats.get().luck) : 0; if (lk > 0) payload.lk = lk; } if (window.Life) { const _em = Life.pendingEmote(); if (_em) payload.emote = _em; }
                 if (window.DropSync) { const dc = DropSync.collect(); if (dc.drops.length) payload.drops = dc.drops; if (dc.drel.length) payload.drel = dc.drel; if (dc.dep.length) payload.dep = dc.dep; }
                 try { payload.au = (window.SkillTree && SkillTree.aura && SkillTree.aura()) || null; } catch (e) { }
                 if (window.RemoteFx) { const fxo = RemoteFx.take(); if (fxo.length) payload.fx = fxo; }
@@ -1538,6 +1551,7 @@
             if (o.type === 'house' && window.Art) return Art.hitboxFor(o);
             if (o.bf && o.type === 'furniture') { const bh = hh * o.bf; return { x: hx, y: hy + hh - bh, w: hw, h: bh }; }   // móvel alto: só a base ocupa o chão
             if(o.type === 'tree') { const tw = Math.max(16, hw * 0.24), th = Math.max(12, hh * 0.17); hy += hh - th; hh = th; hx += hw/2 - tw/2; hw = tw; }
+            else if (o.type === 'enemy' && hw >= 56) { const r = hw * 0.36; return { x: hx + hw / 2 - r + 8, y: hy + hh - r * 0.4, w: r * 2 - 16, h: r * 0.76 }; }   // bicho grande: só os pés ocupam o chão, e dá para encostar nele (duelo.js)
             else if(typeof o.type === 'string' && o.type.startsWith('rock')) { const bh = hh * 0.62; hy += hh - bh; hh = bh; hx += hw * 0.08; hw *= 0.84; if (window.NatGroup) return NatGroup.hit(o, { x: hx, y: hy, w: hw, h: hh }); }   // minério: só a base da pedra ocupa o chão (e o vão fechado do paredão, natgroup.js)
             else if(o.type === 'anvil') { const bh = hh * 0.64; hy += hh - bh; hh = bh; hx += hw * 0.06; hw *= 0.88; }
             else if(o.type === 'house') { hy += hh - 30; hh = 30; }
@@ -1611,7 +1625,7 @@
             const foc = liveFocus();
             if (foc) {   // já tem alvo marcado: bate nele ou vai atrás dele, nunca no vizinho
                 const fx = foc.x + (foc.w||30)/2, fy = foc.y + (foc.h||30)/2, reach = rangedWeapon() ? range : Math.max(range, (foc.w||30)/2 + 14);
-                if (Math.hypot(player.x - fx, player.y - fy) < reach && (!window.LOS || LOS.playerTo(foc, cur))) cEnemy = foc;
+                if ((!rangedWeapon() && (foc.w || 30) >= 56 ? Duelo.vao(fx, foc.y + (foc.h || 30), player.x, player.y + 8) < Duelo.toque(foc) + 14 : Math.hypot(player.x - fx, player.y - fy) < reach) && (!window.LOS || LOS.playerTo(foc, cur))) cEnemy = foc;
                 else { if (rangedWeapon() ? rangedTarget !== foc : (player.pendingAutoAction !== foc || Math.hypot(player.destX - fx, player.destY - fy) > 24)) setPendingAction(foc); return; }   // Ctrl segurado repete: não refaz a rota à toa
             }
             else for(let o of cur) { if(o && o.active && o.type === 'enemy') { let d = Math.hypot(player.x - (o.x + (o.w||30)/2), player.y - (o.y + (o.h||30)/2)); if(d < minDEnemy && (!window.LOS || LOS.playerTo(o, cur))) { minDEnemy = d; cEnemy = o; } } }
@@ -1687,7 +1701,7 @@
         window.worldItemKey = worldItemKey;
 
         function tryInteract(tObj) {
-            player.actionAnim = 15; 
+            if (!(tObj && tObj.type === 'enemy' && player.attackCooldown > 0)) player.actionAnim = 15;   // insistir no clique durante a recarga não recomeça o golpe no ar
             const wp = player.equipment ? player.equipment.weapon : null; 
             if (!tObj || !tObj.type || !tObj.active) return;
 
@@ -2025,7 +2039,7 @@
         function update() {
             try {
                 let curM = gameMaps[currentMap]; if(!curM) return; let cur = curM.entities || []; let mapW = curM.width || 800; let mapH = curM.height || 600;
-                if (window.Stats) Stats.tick(); if ((window._stuckT = (window._stuckT | 0) + 1) % 40 === 0 && !(window.World2 && World2.training && World2.training()) && Math.hypot((player.destX == null ? player.x : player.destX) - player.x, (player.destY == null ? player.y : player.destY) - player.y) < 3 && !(keys.w || keys.a || keys.s || keys.d || keys.arrowup || keys.arrowdown || keys.arrowleft || keys.arrowright)) { try { ensurePlayerFree(); } catch (e) { } } if(player.attackCooldown > 0) player.attackCooldown--; if(player.actionAnim > 0) player.actionAnim--; if (window.Art) Art.tickAll(); if (window.Env) Env.tick(curM);
+                if (window.Stats) Stats.tick(); if ((window._stuckT = (window._stuckT | 0) + 1) % 40 === 0 && !(window.World2 && World2.training && World2.training()) && Math.hypot((player.destX == null ? player.x : player.destX) - player.x, (player.destY == null ? player.y : player.destY) - player.y) < 3 && !(keys.w || keys.a || keys.s || keys.d || keys.arrowup || keys.arrowdown || keys.arrowleft || keys.arrowright)) { try { ensurePlayerFree(); } catch (e) { } } if(player.attackCooldown > 0) player.attackCooldown--; if(player.actionAnim > 0) player.actionAnim = Math.max(0, player.actionAnim - (player.isPerformingAction ? 1 : 0.66)); if (window.Art) Art.tickAll(); if (window.Env) Env.tick(curM);
 
                 if(player.regenTimer > 0) player.regenTimer--;
                 if(player.regenTimer <= 0) {
@@ -2068,7 +2082,7 @@
                     if(player.pendingAutoAction) { 
                         let tW = player.pendingAutoAction.w || 30; let pType = player.pendingAutoAction.type;
                         if (_stand && _stand.o === player.pendingAutoAction && _stand.x === player.destX && _stand.y === player.destY) sD = Math.max(5, baseSD);
-                        else if (pType === 'enemy') { if (player.equipment && player.equipment.weapon && (player.equipment.weapon.tool === 'magic' || player.equipment.weapon.tool === 'ranged')) { sD = attackRange(player.equipment.weapon) - 40; } else { sD = (tW / 2) + 12; } } 
+                        else if (pType === 'enemy') { if (player.equipment && player.equipment.weapon && (player.equipment.weapon.tool === 'magic' || player.equipment.weapon.tool === 'ranged')) { sD = attackRange(player.equipment.weapon) - 40; } else if (tW >= 56) { const a = player.pendingAutoAction; sD = Duelo.vao(a.x + tW / 2, a.y + (a.h || 30), player.x, player.y + 8) <= Duelo.toque(a) ? Infinity : 0; } else { sD = (tW / 2) + 12; } } 
                         else if (pType === 'fishing_spot' && window.Fishing && Fishing.arrived && dist > 0 && Fishing.arrived(player.x, player.y, player.pendingAutoAction, Math.hypot(player.pendingAutoAction.x + (player.pendingAutoAction.w||46)/2 - player.x, player.pendingAutoAction.y + (player.pendingAutoAction.h||46)/2 - player.y), dx / dist, dy / dist)) sD = Infinity;
                         else if (TOUCH.has(pType) && nearRect(player.pendingAutoAction, 14)) sD = Infinity;   // porta alta (castelo, cofre) alguém sentado (o Rei) ou fornalha dentro da ferraria: o meio fica fora do alcance dos pés, então vale encostar na beirada
                         else if (pType === 'house_door') sD = nearRect(player.pendingAutoAction, 30) && player.y > player.pendingAutoAction.y + (player.pendingAutoAction.h||44) - 4 ? Infinity : 14;   // só abre pela frente
@@ -2095,7 +2109,7 @@
                         if(Math.abs(mx) > Math.abs(my)) { player.facing.x = mx > 0 ? 1 : -1; player.facing.y = 0; } else { player.facing.x = 0; player.facing.y = my > 0 ? 1 : -1; }
                     } else {
                         if (!player.pendingAutoAction) { player.x = player.destX; player.y = player.destY; } 
-                        else { let t = player.pendingAutoAction; player.pendingAutoAction = null; if (t.type === 'fishing_spot' || t.type === 'tree' || String(t.type).startsWith('rock')) { player.destX = player.x; player.destY = player.y; } const d2x = t.x + (t.w||30)/2 - player.x; const d2y = t.y + (t.h||30)/2 - player.y; if(Math.abs(d2x) > Math.abs(d2y)) { player.facing.x = d2x > 0 ? 1 : -1; player.facing.y = 0; } else { player.facing.x = 0; player.facing.y = d2y > 0 ? 1 : -1; } tryInteract(t); }
+                        else { let t = player.pendingAutoAction; player.pendingAutoAction = null; if (t.type === 'enemy' || t.type === 'fishing_spot' || t.type === 'tree' || String(t.type).startsWith('rock')) { player.destX = player.x; player.destY = player.y; } const d2x = t.x + (t.w||30)/2 - player.x; const d2y = t.y + (t.h||30)/2 - player.y; if(Math.abs(d2x) > Math.abs(d2y)) { player.facing.x = d2x > 0 ? 1 : -1; player.facing.y = 0; } else { player.facing.x = 0; player.facing.y = d2y > 0 ? 1 : -1; } tryInteract(t); }
                     }
                 }
 
@@ -2161,6 +2175,7 @@
                         if (beh === 'aggressive' && !o.aggroTarget && !(window.Resume && Resume.shield()) && !(o._seen > 0) && player.stats.hp > 0 && Math.hypot(player.x - cxm, player.y - cym) < ((def.range || 100) * (window.Env ? Env.rangeMul() : 1)) && (!window.LOS || LOS.clear(cxm, cym, player.x, player.y - 8, cur))) {
                             o._seen = 90; o.aggroTarget = currentUser; pendingCombatLogs.push({ id: o.id, dmg: 0, aggro: currentUser, maxHp: o.maxHp });
                         }
+                        if (ow >= 56 && !harmless) { const z = Duelo.empurra(o, player.x, player.y + 8, window.Merc && Merc.freeAt); if (z && !offBridge(player.x, player.y, z[0], z[1] - 8)) { const parado = Math.hypot(player.destX - player.x, player.destY - player.y) < 2; player.x = z[0]; player.y = z[1] - 8; if (parado) { player.destX = player.x; player.destY = player.y; } } }   // o corpo do bicho grande ocupa espaço: quem ficou dentro dele sai para a beirada
                         let threat = null;   // quem está atacando este monstro
                         if (o.aggroTarget) {
                             if (o.aggroTarget === currentUser) threat = { x: player.x, y: player.y };
@@ -2172,15 +2187,16 @@
                         if (threat) {
                             if (simulate) Wildlife.stop(o);
                             let ex = threat.x - cxm; let ey = threat.y - cym; let ed = Math.hypot(ex, ey) || 1;
-                            if (harmless) {   // bicho manso: só foge de quem bateu nele
+                            const pes = threat.npc ? threat : !harmless && ow >= 56 && !def.reach ? Duelo.mira(o, threat.x, threat.y + 8, 'j' + o.aggroTarget) : null;   // com NPC, ou bicho grande: chega na distância de um golpe e planta os pés, sem entrar no corpo de ninguém (duelo.js)
+                            if (harmless && !(threat.npc)) {   // bicho manso: só foge de quem bateu nele
                                 if (simulate && ed < 240) mobStep(o, cur, -ex, -ey, ed, Math.min(spd * 1.6, 2.2), ow, oh);
                             } else {
                                 const reach = def.reach || Math.max(22, ow * 0.45 + 10);
-                                if (ed > reach) { if (simulate) mobStep(o, cur, ex, ey, ed, Math.min(spd * 0.95, 1.4), ow, oh); }
-                                else if (o.aggroTarget === currentUser && !mt && o.attackCooldown <= 0 && !(window.Resume && Resume.shield()) && (!window.LOS || LOS.clear(cxm, cym, player.x, player.y - 8, cur))) {   // cada jogador sofre o próprio dano (e só se o bicho enxerga: nada de golpe pela parede)
+                                if (pes ? pes.go : ed > reach) { if (simulate) { const nx = pes ? pes.sx - cxm : ex, ny = pes ? pes.sy - cym : ey, nd = pes ? Math.hypot(nx, ny) || 1 : ed; mobStep(o, cur, nx, ny, nd, Math.min(spd * 0.95, 1.4, nd), ow, oh); } }
+                                if ((pes ? pes.perto : ed <= reach) && o.aggroTarget === currentUser && !mt && o.attackCooldown <= 0 && !(window.Resume && Resume.shield()) && (!window.LOS || LOS.clear(cxm, cym, player.x, player.y - 8, cur))) {   // cada jogador sofre o próprio dano (e só se o bicho enxerga: nada de golpe pela parede)
                                     // golpe do monstro: acerta com chance por nível (Defesa), dano da tabela por nível, reduzido pela Defesa/armadura; só dano SOFRIDO dá XP de Vitalidade e Defesa
                                     const _ml = mobLevel(def), _dl = player.stats.skills.defence ? player.stats.skills.defence.level : 1, _hit = Math.random() < Balance.mobHitChance(_ml, _dl);
-                                    let rD = _hit ? Math.round(Balance.mobDamage(def) * (o.iv && o.force > 1 ? o.force : 1) * (def.adm ? 1 : Balance.levelEdge(_ml, Balance.combatLevel(player.stats.skills)))) : 0, fD = 0; o.attackCooldown = 70;
+                                    let rD = _hit ? Math.round(Balance.mobDamage(def) * (o.iv && o.force > 1 ? o.force : 1) * (def.adm ? 1 : Balance.levelEdge(_ml, Balance.combatLevel(player.stats.skills))) * Balance.mobCad(def) / 70) : 0, fD = 0; o.attackCooldown = Balance.mobCad(def);
                                     if (_hit && rD > 0) { fD = Math.max(1, Math.round(rD * (1 - Balance.dmgReduction(playerDefRating(), _ml)))); if (window.Stats) fD = Stats.reduce(fD); }
                                     if (!_hit) Fx.dmg(floatingTexts, player.x, player.y - 50, 0, 'dodge');
                                     else { Fx.dmg(floatingTexts, player.x, player.y - 50, fD, fD > 0 ? 'hurt' : 'block'); }
@@ -2213,7 +2229,7 @@
 
         // --- SISTEMA DE ARTE (art.js / artworld.js): tudo desenhado em canvas ---
         function drawMonster(ctx, o) {
-            const def = npcDB[o.dbKey];
+            const def = npcDB[o.dbKey] || o._def;   // _def: a ficha de quem acabou de cair (fx.js), mesmo que ela já tenha saído da lista
             let tx, ty; const mt = o.type === 'enemy' ? (window.Merc && Merc.threat(o)) || (window.Carv && Carv.threat(o)) : null; if (mt) { tx = mt.x; ty = mt.y; } else if (o.aggroTarget === currentUser) { tx = player.x; ty = player.y; } else if (o.aggroTarget && otherPlayers[o.aggroTarget]) { tx = otherPlayers[o.aggroTarget].x; ty = otherPlayers[o.aggroTarget].y; } else if (o.type === 'enemy' && window.Vivo && Vivo.threat(o)) { const q = Vivo.threat(o); tx = q.x; ty = q.y; } else { tx = player.x; ty = player.y; }
             if (o.type === 'enemy' && window.Art && Art.isWater && mobMedium(o) !== 'fly' && Art.isWater(gameMaps[currentMap], o.x + (o.w || 30) / 2, o.y + (o.h || 30) - 3)) {   // dentro da água: só a parte de cima aparece
                 Art.drawSubmerged(ctx, o.x + (o.w || 30) / 2, o.y + (o.h || 30), o.w || 30, o.h || 30, mobMedium(o) === 'swim' ? 0.72 : 0.58, performance.now() / 1000, () => Art.drawCreature(ctx, o, def, tx, ty));

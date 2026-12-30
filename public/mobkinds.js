@@ -117,9 +117,9 @@
     /* criatura da Fenda (fendas.js): rf_<chave>_<andar>_<tipo>[_<mutação>] usa o desenho da criatura de origem */
     const baseKey = (key) => (key.lastIndexOf('rf_', 0) === 0 ? key.replace(/^rf_(.+?)_\d+_[a-z]+(_[a-z]+)?$/, '$1') : key);
     const memo = Object.create(null);
-    /* desenho do monstro, ou null = usa a espécie dele mesmo */
+    /* desenho do monstro, ou null = usa a espécie dele mesmo. def.arte: de quem é o desenho, para criatura com ficha própria (alvos do Rei) */
     function of(key, def) {
-        key = key || ''; let t = memo[key]; if (t === undefined) t = memo[key] = T[baseKey(key)] || null;
+        key = (def && def.arte) || key || ''; let t = memo[key]; if (t === undefined) t = memo[key] = T[baseKey(key)] || null;
         return t && (!def || !def.species || def.species === t.was) && PX.Mob.has(t.sp) ? t : null;
     }
 

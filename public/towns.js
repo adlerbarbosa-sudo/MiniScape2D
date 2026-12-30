@@ -659,5 +659,5 @@
         try { return await op.apply(this, arguments); } finally { try { await run(); } catch (e) { console.error('[cidades]', e); } finally { window._worldHold--; } }
     }; PA.run._towns = true; }
     window.addEventListener('load', () => { try { mergeFolk(); } catch (e) { } });
-    window.Towns = { VER, H, NPCS, apply, run, backups, needs, rebuild, generated, Town, cityWall };
+    window.Towns = { VER, IDX, H, NPCS, apply, run, backups, needs, rebuild, generated, Town, cityWall };
 })();
