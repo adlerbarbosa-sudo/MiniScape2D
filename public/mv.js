@@ -42,8 +42,9 @@
         feitos.set(k, c); return c;
     }
     const face = (o) => { const r = row(o); return r ? FACE[r[1]] || 0 : 0; };
+    const temTudo = (o) => { const k = String(o.dbKey), L = S.a.filter((m) => m.em && (m.em.id === o.id || m.em.k.replace(/#\d+$/, '').endsWith(':' + k))); return !L.length || L.some((m) => (m.item ? have(m.item) >= m.n : m.pronta)); };   // verde só com tudo na mochila
     function mark(g, o, y) {   // acima do nome; quando há "!" ou "?" de história, o balão fica ao lado e a história continua no lugar dela
-        const r = row(o); if (!r || o.vvf) return; const h = HK[r[1]] || 'tranquilo', fl = r[2] | 0, cx = o.x + (o.w || 30) / 2; if (!fl && h === 'tranquilo') return; const d = Math.hypot(player.x - cx, player.y - o.y - 22); if (!fl && d > 300) return;
+        const r = row(o); if (!r || o.vvf) return; const h = HK[r[1]] || 'tranquilo', fl = (r[2] | 0) === 2 && !temTudo(o) ? 3 : r[2] | 0, cx = o.x + (o.w || 30) / 2; if (!fl && h === 'tranquilo') return; const d = Math.hypot(player.x - cx, player.y - o.y - 22); if (!fl && d > 300) return;
         if (fala && fala.o === o) return; const st = window.Quests && Quests.markerFor(o.dbKey), T = now() / 1000, bob = fl ? Math.round(Math.sin(T * 2.6 + (o.x % 7)) * 1.5) : 0, L = Math.round(cx - 17 + (st ? 24 : 0)), Y = Math.round(y - 45 + bob); fila.push([balao(h, fl === 1 && st ? 4 : fl), L, Y, fl ? 1 : Math.min(1, (300 - d) / 70), o]);
     }
     let fila = [];   // os balões saem todos juntos no fim do quadro, por cima da noite
