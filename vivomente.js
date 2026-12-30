@@ -8,7 +8,7 @@
    Tudo mora no estado da vila (n.hu, n.pq, n.me, n.re, n.jg, n.pr) e usa o sorteio da vila, então o mesmo começo dá sempre a mesma história. */
 const DAY = 1200000, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const EIXOS = ['coragem', 'esforco', 'simpatia', 'generosidade', 'calma'];
-const VIES = { guarda: [20, 6, 0, 0, 8], cacador: [14, 8, -6, 0, 0], minerador: [6, 10, -6, 0, 0], lenhador: [6, 8, 0, 0, 0], mercador: [0, 8, 12, -10, 4], caravaneiro: [12, 8, 8, -4, 4], padre: [0, 0, 10, 22, 16], taverneiro: [0, 6, 16, 6, 4], mago: [4, 6, -8, 0, 10], guia: [4, 0, 16, 6, 6], crianca: [4, -14, 14, 6, -8], curandeiro: [0, 6, 10, 18, 12] };
+const VIES = { guarda: [20, 6, 0, 0, 8], mercenario: [22, 4, -4, -6, 2], cacador: [14, 8, -6, 0, 0], minerador: [6, 10, -6, 0, 0], lenhador: [6, 8, 0, 0, 0], mercador: [0, 8, 12, -10, 4], caravaneiro: [12, 8, 8, -4, 4], padre: [0, 0, 10, 22, 16], taverneiro: [0, 6, 16, 6, 4], mago: [4, 6, -8, 0, 10], guia: [4, 0, 16, 6, 6], crianca: [4, -14, 14, 6, -8], curandeiro: [0, 6, 10, 18, 12] };
 /* palavras que servem para qualquer pessoa: [alto, baixo] */
 const PAL = { coragem: ['valente', 'prudente'], esforco: ['persistente', 'sem pressa'], simpatia: ['gentil', 'de poucas palavras'], generosidade: ['de bom coração', 'cuida bem das moedas'], calma: ['paciente', 'de pavio curto'] };
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };

@@ -29,6 +29,7 @@ function open(file) {
         const d = { users: Object.create(null), sessions: Object.create(null) };
         for (const r of st.allU.all()) { let p = null; try { p = r.player ? JSON.parse(r.player) : null; } catch (e) { throw new Error('conta ' + r.name + ' ilegível no SQLite'); } d.users[r.name] = { password: r.password, role: r.role, playerData: p }; }
         for (const r of st.allK.all()) { try { d[r.k] = JSON.parse(r.v); } catch (e) { throw new Error('chave ' + r.k + ' ilegível no SQLite'); } }
+        if (d.vivo && typeof d.vivo === 'object') { const c = {}; for (const k of Object.keys(d)) if (k.startsWith('vivo:')) { if (typeof d[k] === 'string' && d[k]) c[k.slice(5)] = d[k]; delete d[k]; } d.vivo.c = Object.assign(c, d.vivo.c); }   // mundo vivo: uma linha por cidade
         for (const r of st.allS.all()) { let x = null; try { x = r.x ? JSON.parse(r.x) : null; } catch (e) { } const s = d.sessions[r.h] = Object.assign({}, x, { user: r.user, exp: r.exp, sid: r.sid || 0, rep: r.rep ? 1 : 0 }); cache.sess.set(r.h, sessSig(s)); }
         return d;
     }
@@ -43,11 +44,12 @@ function open(file) {
             }
             for (const name of [...cache.users.keys()]) if (!seen.has(name)) { st.delU.run(name); cache.users.delete(name); }
             const kv = { worldData: db.worldData, itemDB: db.itemDB, npcDB: db.npcDB, chat: db.chat, chatVer: db.chatVer, mapVersion: db.mapVersion, trades: db.trades, guilds: db.guilds, gbase: db.gbase, market: db.market, mobDeaths: db.mobDeaths, specialQuests: db.specialQuests, specialClaims: db.specialClaims, specialProg: db.specialProg, draco: db.draco, ilv: db.ilv, ilg: db.ilg, engage: db.engage, royal: db.royal, rent: db.rent, vivo: db.vivo, vip: db.vip, recov: db.recov, adminEnv: db.adminEnv, secV: db.secV, toggles: db.toggles };
+            if (db.vivo && db.vivo.c) { const { c, ...resto } = db.vivo; kv.vivo = resto; for (const id of Object.keys(c)) kv['vivo:' + id] = c[id]; for (const k of [...cache.kv.keys()]) if (k.startsWith('vivo:') && !(k in kv)) kv[k] = ''; }   // só a cidade que mudou é regravada
             for (const k of Object.keys(kv)) {
-                const big = k === 'worldData' || k === 'itemDB' || k === 'npcDB' || k === 'vivo';   // vivo: vivosrv.js troca o objeto quando muda
+                const big = k === 'worldData' || k === 'itemDB' || k === 'npcDB';
                 if (big && cache.kv.get(k) === kv[k]) continue;   // objetos grandes: compara por referência
-                const s = JSON.stringify(kv[k] === undefined ? null : kv[k]); if (!big && cache.kv.get(k) === s) continue;
-                st.upK.run(k, s); cache.kv.set(k, big ? kv[k] : s);
+                const cid = k.startsWith('vivo:'); if (cid && cache.kv.get(k) === kv[k]) continue; const s = JSON.stringify(kv[k] === undefined ? null : kv[k]); if (!big && cache.kv.get(k) === s) continue;
+                st.upK.run(k, s); cache.kv.set(k, big || cid ? kv[k] : s);
             }
             if (sessFull) { st.delS.run(); sessFull = false; }   // depois de um erro o cache é zerado: regrava a tabela inteira uma vez
             const seenS = new Set();   // sessões: só grava as que mudaram e apaga as que sumiram (antes a tabela inteira era regravada a cada gravação)

@@ -55,7 +55,7 @@ const NPCS = {
 };
 /* nome do ofício, para qualquer pessoa */
 const JOBS = { pescador: 'Pesca', pastor: 'Pastoreio', coletor: 'Colheita de ervas', povo: 'Gente da cidade', crianca: 'Criança', mercador: 'Comércio', caravaneiro: 'Caravanas', padre: 'Igreja', mago: 'Magia', guia: 'Guia', nobre: 'Governo', curandeiro: 'Cura', artesao: 'Artesanato', mercenario: 'Mercenário', cacador: 'Caçador', lenhador: 'Lenhador', minerador: 'Minerador', lavrador: 'Lavrador', aprendiz: 'Aprendiz do ferreiro', ferreiro: 'Ferreiro', taverneiro: 'Taverneiro', guarda: 'Guarda' };
-const TOOL = { cacador: 'arco', lenhador: 'machado', minerador: 'picareta', lavrador: 'enxada', guarda: 'lanca' }, SWAP = ['cacador', 'lenhador', 'minerador', 'lavrador'];   // SWAP: profissões que o Admin pode trocar entre si
+const TOOL = { cacador: 'arco', lenhador: 'machado', minerador: 'picareta', lavrador: 'enxada', guarda: 'lanca', mercenario: 'lanca' }, SWAP = ['cacador', 'lenhador', 'minerador', 'lavrador'];   // SWAP: profissões que o Admin pode trocar entre si
 /* rendimento de um turno: quantas unidades (ou, na caça, quantos encontros) */
 const YIELD = { cacador: 7, lenhador: 15, minerador: 16, lavrador: 12, pescador: 11, pastor: 14, coletor: 11 }, META = { cacador: 60, lenhador: 42, minerador: 75, lavrador: 36, pescador: 60, pastor: 55, coletor: 50 },   // META: quanto vale, em moedas, um dia bom
      ORES = ['Iron Ore', 'Coal', 'Copper Ore', 'Tin Ore'], CROPS = { Wheat: { dias: 2, rende: 16 }, Potato: { dias: 2, rende: 9 } }, FIELDS = 3;

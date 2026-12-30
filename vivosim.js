@@ -112,7 +112,7 @@ function make(world, S) {
     function morning(id) {
         const n = S.npc[id], c = D.NPCS[id], j = J[id], P = [], home = ids.indexOf(id), f = frac(S.t), today = dayNo(S.t); if (n.day !== today) { n.day = today; delete n.hj; delete n.dq; delete n.parou; delete n.fim; if (n.bico && n.bico.ate <= today) { say(who(id) + ' voltou ao seu ofício: ' + D.JOBS[n.job].toLowerCase() + '.', 'gente'); delete n.bico; } }
         if (n.vg && world.carga) { if (n.hp < 40) { n.hp = Math.min(100, n.hp + 35); n.pr = 'se recupera na beira da estrada'; return [{ k: 'descansa', dur: 0.05 }]; } const q = world.carga.plano(id); if (q.length) return q; }
-        if (c.fica) return servico(id); if (n.job === 'guarda') return watch(id);
+        if (c.fica) return servico(id); if (n.job === 'guarda') return watch(id); if (n.job === 'mercenario' && f >= 0.225 && f <= 0.62 && n.hp >= 50) return espada(id);
         if (f < 0.225) { dormir(id, P); return P; } if (f > 0.62) { eve(id, P); return P; }
         const job = jobOf(n), prod = own(D.FAZ, job);
         if (n.fez === today) { if (prod && load(n)) shops(id, P); P.push({ to: 'praca', n: home }, { k: 'descansa', until: 0.6 }); eve(id, P); return P; }   // o turno de hoje acabou cedo (fuga ou ferimento)
@@ -147,10 +147,12 @@ function make(world, S) {
     /* fim do turno: vende, e a pessoa julga o próprio dia */
     function fecha(id) {
         const n = S.npc[id], job = jobOf(n), H = n.hj || {}, P = []; let v = 0, q = 0, big = ''; for (const k of Object.keys(H)) { v += H[k] * baseOf(k); q += H[k]; if (!big || H[k] * baseOf(k) > H[big] * baseOf(big)) big = k; }
-        if (!n.hj) return P; const meta = D.META[job] || 60, r = v / meta; if (!q) { n.dz = ['ruim', 'voltou de mãos vazias']; feel(id, -16, 'voltou de mãos vazias', 'raiva'); } else { n.dz = [r > 0.85 ? 'bom' : r < 0.4 ? 'ruim' : 'normal', 'trouxe ' + q + (q > 1 ? ' cargas, quase tudo ' : ' carga de ') + nomeOf(big).toLowerCase()]; if (r > 0.85) feel(id, 9, 'o trabalho rendeu'); else if (r < 0.4) feel(id, -9, 'o trabalho rendeu pouco', 'cansa'); }
+        if (!n.hj) return P; const meta = D.META[job] || 60, r = v / meta; ficha(n, [job, q, Math.max(1, Math.round(meta / Math.max(1, big ? baseOf(big) : baseOf((goods[job] || [])[0] || RAWS[0])))), big, job === 'cacador' ? n.presa || '' : '']); if (!q) { n.dz = ['ruim', 'voltou de mãos vazias']; feel(id, -16, 'voltou de mãos vazias', 'raiva'); } else { n.dz = [r > 0.85 ? 'bom' : r < 0.4 ? 'ruim' : 'normal', 'trouxe ' + q + (q > 1 ? ' cargas, quase tudo ' : ' carga de ') + nomeOf(big).toLowerCase()]; if (r > 0.85) feel(id, 9, 'o trabalho rendeu'); else if (r < 0.4) feel(id, -9, 'o trabalho rendeu pouco', 'cansa'); }
         if (job === 'cacador' && n.reg && n.presa) { if (r > 0.9) M.lembra(id, 'bom', 'boa caça em ' + D.ECO[n.reg].n, n.reg + ':' + n.presa, 6); else if (!q) M.lembra(id, 'vazio', 'nada em ' + D.ECO[n.reg].n, n.reg + ':' + n.presa, -8); }
         if (load(n)) shops(id, P); return P;
     }
+    /* o resumo do dia, para quem conta a história dele: [dia, ofício, trouxe, esperado, item, bicho, quem feriu] */
+    function ficha(n, l) { const d = dayNo(S.t), f = n.h0 && n.h0[0] === d ? n.h0 : null; if (!f && n.h0) n.h1 = n.h0; n.h0 = [d, ...l, (f && f[6]) || '']; }
     /* quem não tem turno hoje: ajuda onde falta gente ou vive a cidade. Cada passo tem um motivo */
     function livre(id) {
         const n = S.npc[id], j = J[id], home = ids.indexOf(id), P = [], cr = n.job === 'crianca';
@@ -181,6 +183,13 @@ function make(world, S) {
         if (!(n.tool > 0) || (n.kit === 'lanca' && skS() >= D.KIT.espada.sk && S.tes > 700 && rnd() < 0.3)) P.push({ to: 'forja' }, { k: 'dentro', at: 'forja_in', dur: 0.02, i: 'arma' });
         P.push({ to: 'mesa', n: i }, { k: 'come', dur: 0.03 }); for (let q = 0; q < 3; q++) P.push({ to: post }, { k: 'guarda', dur: 0.11 + rnd() * 0.04 }, { to: post, n: 1 + (q % 2) }, { k: 'ronda', dur: 0.03 });
         P.push({ to: 'casa', n: i }, { k: 'dorme', dur: 0.2 }); return P;
+    }
+
+    /* espada de aluguel, enquanto não tem contrato: lê o quadro atrás de serviço, treina, reforça a guarda (o cofre paga) e conta história na taverna */
+    function espada(id) {
+        const n = S.npc[id], j = J[id], P = [], i = ids.indexOf(id), G = Object.keys(GATE); let f = frac(S.t); if (!(n.tool > 0) && n.c >= D.KIT.lanca.preco) P.push({ to: 'forja' }, { k: 'dentro', at: 'forja_in', dur: 0.02, i: 'ferramenta' }); if (n.fome < 60) P.push({ to: 'mesa', n: i }, { k: 'come', dur: 0.03 });
+        P.push({ to: 'quadro', n: i }, { k: 'olha', dur: 0.015, r: 'procura serviço no quadro' }); let v = Math.floor(rnd() * 3); for (; f < 0.56; f += 0.09, v++) { const q = v % 3; if (q === 0) P.push({ to: 'praca', n: i }, { k: 'treina', dur: 0.05 + j.esforco / 3500, r: 'treina enquanto não aparece contrato' }); else if (q === 1 && G.length && (n.c < 220 || j.esforco > 55)) { const g = G[(i + S.day) % G.length]; P.push({ to: g, n: 1 }, { k: 'ronda', dur: 0.03 }, { to: g }, { k: 'guarda', dur: 0.045, r: 'reforça a guarda por umas moedas' }); } else P.push({ to: 'mesa', n: i }, { k: j.simpatia > 40 ? 'conversa' : 'descansa', dur: 0.05, i: 3, r: 'espera contrato na taverna' }); }
+        eve(id, P); return P;
     }
 
     const skS = () => (SMITH && S.npc[SMITH] ? S.npc[SMITH].sk : 5);   // cidade sem ferreiro: a oficina só faz o básico
@@ -220,7 +229,7 @@ function make(world, S) {
 
     /* caçador e guarda com moedas de sobra compram uma peça da vitrine para si (70% do preço): voltam menos feridos. Dura uns 15 dias. A última peça de cada tipo fica para os jogadores */
     function treat(id) {
-        const n = S.npc[id], sh = S.shop.forja; if (n.job !== 'cacador' && n.job !== 'guarda') return; if (n.eq && S.day - n.eq.d < 15) return; delete n.eq;
+        const n = S.npc[id], sh = S.shop.forja; if (n.job !== 'cacador' && n.job !== 'guarda' && n.job !== 'mercenario') return; if (n.eq && S.day - n.eq.d < 15) return; delete n.eq;
         const L = sh.vit.filter((v) => stockOf(v.i) > 1 && n.c > gearPrice(v) * 0.7 + 60).sort((a, b) => gearPrice(b) - gearPrice(a)); if (!L.length) return; const v = L[0], c = Math.round(gearPrice(v) * 0.7);
         n.c -= c; sh.c += c; sh.vit.splice(sh.vit.indexOf(v), 1); gone(v.i, 1, 'morador comprou'); n.eq = { i: v.i, d: S.day }; say(who(id) + ' juntou moedas e comprou ' + D.GEAR[v.i].n + '.', 'pratica'); n.s = ++S.seq;
     }
@@ -243,8 +252,8 @@ function make(world, S) {
     const missed = (id) => { const n = S.npc[id]; if (n.vez && n.vez.k === 'caca') { n.feito = (n.feito || 0) + 1; n.dq = (n.dq || 0) + 1; } };
     /* caiu: fica no chão 40 s. Quem estiver perto larga tudo e acode; jogador também pode levantar a pessoa (help) */
     function fall(id, p, why) {
-        const n = S.npc[id], a = n.vez; delete n.vez; if (a && WORKS.has(a.k)) { work(id, a, clamp((S.t - a.t0) / Math.max(1, a.t1 - a.t0), 0, 1) * 0.8); n.fez = dayNo(S.t); } n.hp = 4; n.queda = 1; feel(id, -22, 'caiu ' + why, 'medo'); if (a && a.k === 'caca' && a.i) M.lembra(id, 'queda', 'caiu em ' + D.ECO[a.i.r].n + ' por causa de ' + D.PREY[a.i.sp].n, a.i.r + ':' + a.i.sp, -26); n.luta = 0; n.plan = []; delete n.ajuda; start(id, 'caido', p.m, [p.x, p.y], [p.x, p.y], 40000); say(who(id) + ' caiu ' + why + '.', 'perigo');
-        const c = ids.filter((i) => { const q = S.npc[i]; return i !== id && q.act && q.act.m === p.m && !q.luta && q.hp >= 50 && (FORA.has(q.act.k) || q.act.k === 'guarda' || q.act.k === 'ronda' || q.act.k === 'corta' || q.act.k === 'caca'); }).sort((x, y) => dist(x, p) * (1 - M.laco(x, id) / 220) * (1.4 - J[x].coragem / 125) - dist(y, p) * (1 - M.laco(y, id) / 220) * (1.4 - J[y].coragem / 125))[0]; for (const o of ids) if (M.laco(o, id) > 40 && dist(o, p) < 2600) feel(o, -9, who(id) + ' se feriu', 'pena'); if (c && dist(c, p) < 1300) cut(c, [{ vai: { m: p.m, x: p.x + 28, y: p.y + 4 }, v: 140, k: 'corre', r: 'foi socorrer ' + who(id) }, { k: 'acode', dur: 5000 / DAY, i: id }], true);
+        const n = S.npc[id], a = n.vez; delete n.vez; if (a && WORKS.has(a.k)) { work(id, a, clamp((S.t - a.t0) / Math.max(1, a.t1 - a.t0), 0, 1) * 0.8); n.fez = dayNo(S.t); } n.hp = 4; n.queda = 1; feel(id, -22, 'caiu ' + why, 'medo'); if (a && a.k === 'caca' && a.i) M.lembra(id, 'queda', 'caiu em ' + D.ECO[a.i.r].n + ' por causa de ' + D.PREY[a.i.sp].n, a.i.r + ':' + a.i.sp, -26); n.luta = 0; n.plan = []; delete n.ajuda; start(id, 'caido', p.m, [p.x, p.y], [p.x, p.y], 40000); { const d = dayNo(S.t), q = (a && a.i && a.i.sp) || (S.raid && S.raid.ga.includes(id) && S.raid.sp) || (String(why).match(/contra (.+)$/) || [])[1] || ''; if (!n.h0 || n.h0[0] !== d) ficha(n, [n.job, 0, 0, '', '']); n.h0[6] = q; n.cd = S.day; if (world.avisa) world.avisa('caiu', { npc: id, nome: who(id), mapa: p.m, x: Math.round(p.x), y: Math.round(p.y), por: q }); } say(who(id) + ' caiu ' + why + '.', 'perigo');
+        const c = ids.filter((i) => { const q = S.npc[i]; return i !== id && q.act && q.act.m === p.m && !q.luta && q.hp >= 50 && (FORA.has(q.act.k) || q.act.k === 'guarda' || q.act.k === 'ronda' || q.act.k === 'treina' || q.act.k === 'corta' || q.act.k === 'caca'); }).sort((x, y) => dist(x, p) * (1 - M.laco(x, id) / 220) * (1.4 - J[x].coragem / 125) - dist(y, p) * (1 - M.laco(y, id) / 220) * (1.4 - J[y].coragem / 125))[0]; for (const o of ids) if (M.laco(o, id) > 40 && dist(o, p) < 2600) feel(o, -9, who(id) + ' se feriu', 'pena'); if (c && dist(c, p) < 1300) cut(c, [{ vai: { m: p.m, x: p.x + 28, y: p.y + 4 }, v: 140, k: 'corre', r: 'foi socorrer ' + who(id) }, { k: 'acode', dur: 5000 / DAY, i: id }], true);
     }
     function help(id, by, npc) { const n = S.npc[id]; if (!n || !n.act || n.act.k !== 'caido' || n.ajuda) return false; n.ajuda = by; n.hp = 30; n.act.t1 = Math.min(n.act.t1, S.t + 1200); S.seq++; if (npc) { M.rel(id, npc, 26); M.rel(npc, id, 8); feel(npc, 8, 'ajudou ' + who(id)); } else M.gosta(id, by, 25); M.lembra(id, 'ajuda', by + ' me levantou do chão', npc || 'conta:' + by, 20); feel(id, 14, by + ' ajudou'); say(by + ' ajudou ' + who(id) + ' a se levantar.', 'perigo'); return true; }
 
@@ -270,7 +279,7 @@ function make(world, S) {
         else if (a.k === 'conversa') { social(id, a); if (n.c > 40) { const c = Math.min(6, Math.floor(n.c / 20)); n.c -= c; S.shop.taverna.c += c; } } else if (a.k === 'dentro') { if (a.i === 'vende') { sell(id, a.s); if (a.s === 'forja') treat(id); } else if (a.i === 'ferramenta') buyKit(id); else if (a.i === 'arma') buyKit(id, 1); else if (a.i === 'compra' && n.c > 25) { const c = Math.min(8, 1 + Math.floor(n.c / 30)); n.c -= c; S.shop[a.s].c += c; } else if (a.i === 'ajuda' && S.shop.forja.c > 60) { S.shop.forja.c -= 14; n.c += 14; } }
         else if (a.k === 'briga') release(id, { x: a.b[0], y: a.b[1] }, 'volta'); else if (a.k === 'acode') help(a.i, who(id), id);
         else if (a.k === 'caido') { if (!n.ajuda) lose(id); delete n.ajuda; n.hp = Math.max(n.hp, 14); n.plan = n.vg ? [] : church(34, 'manca'); }
-        else if (a.k === 'servico') { delete n.emp; const p = spot('praca', ids.indexOf(id)); n.act = { k: 'passa', m: p.m, a: [p.x, p.y], b: [p.x, p.y], t0: S.t, t1: S.t }; } else if (a.k === 'quadro') board(); else if (a.k === 'guarda') { n.hp = Math.min(100, n.hp + 4); n.tool = Math.max(0, Math.round((n.tool - 0.2) * 10) / 10); if (S.tes > 150) { S.tes -= 3; n.c += 3; } }
+        else if (a.k === 'servico') { delete n.emp; const p = spot('praca', ids.indexOf(id)); n.act = { k: 'passa', m: p.m, a: [p.x, p.y], b: [p.x, p.y], t0: S.t, t1: S.t }; } else if (a.k === 'quadro') board(); else if (a.k === 'treina') learn(n, 0.12); else if (a.k === 'guarda') { n.hp = Math.min(100, n.hp + 4); n.tool = Math.max(0, Math.round((n.tool - 0.2) * 10) / 10); if (S.tes > 150) { S.tes -= 3; n.c += 3; } }
     }
     /* próximo passo. Os fixos (ferreiro e taverneiro) trabalham na loja o dia todo: a vitrine nunca fecha para o jogador */
     function next(id) {
@@ -325,9 +334,9 @@ function make(world, S) {
        raid = { id, g: portão, sp, m, x, y, mob: [vida], t0, prox: próxima rodada, by: { conta: golpes } }. Uma rodada a cada 2,5 s. Jogador também bate (hit) */
     function raidStart(g, now) {
         const T = D.THREAT[g]; if (!T) return; const p = spot(g), forte = rnd() < 0.22, n = 1 + Math.floor(rnd() * T[3]) + (forte ? 2 : 0); S.raid = { id: ++S.rn, g, sp: T[0], m: p.m, x: p.x, y: p.y, mx: Math.round(T[1] * (forte ? 1.8 : 1.2)), dano: T[2] * (forte ? 1.7 : 1.3), mob: null, t0: S.t, prox: S.t + 9000, by: {}, ga: [] }; S.raid.mob = Array(n).fill(S.raid.mx); S.risk = 0; say((forte ? 'Um bando de ' + n + ' monstros cerca' : n > 1 ? n + ' monstros rondam' : 'Um monstro ronda') + ' o portão ' + GATE[g] + '!', 'perigo');
-        const L = ids.filter((i) => S.npc[i].job === 'guarda' && !D.NPCS[i].fica && S.npc[i].hp >= 50).sort((a, b) => dist(a, p) - dist(b, p)).slice(0, 2 + (n > 2 ? 1 : 0) + (n > 3 ? 1 : 0));
+        const L = ids.filter((i) => S.npc[i].job === 'guarda' && !D.NPCS[i].fica && S.npc[i].hp >= 50).sort((a, b) => dist(a, p) - dist(b, p)).slice(0, 2 + (n > 2 ? 1 : 0) + (n > 3 ? 1 : 0)); if (n > 1) L.push(...ids.filter((i) => { const q = S.npc[i]; return q.job === 'mercenario' && !q.emp && !q.vg && q.hp >= 60 && J[i].coragem > 35 && q.act && q.act.m === p.m && ['treina', 'ronda', 'guarda', 'olha', 'conversa', 'descansa', 'passeia'].includes(q.act.k); }).sort((a, b) => dist(a, p) - dist(b, p)).slice(0, 1));   // bando: uma espada de aluguel corre para lá também
         for (const id of L) { const q = S.npc[id], from = now_pos(q); S.raid.ga.push(id); q.plan = []; const L2 = world.legs(from, { m: p.m, x: p.x, y: p.y }), l = L2[L2.length - 1]; if (l) start(id, 'corre', l.m, l.a, l.b, Math.min(9000, Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1]) / 150 * 1000)); q.luta = 1; } S.seq++; S.raid.s = S.seq;
-        for (const id of ids) { const q = S.npc[id], a = q.act; if (q.job === 'guarda' || D.NPCS[id].fica || !a || a.m !== D.VILLAGE || !FORA.has(a.k)) continue; feel(id, -7, 'monstros no portão', 'medo'); cut(id, [{ vai: casa(id), v: 130, k: 'corre', r: 'se escondeu dos monstros' }, { k: 'esconde', dur: 0.5 }], true); }   // quem não luta corre para dentro de casa
+        for (const id of ids) { const q = S.npc[id], a = q.act; if (q.job === 'guarda' || q.luta || q.job === 'mercenario' || D.NPCS[id].fica || !a || a.m !== D.VILLAGE || !FORA.has(a.k)) continue; feel(id, -7, 'monstros no portão', 'medo'); cut(id, [{ vai: casa(id), v: 130, k: 'corre', r: 'se escondeu dos monstros' }, { k: 'esconde', dur: 0.5 }], true); }   // quem não luta corre para dentro de casa
     }
     const now_pos = (n) => { const a = n.act; if (!a) return pos(n); const f = clamp((S.t - a.t0) / Math.max(1, a.t1 - a.t0), 0, 1); return { m: a.m, x: a.a[0] + (a.b[0] - a.a[0]) * f, y: a.a[1] + (a.b[1] - a.a[1]) * f }; }, dist = (id, p) => { const q = now_pos(S.npc[id]); return (q.m === p.m ? 0 : 5000) + Math.hypot(q.x - p.x, q.y - p.y); };
     const power = (n) => (n.tool > 0 ? D.KIT[n.kit].at : 4) * (n.fome < 30 ? 0.6 : 1) * (0.9 + n.sk / 100);
@@ -341,7 +350,7 @@ function make(world, S) {
     }
     function raidEnd(win) {
         const R = S.raid; S.raid = null; S.seq++; const helped = Object.keys(R.by);
-        for (const id of R.ga) { const q = S.npc[id]; q.luta = 0; q.plan = []; learn(q, 0.4); q.act.t1 = S.t; } for (const id of R.ga) if (win) feel(id, 10, 'defendeu o portão'); for (const id of ids) { if (S.npc[id].luta) S.npc[id].luta = 0; if (S.npc[id].act.k === 'esconde') S.npc[id].act.t1 = Math.min(S.npc[id].act.t1, S.t + 3000 + rnd() * 6000); }
+        for (const id of R.ga) { const q = S.npc[id]; q.luta = 0; q.plan = []; learn(q, 0.4); q.act.t1 = S.t; } for (const id of R.ga) if (win) { feel(id, 10, 'defendeu o portão'); if (S.npc[id].job === 'mercenario') { const c = Math.min(15, Math.max(0, S.tes - 60)); S.tes -= c; S.npc[id].c += c; } } for (const id of ids) { if (S.npc[id].luta) S.npc[id].luta = 0; if (S.npc[id].act.k === 'esconde') S.npc[id].act.t1 = Math.min(S.npc[id].act.t1, S.t + 3000 + rnd() * 6000); }
         if (win) say(helped.length ? 'Portão ' + GATE[R.g] + ' defendido, com a ajuda de ' + helped.slice(0, 3).join(', ') + '.' : 'Os guardas defenderam o portão ' + GATE[R.g] + '.', 'perigo');
         else { let q = 0; for (const k of FOODS) { const x = Math.min(S.prato[k], 2); S.prato[k] -= x; gone(k, x, 'saque'); q += x; } say('Os guardas caíram e os monstros levaram ' + q + ' pratos da taverna.', 'perigo'); }
         S.fimRaid = { by: helped.filter((u) => R.by[u] >= 0.1), win, id: R.id, mob: R.mob.length };
@@ -429,7 +438,7 @@ function make(world, S) {
 function clean(d) {
     if (!isObj(d) || d.v !== 1 || !isObj(d.npc) || !isObj(d.shop) || !Number.isFinite(d.t)) return null;
     let mudou = 0; for (const id of Object.keys(D.NPCS)) if (!isObj(d.npc[id])) { d.npc[id] = novo(id); mudou = 1; }   // gente nova no mapa entra na cidade
-    for (const id of Object.keys(D.NPCS)) { const n = d.npc[id]; if (!isObj(n) || !own(D.JOBS, n.job) || !Number.isFinite(n.c) || !isObj(n.bag)) return null; for (const k of Object.keys(n.bag)) if (!own(D.RAW, k) || !(n.bag[k] > 0)) delete n.bag[k]; if (!Array.isArray(n.plan)) n.plan = []; if (!isObj(n.act) || !Array.isArray(n.act.a) || !Array.isArray(n.act.b) || !Number.isFinite(n.act.t1)) { n.act = null; n.plan = []; } else if (n.act.k === 'briga' && !isObj(n.vez)) { n.act = null; n.plan = []; } MENTE.clean(n); for (const p of n.plan) if (!isObj(p)) { n.plan = []; break; } if (n.bico && !(isObj(n.bico) && own(D.FAZ, n.bico.j))) delete n.bico; }
+    for (const id of Object.keys(D.NPCS)) { const n = d.npc[id]; if (!isObj(n) || !own(D.JOBS, n.job) || !Number.isFinite(n.c) || !isObj(n.bag)) return null; for (const k of Object.keys(n.bag)) if (!own(D.RAW, k) || !(n.bag[k] > 0)) delete n.bag[k]; if (!Array.isArray(n.plan)) n.plan = []; if (!isObj(n.act) || !Array.isArray(n.act.a) || !Array.isArray(n.act.b) || !Number.isFinite(n.act.t1)) { n.act = null; n.plan = []; } else if (n.act.k === 'briga' && !isObj(n.vez)) { n.act = null; n.plan = []; } MENTE.clean(n); for (const k of ['h0', 'h1']) if (n[k] && !(Array.isArray(n[k]) && n[k].length === 7 && Number.isFinite(n[k][0]))) delete n[k]; for (const p of n.plan) if (!isObj(p)) { n.plan = []; break; } if (n.bico && !(isObj(n.bico) && own(D.FAZ, n.bico.j))) delete n.bico; }
     for (const k of Object.keys(d.npc)) if (!own(D.NPCS, k)) { delete d.npc[k]; mudou = 1; } for (const s of SHOPS) { const sh = d.shop[s]; if (!isObj(sh) || !Number.isFinite(sh.c) || !isObj(sh.raw) || !Array.isArray(sh.vit)) return null; for (const k of Object.keys(sh.raw)) if (!own(D.RAW, k)) delete sh.raw[k]; sh.vit = sh.vit.filter((v) => isObj(v) && own(D.GEAR, v.i) && Number.isInteger(v.id)); }
     if (!isObj(d.prato) || !isObj(d.idx) || !isObj(d.eco) || !Array.isArray(d.enc) || !Array.isArray(d.campo) || !Number.isFinite(d.tes)) return null;
     for (const k of FOODS) if (!Number.isInteger(d.prato[k]) || d.prato[k] < 0) d.prato[k] = 0; for (const k of [...RAWS, ...FOODS, ...GEARS]) if (!Number.isFinite(d.idx[k])) d.idx[k] = 1;
