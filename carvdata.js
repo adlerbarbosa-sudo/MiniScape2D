@@ -43,5 +43,6 @@ const RULES = {
 };
 const ALVO = 40, GASTA = 0.09;   // estoque saudável de cada mercadoria de fora, e quanto a cidade gasta por dia do jogo (parte do alvo)
 const DAY = 20 * 60000, PARADO = 10 * 60000, FORA_MAX = 2 * 3600000;   // carroça largada longe do dono: 10 min · dono fora do jogo: 2 h
+const FORA = 150;   // passos que a caravana anda para lá de cada divisa, antes de contar como no mapa vizinho (o mesmo FORA de public/carroca.js)
 const LUTA_MAX = 150000, LOOK = { race: 'human', pants: '#4a3a2a' };
-module.exports = { CITIES, NOME, MERCHANTS, DESP, BANDS, TAM, RULES, ALVO, GASTA, DAY, PARADO, FORA_MAX, LUTA_MAX, LOOK };
+module.exports = { CITIES, NOME, MERCHANTS, DESP, BANDS, TAM, RULES, ALVO, GASTA, DAY, PARADO, FORA_MAX, FORA, LUTA_MAX, LOOK };
