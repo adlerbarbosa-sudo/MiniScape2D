@@ -101,7 +101,7 @@
     /* ---------- queda ---------- */
     /* nível da peça que cai de um monstro de nível L: o dele ou até 5 abaixo, dentro da faixa da peça */
     function dropLevel(name, L, rnd) { const t = row(name); if (!t) return 0; const hi = Math.max(t.a, Math.min(t.b, Math.floor(L) || 1)), lo = Math.max(t.a, hi - 5); return lo + Math.floor((rnd || Math.random)() * (hi - lo + 1)); }
-    const CHANCE = { chefe: 1 / 12, elite: 1 / 80, common: 1 / 250, light: 1 / 500, trash: 1 / 500 };
+    const CHANCE = { chefe: 1 / 100, elite: 1 / 250, common: 1 / 600, light: 1 / 1200, trash: 1 / 1200 };   // rara de propósito: equipamento se faz (ver quedas.js)
     /* chance de um monstro qualquer soltar uma peça do nível dele, além das que ele já tem na lista. Bicho de recurso não solta */
     const dropsAny = (def) => !!def && def.hp > 0 && def.group !== 'recurso' && def.group !== 'npc' && !!def.lootStr;
     const dropChance = (def) => (!dropsAny(def) ? 0 : def.group === 'chefe' ? CHANCE.chefe : def.tier === 'critter' ? 0 : CHANCE[def.tier] || CHANCE.common);

@@ -28,7 +28,7 @@
         });
         return out;
     }
-    function chanceWord(c) { return c >= 0.95 ? 'sempre' : c >= 0.5 ? 'frequente' : c >= 0.25 ? 'às vezes' : 'raro'; }
+    function chanceWord(c) { return c >= 0.95 ? 'sempre' : c >= 0.5 ? 'frequente' : c >= 0.25 ? 'às vezes' : c >= 0.02 ? 'raro' : 'muito raro'; }
     function behChip(d) {
         const b = (typeof mobBehavior === 'function') ? mobBehavior(d) : d.behavior;
         return b === 'aggressive' ? ['red', 'agressivo'] : (b === 'passive' || b === 'skittish') ? ['grn', 'pacífico'] : ['yel', 'neutro'];

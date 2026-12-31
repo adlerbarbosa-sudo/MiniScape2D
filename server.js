@@ -28,6 +28,7 @@ const { createCrowd, encode } = require('./crowdsrv');
 const { createRitmo } = require('./ritmo');
 const createSecurity = require('./security');
 const BAL = require('./public/balance.js');        // balanceamento v2 (XP, vida, dano, monstros): mesma fonte do cliente
+const QUEDAS = require('./public/quedas.js');       // chance do equipamento na lista de cada monstro
 const SKILLNODES = require('./public/skillnodes.js');
 const ORA = require('./public/oracaodata.js');     // orações: níveis, Fé e recarga do Milagre, a mesma tabela do cliente
 const createSQ = require('./specialquests');
@@ -293,16 +294,20 @@ function worldPack() {
     _wp = { t: now, ver: db.mapVersion, w: db.worldData, i: db.itemDB, n: db.npcDB, str, tag }; return _wp;
 }
 /* ---------- balanceamento v2: migração única das contas, do catálogo de monstros e do mundo salvo (idempotente: playerData.balV, def.balV) ---------- */
+/* chance do equipamento na lista dos monstros (public/quedas.js). Uma vez por monstro: o que o admin mudou à mão, antes ou depois, fica */
+function dropRates() {
+    const r = QUEDAS.apply(db.npcDB); if (r.n || r.kept.length) { console.log('[quedas] ' + r.n + ' chance(s) de equipamento ajustada(s)' + (r.kept.length ? '; mantido o que foi mudado no Dev: ' + r.kept.join(' | ') : '')); sec.slog('QUEDAS', '-', '-', r.n + ' chances de equipamento ajustadas' + (r.kept.length ? '; mantidas as do Dev: ' + r.kept.join(' | ').slice(0, 600) : '')); } return r.n;
+}
 function balanceMigrate() {
-    const out = { accounts: 0, mobs: 0, ents: 0, pets: 0 };
+    const out = { accounts: 0, mobs: 0, ents: 0, pets: 0, drops: 0 };
     const treeBonus = (tree, lv) => { const r = SKILLNODES.clean(tree, lv, Date.now()), b = SKILLNODES.bonusAll(r.tree); return { hp: b.maxHp || 0, mp: b.maxMp || 0 }; };
     for (const name of Object.keys(db.users)) { const u = db.users[name]; if (u && u.playerData && typeof u.playerData === 'object' && !(u.playerData.balV >= BAL.VERSION)) { try { BAL.migratePlayer(u.playerData, { tree: treeBonus }); out.accounts++; } catch (e) { console.error('[balanceamento] conta ' + name + ':', e.message); } } }
     for (const name of Object.keys(db.users)) { const u = db.users[name]; try { if (u && PETD.migrate(u.playerData)) { out.pets++; touchUser(name); } } catch (e) { console.error('[pets] conta ' + name + ':', e.message); } }   // níveis de pet 1..30 e de montaria 1..100, uma vez só
-    if (db.npcDB) out.mobs = BAL.applyNpcDB(db.npcDB);
+    if (db.npcDB) { out.mobs = BAL.applyNpcDB(db.npcDB); out.drops = dropRates(); }
     if (db.worldData) out.ents = BAL.applyWorld(db.worldData, db.npcDB || {});
     return out;
 }
-try { balMigrated = balanceMigrate(); if (balMigrated.accounts || balMigrated.mobs || balMigrated.ents) { console.log('[balanceamento] migrado: ' + balMigrated.accounts + ' conta(s), ' + balMigrated.mobs + ' monstro(s) do catálogo, ' + balMigrated.ents + ' criatura(s) do mundo.'); worldStr = db.worldData ? JSON.stringify(db.worldData) : ''; dbStr = JSON.stringify([db.itemDB, db.npcDB]); markDirty(); } } catch (e) { console.error('[balanceamento] falha na migração:', e); }
+try { balMigrated = balanceMigrate(); if (balMigrated.accounts || balMigrated.mobs || balMigrated.ents || balMigrated.drops) { console.log('[balanceamento] migrado: ' + balMigrated.accounts + ' conta(s), ' + balMigrated.mobs + ' monstro(s) do catálogo, ' + balMigrated.ents + ' criatura(s) do mundo.'); worldStr = db.worldData ? JSON.stringify(db.worldData) : ''; dbStr = JSON.stringify([db.itemDB, db.npcDB]); markDirty(); } } catch (e) { console.error('[balanceamento] falha na migração:', e); }
 /* layout: em Pedralta os dois bancos ficavam no meio da praça, tampando a estrada do norte. Vão para o canto nordeste da praça, colados (viram um prédio de banco só).
    Só mexe se ainda estiverem exatamente na posição antiga, então um ajuste feito à mão pelo admin nunca é desfeito. */
 function layoutMigrate() {
@@ -1008,7 +1013,7 @@ app.post('/api/save', (req, res) => {
         }
         if (nv || wv) {   // HP final = base + HP por nível x nível (Balance.mobHp): recalcula o catálogo, as criaturas do mundo e os monstros vivos do servidor
             try {
-                BAL.applyNpcDB(db.npcDB || {});
+                BAL.applyNpcDB(db.npcDB || {}); if (db.npcDB) dropRates();   // save de uma aba aberta antes da mudança, ou pacote importado
                 if (db.worldData && BAL.applyWorld(db.worldData, db.npcDB || {})) { worldStr = JSON.stringify(db.worldData); changed = true; }
                 for (const mk of Object.keys(serverMobs)) for (const id of Object.keys(serverMobs[mk])) { const sm = serverMobs[mk][id], ex = sec.expectedMaxHp(mk, id); if (sm && ex > 0 && ex !== sm.maxHp) { sm.maxHp = ex; sm.hp = sm.isDead ? 0 : ex; } }
             } catch (e) { console.error('[balanceamento] HP dos monstros:', e.message); }

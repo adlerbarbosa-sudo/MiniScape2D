@@ -79,6 +79,7 @@
     "test:carv": "node tests/carv.js",
     "test:estrada": "node tests/estrada.js",
     "test:contratos": "node tests/contratos.js",
+    "test:quedas": "node tests/quedas.js",
     "test:lutas": "node tests/duelo.js && node tests/lutas.js",
     "test:rei": "node tests/rei.js",
     "test:letters": "node tests/legivel.js",
