@@ -2,9 +2,10 @@
 /* Quanto tempo cada peça leva para cair e para ser feita, antes e agora (public/quedas.js).
    Uso: node tools/sim_quedas.js caminho/database.json [json]     (um banco em que o admin já entrou uma vez, para ter o catálogo todo)
    Conta de um jogador sozinho, do nível do monstro, com arma típica e batendo metade do tempo (a mesma folga de sim_balance.js), mais a espera pelo chefe voltar. É ordem de grandeza, não promessa.
+   Peça de chefe (public/receitas.js): vence o chefe até juntar os troféus, desconta o que ele soltou no caminho e busca o resto.
    Fabricar: soma os materiais pelo caminho mais rápido (monstro, rocha, árvore, fornalha), para quem já tem os níveis de ofício. */
-const fs = require('fs'), B = require('../public/balance.js'), E = require('../public/econ.js'), IL = require('../public/itemlevel.js'), Q = require('../public/quedas.js');
-const d = JSON.parse(fs.readFileSync(process.argv[2])), N = d.npcDB, I = d.itemDB, HIT = 0.8333, USE = 0.5, WAIT = 15, WALK = 4, cnt = {};
+const fs = require('fs'), B = require('../public/balance.js'), E = require('../public/econ.js'), IL = require('../public/itemlevel.js'), Q = require('../public/quedas.js'), RC = require('../public/receitas.js');
+const d = JSON.parse(fs.readFileSync(process.argv[2])); RC.apply(d.itemDB, d.npcDB); const N = d.npcDB, I = d.itemDB, HIT = 0.8333, USE = 0.5, WAIT = 15, WALK = 4, cnt = {};
 for (const m of Object.values(d.worldData)) for (const e of m.entities || []) if (e && e.type === 'enemy') cnt[e.dbKey] = (cnt[e.dbKey] || 0) + 1;
 /* segundos por morte, para quem tem o nível L */
 const kill = (k, L) => { const n = N[k], hit = B.avgOf(B.playerDmgRange(L, B.typRating(L))), t = Math.max(1, Math.ceil(n.hp / hit)) * HIT / USE + WALK; return Math.max(t, (t + WAIT) / Math.max(1, cnt[k] || 0)); };
@@ -21,7 +22,11 @@ function mat(n, L, deep) {
     if (/ Rune$/.test(n)) t = Math.min(t, 1.5);   // comprada: 12 a 16 moedas
     return (memo[key] = t);
 }
-const craft = (n) => { const r = I[n] && I[n].recipe; if (!r) return null; const L = Math.max(10, (E.reqOf(I[n], I) || { lvl: 1 }).lvl); return r.split('|').map((p) => p.split(',')).reduce((a, m) => a + (+m[1] || 1) * mat(m[0].trim(), L), 5) / (I[n].craftQty || 1); };
+const craft = (n) => {
+    const r = I[n] && I[n].recipe; if (!r) return null; let L = Math.max(10, (E.reqOf(I[n], I) || { lvl: 1 }).lvl), t = 5; const need = r.split('|').map((p) => p.split(',')).map((m) => [m[0].trim(), +m[1] || 1]), tf = need.find((m) => m[0] in RC.T);
+    if (tf) { const k = RC.T[tf[0]][0]; L = Math.max(L, B.mobLevelOf(N[k])); t += tf[1] * kill(k, L); for (const [m, p, q] of loot(k)) { const x = need.find((y) => y[0] === m); if (x) x[1] = Math.max(0, x[1] - p * q * tf[1]); } }
+    return need.reduce((a, m) => a + (m[1] ? m[1] * mat(m[0], L) : 0), t) / (I[n].craftQty || 1);
+};
 const rows = []; for (const k of Object.keys(Q.T)) for (const n of Object.keys(Q.T[k])) { const [old, x] = Q.T[k][n], s = N[k] ? kill(k, B.mobLevelOf(N[k])) : NaN; rows.push({ k, mob: N[k] && N[k].name, mlv: N[k] && B.mobLevelOf(N[k]), tier: N[k] && N[k].tier, item: n, lvl: (E.reqOf(I[n], I) || { lvl: 1 }).lvl, old: Math.round(1 / old), now: x, hOld: s / old / 3600, hNow: s * x / 3600, craft: craft(n), recipe: I[n].recipe || '' }); }
 if (process.argv[3] === 'json') console.log(JSON.stringify(rows)); else {
     const h = (v) => (v == null || !isFinite(v) ? '-' : v < 1 ? Math.round(v * 60) + ' min' : v.toFixed(1) + ' h');

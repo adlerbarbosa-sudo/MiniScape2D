@@ -29,6 +29,7 @@ const { createRitmo } = require('./ritmo');
 const createSecurity = require('./security');
 const BAL = require('./public/balance.js');        // balanceamento v2 (XP, vida, dano, monstros): mesma fonte do cliente
 const QUEDAS = require('./public/quedas.js');       // chance do equipamento na lista de cada monstro
+const RECEITAS = require('./public/receitas.js');   // receitas das peças de chefe e os troféus delas
 const SKILLNODES = require('./public/skillnodes.js');
 const ORA = require('./public/oracaodata.js');     // orações: níveis, Fé e recarga do Milagre, a mesma tabela do cliente
 const createSQ = require('./specialquests');
@@ -298,12 +299,14 @@ function worldPack() {
 function dropRates() {
     const r = QUEDAS.apply(db.npcDB); if (r.n || r.kept.length) { console.log('[quedas] ' + r.n + ' chance(s) de equipamento ajustada(s)' + (r.kept.length ? '; mantido o que foi mudado no Dev: ' + r.kept.join(' | ') : '')); sec.slog('QUEDAS', '-', '-', r.n + ' chances de equipamento ajustadas' + (r.kept.length ? '; mantidas as do Dev: ' + r.kept.join(' | ').slice(0, 600) : '')); } return r.n;
 }
+/* receitas das peças de chefe e troféus (public/receitas.js). Também uma vez por peça e por monstro */
+function bossRecipes() { const n = RECEITAS.apply(db.itemDB, db.npcDB); if (n) { console.log('[receitas] ' + n + ' mudança(s): peças de chefe com receita e troféus na lista dos chefes'); sec.slog('RECEITAS', '-', '-', n + ' mudanças: receitas das peças de chefe e troféus'); } return n; }
 function balanceMigrate() {
     const out = { accounts: 0, mobs: 0, ents: 0, pets: 0, drops: 0 };
     const treeBonus = (tree, lv) => { const r = SKILLNODES.clean(tree, lv, Date.now()), b = SKILLNODES.bonusAll(r.tree); return { hp: b.maxHp || 0, mp: b.maxMp || 0 }; };
     for (const name of Object.keys(db.users)) { const u = db.users[name]; if (u && u.playerData && typeof u.playerData === 'object' && !(u.playerData.balV >= BAL.VERSION)) { try { BAL.migratePlayer(u.playerData, { tree: treeBonus }); out.accounts++; } catch (e) { console.error('[balanceamento] conta ' + name + ':', e.message); } } }
     for (const name of Object.keys(db.users)) { const u = db.users[name]; try { if (u && PETD.migrate(u.playerData)) { out.pets++; touchUser(name); } } catch (e) { console.error('[pets] conta ' + name + ':', e.message); } }   // níveis de pet 1..30 e de montaria 1..100, uma vez só
-    if (db.npcDB) { out.mobs = BAL.applyNpcDB(db.npcDB); out.drops = dropRates(); }
+    if (db.npcDB) { out.mobs = BAL.applyNpcDB(db.npcDB); out.drops = dropRates() + bossRecipes(); }
     if (db.worldData) out.ents = BAL.applyWorld(db.worldData, db.npcDB || {});
     return out;
 }
@@ -1018,7 +1021,7 @@ app.post('/api/save', (req, res) => {
                 for (const mk of Object.keys(serverMobs)) for (const id of Object.keys(serverMobs[mk])) { const sm = serverMobs[mk][id], ex = sec.expectedMaxHp(mk, id); if (sm && ex > 0 && ex !== sm.maxHp) { sm.maxHp = ex; sm.hp = sm.isDead ? 0 : ex; } }
             } catch (e) { console.error('[balanceamento] HP dos monstros:', e.message); }
         }
-        if (iv || nv) { const s = JSON.stringify([db.itemDB, db.npcDB]); if (s !== dbStr) { dbStr = s; changed = true; sec.slog('ADMIN-CATALOG', req.user, ip, 'catálogo de itens/NPCs salvo', true); } }
+        if (iv || nv) { try { bossRecipes(); } catch (e) { console.error('[receitas]', e.message); } const s = JSON.stringify([db.itemDB, db.npcDB]); if (s !== dbStr) { dbStr = s; changed = true; sec.slog('ADMIN-CATALOG', req.user, ip, 'catálogo de itens/NPCs salvo', true); } }
         if (changed) db.mapVersion = Math.max(Date.now(), db.mapVersion + 1);
     }
     if (pendChanged) persistNow(); else markDirty(); const out = { success: true, mapVersion: refetch ? db.mapVersion - 1 : db.mapVersion, role: u.role, vip: vip.info(req.user) }; if (adjusted) { out.adjusted = adjusted; out.warn = 'ADJUSTED'; } if (warnings) out.warnings = warnings; res.json(out);
