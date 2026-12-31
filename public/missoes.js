@@ -2,7 +2,7 @@
    MiniScape 2D - MENU DE MISSÕES (a caixa do alto da tela)
    Fechado: um botão com quantas missões a pessoa aceitou e uma linha da principal. Aberto: a lista de todas, cada uma com o progresso e o botão Guiar / Parar.
    • Junta as missões de NPC (quests.js) e as da guilda, que o servidor manda no sync só quando mudam (guildbase.js, active). Os primeiros passos (ui.js) ficam no fim da lista.
-   • target(m): o que procurar no mundo por aquela missão. Derrotar: a criatura. Pronta: quem recebe (na guilda, a porta da base e, lá dentro, a recepcionista).
+   • target(m): o que procurar no mundo por aquela missão. Derrotar: a criatura. Pronta: quem recebe (na guilda, a porta da base e, lá dentro, a recepcionista; sem base, o Mestre, na Casa dos Aventureiros).
      Entregar item: de onde ele vem, um passo de cada vez, pelas mesmas tabelas do jogo (lenha: árvore; barra: rocha, depois fornalha; peixe assado: pesca, depois fogueira).
    • O caminho é de questnav.js (qual mapa) e de guia.js (as setas). Aqui só se escolhe a missão.
    API: list() · target(m) · route(id) (para guia.js) · focus() (para questnav.js) · onSync/sig (sync) · stopped() · draw()
@@ -13,10 +13,10 @@
     const touch = () => !!(window.Mobile && Mobile.on()), mob = (k, d) => (typeof npcDB !== 'undefined' && npcDB[k] && npcDB[k].name) || d || k, item = (n) => (window.itemLabel ? itemLabel(n) : n);
 
     /* ============================ A LISTA ============================ */
-    let G = { s: '', k: '', l: [] };   // missões da guilda aceitas hoje e não entregues, como o servidor as conta
+    let G = { s: '', k: '', h: 0, l: [] };   // h: guilda sem base, entrega ao Mestre · missões da guilda aceitas hoje e não entregues, como o servidor as conta
     const guild = () => G.l.map((q) => {
         const nm = q.boss ? '' : mob(q.sp, q.nm), ready = q.p >= q.need;
-        return { id: 'g:' + q.id, g: q, title: q.boss ? 'Caçada ao chefe' : 'Contrato: ' + nm, tag: 'Guilda, posto ' + q.rank + ' · até meia-noite', text: ready ? 'Pronta! Entregue à recepcionista, na base da guilda.' : 'Derrote ' + q.need + (q.boss ? ' chefes de qualquer lugar' : '× ' + nm), cur: Math.min(q.p, q.need), need: q.need, ready };
+        return { id: 'g:' + q.id, g: q, title: q.boss ? 'Caçada ao chefe' : 'Contrato: ' + nm, tag: 'Guilda, posto ' + q.rank + ' · até meia-noite', text: ready ? G.h ? 'Pronta! Entregue ao Mestre, na Casa dos Aventureiros.' : 'Pronta! Entregue à recepcionista, na base da guilda.' : 'Derrote ' + q.need + (q.boss ? ' chefes de qualquer lugar' : '× ' + nm), cur: Math.min(q.p, q.need), need: q.need, ready };
     });
     const npc = () => (window.Quests ? Quests.summary() : []).map((s) => {
         const q = Quests.byId(s.id) || {}, talk = !!q.obj && q.obj.type === 'talk'; return { id: s.id, q, title: s.title, tag: s.giverName, text: s.ready ? 'Pronta! Volte a ' + s.giverName + ' para entregar.' : s.text, cur: s.cur, need: talk ? 0 : s.need, ready: s.ready };
@@ -55,7 +55,7 @@
         if (!m) return null; if (m.rk) return Rei.target();   // missão do Rei (rei.js)
         if (m.mv) return MV.target(m, { T, key, source });   // missões vivas (mv.js)
         if (m.g) {
-            if (!m.ready) return m.g.boss ? key(bosses()) : key([m.g.sp]); const r = window.GuildBase && GuildBase.room(), k = G.k;
+            if (!m.ready) return m.g.boss ? key(bosses()) : key([m.g.sp]); if (G.h) return currentMap === 'aventureiros' ? T('h:m', (o) => o.type === 'npc' && o.gfn === 'adv') : T('h:p', (o) => o.type === 'house_door' && !!o.adv, '', true); const r = window.GuildBase && GuildBase.room(), k = G.k;
             return r && r.k === k ? T('r:' + k, (o) => !!o.rec) : T('b:' + k, (o) => o.type === 'house_door' && o.gk === k, '', true);
         }
         const o = m.q && m.q.obj; if (!o) return null; if (o.type === 'talk') return key([o.npc]); if (m.ready) return key([m.q.giver]); return o.type === 'kill' ? key([o.mob]) : source(o.item, o.qty);
@@ -74,7 +74,7 @@
 
     /* ============================ SYNC ============================ */
     const sig = () => G.s;
-    function onSync(d) { if (d.gm) { G = { s: String(d.gm.s || ''), k: String(d.gm.k || ''), l: Array.isArray(d.gm.l) ? d.gm.l : [] }; draw(); } if (!synced) { synced = true; if (open === null) open = byDefault(list()); } }
+    function onSync(d) { if (d.gm) { G = { s: String(d.gm.s || ''), k: String(d.gm.k || ''), h: d.gm.h ? 1 : 0, l: Array.isArray(d.gm.l) ? d.gm.l : [] }; draw(); } if (!synced) { synced = true; if (open === null) open = byDefault(list()); } }
 
     /* ============================ DESENHO ============================ */
     const KEY = 'ms_missoes'; let open = null, synced = false, who = ''; try { const v = localStorage.getItem(KEY); if (v) open = v === '1'; } catch (e) { }
@@ -88,10 +88,10 @@
     }
     const card = (m) => '<div class="q-m' + (guided() === m.id ? ' on' : '') + (m.ready ? ' ok' : '') + '"><div class="q-title">' + esc(m.title) + '</div><small>' + esc(m.tag) + '</small><div class="q-hint">' + esc(m.text) + (m.need && !m.ready ? ' <b>(' + m.cur + '/' + m.need + ')</b>' : '') + '</div>' + (m.need ? bar(m.cur, m.need) : '') + place(m, target(m)) + '</div>';
     function draw() {
-        const el = $('quest-tracker'); if (!el || typeof player === 'undefined' || !player || !window.Tutorial) return; if (who !== currentUser) { who = currentUser; pick = had = null; quiet = false; G = { s: '', k: '', l: [] }; }
+        const el = $('quest-tracker'); if (!el || typeof player === 'undefined' || !player || !window.Tutorial) return; if (who !== currentUser) { who = currentUser; pick = had = null; quiet = false; G = { s: '', k: '', h: 0, l: [] }; }
         const L = list(), t = Tutorial.now(), op = isOpen(L); watch(L); el.classList.toggle('min', !op); let h = '<button type="button" class="q-top" aria-expanded="' + op + '">' + IC('flag') + 'Missões' + (L.length ? ' <i class="q-n">' + L.length + '</i>' : '') + '<span class="q-x">' + (op ? 'fechar' : 'abrir') + '</span></button>';
         if (!op) { const m = L.length ? main(L) : null; h += m ? '<div class="q-line' + (guided() === m.id ? ' on' : '') + '"><span>' + esc(m.title) + '</span><b>' + (m.ready ? 'Pronta!' : m.need ? m.cur + '/' + m.need : '') + '</b></div>' : t ? '<div class="q-line"><span>' + esc(t.title) + '</span><b>' + t.n + '/' + t.of + '</b></div>' : ''; }
-        else h += '<div class="q-list">' + (L.map(card).join('') || (t ? '' : '<div class="q-none">Você ainda não aceitou nenhuma missão. Fale com quem tem um <b>!</b> sobre a cabeça, ou com a recepcionista da sua guilda.</div>')) +
+        else h += '<div class="q-list">' + (L.map(card).join('') || (t ? '' : '<div class="q-none">Você ainda não aceitou nenhuma missão. Fale com quem tem um <b>!</b> sobre a cabeça, ou com a recepcionista da sua guilda. Guilda sem base: fale com o Mestre, na Casa dos Aventureiros.</div>')) +
             (t ? '<div class="q-m tut"><div class="q-title">Primeiros passos ' + t.n + '/' + t.of + ': ' + esc(t.title) + '</div><div class="q-hint">' + t.hint + '</div>' + bar(t.n - 1, t.of) + '</div>' : '') + '</div>';
         if (el._h === h) return; const o = el.querySelector('.q-list'), sc = o ? o.scrollTop : 0; el._h = h; el.innerHTML = h; const n = el.querySelector('.q-list'); if (n) n.scrollTop = sc;   // só refaz se mudou: senão o botão some debaixo do clique
     }

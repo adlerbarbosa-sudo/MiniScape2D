@@ -3,7 +3,7 @@
    • Dois mapas prontos: 'base_guilda' (o interior de toda base; cada guilda tem a sua sala no servidor) e 'aventureiros' (Casa dos Aventureiros).
      Só o admin cria, uma vez por versão (m.gb1); depois o mapa é do editor.
    • Porta: house_door com gb:1 e gk (base de guilda, o Admin escolhe a guilda) ou adv:1 (Casa dos Aventureiros). Entrar guarda o caminho de volta em player.gat.
-   • gfn numa peça diz o que ela abre: recep (missões), chest (baú), don (doação), honor (quadro de honra), adv (criar guilda).
+   • gfn numa peça diz o que ela abre: recep (missões), chest (baú), don (doação), honor (quadro de honra), adv (o Mestre: criar guilda e, para a guilda sem base, doar e pegar a missão do dia).
    ============================================================ */
 (function (root) {
     'use strict';
@@ -81,7 +81,7 @@
         (m.entities || []).forEach((o) => { if (o && o.rec) { o.dbKey = 'npc_recep_' + (h % 4 + 1); o.name = nm + ', recepcionista'; } }); m.name = 'Base da guilda ' + here.name;
     }
     async function enter(o) {
-        if (o.adv) { if (!gameMaps[AD.id]) return note('A Casa dos Aventureiros ainda não está pronta.', '#f1c40f'); player.gat = doorBack(o); switchMap(AD.id, AD.cx - 12, AD.H - 200); note('Casa dos Aventureiros: fale com o Mestre no balcão para criar a sua guilda.', '#e0b84a'); return; }
+        if (o.adv) { if (!gameMaps[AD.id]) return note('A Casa dos Aventureiros ainda não está pronta.', '#f1c40f'); player.gat = doorBack(o); switchMap(AD.id, AD.cx - 12, AD.H - 200); call('info').then((r) => { const g = r.ok && r.g; if (currentMap === AD.id) note('Casa dos Aventureiros: fale com o Mestre no balcão ' + (!g ? 'para criar a sua guilda.' : g.hasBase ? 'para ver a sua guilda.' : 'para doar e pegar a missão do dia.'), '#e0b84a'); }); return; }
         if (!o.gk) return note('Esta base ainda não tem guilda.', '#f1c40f'); if (busy) return; busy = true;
         try { const r = await call('enter', { k: o.gk }); if (!r.ok) return say(r); if (!gameMaps[IN.id]) return note('A base ainda não está pronta.', '#e74c3c'); player.gat = Object.assign(doorBack(o), { k: r.k }); here = { k: r.k, name: r.name, b: r.b }; dress(); gym.load(); switchMap(IN.id, IN.cx - 12, IN.H - 200); note(r.member ? 'Bem-vindo à base da guilda ' + r.name + '!' : 'Base da guilda ' + r.name, '#2ecc71'); } finally { busy = false; }
     }
@@ -143,18 +143,19 @@
     const RK = { F: '#b9a98a', E: '#a8d08a', D: '#7ac0d8', C: '#8a9ae8', B: '#c08ae0', A: '#f0a04a', S: '#ffd84a' };
     const TABS = [['recep', 'Missões', 'star'], ['chest', 'Baú', 'bag'], ['don', 'Doar', 'coin'], ['train', 'Treinos', 'sword'], ['honor', 'Honra', 'trophy'], ['me', 'Guilda', 'flag']];
     let tab = 'recep', G = null, data = {}, sending = false;
+    const atHall = () => currentMap === AD.id, hallDesk = () => atHall() && !!G && !G.hasBase;   // sem base, o Mestre faz o papel da recepção: missão do dia e doação
     const isOpen = () => !!$('gb-box') && $('custom-modal-overlay').style.display !== 'none';
     async function open(t) {
         if (t === 'adv') return hallWin(); if (inBase() && !here) return note('Entre pela porta da base de uma guilda para usar.', '#f1c40f'); tab = t || tab; if (inBase() && here) { const r = await call('info'); if (!r.ok) return say(r); G = r.g; if (!G || G.k !== here.k) return note(userRole === 'admin' ? 'Você está vendo esta base como Admin. Só os membros usam a recepção e o baú.' : 'Isto é só para os membros desta guilda.', '#f1c40f'); }
         data = {}; gave = null; await load(); draw();
     }
-    async function load() { const a = tab === 'recep' ? 'missions' : tab === 'chest' ? 'chest' : null; if (a) { const r = await call(a); data[tab] = r; if (!r.ok) say(r); } else { const r = await call('info'); if (r.ok) G = r.g; if (tab === 'train') await gym.load(); } }
+    async function load() { const a = tab === 'recep' ? 'missions' : tab === 'chest' ? 'chest' : null; if (a) { const r = await call(a); data[tab] = r; if (!r.ok) { say(r); const i = await call('info'); if (i.ok && i.g) G = i.g; } } else { const r = await call('info'); if (r.ok) G = r.g; if (tab === 'train') await gym.load(); } }
     const bar = (a, b) => `<div class="gb-bar"><i style="width:${a > 0 ? Math.max(1.5, Math.min(100, Math.round(a / b * 1000) / 10)) : 0}%"></i></div>`, ic = (n, s) => { try { return Icons.html(n, s); } catch (e) { return ''; } };
     const mobName = (m) => { const q = typeof npcDB !== 'undefined' && npcDB[m.sp]; return (q && q.name) || m.nm; };
     function missionsHtml() {
         const M = data.recep && data.recep.m; if (!M) return '<i>Carregando...</i>';
-        return `<div style="font-size:.8rem;margin-bottom:4px">Guilda nível <b>${M.lvl}</b>: missões até o posto <b style="color:${RK[M.top]}">${M.top}</b>. Hoje você ainda pode entregar <b>${M.left}</b> de ${M.per}.</div>` + M.list.map((m) => {
-            const full = m.on && m.p >= m.need, act = m.done ? '<span style="color:#7bd68f">✔ entregue</span>' : full ? `<button class="hb go" data-gclaim="${m.id}">Entregar</button>` : m.on ? `<button class="hb" data-gdrop="${m.id}">Largar</button>` : `<button class="hb go" data-gtake="${m.id}" ${M.left ? '' : 'disabled'}>Aceitar</button>`;
+        return `<div style="font-size:.8rem;margin-bottom:4px">Guilda nível <b>${M.lvl}</b>: missões até o posto <b style="color:${RK[M.top]}">${M.top}</b>. Hoje você ainda pode entregar <b>${M.left}</b> de ${M.per}.${M.per < M.max ? ` Com uma base, são ${M.max} por dia.` : ''}</div>` + M.list.map((m) => {
+            const full = m.on && m.p >= m.need, act = m.done ? '<span style="color:#7bd68f">✔ entregue</span>' : full ? `<button class="hb go" data-gclaim="${m.id}" ${M.left ? '' : 'disabled'}>Entregar</button>` : m.on ? `<button class="hb" data-gdrop="${m.id}">Largar</button>` : `<button class="hb go" data-gtake="${m.id}" ${M.left ? '' : 'disabled'}>Aceitar</button>`;
             return `<div class="gb-row ${m.done || full ? 'ok' : ''}"><span class="gb-rk" style="background:${RK[m.rank]}">${m.rank}</span><div class="g"><b>${m.boss ? 'Caçada ao chefe' : 'Contrato: ' + esc(mobName(m))}</b><small>Derrote ${m.need} ${m.boss ? 'chefes de qualquer lugar' : '× ' + esc(mobName(m))}</small><small>${fn(m.coins)} moedas · +${m.xp} XP da guilda${m.items.length ? ' · ' + m.items.map((i) => i[1] + '× ' + esc(root.itemLabel ? itemLabel(i[0]) : i[0])).join(', ') : ''}</small>${m.on && !m.done ? bar(m.p, m.need) + `<small>${m.p}/${m.need}</small>` : ''}</div>${act}</div>`;
         }).join('') + '<div style="font-size:.72rem;opacity:.7;margin-top:6px">O quadro muda à meia-noite. O pagamento cresce com o nível da guilda.</div>';
     }
@@ -180,12 +181,13 @@
         const cp = player.gcape !== false; return lvBox() + (G.desc ? `<p style="font-size:.86rem;margin:8px 2px">“${esc(G.desc)}”</p>` : '') + `<div class="gb-row"><div class="g"><b>Capa da guilda</b><small>${G.hasBase ? 'Com as cores e o desenho do estandarte. Todos veem. Se você usa um traje VIP, ele fica por cima.' : 'Libera quando a guilda tiver uma base.'}</small></div>${G.hasBase ? `<button class="hb" data-gcape="1">${cp ? 'Tirar a capa' : 'Vestir a capa'}</button>` : ''}</div>` +
             (G.lead ? `<div class="gb-row"><div class="g"><b>Estandarte e descrição</b><small>${G.b ? 'Mude o desenho quando quiser.' : 'Sua guilda ainda não tem desenho.'}</small></div><button class="hb go" data-gedit="1">Desenhar</button></div>` : '') + baseBox();
     }
-    const baseBox = () => (G.hasBase ? '<div class="gb-row ok"><div class="g"><b>Base da guilda</b><small>O estandarte de vocês está pendurado nela.</small></div></div>' : `<div class="gb-row"><div class="g"><b>Deseja comprar uma base?</b><small>${G.asked ? 'Pedido enviado. O Admin vai falar com você para combinar.' : 'Entre em contato com o Admin. O seu pedido aparece para ele, e vocês combinam.'}</small></div>${G.asked || !G.lead ? '' : '<button class="hb go" data-gask="1">Quero uma base</button>'}</div>`);
+    const whereBox = () => (hallDesk() || inBase() ? '' : `<div class="gb-row"><div class="g"><b>Doações e missões</b><small>${G.hasBase ? 'Na base da guilda: a doação é no Cofre de Doações e as missões, com a recepcionista.' : 'Com o Mestre, na Casa dos Aventureiros: doe quanto quiser e faça 1 missão por dia.'}</small></div></div>`);
+    const baseBox = () => whereBox() + (G.hasBase ? '<div class="gb-row ok"><div class="g"><b>Base da guilda</b><small>O estandarte de vocês está pendurado nela.</small></div></div>' : `<div class="gb-row"><div class="g"><b>Deseja comprar uma base?</b><small>${G.asked ? 'Pedido enviado. O Admin vai falar com você para combinar.' : 'Entre em contato com o Admin. O seu pedido aparece para ele, e vocês combinam.'}</small></div>${G.asked || !G.lead ? '' : '<button class="hb go" data-gask="1">Quero uma base</button>'}</div>`);
     const SUB = { recep: 'Contratos só para membros, com pagamento na hora.', chest: 'O tesouro dividido entre todos da guilda.', don: 'Ajude a guilda a subir de nível.', train: 'Níveis só da guilda, separados das suas perícias e do treino da casa.', honor: 'Os membros que mais ajudaram.', me: 'O estandarte, a capa e a base.' };
     function draw() {
-        const inside = inBase() && here; if (!G) return; const tabs = inside ? TABS : TABS.slice(4); if (!tabs.some((t) => t[0] === tab)) tab = 'me';
+        const inside = inBase() && here, desk = hallDesk(); if (!G) return; const tabs = inside ? TABS : desk ? TABS.filter((t) => t[0] !== 'chest' && t[0] !== 'train') : TABS.slice(4); if (!tabs.some((t) => t[0] === tab)) tab = 'me';
         const old = $('gb-body'), sc = old ? old.scrollTop : 0, who = inside && ((gameMaps[IN.id].entities || []).find((o) => o && o.rec) || {}).name;
-        openModal(UIWin.frame({ id: 'gb-box', title: inside && tab === 'recep' && who ? who : 'Guilda ' + G.name, icon: 'flag', tabs, cur: tab, attr: 'gb', sub: SUB[tab], bodyId: 'gb-body', body: tab === 'recep' ? missionsHtml() : tab === 'chest' ? chestHtml() : tab === 'don' ? donHtml() : tab === 'train' ? trainHtml() : tab === 'honor' ? honorHtml() : meHtml() }));
+        openModal(UIWin.frame({ id: 'gb-box', title: desk && tab === 'recep' ? NPCS.npc_gerente.name : inside && tab === 'recep' && who ? who : 'Guilda ' + G.name, icon: 'flag', tabs, cur: tab, attr: 'gb', sub: SUB[tab], bodyId: 'gb-body', body: tab === 'recep' ? missionsHtml() : tab === 'chest' ? chestHtml() : tab === 'don' ? donHtml() : tab === 'train' ? trainHtml() : tab === 'honor' ? honorHtml() : meHtml() }));
         $('gb-body').scrollTop = sc; $('custom-modal-box').onclick = click; wave($('gb-flag'), () => (G && G.b) || GF.NEUTRAL);
     }
     /* estandarte mexendo dentro de uma janela, até ela fechar */
@@ -209,7 +211,7 @@
     async function move(k, item, q) { if (sending) return; sending = true; try { const r = await Hub.guildOp(k, item, q); if (r === true && k === 'don') { gave = { q, k: G.k }; sfx('coin'); } if (r === true) note(k === 'don' ? 'Obrigado! ' + fn(q) + ' moedas viraram +' + dec(q / G.rate) + ' XP para a guilda.' : 'Guardado no baú da guilda.', '#2ecc71'); } finally { sending = false; } await load(); const i = await call('info'); if (i.ok) G = i.g; draw(); }
 
     /* ---------- Casa dos Aventureiros ---------- */
-    async function hallWin() { const r = await call('info'); if (!r.ok) return say(r); G = r.g; if (G) { tab = 'me'; return draw(); } editor({}); }
+    async function hallWin() { const r = await call('info'); if (!r.ok) return say(r); G = r.g; if (!G) return editor({}); data = {}; gave = null; tab = hallDesk() ? 'recep' : 'me'; await load(); draw(); }
 
     /* ============================ EDITOR DO ESTANDARTE ============================ */
     function editor(o) {
