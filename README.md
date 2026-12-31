@@ -724,10 +724,17 @@ Armas e ativas nos níveis altos (melhor arma do nível):
 
 ## Queda de equipamento (`public/quedas.js`)
 - **Ideia:** equipamento se faz, ou se leva o material ao ferreiro. Cair pronto é sorte. Material, moeda, poção, pet e montaria não passam por aqui.
-- **Na lista de cada monstro:** a tabela `T` manda (`1 em N`), pelo nível da peça e por quem a solta. Peça sem receita cai mais que a que dá para fazer. Os catálogos (`catalog.js`, `maps2.js`, `maps3.js`, `newmobs.js`, `world2.js`) e os pacotes de `packdata/` continuam com a chance antiga escrita: `Quedas.apply` troca ao carregar, no navegador e no servidor. Para mudar uma chance no código, mexa só em `quedas.js`.
+- **Na lista de cada monstro:** a tabela `T` manda (`1 em N`), pelo nível da peça e por quem a solta. Peça de chefe cai mais que as outras do mesmo nível. Os catálogos (`catalog.js`, `maps2.js`, `maps3.js`, `newmobs.js`, `world2.js`) e os pacotes de `packdata/` continuam com a chance antiga escrita: `Quedas.apply` troca ao carregar, no navegador e no servidor. Para mudar uma chance no código, mexa só em `quedas.js`.
 - **Mundo já salvo:** ao subir, ao restaurar um backup e a cada save do admin, o servidor troca só a chance que ainda está igual à antiga e carimba o monstro (`qv`). O que o admin mudou em Dev, antes ou depois, fica, e o registro diz o que foi mantido (`[quedas]`).
 - **Peça ao acaso**, que qualquer monstro do nível solta: `CHANCE` em `itemlevel.js` (chefe 1 em 100, elite 1 em 250, comum 1 em 600, fraco 1 em 1.200). A Gema de Raridade é outra conta.
 - `node tools/sim_quedas.js caminho/database.json` mostra quanto tempo cada peça leva para cair e para ser feita.
+
+## Receitas das peças de chefe (`public/receitas.js`)
+
+- **Troféu:** cada um dos 15 chefes solta 1 por vitória (tabela `T`), e só ele. Não se vende a NPC; dá para trocar e pôr no mercado.
+- **Receita:** tabela `R`. O número de troféus segue o nível da peça (8, 12, 18, 24, 30 ou 40), perto de um sexto das vitórias que ela leva para cair pronta. A peça feita sai Comum, no nível inicial.
+- **Mundo já salvo:** como nas quedas, o servidor completa ao subir e a cada save do admin, e carimba a peça (`rcv`) e o monstro (`tfv`). Os catálogos e os pacotes não mudam. O que o admin mudou em Dev fica.
+- Peça de chefe nova: uma linha em `T` (chefe novo), uma em `R` e o desenho do troféu em `CHF` (`public/pixelicon.js`).
 
 ## Progressão por nível, venda a NPC e recarga em itens (`public/econ.js`, `public/progress.js`)
 - **Fonte única**: `econ.js` (cliente e servidor) tem a tabela de níveis dos equipamentos, as árvores (comum, carvalho 15, salgueiro 30, bordo 45, teixo 60, mágica 75), rochas (cobre/estanho 1, ferro 15, carvão 30, mithril 55), ferramentas (nível e velocidade), fundição, culinária, Artesanato (60% do nível de equipar) e os preços de venda. `progress.js` liga isso ao jogo.

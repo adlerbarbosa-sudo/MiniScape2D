@@ -1,1 +1,0 @@
-const fs=require('fs'),path=require('path'),z=require('zlib');for(const f of process.argv.slice(2)){if(!fs.existsSync(f))continue;let b=fs.readFileSync(f),n=path.basename(f);if(/json|txt/.test(n)){b=z.gzipSync(b);n+='.gz';}const s=b.toString('base64');for(let i=0,k=0;i<s.length;i+=60000,k++)console.log('ARQ',n,k,s.slice(i,i+60000));}
