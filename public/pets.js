@@ -25,9 +25,9 @@
      COLLECT_R = 160, COLLECT_CD = 72;
     // id: [nome, voa?, dica de onde vem]; raridade e bônus vêm de petdata.js (e da aba Dev > Pets)
     const PINFO = {
-        gato: ['Gato', 0, 'Loja do Mercador e pesca'],
+        gato: ['Gato', 0, 'Loja do Mercador, pesca e Capitão Dente-de-Ferro'],
         cachorro: ['Cachorro', 0, 'Grakk, Chefe Goblin'],
-        coelho: ['Coelho', 0, 'Loja do Fazendeiro'],
+        coelho: ['Coelho', 0, 'Loja do Fazendeiro e Ent Ancião'],
         raposa: ['Raposa', 0, 'Chefes e baús de pesca'],
         coruja: ['Coruja', 1, 'Chefes'],
         slime: ['Slime', 0, 'Chefes e pesca'],
@@ -42,8 +42,8 @@
     const PETS = {}; for (const id of D.PET_IDS) PETS[id] = [PINFO[id][0], D.PETS[id][0], Object.assign({}, D.PETS[id][1]), PINFO[id][1], PINFO[id][2]];
     // id: [nome, raridade, velocidade % ANDANDO (correr soma RIDE_RUN), voa?, dica]
     const MOUNTS = {
-        cav_marrom: ['Cavalo Marrom', 0, 65, 0, 'Loja do Fazendeiro ou criar (couro + ferro)'],
-        cav_branco: ['Cavalo Branco', 1, 75, 0, 'Loja do Mercador'],
+        cav_marrom: ['Cavalo Marrom', 0, 65, 0, 'Loja do Fazendeiro, criar (couro + ferro) ou Capitão Dente-de-Ferro'],
+        cav_branco: ['Cavalo Branco', 1, 75, 0, 'Loja do Mercador e Rei Esquecido Aldric'],
         cav_guerra: ['Cavalo de Guerra', 2, 85, 0, 'Troll das Cavernas'],
         lobo_gigante: ['Lobo Gigante', 2, 95, 0, 'Troll das Cavernas'],
         pantera: ['Pantera das Sombras', 3, 120, 0, 'Lich Rei Ossian'],
@@ -91,8 +91,9 @@
     const defOf = (key) => (typeof npcDB !== 'undefined' && npcDB[key]) || {};
     const smallDragon = (key) => SMALL.has(key) || defOf(key).species === 'whelp', bigDragon = (key) => /^(dragon|umbragor)$/.test(defOf(key).species || '');
     const canDrop = (key) => defOf(key).group === 'chefe' && !smallDragon(key);
-    // chefe sem lista própria: um pet incomum a épico ao acaso, e dragãozinho só de dragão (nos outros a vaga fica vazia)
-    const anyPet = (key) => PET_IDS.filter((i) => PETS[i][1] >= 1 && PETS[i][1] < 4).map((i) => (/^dragao_/.test(i) && !bigDragon(key) ? '' : 'pet:' + i));
+    // chefe sem lista própria: um pet incomum a épico ao acaso, e dragãozinho só de dragão. Nos outros, as duas vagas dos dragõezinhos ficam com o prêmio de EXTRA (1 em 4.000 por vaga) ou vazias: a chance dos demais é a mesma
+    const EXTRA = { capitao_salteadores: ['pet:gato', 'mount:cav_marrom'], ent_elder: ['pet:coelho', 'pet:coelho'], forgotten_king: ['mount:cav_branco', 'mount:cav_branco'] };
+    const anyPet = (key) => { const x = (EXTRA[key] || []).slice(); return PET_IDS.filter((i) => PETS[i][1] >= 1 && PETS[i][1] < 4).map((i) => (/^dragao_/.test(i) && !bigDragon(key) ? x.shift() || '' : 'pet:' + i)); };
     const SRC = {
         chest: ['chest', ['pet:raposa', 'pet:fada', 'mount:cav_branco', 'mount:unicornio']],
         fish: ['fish', ['pet:gato', 'pet:slime', 'pet:fenix']]
