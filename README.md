@@ -439,10 +439,11 @@ Jogador, NPCs e criaturas escolhem a vista pelo movimento (com histerese de ~8 q
 
   | Origem | Chance-base por morte/evento |
   |---|---|
-  | Chefe (`group:'chefe'`, ex.: Troll, Golem, Filhote/Dragão Ancestral, Lich Rei, chefes das regiões novas) | **0,2%** (1 em 500) |
+  | Chefe (`group:'chefe'`, ex.: Troll, Golem, Dragão Ancestral, Lich Rei, chefes das regiões novas) | **0,2%** (1 em 500) |
   | Chefe de mundo (Colosso de Pedra, `wboss_golem`) | **0,6%** |
   | Baú do tesouro (pesca) e peixe raro | **0,1%** cada |
   | Monstro comum (só os que já tinham entrada, ex.: rato→Gato, lobo→Lobinho/Lobo Gigante) | **0,02%** (1 em 5.000) |
+  | Dragão pequeno (Filhote de Dragão, Dragonete Vulcânico, Filhote de Magma, Serpe de Gelo, Serpe Ancestral e tudo da espécie `whelp`, também na Fenda) | **0%**, nem por tabela do admin (`Pets.smallDragon`) |
   | Animais de recurso sem entrada (vaca, ovelha, porco) | 0% |
 
   Chefes sem entrada em `DROP` usam um pet aleatório incomum a épico (nunca lendário); monstros com XP ≥ 20 ou vida ≥ 80 sem entrada usam um pet comum a 0,02%. Tabelas de loot editadas pelo admin (`lootStr`) que contenham um item de pet/montaria também ficam limitadas a 0,1% (e sorte ≤ 1,5x) em `index.html` (`dropLootNow`) e `Pets.postKill`. Contas existentes mantêm o que já têm. O servidor não sorteia loot (só confirma a morte), então não há tabela no servidor. Até dezembro de 2026 cada morte sorteava duas vezes, então a chance de verdade já era esta; hoje a rolagem é uma e o número é o da tabela.

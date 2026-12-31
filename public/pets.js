@@ -34,8 +34,8 @@
         lobinho: ['Lobinho', 0, 'Lobos e trolls'],
         fada: ['Fada', 1, 'Fantasmas e baús de pesca'],
         golem: ['Golem Mini', 0, 'Golens de pedra'],
-        dragao_gelo: ['Dragãozinho de Gelo', 1, 'Filhotes de dragão e o Lich Rei'],
-        dragao_fogo: ['Dragãozinho de Fogo', 1, 'Filhotes de dragão e o Dragão Ancestral'],
+        dragao_gelo: ['Dragãozinho de Gelo', 1, 'Lich Rei (raro em outros chefes)'],
+        dragao_fogo: ['Dragãozinho de Fogo', 1, 'Dragão Ancestral (raro em outros chefes)'],
         fenix: ['Fênix Filhote', 1, 'Dragão Ancestral, Colosso e peixes lendários']
     };
     // id: [nome, raridade, {bônus no nível 30}, voa?, dica]
@@ -48,7 +48,7 @@
         lobo_gigante: ['Lobo Gigante', 2, 95, 0, 'Lobos e trolls'],
         pantera: ['Pantera das Sombras', 3, 120, 0, 'Lich Rei Ossian'],
         cav_esqueleto: ['Cavalo Esqueleto', 3, 110, 0, 'Esqueletos e Lich Rei Ossian'],
-        cav_fogo: ['Cavalo de Fogo', 3, 130, 0, 'Dragões e o Colosso'],
+        cav_fogo: ['Cavalo de Fogo', 3, 130, 0, 'Dragão Ancestral e o Colosso'],
         unicornio: ['Unicórnio', 4, 135, 0, 'Colosso e baús de pesca'],
         dragao: ['Dragão Jovem', 5, 150, 1, 'Dragão Ancestral'],
         // míticas (raridade 5, como o Dragão Jovem): desenho em dragonforms.js. Estas três ainda não caem de ninguém: o admin decide de onde vêm
@@ -85,11 +85,14 @@
         skeleton_knight: ['mob', ['mount:cav_esqueleto', 'mount:cav_guerra']],
         troll_base: ['boss', ['pet:lobinho', 'mount:lobo_gigante', 'mount:cav_guerra']],
         golem_base: ['boss', ['pet:golem']],
-        whelp_base: ['boss', ['pet:dragao_fogo', 'pet:dragao_gelo', 'mount:cav_fogo']],
         dragon_boss: ['boss', ['pet:dragao_fogo', 'mount:cav_fogo', 'mount:dragao', 'pet:fenix']],
         lich_boss: ['boss', ['mount:cav_esqueleto', 'pet:dragao_gelo', 'mount:pantera']],
         wboss_golem: ['wboss', ['pet:golem', 'mount:cav_fogo', 'pet:fenix', 'mount:unicornio']]
     };
+    // dragão pequeno (Filhote, Dragonete Vulcânico, Filhote de Magma e as duas Serpes) NUNCA solta pet nem montaria, nem pela regra geral, nem pela tabela do admin, nem na Fenda (a cópia rf_* leva a mesma espécie).
+    // Só os grandes soltam: Dragão Ancestral, Dragão Jovem, Kharzul e Ignaros. Bicho criado no Dev com a espécie "whelp" também entra aqui.
+    const SMALL = new Set(['whelp_base', 'fire_whelp', 'filhote_magma', 'serpe_gelo', 'serpe_ancestral']);
+    const smallDragon = (key) => { const d = typeof npcDB !== 'undefined' && npcDB[key]; return SMALL.has(key) || !!(d && d.species === 'whelp'); };
     const SRC = {
         chest: ['chest', ['pet:raposa', 'pet:fada', 'mount:cav_branco', 'mount:unicornio']],
         fish: ['fish', ['pet:gato', 'pet:slime', 'pet:fenix']]
@@ -639,7 +642,7 @@
     }
     function onKill(t) {
         try {
-            const key = t.dbKey || ''; const d = (typeof npcDB !== 'undefined' && npcDB[key]) || {}; const mult = luckMul();
+            const key = t.dbKey || ''; if (smallDragon(key)) return; const d = (typeof npcDB !== 'undefined' && npcDB[key]) || {}; const mult = luckMul();
             let e = DROP[key];
             if (!e) { if (d.group === 'chefe') { const pool = PET_IDS.filter((i) => PETS[i][1] >= 1 && PETS[i][1] < 4); e = ['boss', ['pet:' + pool[Math.floor(rnd() * pool.length)]]]; } else if (d.hp > 0 && (d.level >= 5 || d.xp >= 20)) { const pool = PET_IDS.filter((i) => PETS[i][1] === 0); e = ['mob', ['pet:' + pool[Math.floor(rnd() * pool.length)]]]; } }
             if (e) rollList(e, mult);
@@ -647,7 +650,7 @@
     }
     function rollSource(k) { try { rollList(SRC[k], luckMul()); } catch (e) { } }
     // trava para itens de pet/montaria que o admin ponha em tabela de loot: nunca mais que 0,1% (e sorte até 1,5x)
-    const capItemChance = (nm, ch) => { try { const it = itemDB[nm]; if (it && (it.petId || it.mountId)) return Math.min(ch, PM_CAP); } catch (e) { } return ch; };
+    const capItemChance = (nm, ch, key) => { try { const it = itemDB[nm]; if (it && (it.petId || it.mountId)) return key && smallDragon(key) ? 0 : Math.min(ch, PM_CAP); } catch (e) { } return ch; };
 
     /* ============================ WRAPPERS (sem editar o código do jogo) ============================ */
     function wrapAll() {
@@ -688,7 +691,7 @@
         const d = (typeof npcDB !== 'undefined' && npcDB[t.dbKey]) || null;
         for (let i = n0; i < cur.length; i++) { const o = cur[i]; if (o && o.type === 'ground_item' && o.item === 'Coins' && b.coins > 0) o.qty = Math.max(o.qty, sr(o.qty * (1 + b.coins / 100))); }
         if (b.luck > 0 && !viaStats() && d && d.lootStr) {   // +x% de chance relativa nos itens que não são garantidos
-            d.lootStr.split('|').forEach((p) => { const q = p.split(','); const ch = parseFloat(q[1]); const nm = (q[0] || '').trim(); if (q.length >= 3 && ch < 1 && itemDB[nm] && rnd() < capItemChance(nm, ch) * Math.min(LUCK_CAP - 1, b.luck / 100)) cur.push({ id: newEntId(), type: 'ground_item', item: nm, qty: Math.floor(rnd() * parseInt(q[2])) + 1, x: t.x + (rnd() * 20) - 10, y: t.y, w: 20, h: 20, active: true, life: 3000 }); });
+            d.lootStr.split('|').forEach((p) => { const q = p.split(','); const ch = parseFloat(q[1]); const nm = (q[0] || '').trim(); if (q.length >= 3 && ch < 1 && itemDB[nm] && rnd() < capItemChance(nm, ch, t.dbKey) * Math.min(LUCK_CAP - 1, b.luck / 100)) cur.push({ id: newEntId(), type: 'ground_item', item: nm, qty: Math.floor(rnd() * parseInt(q[2])) + 1, x: t.x + (rnd() * 20) - 10, y: t.y, w: 20, h: 20, active: true, life: 3000 }); });
         }
     }
 
@@ -862,7 +865,7 @@ html.touch #pet-row .mnt{display:none}
     window.Pets = {
         PETS, MOUNTS, PET_IDS, MOUNT_IDS, MODES, RARN, RARC, cfg: { dropMul, DROP_CH, LUCK_CAP, LEG_HALF, COLLECT_R, SPD_CAP, RIDE_WALK_CAP, RIDE_RUN, FLAP, MAXLVL, MLVL },
         bonus, speedFactor, merge, tick, queue, mountOf, drawMounted, itemIcon, fill, onSync, onXP, useItem, equip: equipPet, unequip: unequipPet, setMode, rename, renameMount, mountSpd, mStage, mNeed, mLvl, mount, dismount, toggleMount, choose: chooseMount,
-        open: openPanel, close: closePanel, petBase, petMount, petItem, mountItem, petDesc, phrase, phrases, tipDesc, applyCfg, STATS, grant, rollSource, rollCount: () => P.rolls | 0, onKill, postKill, dropTable, capItemChance,
+        open: openPanel, close: closePanel, petBase, petMount, petItem, mountItem, petDesc, phrase, phrases, tipDesc, applyCfg, STATS, grant, rollSource, rollCount: () => P.rolls | 0, onKill, postKill, dropTable, smallDragon, capItemChance,
         mountPet, dismountPet, togglePetMount, ride, petCan, petRide, riding, rideDrain, PET_MLVL, PM_MUL, mixInfo, xpShare, setMountPct, mountPct: () => (gameOn() && ensure() ? player.mountPct : 0), isMounted: () => P.mounted, flying, flyingOther, skyNet, topOf, runningOf: (u) => !!(P.others[u] && P.others[u].rn), isPetMounted: () => P.pm, state: () => ({ mounted: P.mounted, pm: P.pm, pet: player && player.pet, fol: P.fol.me && { x: P.fol.me.x, y: P.fol.me.y, view: P.fol.me.view, sleep: !!P.fol.me.sleep, mv: P.fol.me.mv }, tgt: !!P.tgt, others: P.others }),
         _P: P
     };
