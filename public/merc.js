@@ -98,10 +98,10 @@
     async function tell(i, n) { const r = await call({ a: 'achou', item: i }); if (r && r.ok) { if (r.eu) mine(r.eu); hud(); } else if (n < 4 && eu && !eu.fim && eu.item === i) setTimeout(tell, 2000, i, n + 1); }
     function busca(u, T) {   // um deles vai até o item. Volta true enquanto vai
         if (!Q || Q.got || Q.m !== currentMap || u.down) return false; if (!Q.u) { let b = null; for (const w of U.values()) if (w.who === currentUser && !w.down && w.x !== undefined && (!b || Math.hypot(w.x - Q.o.x, w.y - Q.o.y) < Math.hypot(b.x - Q.o.x, b.y - Q.o.y))) b = w; if (b) Q.u = b.id; } if (Q.u !== u.id) return false;
-        if (!walk(u, Q.o.x + 10, Q.o.y + 14, 340) && T - Q.t < 1800) return true; Q.got = T; const ok = invSpaceFor(Q.o.item, Q.o.qty); speak(u, ok ? 'Achei! Está na sua mochila.' : 'Achei! Mas a sua mochila está cheia.', 3200); Q.n = 0; return true;
+        if (!walk(u, Q.o.x + 10, Q.o.y + 14, 340) && T - Q.t < 1800) return true; Q.got = T; u.achou = 1; const ok = invSpaceFor(Q.o.item, Q.o.qty); speak(u, ok ? 'Achei! Está na sua mochila.' : 'Achei! Mas a sua mochila está cheia.', 3200); Q.n = 0; return true;
     }
     function guarda(T) {   // põe na mochila; cheia, tenta de novo enquanto o item estiver no chão
-        if (!Q) return; const o = Q.o, L = here() && here().entities; if (Q.m !== currentMap || !o.active || !L || L.indexOf(o) < 0) { Q = null; return; } if (T < Q.n || (!Q.got && T - Q.t < 2400)) return; Q.n = T + 1200; if (Math.hypot(o.x - player.x, o.y - player.y) > 400) return;
+        if (!Q) return; const o = Q.o, L = here() && here().entities; if (Q.m !== currentMap || !o.active || !L || L.indexOf(o) < 0) { Q = null; return; } if (T < Q.n || (!Q.got && T - Q.t < 2400)) return; Q.n = T + 1200;
         if (invSpaceFor(o.item, o.qty)) { DropSync.pick(o); return; } if (!Q.cheia) { Q.cheia = 1; say('Mochila cheia! ' + tr(o.item) + ' está no chão, guardado para você por 5 minutos.', '#e74c3c'); }
     }
 
@@ -110,14 +110,14 @@
     const SPOT = [[250, 800, 1], [342, 232, 0], [842, 232, 0], [452, 604, 1], [752, 604, -1], [234, 470, 0], [968, 470, 0], [452, 716, 1], [748, 716, -1], [206, 220, 0], [1006, 220, 0], [420, 890, 1], [780, 890, -1], [600, 560, 0]];
     let desk = null;
     function step() {
-        const T = performance.now(); dt = Math.min(0.05, (T - last) / 1000 || 0); last = T; const m = here(); if (!m || !m.entities || typeof npcDB === 'undefined') return; if (mapSeen !== currentMap) { for (const u of U.values()) drop(u); if (desk) drop(desk); mapSeen = currentMap; U.clear(); trails.clear(); shots = []; } tidy(m);
+        const T = performance.now(); dt = Math.min(0.05, (T - last) / 1000 || 0); last = T; const m = here(); if (!m || !m.entities || typeof npcDB === 'undefined') return; if (mapSeen !== currentMap) { for (const u of U.values()) drop(u); if (desk) drop(desk); mapSeen = currentMap; U.clear(); trails.clear(); shots = []; quarry(m.entities.find((o) => o && o.mq && o.active !== false)); } tidy(m);
         if (!on || building()) { if (U.size) { for (const u of U.values()) drop(u); U.clear(); } if (desk) { drop(desk); desk = null; } return; }
         const live = new Set(), group = (who, L, bye, isMe) => {
             const t = trail(who); if (!t) return; t.me = isMe; L.forEach((c, k) => {
                 let u = U.get(c[0]); if (!u || u.who !== who) { if (u) drop(u); const b = u && u.x !== undefined ? u : null; u = unit(c, who); if (b) { u.x = b.x; u.y = b.y; } U.set(c[0], u); if (isMe && T - (eu.at || 0) < 4000 && !seenEu.includes('|' + eu.id + '|')) { setTimeout(speak, 400 + k * 900, u, HOLA[(u.sd + k) % HOLA.length]); } } live.add(c[0]);
                 if (t.jump !== u.jump) { if (u.jump !== undefined) { const p = post(t, k, L.length); u.x = p[0]; u.y = p[1]; puff(u.x, u.y - 14); } u.jump = t.jump; }
                 if (isMe && busca(u, T)) { u.a = 1; return; }
-                if (bye) { if (!u.bye) { u.bye = T; setTimeout(speak, k * 1400, u, isMe && eu.fim && eu.fim[0] !== 'alvo' && !(eu.t === 'livre' && eu.fim[0] === 'tempo') ? MAL[k % 2] : TCHAU[(u.sd + k) % 4], 2200); } if (T - u.bye < 2600) { act(u, post(t, k, L.length), k, t); return; } if (u.go === undefined) u.go = Math.max(t.p[0][2], t.p[t.p.length - 1][2] - 60 - k * 20); u.go -= 105 * dt; const q = at(t, u.go), far = u.go <= t.p[0][2]; if (far) { const w = m.width || 800, sx = u.x < w / 2 ? -1 : 1; walk(u, u.x + sx * 60, u.y, 100); } else walk(u, q[0], q[1] + 8 + (k % 2 ? 9 : -9), 150); u.a = clamp(1 - (T - u.bye - 4800) / 2200, 0, 1); return; }
+                if (bye) { if (!u.bye) { u.bye = T; if (!u.achou) setTimeout(speak, k * 1400, u, isMe && eu.fim && eu.fim[0] !== 'alvo' && !(eu.t === 'livre' && eu.fim[0] === 'tempo') ? MAL[k % 2] : TCHAU[(u.sd + k) % 4], 2200); } if (T - u.bye < 2600) { act(u, post(t, k, L.length), k, t); return; } if (u.go === undefined) u.go = Math.max(t.p[0][2], t.p[t.p.length - 1][2] - 60 - k * 20); u.go -= 105 * dt; const q = at(t, u.go), far = u.go <= t.p[0][2]; if (far) { const w = m.width || 800, sx = u.x < w / 2 ? -1 : 1; walk(u, u.x + sx * 60, u.y, 100); } else walk(u, q[0], q[1] + 8 + (k % 2 ? 9 : -9), 150); u.a = clamp(1 - (T - u.bye - 4800) / 2200, 0, 1); return; }
                 act(u, post(t, k, L.length), k, t); if (isMe && t.still > 14 && !eu.luta && !(u.sayT > T) && Math.random() < dt / 26) speak(u, PAPO[Math.floor(Math.random() * PAPO.length)], 3000);
             });
         };

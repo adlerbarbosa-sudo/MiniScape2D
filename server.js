@@ -1085,8 +1085,8 @@ function takeDrop(user, s, own, name, iid) {
     const a = activePlayers[user]; if (!a || typeof s !== 'string' || !/^[a-z0-9]{6,14}$/.test(s)) return { ok: false }; if (resume.wasTaken(s)) return { ok: false, gone: 1 };
     const map = dropMap(s, a.map), d = map && groundDrops[map][s];
     if (!d || (d.by !== user && (map !== a.map || d.exp < Date.now())) || d.k === 'fire') { if (d || !own) return { ok: false, gone: 1 }; resume.noteTaken(s); return itemlv.back(user, name, iid, s); }
-    if (d.rs && d.rs !== user) return { ok: false, gone: 1 };   // achado por mercenários: é de quem contratou
-    if (map === a.map && Math.hypot(d.x - a.x, d.y - a.y) > 420) return { ok: false, far: 1 };   // longe demais do item
+    if (d.rs && d.rs !== user) return { ok: false, gone: 1 };   // achado por mercenários: é de quem contratou, e são eles que trazem (sem limite de distância)
+    if (!d.rs && map === a.map && Math.hypot(d.x - a.x, d.y - a.y) > 420) return { ok: false, far: 1 };   // longe demais do item
     delete groundDrops[map][s]; resume.noteTaken(s); return itemlv.taken(user, d, s);
 }
 /* itens no chão guardados no save da pessoa (act.gi) que ela traz de volta ao recarregar: só os que ninguém pegou e que não estão publicados. Fora de casa, só enquanto o servidor ainda lembra o que foi pego */
