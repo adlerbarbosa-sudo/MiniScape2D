@@ -25,30 +25,30 @@
      COLLECT_R = 160, COLLECT_CD = 72;
     // id: [nome, voa?, dica de onde vem]; raridade e bônus vêm de petdata.js (e da aba Dev > Pets)
     const PINFO = {
-        gato: ['Gato', 0, 'Loja do Mercador, ratos e pesca'],
-        cachorro: ['Cachorro', 0, 'Goblins e javalis (raro)'],
-        coelho: ['Coelho', 0, 'Loja do Fazendeiro e coelhos'],
-        raposa: ['Raposa', 0, 'Cervos, cobras e baús de pesca'],
-        coruja: ['Coruja', 1, 'Morcegos e magos sombrios'],
-        slime: ['Slime', 0, 'Gosmas'],
-        lobinho: ['Lobinho', 0, 'Lobos e trolls'],
-        fada: ['Fada', 1, 'Fantasmas e baús de pesca'],
-        golem: ['Golem Mini', 0, 'Golens de pedra'],
-        dragao_gelo: ['Dragãozinho de Gelo', 1, 'Filhotes de dragão e o Lich Rei'],
-        dragao_fogo: ['Dragãozinho de Fogo', 1, 'Filhotes de dragão e o Dragão Ancestral'],
+        gato: ['Gato', 0, 'Loja do Mercador, pesca e Capitão Dente-de-Ferro'],
+        cachorro: ['Cachorro', 0, 'Grakk, Chefe Goblin'],
+        coelho: ['Coelho', 0, 'Loja do Fazendeiro e Ent Ancião'],
+        raposa: ['Raposa', 0, 'Chefes e baús de pesca'],
+        coruja: ['Coruja', 1, 'Chefes'],
+        slime: ['Slime', 0, 'Chefes e pesca'],
+        lobinho: ['Lobinho', 0, 'Troll das Cavernas e outros chefes'],
+        fada: ['Fada', 1, 'Chefes e baús de pesca'],
+        golem: ['Golem Mini', 0, 'Golem de Pedra, Colosso e outros chefes'],
+        dragao_gelo: ['Dragãozinho de Gelo', 1, 'Dragão Jovem, Ignaros e Kharzul'],
+        dragao_fogo: ['Dragãozinho de Fogo', 1, 'Dragões grandes, como o Ancestral'],
         fenix: ['Fênix Filhote', 1, 'Dragão Ancestral, Colosso e peixes lendários']
     };
     // id: [nome, raridade, {bônus no nível 30}, voa?, dica]
     const PETS = {}; for (const id of D.PET_IDS) PETS[id] = [PINFO[id][0], D.PETS[id][0], Object.assign({}, D.PETS[id][1]), PINFO[id][1], PINFO[id][2]];
     // id: [nome, raridade, velocidade % ANDANDO (correr soma RIDE_RUN), voa?, dica]
     const MOUNTS = {
-        cav_marrom: ['Cavalo Marrom', 0, 65, 0, 'Loja do Fazendeiro ou criar (couro + ferro)'],
-        cav_branco: ['Cavalo Branco', 1, 75, 0, 'Loja do Mercador'],
-        cav_guerra: ['Cavalo de Guerra', 2, 85, 0, 'Orcs, trolls e cavaleiros esqueléticos'],
-        lobo_gigante: ['Lobo Gigante', 2, 95, 0, 'Lobos e trolls'],
+        cav_marrom: ['Cavalo Marrom', 0, 65, 0, 'Loja do Fazendeiro, criar (couro + ferro) ou Capitão Dente-de-Ferro'],
+        cav_branco: ['Cavalo Branco', 1, 75, 0, 'Loja do Mercador e Rei Esquecido Aldric'],
+        cav_guerra: ['Cavalo de Guerra', 2, 85, 0, 'Troll das Cavernas'],
+        lobo_gigante: ['Lobo Gigante', 2, 95, 0, 'Troll das Cavernas'],
         pantera: ['Pantera das Sombras', 3, 120, 0, 'Lich Rei Ossian'],
-        cav_esqueleto: ['Cavalo Esqueleto', 3, 110, 0, 'Esqueletos e Lich Rei Ossian'],
-        cav_fogo: ['Cavalo de Fogo', 3, 130, 0, 'Dragões e o Colosso'],
+        cav_esqueleto: ['Cavalo Esqueleto', 3, 110, 0, 'Lich Rei Ossian'],
+        cav_fogo: ['Cavalo de Fogo', 3, 130, 0, 'Dragão Ancestral e o Colosso'],
         unicornio: ['Unicórnio', 4, 135, 0, 'Colosso e baús de pesca'],
         dragao: ['Dragão Jovem', 5, 150, 1, 'Dragão Ancestral'],
         // míticas (raridade 5, como o Dragão Jovem): desenho em dragonforms.js. Estas três ainda não caem de ninguém: o admin decide de onde vêm
@@ -75,21 +75,25 @@
 
     // Drops: pets e montarias são RAROS. Por morte/evento há no máximo UMA rolagem de "pet ou montaria" com a chance-base do nível (abaixo);
     // a sorte multiplica no máximo 1,5x; lendários (raridade 4) só saem em metade das vezes em que a rolagem acerta. Nada é garantido.
-    const PM_CAP = 0.001, DROP_CH = { boss: 0.002, wboss: 0.006, mob: 0.0002, chest: 0.001, fish: 0.001 }, LUCK_CAP = 1.5, LEG_HALF = 0.5;
-    // criatura (dbKey) -> [nível, [candidatos 'pet:id'|'mount:id']]
+    const PM_CAP = 0.001, DROP_CH = { boss: 0.002, wboss: 0.006, chest: 0.001, fish: 0.001 }, LUCK_CAP = 1.5, LEG_HALF = 0.5;
+    // SÓ CHEFE solta pet ou montaria (canDrop): monstro comum, animal e dragão pequeno nunca, nem pela tabela do admin, nem na Fenda (a cópia rf_* leva o grupo e a espécie).
+    // chefe (dbKey) -> [nível, [candidatos 'pet:id'|'mount:id'; '' = vaga vazia: a rolagem acerta e não sai nada, para tirar um prêmio sem aumentar a chance dos outros]]
     const DROP = {
-        rat_base: ['mob', ['pet:gato']], rabbit_base: ['mob', ['pet:coelho']], chicken_base: ['mob', ['pet:coelho']], goblin_base: ['mob', ['pet:cachorro']],
-        wolf_base: ['mob', ['pet:lobinho', 'mount:lobo_gigante']], boar_base: ['mob', ['pet:cachorro']], bat_base: ['mob', ['pet:coruja']], spider_base: ['mob', ['pet:coruja']],
-        slime_base: ['mob', ['pet:slime']], snake_base: ['mob', ['pet:raposa']], deer_base: ['mob', ['pet:raposa']], ghost_base: ['mob', ['pet:fada']],
-        darkmage_base: ['mob', ['pet:coruja', 'pet:fada']], skeleton_base: ['mob', ['mount:cav_esqueleto']], orc_base: ['mob', ['mount:cav_guerra']],
-        skeleton_knight: ['mob', ['mount:cav_esqueleto', 'mount:cav_guerra']],
+        goblin_chief: ['boss', ['pet:cachorro']],
         troll_base: ['boss', ['pet:lobinho', 'mount:lobo_gigante', 'mount:cav_guerra']],
         golem_base: ['boss', ['pet:golem']],
-        whelp_base: ['boss', ['pet:dragao_fogo', 'pet:dragao_gelo', 'mount:cav_fogo']],
         dragon_boss: ['boss', ['pet:dragao_fogo', 'mount:cav_fogo', 'mount:dragao', 'pet:fenix']],
-        lich_boss: ['boss', ['mount:cav_esqueleto', 'pet:dragao_gelo', 'mount:pantera']],
+        lich_boss: ['boss', ['mount:cav_esqueleto', '', 'mount:pantera']],
         wboss_golem: ['wboss', ['pet:golem', 'mount:cav_fogo', 'pet:fenix', 'mount:unicornio']]
     };
+    // dragão pequeno: Filhote, Dragonete Vulcânico, Filhote de Magma, as duas Serpes e bicho criado no Dev com a espécie "whelp". Grandes: Ancestral, Dragão Jovem, Kharzul e Ignaros
+    const SMALL = new Set(['whelp_base', 'fire_whelp', 'filhote_magma', 'serpe_gelo', 'serpe_ancestral']);
+    const defOf = (key) => (typeof npcDB !== 'undefined' && npcDB[key]) || {};
+    const smallDragon = (key) => SMALL.has(key) || defOf(key).species === 'whelp', bigDragon = (key) => /^(dragon|umbragor)$/.test(defOf(key).species || '');
+    const canDrop = (key) => defOf(key).group === 'chefe' && !smallDragon(key);
+    // chefe sem lista própria: um pet incomum a épico ao acaso, e dragãozinho só de dragão. Nos outros, as duas vagas dos dragõezinhos ficam com o prêmio de EXTRA (1 em 4.000 por vaga) ou vazias: a chance dos demais é a mesma
+    const EXTRA = { capitao_salteadores: ['pet:gato', 'mount:cav_marrom'], ent_elder: ['pet:coelho', 'pet:coelho'], forgotten_king: ['mount:cav_branco', 'mount:cav_branco'] };
+    const anyPet = (key) => { const x = (EXTRA[key] || []).slice(); return PET_IDS.filter((i) => PETS[i][1] >= 1 && PETS[i][1] < 4).map((i) => (/^dragao_/.test(i) && !bigDragon(key) ? x.shift() || '' : 'pet:' + i)); };
     const SRC = {
         chest: ['chest', ['pet:raposa', 'pet:fada', 'mount:cav_branco', 'mount:unicornio']],
         fish: ['fish', ['pet:gato', 'pet:slime', 'pet:fenix']]
@@ -626,28 +630,25 @@
     }
     // chance real de cada candidato (para testes/documentação): base do nível x (lendário = metade) / nº de candidatos
     function dropTable(key) {
-        const e = DROP[key] || SRC[key]; if (!e) return null; const base = DROP_CH[e[0]] || 0;
-        return e[1].map((w) => { const [k, id] = w.split(':'); const rar = ((k === 'pet' ? PETS : MOUNTS)[id] || [0, 0])[1]; return { what: w, rar, p: base * (rar >= 4 ? LEG_HALF : 1) / e[1].length }; });
+        const e = DROP[key] || SRC[key] || (canDrop(key) ? ['boss', anyPet(key)] : null); if (!e) return null; const base = DROP_CH[e[0]] || 0;
+        return e[1].filter(Boolean).map((w) => { const [k, id] = w.split(':'); const rar = ((k === 'pet' ? PETS : MOUNTS)[id] || [0, 0])[1]; return { what: w, rar, p: base * (rar >= 4 ? LEG_HALF : 1) / e[1].length }; });
     }
     function rollList(entry, mult) {
         P.rolls = (P.rolls || 0) + 1; if (!entry) return false; const base = DROP_CH[entry[0]] || 0, cand = entry[1]; if (!base || !cand.length) return false;
         const m = Math.min(LUCK_CAP, Math.max(0, mult || 1)) * dropMul.v;   // sorte limitada a 1,5x; dropMul é só um botão de balanceamento/teste (padrão 1)
         if (!(rnd() < base * m)) return false;
-        const what = cand[Math.floor(rnd() * cand.length)], [k, id] = what.split(':'); const T = k === 'pet' ? PETS : MOUNTS; if (!T[id]) return false;
+        const what = cand[Math.floor(rnd() * cand.length)]; if (!what) return false; const [k, id] = what.split(':'); const T = k === 'pet' ? PETS : MOUNTS; if (!T[id]) return false;
         if (T[id][1] >= 4 && rnd() >= LEG_HALF) return false;
         return grant(k, id);
     }
     function onKill(t) {
         try {
-            const key = t.dbKey || ''; const d = (typeof npcDB !== 'undefined' && npcDB[key]) || {}; const mult = luckMul();
-            let e = DROP[key];
-            if (!e) { if (d.group === 'chefe') { const pool = PET_IDS.filter((i) => PETS[i][1] >= 1 && PETS[i][1] < 4); e = ['boss', ['pet:' + pool[Math.floor(rnd() * pool.length)]]]; } else if (d.hp > 0 && (d.level >= 5 || d.xp >= 20)) { const pool = PET_IDS.filter((i) => PETS[i][1] === 0); e = ['mob', ['pet:' + pool[Math.floor(rnd() * pool.length)]]]; } }
-            if (e) rollList(e, mult);
+            const key = t.dbKey || ''; if (canDrop(key)) rollList(DROP[key] || ['boss', anyPet(key)], luckMul());
         } catch (e) { console.error(e); }
     }
     function rollSource(k) { try { rollList(SRC[k], luckMul()); } catch (e) { } }
     // trava para itens de pet/montaria que o admin ponha em tabela de loot: nunca mais que 0,1% (e sorte até 1,5x)
-    const capItemChance = (nm, ch) => { try { const it = itemDB[nm]; if (it && (it.petId || it.mountId)) return Math.min(ch, PM_CAP); } catch (e) { } return ch; };
+    const capItemChance = (nm, ch, key) => { try { const it = itemDB[nm]; if (it && (it.petId || it.mountId)) return key && !canDrop(key) ? 0 : Math.min(ch, PM_CAP); } catch (e) { } return ch; };
 
     /* ============================ WRAPPERS (sem editar o código do jogo) ============================ */
     function wrapAll() {
@@ -688,7 +689,7 @@
         const d = (typeof npcDB !== 'undefined' && npcDB[t.dbKey]) || null;
         for (let i = n0; i < cur.length; i++) { const o = cur[i]; if (o && o.type === 'ground_item' && o.item === 'Coins' && b.coins > 0) o.qty = Math.max(o.qty, sr(o.qty * (1 + b.coins / 100))); }
         if (b.luck > 0 && !viaStats() && d && d.lootStr) {   // +x% de chance relativa nos itens que não são garantidos
-            d.lootStr.split('|').forEach((p) => { const q = p.split(','); const ch = parseFloat(q[1]); const nm = (q[0] || '').trim(); if (q.length >= 3 && ch < 1 && itemDB[nm] && rnd() < capItemChance(nm, ch) * Math.min(LUCK_CAP - 1, b.luck / 100)) cur.push({ id: newEntId(), type: 'ground_item', item: nm, qty: Math.floor(rnd() * parseInt(q[2])) + 1, x: t.x + (rnd() * 20) - 10, y: t.y, w: 20, h: 20, active: true, life: 3000 }); });
+            d.lootStr.split('|').forEach((p) => { const q = p.split(','); const ch = parseFloat(q[1]); const nm = (q[0] || '').trim(); if (q.length >= 3 && ch < 1 && itemDB[nm] && rnd() < capItemChance(nm, ch, t.dbKey) * Math.min(LUCK_CAP - 1, b.luck / 100)) cur.push({ id: newEntId(), type: 'ground_item', item: nm, qty: Math.floor(rnd() * parseInt(q[2])) + 1, x: t.x + (rnd() * 20) - 10, y: t.y, w: 20, h: 20, active: true, life: 3000 }); });
         }
     }
 
@@ -806,7 +807,7 @@ html.touch #pet-row .mnt{display:none}
                 h += '<div class="pw-hint" style="color:#ffd27a">Vale o tempo todo com o pet equipado e cresce a cada nível. ' + (evo ? 'Próxima evolução no <b>nível ' + evo + '</b>. ' : '') + (!petRide(pet.id) ? 'Pets comuns e incomuns só acompanham você: para montar, só <b>raros, épicos e lendários</b>.' : pet.lvl >= PET_MLVL ? 'Montado nele, os bônus sobem (x' + num(PM_MUL) + '), você ganha +' + num(pmSpd(pet.id)) + '% de velocidade e pode <b>lutar montado</b>.' : 'No <b>nível ' + PET_MLVL + '</b> dá para montar nele: os bônus sobem (x' + num(PM_MUL) + '), vem +' + num(pmSpd(pet.id)) + '% de velocidade e dá para lutar montado.') + '</div>' + (petCan() ? '<div><button class="pw-b go" data-a="pmnt">' + (P.pm ? 'Desmontar do pet' : 'Montar no pet') + (player.mount ? '' : TT(' (V)')) + '</button></div>' : '');
                 h += '<div class="pw-sec">O que o pet faz</div>' + Object.keys(MODES).map((k) => '<div class="pw-mode' + (pet.mode === k ? ' on' : '') + '" data-a="mode" data-id="' + k + '"><i></i>' + MODES[k] + '</div>').join('');
                 h += '<div class="pw-hint">Coleta itens e moedas do chão por perto, um de cada vez, e só se houver espaço na mochila. Atacar: ajuda com dano pequeno, nunca dá o golpe final. Montado nele, o pet só carrega você (em qualquer mapa).</div><div><button class="pw-b bad" data-a="unp">Guardar pet</button></div>';
-            } else h += '<div class="pw-hint">Nenhum pet equipado. Pets são raríssimos: podem ser encontrados com monstros e chefes, em baús e na pesca, e alguns estão à venda. Use o item <b>Pet ...</b> da mochila e escolha abaixo.</div>';
+            } else h += '<div class="pw-hint">Nenhum pet equipado. Pets são raríssimos: podem ser encontrados com chefes, em baús e na pesca, e alguns estão à venda. Use o item <b>Pet ...</b> da mochila e escolha abaixo.</div>';
             h += '<div class="pw-sec">Coleção de pets</div><div class="pw-grid">' + PET_IDS.map((id) => cell('pet', id, !!player.pets[id], !!(pet && pet.id === id))).join('') + '</div>';
         } else {
             const cm = player.mount && MOUNTS[player.mount];
@@ -862,7 +863,7 @@ html.touch #pet-row .mnt{display:none}
     window.Pets = {
         PETS, MOUNTS, PET_IDS, MOUNT_IDS, MODES, RARN, RARC, cfg: { dropMul, DROP_CH, LUCK_CAP, LEG_HALF, COLLECT_R, SPD_CAP, RIDE_WALK_CAP, RIDE_RUN, FLAP, MAXLVL, MLVL },
         bonus, speedFactor, merge, tick, queue, mountOf, drawMounted, itemIcon, fill, onSync, onXP, useItem, equip: equipPet, unequip: unequipPet, setMode, rename, renameMount, mountSpd, mStage, mNeed, mLvl, mount, dismount, toggleMount, choose: chooseMount,
-        open: openPanel, close: closePanel, petBase, petMount, petItem, mountItem, petDesc, phrase, phrases, tipDesc, applyCfg, STATS, grant, rollSource, rollCount: () => P.rolls | 0, onKill, postKill, dropTable, capItemChance,
+        open: openPanel, close: closePanel, petBase, petMount, petItem, mountItem, petDesc, phrase, phrases, tipDesc, applyCfg, STATS, grant, rollSource, rollCount: () => P.rolls | 0, onKill, postKill, dropTable, canDrop, smallDragon, capItemChance,
         mountPet, dismountPet, togglePetMount, ride, petCan, petRide, riding, rideDrain, PET_MLVL, PM_MUL, mixInfo, xpShare, setMountPct, mountPct: () => (gameOn() && ensure() ? player.mountPct : 0), isMounted: () => P.mounted, flying, flyingOther, skyNet, topOf, runningOf: (u) => !!(P.others[u] && P.others[u].rn), isPetMounted: () => P.pm, state: () => ({ mounted: P.mounted, pm: P.pm, pet: player && player.pet, fol: P.fol.me && { x: P.fol.me.x, y: P.fol.me.y, view: P.fol.me.view, sleep: !!P.fol.me.sleep, mv: P.fol.me.mv }, tgt: !!P.tgt, others: P.others }),
         _P: P
     };
