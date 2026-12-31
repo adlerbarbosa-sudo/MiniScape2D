@@ -1,5 +1,0 @@
-const L=require('./lib'),fs=require('fs'),path=require('path');(async()=>{const {chromium}=require('playwright');const O=path.join(__dirname,'out');fs.mkdirSync(O+'/w0',{recursive:true});
-const S=await L.boot(path.join(__dirname,'..'),{dir:O+'/w0'}),b=await chromium.launch(),p=await L.enter(b,S,'Admin',L.PW);
-await p.waitForFunction(()=>!window._worldHold&&!!npcDB.rei_lich_vaelor&&gameMaps.vila_real&&gameMaps.vila_real.c12&&gameMaps.base_guilda&&gameMaps.bairro_guildas,null,{timeout:120000});await L.sleep(3000);await p.evaluate(()=>saveDataLogic(true,true));await L.sleep(3000);
-const w=JSON.parse(await p.evaluate(()=>JSON.stringify({maps:gameMaps,npcDB,itemDB})));const slim={npcDB:w.npcDB,itemDB:w.itemDB,worldData:{}};for(const k in w.maps)slim.worldData[k]={name:w.maps[k].name,entities:(w.maps[k].entities||[]).filter(e=>e&&e.type==='enemy').map(e=>({type:'enemy',dbKey:e.dbKey}))};
-fs.writeFileSync(O+'/slim.json',JSON.stringify(slim));console.log(p.errs);await b.close();S.srv.kill('SIGTERM');await L.sleep(2500);process.exit()})().catch((e)=>{console.error(e);process.exit(1)});

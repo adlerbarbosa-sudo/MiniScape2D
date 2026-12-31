@@ -10,9 +10,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [mundo]
+        parte: [previa, receitas, quedas, itemlevel, missoes, smoke, itch, contratos, consertos, chest, market, legivel, mobs, "vivo mundo"]
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
