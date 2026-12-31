@@ -1,0 +1,25 @@
+name: Laboratório das receitas (temporário)
+on:
+  push:
+    branches: [claude/project-thread-u5vefy]
+    paths: ['lab/go.sh']
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: ["itemlevel queda", "base itemlevel queda", "itemlevel telas", "itemlevel jogo", market, "base market"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --omit=dev
+      - run: npm i --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: bash lab/go.sh ${{ matrix.parte }}
