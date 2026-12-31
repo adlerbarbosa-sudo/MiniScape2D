@@ -50,7 +50,7 @@
     function poe(q, L) { q.tr = L.map((p) => [p[0], p[1]]); const h = q.tr[q.tr.length - 1]; q.hx = h[0]; q.hy = h[1]; q.rota = null; q.solto = 0; q.hf = q.hf || 1; vira(q, 1); return q; }
     function anda(q, x, y) { const n = hyp(x - q.hx, y - q.hy); if (n < 0.01) return; q.hx = x; q.hy = y; q.d += n; const u = q.tr[q.tr.length - 1], v = q.tr[q.tr.length - 2]; if (v && hyp(u[0] - v[0], u[1] - v[1]) < 3) { u[0] = x; u[1] = y; } else q.tr.push([x, y]); vira(q); }
     const livre = (m, x, y) => x < 24 || y < 40 || x > (m.width || 800) - 24 || y > (m.height || 600) - 24 || !window.Merc || Merc.freeAt(x, y);   // fora do mapa não há em que bater
-    const pelo = (m, a, b) => { try { return Vivo._.find(m, a, b); } catch (e) { return null; } }, soma = (L) => { let s = 0; const p = L.map((z, i) => { if (i) s += hyp(z[0] - L[i - 1][0], z[1] - L[i - 1][1]); return [z[0], z[1], s]; }); p.len = s; return p; };
+    const pelo = (m, a, b) => { try { return Vivo._.find(m, a, b, true); } catch (e) { return null; } }, soma = (L) => { let s = 0; const p = L.map((z, i) => { if (i) s += hyp(z[0] - L[i - 1][0], z[1] - L[i - 1][1]); return [z[0], z[1], s]; }); p.len = s; return p; };
     /* o: { m: mapa, dt, v: pressa para alcançar, perto: até onde só acompanha, pula: longe demais para ir andando }. Devolve a distância que falta; -1 = longe demais, quem chama põe de novo */
     function leva(q, x, y, o) {
         const dt = o.dt, dx = x - q.hx, dy = y - q.hy, d = hyp(dx, dy), T = performance.now(), perto = o.perto || 50, d0 = q.d; if (d > (o.pula || 1200)) return -1; q.solto = 0; const volta = d > 5 && q.ux !== undefined && (dx * q.ux + dy * q.uy) / d < -0.35;
@@ -68,7 +68,7 @@
     function monta(q, x, y, o) {
         if (q.solto) return true; if (!q.tr) { poe(q, [[x - SX, y], [x + SX, y]]); q.x = x; q.y = y; return solta(q); }
         if (!q.vai || q.vai[0] !== x || q.vai[1] !== y) { const s = Math.abs(q.hx - x) > 60 ? (q.hx > x ? -1 : 1) : q.hf || 1, f = [s, -s].find((k) => livre(o.m, x + k * SX, y) && livre(o.m, x - k * 50, y)) || 1; q.vai = [x, y, f, 0]; q.rota = null; q.rt = 0; } const [, , f] = q.vai, alvo = q.vai[3] ? [x + f * SX, y] : [x - f * 30, y];
-        const falta = leva(q, alvo[0], alvo[1], Object.assign({ v: 105, perto: 30 }, o)); if (falta < 0 || (q.vai[4] = (q.vai[4] || 0) + o.dt) > 40) { q.tr = null; return monta(q, x, y, o); } if (falta < 5) { if (q.vai[3]) { q.x = x; q.y = y; return solta(q); } q.vai[3] = 1; q.rota = null; } return false;
+        if (!q.vai[3] && Math.abs(q.hy - y) < 16 && Math.abs(q.hx - x) < 60 && q.hf === f) return (q.vai[3] = 1) && false; const falta = leva(q, alvo[0], alvo[1], Object.assign({ v: 105, perto: 30 }, o)); if (falta < 0 || (q.vai[4] = (q.vai[4] || 0) + o.dt) > 40) { q.tr = null; return monta(q, x, y, o); } if (falta < 5) { if (q.vai[3]) { q.x = x; q.y = y; return solta(q); } q.vai[3] = 1; q.rota = null; } return false;
     }
     const solta = (q) => { q.solto = 1; q.mv = 0; q.vel = 0; q.vai = null; q.rota = null; q.vw = 'side'; q.fl = q.hx < q.x ? -1 : 1; q.hf = q.fl; q.hx = q.x + q.fl * (SX + 14); q.hy = q.y + 6; q.tr = [[q.hx - q.fl * SX * 2, q.y], [q.hx, q.hy]]; return true; };
     /* a caixa da peça no mapa: ordem de desenho pelo pé mais baixo e clique em qualquer parte */
@@ -80,7 +80,7 @@
         const len = p ? p.len : hyp(b[0] - a[0], b[1] - a[1]), A = divisa(m, a, r), B = divisa(m, b, r), i = p ? p[0] : a, f = p ? p[p.length - 1] : b;
         return { len, A, B, at: (s) => (s < 0 ? (A ? [i[0] - A[0] * s, i[1] - A[1] * s] : [i[0], i[1]]) : s > len ? (B ? [f[0] + B[0] * (s - len), f[1] + B[1] * (s - len)] : [f[0], f[1]]) : p ? Vivo._.along(p, len ? s / len : 0) : [a[0] + (b[0] - a[0]) * s / (len || 1), a[1] + (b[1] - a[1]) * s / (len || 1)]) };
     }
-    /* em que passo do trecho se está na fração f do tempo, andando fora para lá de cada divisa */
-    const passo = (l, f, fora) => { const a = l.A ? fora + (l.A[2] > 24 ? l.A[2] : 0) : 0, b = l.B ? fora + (l.B[2] > 24 ? l.B[2] : 0) : 0; return -a + (l.len + a + b) * f; };
+    /* em que passo do trecho se está na fração f do tempo, andando fora para lá de cada divisa. corpo: distância do cavalo, que sai e chega na frente */
+    const passo = (l, f, fora, corpo) => { const a = l.A ? fora + (l.A[2] > 24 ? l.A[2] : 0) : corpo || 0, b = l.B ? fora + (l.B[2] > 24 ? l.B[2] : 0) : -(corpo || 0); return -a + (l.len + a + b) * f; };
     window.Carroca = { nova, poe, leva, monta, solta, paint, corpo, caixa, linha, passo, livre, art, shade, FORA, SX, SY };
 })();
