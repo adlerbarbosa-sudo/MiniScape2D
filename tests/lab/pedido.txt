@@ -1,2 +1,8 @@
-tests/lab/mundo.js #main
-tests/lab/cena8.js mede #main
+tests/lab/cena9.js saida
+tests/lab/cena9.js chegada
+tests/lab/cena9.js caravaneiro
+tests/lab/cena9.js voltas
+tests/lab/cena9.js pracas
+tests/estrada.js
+tests/vivo.js
+tests/smoke.js

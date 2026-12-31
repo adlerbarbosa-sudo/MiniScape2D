@@ -106,12 +106,14 @@
         if (o._sit === a.t0 && o._at) return o._at; o._sit = a.t0; o._at = null; const h = L === MESA || L === BANCO ? hash(i) % Math.min(5, L.length) : 0, livre = (P) => { for (const [j, q] of ents) if (j !== i && q._at && N[j] && q._sit === N[j].t0 && Math.hypot(q._at[0] - P[0], q._at[1] - P[1]) < 22) return false; return true; };
         for (const so of [1, 0]) { for (let q = 0; q < L.length; q++) { const z = q < 5 ? L[(h + q) % Math.min(5, L.length)] : L[q], P = [a.b[0] + z[0], a.b[1] + z[1]]; if (freeAt(P[0], P[1]) && (!so || livre(P))) return (o._at = P); } for (let r = 48; so && r < (a.k === 'pesca' ? 320 : 140); r += 22) for (let k = 0; k < 10; k++) { const P = [a.b[0] + Math.cos(k * 0.628) * r, a.b[1] + Math.sin(k * 0.628) * r]; if (freeAt(P[0], P[1]) && livre(P)) return (o._at = P); } } return (o._at = a.b);
     }
+    /* o trecho com a ponta para fora do mapa: quem vai para o mapa vizinho some andando, sem parar na divisa */
+    const SAI = 60, m0 = () => here(); function trecho(m, p, a) { if (p && p._l) return p._l; const l = Carroca.linha(m, p, a.a, a.b); if (p) oculto(p, '_l', l); return l; }
     function place(i, a, o, t) {   // onde o boneco está agora (pés) e o que faz com as mãos
         const f = clamp((t - a.t0) / Math.max(1, a.t1 - a.t0), 0, 1), job = W[i].job; o.vvw = null; o.vvf = a.k === 'caido' ? 1 : 0; o.wpn = HOLD[job] && !SEMMAO.has(a.k) ? HOLD[job] : null; o.sit = 0;
         const L0 = al[i], tgt = L0 && find1(String(L0[0])); if (tgt && tgt.active !== false) return L0[1] === 2 ? flee(o, a, tgt) : chase(i, o, a, tgt, job); if (a.k === 'briga') return o._x === undefined ? a.b : [o._x, o._y];
         if (MOVE.has(a.k)) {
             if (o._ak !== a.t0 && o._x !== undefined) { o._ak = a.t0; const d = Math.hypot(o._x - a.a[0], o._y - a.a[1]); if (d > 40 && d < 1500 && t < a.t1 - 800 && f < 0.5) { a.a = [Math.round(o._x), Math.round(o._y)]; a.t0 = t; o._ak = t; return a.a; } }   // estava em outro ponto (luta, fuga): sai de onde está
-            const p = route(a.a, a.b); if (p === undefined) return null; if (p) { const z = along(p, f), h = hash(i), e = Math.min(1, p.len * f / 70, p.len * (1 - f) / 70), x = z[0] + (h % 5 - 2) * 7 * e, y = z[1] + ((h >>> 4) % 3 - 1) * 6 * e; return freeAt(x, y) ? [x, y] : z; }   // cada um no seu passo: dois que saem juntos não viram um só
+            const p = route(a.a, a.b); if (p === undefined) return null; if (p) { const l = trecho(m0(), p, a), s = Carroca.passo(l, f, SAI), z = l.at(s); if (s < 0 || s > l.len) return z; const h = hash(i), e = Math.min(1, s / 70, (l.len - s) / 70), x = z[0] + (h % 5 - 2) * 7 * e, y = z[1] + ((h >>> 4) % 3 - 1) * 6 * e; return freeAt(x, y) ? [x, y] : z; }   // cada um no seu passo: dois que saem juntos não viram um só
             return [a.a[0] + (a.b[0] - a.a[0]) * f, a.a[1] + (a.b[1] - a.a[1]) * f]; }
         if (a.k === 'luta' && raid) {   // os guardas fazem uma linha do lado de dentro do portão, e os monstros vêm até eles
             const m = here(), G2 = Object.keys(N).filter((q) => N[q].k === 'luta').sort(), passo = Math.min(88, 300 / Math.max(1, G2.length - 1)), k = G2.indexOf(i) - (G2.length - 1) / 2, w = m.width || 800, h = m.height || 600, ix = raid.x < 200 ? 1 : raid.x > w - 200 ? -1 : 0, iy = ix ? 0 : raid.y < 200 ? 1 : -1, at = [raid.x + ix * 75 + (ix ? 0 : k * passo), raid.y + iy * 75 + (ix ? k * passo * 0.8 : 0)];
@@ -149,18 +151,28 @@
             const dp = o._x === undefined ? 1e9 : Math.hypot(player.x - o._x, player.y - o._y + 12), quer = player.pendingAutoAction === o; if ((quer || (dp < 74 && (w.fica || lar.has(o)))) && !al[i] && a.k !== 'corre' && a.k !== 'luta' && (o._lag || 0) < 30000) o._lag = (o._lag || 0) + budgetDt * 1000; else if (o._lag > 0) o._lag = Math.max(0, o._lag - budgetDt * 800);
             const p = place(i, a, o, t - (o._lag || 0)); if (!p) continue; const fresh = !ents.has(i), d0 = o._x === undefined ? 1e9 : Math.hypot(p[0] - o._x, p[1] - o._y); if (fresh || d0 > 1500 || (d0 > 160 && dp > 950)) { o._x = p[0]; o._y = p[1]; o._rt = null; } else if (d0 > 64 && !al[i]) { volta(o, p); } else { o._rt = null; const k = Math.min(1, budgetDt * 9), dx = p[0] - o._x, dy = p[1] - o._y, mx = 190 * budgetDt, s = d0 > mx ? mx / d0 : d0 < 0.3 ? 1 : Math.max(k, 0); o._x += dx * s; o._y += dy * s; }   // passa de uma atividade para a outra andando, não pulando
             const lame = a.k === 'manca' ? Math.abs(Math.sin(performance.now() / 260)) * 3 : 0; o.x = o._x - (o.w || 32) / 2; o.y = o._y - (o.h || 44) + lame; if (fresh) { ents.set(i, o); if (!lar.has(o)) m.entities.push(o); } else if (!lar.has(o) && m.entities.indexOf(o) < 0) m.entities.push(o);
-            if (o.vv) { const longe = dp > 620; if (dp < 900) vis++; o.shy = vis > cel || longe ? 150 : 240; } if (a.k === 'viaja') carroca(m, i, a, o, t); else if (ents.has('_c' + i)) unprop('_c' + i);
+            if (o.vv) { const longe = dp > 620; if (dp < 900) vis++; o.shy = vis > cel || longe ? 150 : 240; } if (a.k === 'viaja' && a.t0 <= t) carroca(m, i, a, t);
         }
         /* mora neste mapa e já estava fora quando o jogador chegou (o plano dele nem veio): a peça não fica parada em casa, em dobro */
         for (const i in W) { const w = W[i]; if (!w.e || w.m !== currentMap || N[i] || w.job === 'ferreiro' || w.job === 'taverneiro') continue; const q = peca(w.e); if (q && q.active !== false) { if (!lar.has(q)) pega(q, i); q.active = false; ents.delete(i); } }
         for (const k of [...ents.keys()]) if (k[0] !== '_' && !N[k]) { rm(ents.get(k)); ents.delete(k); }
+        for (const [k, o] of ents) if (k.startsWith('_t') && o._ck !== t) segue(m, k, o, t);   // o dono já passou para o outro mapa ou chegou: a carroça termina o caminho dela
         raiders(m); scene(m, t); bells(t);
     }
     const oculto = (o, k, v) => Object.defineProperty(o, k, { value: v, enumerable: false, writable: true, configurable: true });
     function pega(o, i) { lar.set(o, (window.TownHome && TownHome(o)) || [o.x, o.y]); for (const k of ['_x', '_y', '_sd', '_rt', '_at', '_sit', '_sk', '_sl', '_sp', '_lag', '_ak', 'wpn', 'sit', 'vvw', 'vvf', '_ow', '_sh', '_say', '_sayT', '_sw', '_hit', '_pe', '_peT', '_peU']) oculto(o, k, undefined); oculto(o, 'vvp', i); oculto(o, '_m', currentMap); o._sd = (hash(i) % 100) / 100; o._x = o.x + (o.w || 32) / 2; o._y = o.y + (o.h || 44); }
     /* longe de onde deveria estar (fugiu, lutou, esperou o jogador): vai pelo caminho, sem atravessar casa */
     function volta(o, p) { let r = o._rt; if (!r || Math.hypot(r.to[0] - p[0], r.to[1] - p[1]) > 70) { const q = route([Math.round(o._x), Math.round(o._y)], [Math.round(p[0]), Math.round(p[1])]); if (q === undefined) return; r = o._rt = { to: p, q, d: 0 }; } r.d += 150 * budgetDt; const L = r.q ? r.q.len : Math.hypot(p[0] - o._x, p[1] - o._y); if (!r.q) { const s = slide(o._x, o._y, p[0] - o._x, p[1] - o._y, 150 * budgetDt); o._x = s[0]; o._y = s[1]; return; } const z = along(r.q, clamp(r.d / Math.max(1, L), 0, 1)); o._x = z[0]; o._y = z[1]; if (r.d >= L) o._rt = null; }
-    function carroca(m, i, a, o, t) { const p = route(a.a, a.b); if (p === undefined) return; const f = clamp((t - a.t0) / Math.max(1, a.t1 - a.t0), 0, 1), len = p ? p.len : 600, g = Math.max(0, f - 74 / Math.max(200, len)), q = p ? along(p, g) : [a.a[0] + (a.b[0] - a.a[0]) * g, a.a[1] + (a.b[1] - a.a[1]) * g], k = prop(m, '_c' + i, q[0], q[1], { q: 'cart', name: 'Carroça da caravana', w: 66, h: 40 }); if (Math.abs(q[0] - k._x) > 0.3) k._fl = q[0] < k._x ? -1 : 1; k._mv = Math.hypot(q[0] - k._x, q[1] - k._y) > 0.05; k._x = q[0]; k._y = q[1]; k.x = q[0] - 33; k.y = q[1] - 40; }
+    /* ---------- carroça do caravaneiro ---------- (desenho e movimento: carroca.js) ele vai na frente puxando o cavalo. A carroça tem vida própria: sai do mapa andando atrás dele, ou fica do lado enquanto ele negocia na praça */
+    function carroca(m, i, a, t) {
+        const p = route(a.a, a.b); if (p === undefined) return; const l = trecho(m, p, a), s = Carroca.passo(l, clamp((t - a.t0) / Math.max(1, a.t1 - a.t0), 0, 1), SAI) - (!ents.has('_t' + i) || ents.get('_t' + i)._q.hv === 'side' ? 76 : 46), k = '_t' + i, novo = !ents.has(k), o = prop(m, k, 0, 0, { q: 'cart', name: 'Carroça da caravana', w: 66, h: 40 }), q = rig(o, i); Object.assign(o._r, { l, s, t, a });
+        const h = l.at(s); if (novo || !q.tr || Carroca.leva(q, h[0], h[1], { m, dt: budgetDt, v: 130, perto: 60 }) < 0) Carroca.poe(q, [-240, -180, -140, -100, -60, -30, -10, 0].map((e) => l.at(s + e))); o._ck = t; pousa(o, q);
+    }
+    const CORES = ['#7a4a9a', '#a8452f', '#3f6f8f', '#5d7a3a', '#b8793a'], rig = (o, i) => { if (!o._q) { const h = hash(String(i)); oculto(o, '_q', Carroca.nova(h % 3 ? 'm' : 'p', CORES[h % 5], h >>> 3)); oculto(o, '_r', {}); oculto(o, '_ck', 0); } return o._q; }, pousa = (o, q) => { o._x = q.x; o._y = q.y; Carroca.caixa(q, o); };
+    function segue(m, k, o, t) {
+        const q = o._q, r = o._r, i = k.slice(2), a = N[i], sai = r.l && r.l.B; if (!q || !r.l) return unprop(k); if (sai && !r.fim) { r.s += 82 * budgetDt; const h = r.l.at(r.s); Carroca.leva(q, h[0], h[1], { m, dt: budgetDt, v: 130, perto: 60 }); if (r.s > r.l.len + 230) return unprop(k); return pousa(o, q); }
+        q.mv = 0; if (a && a.m === currentMap && (a.k === 'negocia' || (a.k === 'viaja' && a.t0 > t)) && !r.fim) return; if (!r.fim) r.fim = t; if (t - r.fim > 1500) unprop(k); else o._ap = 1 - (t - r.fim) / 1500;   // chegou e descarregou: o dono guarda a carroça
+    }
     /* monstros do portão: criaturas normais do jogo, com a vida decidida pelo servidor */
     function raiders(m) {
         if (!raid || raid.m !== currentMap) return; const d = npcDB[raid.sp]; if (!d) return; for (let k = 0; k < raid.n; k++) {
@@ -177,8 +189,11 @@
     function scene(m, t) {
         if (!V || currentMap !== V) return; const c = cv;
         if (c && t > c[0] && t < c[3]) {   // entra, para, vai embora pelo mesmo caminho
-            const A = [c[4], c[5]], B = [c[6], c[7]], p = route(A, B); if (p !== undefined) { const f = t < c[1] ? (t - c[0]) / (c[1] - c[0]) : t < c[2] ? 1 : 1 - (t - c[2]) / (c[3] - c[2]), pt = (g) => (p ? along(p, clamp(g, 0, 1)) : [A[0] + (B[0] - A[0]) * clamp(g, 0, 1), A[1] + (B[1] - A[1]) * clamp(g, 0, 1)]), q = pt(f), back = t >= c[2], len = p ? p.len : Math.hypot(A[0] - B[0], A[1] - B[1]), z = pt(f + (back ? -70 : 70) / Math.max(200, len));
-                const k = prop(m, '_carro', q[0], q[1], { q: 'cart', name: 'Caravana', w: 66, h: 40 }), h = prop(m, '_merc', z[0], z[1], { name: 'Mercadora da caravana', w: 32, h: 44, shy: 240 }); if (Math.abs(q[0] - k._x) > 0.3) k._fl = q[0] < k._x ? -1 : 1; k._mv = t < c[1] || back; k._x = q[0]; k._y = q[1]; k.x = q[0] - 33; k.y = q[1] - 40; if (t < c[1] || back) { h._x = z[0]; h._y = z[1] + 6; } else { h._x = q[0] + 58; h._y = q[1] + 10; } h.x = h._x - 16; h.y = h._y - 44; }
+            const A = [c[4], c[5]], B = [c[6], c[7]], p = route(A, B); if (p !== undefined) {
+                const l = Carroca.linha(m, p, A, B, 130), f = t < c[1] ? (t - c[0]) / (c[1] - c[0]) : t < c[2] ? 1 : 1 - (t - c[2]) / (c[3] - c[2]), s = Carroca.passo(l, clamp(f, 0, 1), 190), novo = !ents.has('_carro'), k = prop(m, '_carro', 0, 0, { q: 'cart', name: 'Caravana', w: 66, h: 40 }), q = rig(k, 'carro'), z = l.at(s); q.kind = 'van'; const para = t >= c[1] && t < c[2];
+                if (novo || !q.tr) Carroca.poe(q, t < c[2] ? [l.at(s - 200), l.at(s - 140), l.at(s - 80), l.at(s - 30), z] : [l.at(s + 200), l.at(s + 140), l.at(s + 80), l.at(s + 30), z]); else if (Carroca.leva(q, z[0], z[1], { m, dt: budgetDt, v: 110, perto: 60 }) < 0) Carroca.poe(q, [l.at(s - 160), z]); pousa(k, q);
+                const h = prop(m, '_merc', q.hx, q.hy, { name: 'Mercadora da caravana', w: 32, h: 44, shy: 240 }), ux = q.ux === undefined ? 1 : q.ux, uy = q.uy || 0, hz = Math.abs(ux) > Math.abs(uy), at = para && !q.mv ? [q.x - q.fl * 6, q.y + 26] : [q.hx - ux * 4 + (hz ? 0 : -34), q.hy - uy * 4 + (hz ? 26 : 0)], d = Math.hypot(at[0] - h._x, at[1] - h._y), e = d > 300 ? 1 : Math.min(1, budgetDt * 5); h._x += (at[0] - h._x) * e; h._y += (at[1] - h._y) * e; h.x = h._x - 16; h.y = h._y - 44;
+            }
         } else if (ents.has('_carro')) { unprop('_carro'); unprop('_merc'); }
         if (typeof Quality !== 'undefined' && Quality.level === 0) { unprop('_cao'); unprop('_gato'); return; }
         if (catOf !== m) { catOf = m; homeCat = m.entities.filter((e) => e && e.type === 'decor' && (e.kind === 'bench' || e.kind === 'well' || e.kind === 'fountain')).map((e) => [e.x + (e.w || 30) / 2 + 26, e.y + (e.h || 30) + 10]).filter((p) => freeAt(p[0], p[1])); } if (!homeCat.length) return;
@@ -189,7 +204,7 @@
     }
     function paint(g, o) {
         const T = performance.now() / 1000, x = o._x, y = o._y, sh = (r) => { g.fillStyle = 'rgba(0,0,0,.24)'; g.beginPath(); g.ellipse(x, y - 1, r, r * 0.28, 0, 0, 6.283); g.fill(); };
-        if (o.vvq === 'cart') { sh(34); const f = o._fl || 1; g.save(); if (o._mv) g.translate(0, Math.round(Math.abs(Math.sin(T * 7)) * -1.4)); try { Art.drawDecor(g, { id: 'vvc', type: 'decor', kind: 'cart', x: x - 33, y: y - 44, w: 66, h: 46, active: true }, T); } catch (e) { } g.restore(); try { PetArt.mount(g, 'cav_marrom', x + f * 52, y + 2, { view: 'side', flip: f, t: T, ph: o._mv ? T * 5 : 0, mv: o._mv ? 1 : 0, stage: 0 }, null); } catch (e) { } return; }
+        if (o.vvq === 'cart') { if (!o._q || !o._q.tr) return; if (o._ap < 1) { g.save(); g.globalAlpha *= clamp(o._ap, 0, 1); Carroca.paint(g, o._q); g.restore(); } else Carroca.paint(g, o._q); return; }
         const dog = o.vvq === 'dog'; sh(9); try { PetArt.pet(g, dog ? 'cachorro' : 'gato', x, y, { lvl: 5, view: 'side', flip: o._fl || 1, t: T, ph: o._ph || 0, mv: o._mv ? 1 : 0, run: dog && !!raid, sleep: !!o._zz, scale: 1 }); } catch (e) { }
     }
     /* ---------- casas: luz acesa até o dono deitar ---------- */
