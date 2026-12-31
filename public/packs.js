@@ -106,6 +106,7 @@
         for (const k of Object.keys(p.items || {})) { snap.items[k] = has(ctx.itemDB, k) ? clone(ctx.itemDB[k]) : null; const v = clone(p.items[k]); if (!v.name) v.name = k; ctx.itemDB[k] = v; }
         for (const k of Object.keys(p.npcs || {})) { snap.npcs[k] = has(ctx.npcDB, k) ? clone(ctx.npcDB[k]) : null; ctx.npcDB[k] = clone(p.npcs[k]); }
         if (window.Quedas) Quedas.apply(ctx.npcDB);   // os pacotes trazem a chance antiga do equipamento
+        if (window.Receitas) Receitas.apply(ctx.itemDB, ctx.npcDB);   // e as peças sem receita
         const add = (id, list) => { const m = ctx.maps[id]; m.entities = (m.entities || []).filter((o) => !(o && o.pk === p.name)); (list || []).forEach((o) => m.entities.push(tag(o, p.name))); };
         for (const id of Object.keys(p.maps || {})) {
             keepMap(id);

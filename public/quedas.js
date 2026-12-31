@@ -3,7 +3,7 @@
 
    Como se chega ao "1 em N" de um chefe, pelo nível que a peça pede para equipar:
      tem receita ou loja:   1 a 19 = 60 · 20 a 39 = 100 · 40 a 59 = 150 · 60 a 74 = 250 · 75 ou mais = 400
-     só cai desse monstro:  1 a 29 = 50 · 30 a 49 = 80 · 50 a 64 = 120 · 65 a 74 = 160 · 75 ou mais = 200   (cai mais, porque não há outro jeito de conseguir)
+     peça de chefe:         1 a 29 = 50 · 30 a 49 = 80 · 50 a 64 = 120 · 65 a 74 = 160 · 75 ou mais = 200   (só cai desse chefe; também se faz, mas com o troféu dele: receitas.js)
    Quem demora mais para cair no chão solta mais: chefe de reide x 2/3, chefe x 1, elite x 2,5, monstro comum x 5. Assim dá quase o mesmo tempo de caça em qualquer um deles.
    tools/sim_quedas.js mostra o tempo de cada peça, caindo e fabricando; tests/quedas.js confere a tabela com a conta de cima.
 
@@ -34,7 +34,7 @@
         halvora: { 'Mystic Staff': [0.15, 250], 'Mystic Robe': [0.12, 150] },
         vesperina: { 'Arcane Robe': [0.12, 250], 'Archmage Staff': [0.1, 400], 'Amulet of Time': [0.08, 150] },
         black_dragon: { 'Mithril Body': [0.3, 100], 'Mithril Shield': [0.3, 100], 'Mithril Sword': [0.3, 100] },
-        /* só caem deles (e o Rei Esquecido, que tem dos dois tipos) */
+        /* peças de chefe: só caem deles (e o Rei Esquecido tem dos dois tipos) */
         forgotten_king: { 'Bone Blade': [0.35, 120], 'Mithril Body': [0.2, 150], 'Mithril Shield': [0.2, 150] },
         lich_boss: { 'Lich Crown': [0.35, 200], 'Bone Blade': [0.25, 120] },
         cavaleiro_raio: { 'Bone Blade': [0.02, 300] },
@@ -54,7 +54,7 @@
         rei_lich_vaelor: { 'Coroa do Rei Lich': [0.25, 200], 'Machado do Abismo': [0.2, 160], 'Arco Sombrio': [0.2, 160] }
     };
     const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k), num = (n) => String(+(1 / n).toPrecision(4));
-    /* a conta do cabeçalho: lvl = nível para equipar, so = só cai de monstro, tier = de quem cai */
+    /* a conta do cabeçalho: lvl = nível para equipar, so = peça de chefe, tier = de quem cai */
     const step = (v, t) => t.find((x) => v < x[0])[1], BASE = { faz: [[20, 60], [40, 100], [60, 150], [75, 250], [1e9, 400]], so: [[30, 50], [50, 80], [65, 120], [75, 160], [1e9, 200]] }, TIER = { raid: 2 / 3, boss: 1, elite: 2.5 };
     const rate = (lvl, so, tier) => Math.round(step(lvl, so ? BASE.so : BASE.faz) * (TIER[tier] || 5));
     /* põe as chances de agora na lista de cada monstro. Devolve { n: chances trocadas, kept: [o que o admin tinha mudado e ficou] } */

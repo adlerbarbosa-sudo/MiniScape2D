@@ -53,6 +53,8 @@ Abra http://localhost:3000 e entre com usuário `Admin` e a senha definida.
 
 `npm run test:quedas` (`tests/quedas.js`, aceita `contas` ou `mundo`) confere a chance do equipamento na lista de cada monstro (`public/quedas.js`): mundo salvo com a chance antiga é corrigido ao subir, o que o admin mudou no Dev fica, e a tabela segue a conta escrita no arquivo.
 
+`npm run test:receitas` (`tests/receitas.js`, aceita `contas` ou `mundo`) confere as receitas das peças de chefe (`public/receitas.js`): cada uma pede o troféu do chefe que a solta (1 por vitória) na conta do nível da peça, mundo salvo antes ganha as receitas e os troféus ao subir, o que o admin mudou no Dev fica, e fazer, desmanchar ou vender não dá lucro. O desenho de cada troféu fica em `CHF`, em `public/pixelicon.js`.
+
 `npm run test:smithshop` (`tests/smithshop.js`, aceita `montagem`, `mundo`, `editor`, `flat`, `tilt` ou `mapa` para rodar só uma parte) confere as lojas do Ferreiro (`public/smithshop.js`, desenho em `public/forgeart.js`): **toda** ferraria do mundo é uma casa com porta e interior próprio, e o ferreiro, a fornalha e a bigorna que ficavam na rua vão para dentro com o mesmo id. No editor (Dev > Colocar > *Loja do Ferreiro*), a porta e a loja aparecem na hora e acompanham a casa ao mover, aumentar, copiar, apagar e desfazer (`SmithShop.edited`, chamado antes de cada gravação do mundo); casa apagada devolve à rua quem veio da rua. `SmithShop.closeAll(gameMaps)` fecha todas e volta tudo ao lugar. A loja é um **mundo interno** (`public/innerworlds.js`): todo mapa com o campo `inner: 'Grupo'` some do mapa-múndi e entra sozinho na aba *Mundos internos* do mapa (tecla M), que só o Admin vê. A vidraça da fachada mostra a própria loja, com o ferreiro que está lá dentro: `inside`, em `forgeart.js`, monta a cena com o boneco e as peças do interior (`PX.npcLook`, `PX.piece`).
 
 `npm run test:consertos` (`tests/consertos.js`, aceita `conjuntos`, `textos`, `porta` ou `jogo`) confere que todo conjunto ativa o bônus com as peças que existem, que a criação de personagem e o Guia dizem os números do jogo que nada toma o lugar de uma porta para quem está parado na frente dela, que a missão do dia cabe no nível da pessoa e que o marco de visitar todos os mapas pode ser fechado.
@@ -722,10 +724,17 @@ Armas e ativas nos níveis altos (melhor arma do nível):
 
 ## Queda de equipamento (`public/quedas.js`)
 - **Ideia:** equipamento se faz, ou se leva o material ao ferreiro. Cair pronto é sorte. Material, moeda, poção, pet e montaria não passam por aqui.
-- **Na lista de cada monstro:** a tabela `T` manda (`1 em N`), pelo nível da peça e por quem a solta. Peça sem receita cai mais que a que dá para fazer. Os catálogos (`catalog.js`, `maps2.js`, `maps3.js`, `newmobs.js`, `world2.js`) e os pacotes de `packdata/` continuam com a chance antiga escrita: `Quedas.apply` troca ao carregar, no navegador e no servidor. Para mudar uma chance no código, mexa só em `quedas.js`.
+- **Na lista de cada monstro:** a tabela `T` manda (`1 em N`), pelo nível da peça e por quem a solta. Peça de chefe cai mais que as outras do mesmo nível. Os catálogos (`catalog.js`, `maps2.js`, `maps3.js`, `newmobs.js`, `world2.js`) e os pacotes de `packdata/` continuam com a chance antiga escrita: `Quedas.apply` troca ao carregar, no navegador e no servidor. Para mudar uma chance no código, mexa só em `quedas.js`.
 - **Mundo já salvo:** ao subir, ao restaurar um backup e a cada save do admin, o servidor troca só a chance que ainda está igual à antiga e carimba o monstro (`qv`). O que o admin mudou em Dev, antes ou depois, fica, e o registro diz o que foi mantido (`[quedas]`).
 - **Peça ao acaso**, que qualquer monstro do nível solta: `CHANCE` em `itemlevel.js` (chefe 1 em 100, elite 1 em 250, comum 1 em 600, fraco 1 em 1.200). A Gema de Raridade é outra conta.
 - `node tools/sim_quedas.js caminho/database.json` mostra quanto tempo cada peça leva para cair e para ser feita.
+
+## Receitas das peças de chefe (`public/receitas.js`)
+
+- **Troféu:** cada um dos 15 chefes solta 1 por vitória (tabela `T`), e só ele. Não se vende a NPC; dá para trocar e pôr no mercado.
+- **Receita:** tabela `R`. O número de troféus segue o nível da peça (8, 12, 18, 24, 30 ou 40), perto de um sexto das vitórias que ela leva para cair pronta. A peça feita sai Comum, no nível inicial.
+- **Mundo já salvo:** como nas quedas, o servidor completa ao subir e a cada save do admin, e carimba a peça (`rcv`) e o monstro (`tfv`). Os catálogos e os pacotes não mudam. O que o admin mudou em Dev fica.
+- Peça de chefe nova: uma linha em `T` (chefe novo), uma em `R` e o desenho do troféu em `CHF` (`public/pixelicon.js`).
 
 ## Progressão por nível, venda a NPC e recarga em itens (`public/econ.js`, `public/progress.js`)
 - **Fonte única**: `econ.js` (cliente e servidor) tem a tabela de níveis dos equipamentos, as árvores (comum, carvalho 15, salgueiro 30, bordo 45, teixo 60, mágica 75), rochas (cobre/estanho 1, ferro 15, carvão 30, mithril 55), ferramentas (nível e velocidade), fundição, culinária, Artesanato (60% do nível de equipar) e os preços de venda. `progress.js` liga isso ao jogo.
