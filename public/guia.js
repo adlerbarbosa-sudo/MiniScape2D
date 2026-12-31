@@ -165,7 +165,7 @@
     const gone = () => go.kind === 'missao' && currentMap === go.to && !(G()[currentMap].entities || []).some((o) => o && o.active !== false && go.hit(o, currentMap));   // já derrotaram todos daqui: espera um voltar
     function chase() {   // true: o guia da missão acabou
         const q = quest(go.id); if (!q) { stop(); return true; } if (q.sig !== go.sig || q.to !== go.to) { Object.assign(go, q); leg = null; last = 0; return false; }
-        const a = leg && leg.ex.aim; if (!a) return false; if (go.door) return false;   // a base da guilda: só acaba lá dentro, na recepcionista
+        const a = leg && leg.ex.aim; if (!a) return false; if (go.door) return false;   // a base da guilda ou a Casa dos Aventureiros: só acaba lá dentro, com quem recebe a missão
         if (Math.hypot(a.x + (a.w || 30) / 2 - player.x, a.y + (a.h || 30) / 2 - player.y) < 80 || (a.type !== 'enemy' && leg.left < 20)) { stop(go.what || !a.name ? 'Você chegou!' : 'Você chegou: ' + a.name + '.'); return true; }
         if (a.active === false || (Math.hypot(a.x - leg.ex.x0, a.y - leg.ex.y0) > 120 && performance.now() - last > 1000)) { last = performance.now(); enter(); } return false;
     }
@@ -228,7 +228,7 @@
     let box = null, shown = '';
     const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     function step() {   // o que fazer agora, em uma linha
-        if (!leg) return gone() ? 'Espere o alvo voltar' : isOut() ? 'Procurando o caminho' : 'Saia daqui para o guia continuar'; const n = leg.r.n, o = leg.ex.o, more = n > 1 ? ', faltam ' + n + ' mapas' : ''; if (leg.ex.aim) return go.door ? 'Entre na base da sua guilda' : 'Vá até ' + (go.what || leg.ex.aim.name || 'o alvo');
+        if (!leg) return gone() ? 'Espere o alvo voltar' : isOut() ? 'Procurando o caminho' : 'Saia daqui para o guia continuar'; const n = leg.r.n, o = leg.ex.o, more = n > 1 ? ', faltam ' + n + ' mapas' : ''; if (leg.ex.aim) return go.door ? (o.adv ? 'Entre na Casa dos Aventureiros' : 'Entre na base da sua guilda') : 'Vá até ' + (go.what || leg.ex.aim.name || 'o alvo');
         return (o ? (/^(exit|up)$/.test(o.look || '') || (window.Inner && Inner.is(currentMap)) ? 'Saia para ' : 'Entre em ') + nameOf(leg.ex.to) : 'Siga para ' + nameOf(leg.ex.to)) + (leg.ex.to === go.to ? '' : more);
     }
     function hud() {

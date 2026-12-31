@@ -6,6 +6,8 @@
    • Arca e doação: o cliente tira o item da mochila e GRAVA o pendente (playerData.mkt.gild, com nonce) antes de pedir. Aqui vale o que está no save, uma vez só (done).
      Quem retira recebe pelo correio do mercado, que já entrega uma vez só.
    • Missões: sorteadas por guilda e por dia, contadas pelas mortes que o servidor decide, pagas pelo correio uma vez por pessoa.
+   • Onde: guilda com base doa e pega missão na base (3 por dia para cada membro); guilda sem base, com o Mestre, na Casa dos Aventureiros (1 por dia).
+     A conta do dia é da pessoa: ganhar ou perder a base, ou trocar de guilda, muda o limite e não a conta. Baú, treino e capa são só de quem tem base.
    • Treino: é da guilda e só dela. O XP de cada membro em cada treino fica em g.tr, nunca no save do jogador; treinar aqui não mexe nas perícias, e treinar em casa não mexe aqui.
      O líder abre e fecha cada treino e escolhe o foco, que rende o dobro (g.tc). Cada nível que alguém sobe rende XP para a guilda.
    Tudo da guilda fica em db.guilds[id]; o que é da conta ou do pedido fica em db.gbase. */
@@ -16,7 +18,7 @@ const RELIC_NAMES = require('./public/royalitems').NAMES;
 const HORDA = require('./public/horda').NAMES;   // peças da invasão: também são pessoais
 const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k), nul = () => Object.create(null);
 const KEY_RE = /^[a-z0-9]{6}$/, NONCE_RE = /^[\w\-]{6,40}$/, ITEM_RE = /^[\p{L}\p{N}_.'’()+%!:\- ]{1,40}$/u, DAY_RE = /^\d{4}-\d{2}-\d{2}$/, BAD = new Set(['__proto__', 'constructor', 'prototype']);
-const INNER = 'base_guilda', HALL = 'aventureiros', SLOTS = 120, LOG = 80, DESC = 140, COINS_PER_XP = 10, PER_DAY = 3, MAXQ = 2147483647, MAIL_SOFT = 200;
+const INNER = 'base_guilda', HALL = 'aventureiros', SLOTS = 120, LOG = 80, DESC = 140, COINS_PER_XP = 10, PER_DAY = 3, PER_DAY_HALL = 1, MAXQ = 2147483647, MAIL_SOFT = 200;
 /* posto da missão: nível dos monstros, quantidade, moedas e XP da guilda no nível em que o posto abre */
 const RANKS = [
     { r: 'F', lv: [1, 9], n: 10, coins: 100, xp: 15 }, { r: 'E', lv: [6, 17], n: 12, coins: 160, xp: 25 }, { r: 'D', lv: [14, 27], n: 14, coins: 240, xp: 40 }, { r: 'C', lv: [24, 38], n: 15, coins: 340, xp: 60 },
@@ -72,6 +74,9 @@ function createGuildBase(ctx) {
     /* quem pode estar na sala: membro (ou Admin), com a porta ainda no mundo */
     function allowed(user, map) { try { const k = roomOf(map), g = k && byKey(k); if (!g || !doors().m[k]) return false; return isAdmin(user) || g.members.includes(user); } catch (e) { return false; } }
     const inside = (user, g) => { const a = activePlayers[user]; return !!(a && g.k && a.map === 'guilda_' + g.k && now() - a.lastSeen < 15000); };
+    /* onde a guilda doa e pega missão: na base ou, sem base, na Casa dos Aventureiros. Nunca nas duas */
+    const inHall = (user) => { const a = activePlayers[user]; return !!(a && a.map === HALL && now() - a.lastSeen < 15000); }, served = (user, g) => (hasBase(g) ? inside(user, g) : inHall(user)), perDay = (g) => (hasBase(g) ? PER_DAY : PER_DAY_HALL);
+    const where = (g, what) => (hasBase(g) ? 'Entre na base da sua guilda para ' : 'Fale com o Mestre, na Casa dos Aventureiros, para ') + what + '.';
     /* o que todos veem: só das guildas com base. ver muda quando qualquer desenho, nome ou base muda */
     let pub = { s: '', v: '0' };
     function flags() { const L = []; for (const k of Object.keys(doors().m)) { const g = byKey(k); if (g) L.push({ k, name: g.name, b: g.b || GF.NEUTRAL }); } return L; }
@@ -100,7 +105,7 @@ function createGuildBase(ctx) {
         const p = pending(user); if (!p || p.nonce !== n || p.item !== item || p.qty !== qty || p.k !== (donate ? 'don' : 'in')) return was === 2 ? err('Esse pedido foi recusado. Nada foi tirado de você.') : err('Guardando o seu progresso. Tente de novo em instantes.', 'PENDING');
         if (was === 2) return err('Esse pedido foi recusado. Nada foi tirado de você.');
         const no = (m) => { mark(dk, 2); markDirty(); return err(m); }, g = mine(user); if (!g) return no(REFUSE.none); keyOf(g);   // recusado vale para sempre: o cliente devolve o item sem risco de ele entrar depois
-        if (!hasBase(g) || !inside(user, g)) return no(REFUSE.out);
+        if (donate ? !served(user, g) : !hasBase(g) || !inside(user, g)) return no(donate ? where(g, 'doar') : REFUSE.out);
         if (donate) { add(g, 'don', user, qty); g.xp = Math.min(2e9, Math.round(((g.xp || 0) + qty / COINS_PER_XP) * 100) / 100); note(g, user, 'don', 'Coins', qty); }
         else {
             if (!ITEM_RE.test(item) || MIMIC.NAMES.has(item) || RELIC_NAMES.has(item) || HORDA.has(item) || item === 'Untradable' || !sec.knownItem(item)) return no(REFUSE.no);
@@ -133,20 +138,20 @@ function createGuildBase(ctx) {
     }
     function prog(g, user) { const d = today(), P = g.p || (g.p = nul()); let e = P[user]; if (!e || e.d !== d) { e = P[user] = { d, a: nul(), c: nul() }; for (const u of Object.keys(P)) if (P[u].d !== d) delete P[u]; markDirty(); } return e; }
     const dayN = (user) => { const s = S().day, e = s[user]; return e && e.d === today() ? e.n : 0; };
-    function missions(user, g) { const q = board(g), p = prog(g, user); return { list: q.l.map((m) => ({ id: m.id, rank: RANKS[m.r].r, sp: m.sp, nm: m.nm, boss: m.boss, need: m.need, coins: m.coins, xp: m.xp, items: RANKS[m.r].items || [], on: hasOwn(p.a, m.id) ? 1 : 0, p: p.a[m.id] || 0, done: p.c[m.id] ? 1 : 0 })), left: Math.max(0, PER_DAY - dayN(user)), per: PER_DAY, lvl: lvlOf(g), top: RANKS[TOP[lvlOf(g)]].r }; }
+    function missions(user, g) { const q = board(g), p = prog(g, user); return { list: q.l.map((m) => ({ id: m.id, rank: RANKS[m.r].r, sp: m.sp, nm: m.nm, boss: m.boss, need: m.need, coins: m.coins, xp: m.xp, items: RANKS[m.r].items || [], on: hasOwn(p.a, m.id) ? 1 : 0, p: p.a[m.id] || 0, done: p.c[m.id] ? 1 : 0 })), left: Math.max(0, perDay(g) - dayN(user)), per: perDay(g), max: PER_DAY, lvl: lvlOf(g), top: RANKS[TOP[lvlOf(g)]].r }; }
     function onKill(user, sp) {
         const g = mine(user), e = g && g.p && g.p[user]; if (!e || e.d !== today() || !g.q || g.q.d !== e.d) return; let ch = false;
         for (const m of g.q.l) if (hasOwn(e.a, m.id) && !e.c[m.id] && e.a[m.id] < m.need && (m.sp ? m.sp === sp : ctx.isBoss(sp))) { e.a[m.id]++; ch = true; } if (ch) markDirty();
     }
     /* aceitas hoje e ainda não entregues, para o menu de missões fora da base (public/missoes.js). s muda a cada progresso: o sync só manda quando o cliente ainda não tem */
     function active(user) {
-        const none = { s: '', l: [] }, g = mine(user), e = g && g.p && g.p[user]; if (!e || !g.q || e.d !== today() || g.q.d !== e.d) return none;
-        const l = g.q.l.filter((m) => hasOwn(e.a, m.id) && !e.c[m.id]).map((m) => ({ id: m.id, rank: RANKS[m.r].r, sp: m.sp, nm: m.nm, boss: m.boss, need: m.need, p: e.a[m.id] })); return l.length ? { s: g.k + e.d + l.map((m) => m.id + ':' + m.p).join(), k: g.k, l } : none;
+        const none = { s: '', l: [] }, g = mine(user), e = g && g.p && g.p[user]; if (!e || !g.q || e.d !== today() || g.q.d !== e.d || dayN(user) >= perDay(g)) return none; const h = hasBase(g) ? 0 : 1;   // h: entrega ao Mestre, na Casa dos Aventureiros
+        const l = g.q.l.filter((m) => hasOwn(e.a, m.id) && !e.c[m.id]).map((m) => ({ id: m.id, rank: RANKS[m.r].r, sp: m.sp, nm: m.nm, boss: m.boss, need: m.need, p: e.a[m.id] })); return l.length ? { s: g.k + e.d + (h ? 'h' : '') + l.map((m) => m.id + ':' + m.p).join(), k: g.k, h, l } : none;
     }
-    function accept(user, g, id) { const m = board(g).l.find((x) => x.id === id), p = prog(g, user); if (!m) return err('Essa missão não está mais no quadro.'); if (p.c[id]) return err('Você já fez essa missão hoje.'); if (hasOwn(p.a, id)) return { ok: true }; if (dayN(user) + Object.keys(p.a).filter((k) => !p.c[k]).length >= PER_DAY) return err('São ' + PER_DAY + ' missões por dia. Entregue ou largue uma para pegar outra.'); p.a[id] = 0; markDirty(); return { ok: true }; }
+    function accept(user, g, id) { const m = board(g).l.find((x) => x.id === id), p = prog(g, user); if (!m) return err('Essa missão não está mais no quadro.'); if (p.c[id]) return err('Você já fez essa missão hoje.'); if (hasOwn(p.a, id)) return { ok: true }; if (dayN(user) + Object.keys(p.a).filter((k) => !p.c[k]).length >= perDay(g)) return err(perDay(g) === 1 ? (dayN(user) ? 'Você já entregou a missão de hoje. Amanhã tem outra.' : 'É 1 missão por dia. Entregue ou largue a sua para pegar outra.') : 'São ' + perDay(g) + ' missões por dia. Entregue ou largue uma para pegar outra.'); p.a[id] = 0; markDirty(); return { ok: true }; }
     function claim(user, g, id) {
         const m = board(g).l.find((x) => x.id === id), p = prog(g, user); if (!m || !hasOwn(p.a, id)) return err('Você não pegou essa missão.'); if (p.c[id]) return err('Essa recompensa já foi entregue.'); if (p.a[id] < m.need) return err('Ainda falta: ' + p.a[id] + ' de ' + m.need + '.');
-        if (dayN(user) >= PER_DAY) return err('Você já recebeu ' + PER_DAY + ' missões hoje.'); if (extras.mailOf(user).length >= MAIL_SOFT) return err('Seu correio está cheio. Libere espaço na mochila e volte.');
+        if (dayN(user) >= perDay(g)) return err(hasBase(g) ? 'Você já recebeu ' + PER_DAY + ' missões hoje.' : 'Sem base, é 1 missão por dia, e você já entregou a de hoje.'); if (extras.mailOf(user).length >= MAIL_SOFT) return err('Seu correio está cheio. Libere espaço na mochila e volte.');
         p.c[id] = 1; S().day[user] = { d: today(), n: dayN(user) + 1 }; add(g, 'mis', user, 1); add(g, 'gxp', user, m.xp); g.xp = Math.min(2e9, (g.xp || 0) + m.xp); note(g, user, 'mis', RANKS[m.r].r, m.coins);
         const why = 'Missão da guilda ' + g.name; extras.pushMail(user, 'Coins', m.coins, why); for (const it of RANKS[m.r].items || []) extras.pushMail(user, it[0], it[1], why); markDirty(); return { ok: true, save: 1, coins: m.coins, xp: m.xp };
     }
@@ -184,7 +189,7 @@ function createGuildBase(ctx) {
             case 'chest': { if (!g) return err(REFUSE.none); if (!hasBase(g) || !inside(user, g)) return err(REFUSE.out); return { ok: true, slots: SLOTS, list: g.chest || [], log: (g.log || []).slice(-40).reverse() }; }
             case 'put': return put(user, b, false); case 'don': return put(user, b, true); case 'take': return take(user, b);
             case 'missions': case 'accept': case 'drop': case 'claim': {
-                if (!g) return err(REFUSE.none); if (!hasBase(g) || !inside(user, g)) return err('Fale com a recepcionista, dentro da base da sua guilda.'); keyOf(g);
+                if (!g) return err(REFUSE.none); if (!served(user, g)) return err(hasBase(g) ? 'Fale com a recepcionista, dentro da base da sua guilda.' : where(g, 'ver as missões')); keyOf(g);
                 const r = b.a === 'accept' ? accept(user, g, b.id) : b.a === 'claim' ? claim(user, g, b.id) : b.a === 'drop' ? (delete prog(g, user).a[prog(g, user).c[b.id] ? '-' : b.id], markDirty(), { ok: true }) : { ok: true }; return Object.assign(r, { m: missions(user, g) });
             }
             case 'trinfo': case 'train': case 'trset': {
@@ -210,4 +215,4 @@ function createGuildBase(ctx) {
     const gained = (g, user, x) => add(g, 'gxp', user, x);
     return { act, allowed, roomOf, ver, cape, guard, onKill, leaveBlock, left, createBlock, gained, active, rebind: () => { keys = null; door = { w: null, m: nul(), hall: false }; pubAt = 0; }, _t: { board, byKey, doors } };
 }
-module.exports = createGuildBase; Object.assign(createGuildBase, { cleanGuild, cleanDB, RANKS, TOP, pay, COINS_PER_XP, PER_DAY, SLOTS, INNER, HALL, TRAIN, TR, trLvl, trAt });
+module.exports = createGuildBase; Object.assign(createGuildBase, { cleanGuild, cleanDB, RANKS, TOP, pay, COINS_PER_XP, PER_DAY, PER_DAY_HALL, SLOTS, INNER, HALL, TRAIN, TR, trLvl, trAt });
