@@ -72,7 +72,7 @@
         /* carroças de jogadores */
         const list = (daqui ? carts : []).map((c) => ({ w: c[0], t: c[1], hp: c[2], so: c[3] })); if (eu && eu.m === currentMap) list.push({ w: currentUser, t: eu.t, hp: eu.hp, so: eu.so ? [eu.x, eu.y] : 0, me: 1 });
         for (const c of list) {
-            const tr = c.so ? null : M()._.trails.get(c.w) || M().trail(c.w), id = 'k' + c.w; if (!c.so && !tr) continue; live.add(id); const novo = !X.has(id), o = prop(m, id, 84, 60, novo ? Object.assign(K().nova('pmg'[c.t] || 'p', '#4a7ab8', 2), { k: 'cart', w: c.w }) : {}), q = o.cv; Object.assign(q, { hp: c.hp, so: !!c.so, me: c.me, fim: 0 });
+            const tr = c.so ? null : M().trail(c.w), id = 'k' + c.w; if (!c.so && !tr) continue; live.add(id); const novo = !X.has(id), o = prop(m, id, 84, 60, novo ? Object.assign(K().nova('pmg'[c.t] || 'p', '#4a7ab8', 2), { k: 'cart', w: c.w }) : {}), q = o.cv; Object.assign(q, { hp: c.hp, so: !!c.so, me: c.me, fim: 0 });
             if (c.so) { if (novo) K().poe(q, [[c.so[0] - 170, c.so[1]], [c.so[0], c.so[1]]]); q.mv = 0; }   // largada: fica onde parou
             else {
                 const L = tr.p, i = L[0], falta = 62 - (L[L.length - 1][2] - i[2]), p = M().at(tr, L[L.length - 1][2] - 62); let to = [p[0], p[1] + 6]; if (falta > 0) { const D = novo ? K().linha(m, null, i, i, 190).A : q.D; if (novo) q.D = D; to = D ? [i[0] + D[0] * falta, i[1] + 6 + D[1] * falta] : novo ? [i[0] - 70, i[1] + 6] : [q.hx, q.hy]; }   // acabou de entrar no mapa: vem da divisa, atrás do dono

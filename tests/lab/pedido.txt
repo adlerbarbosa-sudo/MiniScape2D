@@ -1,1 +1,8 @@
+tests/caravanas.js #1
+tests/caravanas.js #2
+tests/estrada.js
 tests/lab/cena9.js voltas
+tests/lab/cena9.js voltas #main
+tests/lab/cena9.js pracas
+tests/lab/cena8.js mede
+tests/lab/cena9.js chegada

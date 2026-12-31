@@ -50,7 +50,7 @@
     /* ============================ TRILHA DE QUEM CONTRATOU ============================ */
     const bodyOf = (u) => { if (u === currentUser) return { x: player.x, y: player.y }; const p = typeof otherPlayers !== 'undefined' && otherPlayers[u]; return p ? { x: p.displayX !== undefined ? p.displayX : p.x, y: p.displayY !== undefined ? p.displayY : p.y } : null; };
     function trail(u) {
-        const b = bodyOf(u); if (!b) return null; let t = trails.get(u); if (t && t.m !== currentMap) t = null; if (!t) { t = { m: currentMap, who: u, p: [[b.x, b.y, 0]], b, still: 0 }; trails.set(u, t); }
+        const b = bodyOf(u); if (!b) return null; let t = trails.get(u); if (t && t.m !== currentMap) t = null; if (!t) { t = { m: currentMap, who: u, p: [[b.x, b.y, 0]], b, still: 0 }; trails.set(u, t); } if (t.q === last) return t; t.q = last;   // uma vez por quadro: quem leva carga sem mercenário também deixa rastro (carv.js)
         const L = t.p, l = L[L.length - 1], d = Math.hypot(b.x - l[0], b.y - l[1]); if (d > 420) { t.p = [[b.x, b.y, l[2] + 1000]]; t.jump = (t.jump || 0) + 1; } else if (d > 7) { L.push([b.x, b.y, l[2] + d]); if (L.length > 150) L.shift(); }
         t.still = Math.hypot(b.x - t.b.x, b.y - t.b.y) > 0.5 ? 0 : t.still + dt; t.b = b; return t;
     }

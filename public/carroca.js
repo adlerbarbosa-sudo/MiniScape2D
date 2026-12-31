@@ -28,8 +28,8 @@
         if (pre.size > 200) pre.clear(); pre.set(k, cv); return cv;
     }
     function corpo(g, q) {   // só a carroça
-        const x = Math.round(q.x), side = q.vw === 'side', bob = q.mv ? Math.round(Math.abs(Math.sin(q.w * 0.05)) * -1.4) : 0, y = Math.round(q.y); g.fillStyle = 'rgba(0,0,0,.26)'; g.beginPath(); g.ellipse(x, y - 1, side ? 40 : 30, 8, 0, 0, 6.283); g.fill();
-        const im = art(q.kind, q.vw, Math.floor(q.w / 13 / (Math.PI / 32)) & 7, q.c), s = g.imageSmoothingEnabled; g.save(); g.imageSmoothingEnabled = false; g.translate(x, y + bob); if (side && q.fl < 0) g.scale(-1, 1); g.drawImage(im, -44, -82, 92, 84); g.restore(); g.imageSmoothingEnabled = s;
+        const x = Math.round(q.x), side = q.vw === 'side', bob = q.mv ? Math.round(Math.abs(Math.sin(q.roda * 0.05)) * -1.4) : 0, y = Math.round(q.y); g.fillStyle = 'rgba(0,0,0,.26)'; g.beginPath(); g.ellipse(x, y - 1, side ? 40 : 30, 8, 0, 0, 6.283); g.fill();
+        const im = art(q.kind, q.vw, Math.floor(q.roda / 13 / (Math.PI / 32)) & 7, q.c), s = g.imageSmoothingEnabled; g.save(); g.imageSmoothingEnabled = false; g.translate(x, y + bob); if (side && q.fl < 0) g.scale(-1, 1); g.drawImage(im, -44, -82, 92, 84); g.restore(); g.imageSmoothingEnabled = s;
     }
     function vara(g, x0, y0, x1, y1) { const n = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) / 2) || 1; for (const [c, d, h] of [['#2a1a0e', -2, 6], ['#8a5a2e', 0, 2]]) { g.fillStyle = c; for (let i = 0; i <= n; i++) g.fillRect(Math.round((x0 + (x1 - x0) * i / n) / 2) * 2, Math.round((y0 + (y1 - y0) * i / n) / 2) * 2 + d, 2, h); } }   // os varais que prendem o cavalo
     function paint(g, q) {
@@ -39,14 +39,14 @@
     }
 
     /* ============================ A CARROÇA ATRÁS DO CAVALO ============================
-       q = { x, y: carroça · hx, hy: cavalo · vw, fl / hv, hf: para onde cada um está virado · d, w: quanto cada um andou · tr: o chão que o cavalo pisou } */
-    const nova = (kind, c, pelo) => ({ kind, c, pelo: pelo | 0, d: 0, w: 0, mv: 0, solto: 0, tr: null });
+       q = { x, y: carroça · hx, hy: cavalo · vw, fl / hv, hf: para onde cada um está virado · d, roda: quanto cada um andou · tr: o chão que o cavalo pisou } */
+    const nova = (kind, c, pelo) => ({ kind, c, pelo: pelo | 0, d: 0, roda: 0, mv: 0, solto: 0, tr: null });
     const vista = (dx, dy, v) => { const a = Math.abs(dx), b = Math.abs(dy); if (a + b < 0.5) return v || 'side'; if (v === 'side') return b > a * 1.35 ? (dy < 0 ? 'back' : 'front') : 'side'; return a > b * 1.05 || !v ? (b > a ? (dy < 0 ? 'back' : 'front') : 'side') : dy < 0 ? 'back' : 'front'; };
     function atras(q) {   // o ponto do rastro a um corpo do cavalo: a conta segue o chão pisado, então nada pula quando ele faz a volta
         const L = q.tr; let falta = 1; for (let i = L.length - 1; i > 0; i--) { const a = L[i], b = L[i - 1], n = hyp((a[0] - b[0]) / SX, (a[1] - b[1]) / SY); if (n >= falta) { const f = falta / n; if (i > 40) L.splice(0, i - 40); return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; } falta -= n; }
         const p = L[0], z = L[1] || [p[0] + (q.fl || 1), p[1]], ux = p[0] - z[0], uy = p[1] - z[1], n = hyp(ux / SX, uy / SY) || 1; return [p[0] + ux / n * falta, p[1] + uy / n * falta];
     }
-    function vira(q, e) { const w = atras(q), an = q.x === undefined ? 0 : hyp(w[0] - q.x, w[1] - q.y); q.x = w[0]; q.y = w[1]; q.w += e ? 0 : an; const L = q.tr; let i = L.length - 1; while (i > 0 && hyp(L[i][0] - q.hx, L[i][1] - q.hy) < 12) i--; const hx = q.hx - L[i][0], hy = q.hy - L[i][1]; if (hyp(hx, hy) > 4) { q.hv = vista(hx, hy, e ? '' : q.hv); if (Math.abs(hx) > 2) q.hf = hx < 0 ? -1 : 1; q.ux = hx / hyp(hx, hy); q.uy = hy / hyp(hx, hy); } q.vw = vista((q.hx - q.x) / SX, (q.hy - q.y) / SY, e ? '' : q.vw); if (Math.abs(q.hx - q.x) > 4) q.fl = q.hx < q.x ? -1 : 1; }
+    function vira(q, e) { const w = atras(q), an = q.x === undefined ? 0 : hyp(w[0] - q.x, w[1] - q.y); q.x = w[0]; q.y = w[1]; q.roda += e ? 0 : an; const L = q.tr; let i = L.length - 1; while (i > 0 && hyp(L[i][0] - q.hx, L[i][1] - q.hy) < 12) i--; const hx = q.hx - L[i][0], hy = q.hy - L[i][1]; if (hyp(hx, hy) > 4) { q.hv = vista(hx, hy, e ? '' : q.hv); if (Math.abs(hx) > 2) q.hf = hx < 0 ? -1 : 1; q.ux = hx / hyp(hx, hy); q.uy = hy / hyp(hx, hy); } q.vw = vista((q.hx - q.x) / SX, (q.hy - q.y) / SY, e ? '' : q.vw); if (Math.abs(q.hx - q.x) > 4) q.fl = q.hx < q.x ? -1 : 1; }
     function poe(q, L) { q.tr = L.map((p) => [p[0], p[1]]); const h = q.tr[q.tr.length - 1]; q.hx = h[0]; q.hy = h[1]; q.rota = null; q.solto = 0; q.hf = q.hf || 1; vira(q, 1); return q; }
     function anda(q, x, y) { const n = hyp(x - q.hx, y - q.hy); if (n < 0.01) return; q.hx = x; q.hy = y; q.d += n; const u = q.tr[q.tr.length - 1], v = q.tr[q.tr.length - 2]; if (v && hyp(u[0] - v[0], u[1] - v[1]) < 3) { u[0] = x; u[1] = y; } else q.tr.push([x, y]); vira(q); }
     const livre = (m, x, y) => x < 24 || y < 40 || x > (m.width || 800) - 24 || y > (m.height || 600) - 24 || !window.Merc || Merc.freeAt(x, y);   // fora do mapa não há em que bater
