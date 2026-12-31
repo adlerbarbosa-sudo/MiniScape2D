@@ -1,14 +1,10 @@
-tests/caravanas.js
-tests/lab/cena9.js pracas
-tests/lab/cena7.js escolta
+tests/caravanas.js #1
+tests/caravanas.js #2
 tests/lab/cena9.js chegada
+tests/lab/cena9.js chegada #main
 tests/lab/cena9.js caravaneiro
 tests/lab/cena9.js saida
-tests/rei.js
-tests/invasao.js
-tests/vivo.js
-tests/lutas.js
-tests/smoke.js
-tests/pets.js
-tests/fps.js
-tests/maps.js
+tests/lab/cena9.js voltas
+tests/estrada.js
+tests/lab/cena8.js mede
+tests/lab/cena9.js pracas

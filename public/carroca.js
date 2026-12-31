@@ -53,7 +53,7 @@
     const pelo = (m, a, b) => { try { return Vivo._.find(m, a, b, true); } catch (e) { return null; } }, soma = (L) => { let s = 0; const p = L.map((z, i) => { if (i) s += hyp(z[0] - L[i - 1][0], z[1] - L[i - 1][1]); return [z[0], z[1], s]; }); p.len = s; return p; };
     /* o: { m: mapa, dt, v: pressa para alcançar, perto: até onde só acompanha, pula: longe demais para ir andando }. Devolve a distância que falta; -1 = longe demais, quem chama põe de novo */
     function leva(q, x, y, o) {
-        const dt = o.dt, dx = x - q.hx, dy = y - q.hy, d = hyp(dx, dy), T = performance.now(), perto = o.perto || 50, d0 = q.d; if (d > (o.pula || 1200)) return -1; q.solto = 0; const volta = d > 5 && q.ux !== undefined && (dx * q.ux + dy * q.uy) / d < -0.35;
+        const dt = o.dt, dx = x - q.hx, dy = y - q.hy, d = hyp(dx, dy), T = performance.now(), perto = o.perto || 50, d0 = q.d; if (d > (o.pula || 1200)) return -1; q.solto = 0; const tras = d > 5 && q.ux !== undefined && (dx * q.ux + dy * q.uy) / d < -0.35, volta = tras && d > 40;   // ponto logo atrás: espera ele passar; bem atrás: faz a volta
         if (!q.rota && (d > perto || volta) && !(q.rt > T)) {
             const L = []; let a = [q.hx, q.hy]; if (volta) { const s0 = (dx * -q.uy + dy * q.ux) < 0 ? -1 : 1; for (const s of [s0, -s0]) { const V = [[34, 26], [30, 62], [-6, 84], [-50, 76]].map(([k, n]) => [q.hx + q.ux * k - q.uy * n * s, q.hy + q.uy * k + q.ux * n * s]); if (V.every((z) => livre(o.m, z[0], z[1]))) { L.push(a, ...V); a = V[3]; break; } } }
             const p = hyp(x - a[0], y - a[1]) > 24 ? pelo(o.m, a, [x, y]) : null; if (p && p.length > 1) L.push(...p.slice(L.length ? 1 : 0)); else { if (!L.length) L.push(a); L.push([x, y]); } q.rota = soma(L); q.rd = 0; q.para = [x, y]; q.rt = T + 1200;
@@ -61,14 +61,14 @@
         if (q.rota) {
             const v = o.v || 130; q.rd += v * dt; let i = 1; while (i < q.rota.length - 1 && q.rota[i][2] < q.rd) i++; const a = q.rota[i - 1], b = q.rota[i], f = clamp((q.rd - a[2]) / Math.max(0.01, b[2] - a[2]), 0, 1); anda(q, a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f);
             const fim = q.rd >= q.rota.len, longe = hyp(q.para[0] - x, q.para[1] - y) > 90; if (fim || (longe && T > q.rt) || (hyp(x - q.hx, y - q.hy) < perto * 0.8 && ((x - q.hx) * q.ux + (y - q.hy) * q.uy) > 0 && !longe)) q.rota = null;
-        } else if (d > 0.3) { const s = Math.min(d, Math.max(d * Math.min(1, dt * 9), Math.min(d, 6 * dt)), (o.max || 420) * dt); anda(q, q.hx + dx / d * s, q.hy + dy / d * s); }
+        } else if (d > 0.3 && !tras) { const s = Math.min(d, Math.max(d * Math.min(1, dt * 9), Math.min(d, 6 * dt)), (o.max || 420) * dt); anda(q, q.hx + dx / d * s, q.hy + dy / d * s); }
         const vel = (q.d - d0) / Math.max(0.001, dt); q.vel = (q.vel || 0) + (vel - (q.vel || 0)) * Math.min(1, dt * 8); q.mv = q.vel > 9 ? 1 : 0; return hyp(x - q.hx, y - q.hy);
     }
     /* parar a carroça em (x, y), de lado: vem pelo lado de onde está chegando e solta o cavalo. Devolve true quando está pronta */
     function monta(q, x, y, o) {
         if (q.solto) return true; if (!q.tr) { poe(q, [[x - SX, y], [x + SX, y]]); q.x = x; q.y = y; return solta(q); }
         if (!q.vai || q.vai[0] !== x || q.vai[1] !== y) { const s = Math.abs(q.hx - x) > 60 ? (q.hx > x ? -1 : 1) : q.hf || 1, f = [s, -s].find((k) => livre(o.m, x + k * SX, y) && livre(o.m, x - k * 50, y)) || 1; q.vai = [x, y, f, 0]; q.rota = null; q.rt = 0; } const [, , f] = q.vai, alvo = q.vai[3] ? [x + f * SX, y] : [x - f * 30, y];
-        if (!q.vai[3] && Math.abs(q.hy - y) < 16 && Math.abs(q.hx - x) < 60 && q.hf === f) return (q.vai[3] = 1) && false; const falta = leva(q, alvo[0], alvo[1], Object.assign({ v: 105, perto: 30 }, o)); if (falta < 0 || (q.vai[4] = (q.vai[4] || 0) + o.dt) > 40) { q.tr = null; return monta(q, x, y, o); } if (falta < 5) { if (q.vai[3]) { q.x = x; q.y = y; return solta(q); } q.vai[3] = 1; q.rota = null; } return false;
+        if (!q.vai[3] && Math.abs(q.hy - y) < 16 && Math.abs(q.hx - x) < 60 && q.hf === f) return (q.vai[3] = 1) && false; const falta = leva(q, alvo[0], alvo[1], Object.assign({ v: 105, perto: 30 }, o)), chegou = falta < 5 || (falta < 40 && !q.mv && !q.rota); if (falta < 0 || (q.vai[4] = (q.vai[4] || 0) + o.dt) > 40) { q.tr = null; return monta(q, x, y, o); } if (chegou) { if (q.vai[3]) { q.x = x; q.y = y; return solta(q); } q.vai[3] = 1; q.rota = null; } return false;
     }
     const solta = (q) => { q.solto = 1; q.mv = 0; q.vel = 0; q.vai = null; q.rota = null; q.vw = 'side'; q.fl = q.hx < q.x ? -1 : 1; q.hf = q.fl; q.hx = q.x + q.fl * (SX + 14); q.hy = q.y + 6; q.tr = [[q.hx - q.fl * SX * 2, q.y], [q.hx, q.hy]]; return true; };
     /* a caixa da peça no mapa: ordem de desenho pelo pé mais baixo e clique em qualquer parte */
