@@ -226,7 +226,7 @@
     function terms() {
         const m = Math.round(price.min), p = Math.round(price.parte * 100), I = caso(), so = 'O golpe final, o loot e a missão são seus.';
         if (tipo === 'livre') return `Lutam com você por <b>${m} min</b> de jogo e tiram até <b>${p}%</b> da vida de cada monstro comum. ${so} Não devolve nada.`;
-        if (tipo === 'item') return `Vão com você por até <b>${m} min</b> de jogo e batem só em quem solta <b>${esc(tr(item))}</b>: ${esc(I.de.map((q) => q.n).join(', '))}${I.mais ? ' e mais ' + I.mais : ''}. Quando cair, põem na sua mochila e vão embora. O contrato não muda a chance de cair, e se o tempo acabar antes, acaba sem o item.`;
+        if (tipo === 'item') return `Vão com você por até <b>${m} min</b> de jogo e batem só em quem solta <b>${esc(tr(item))}</b>: ${esc(I.de.map((q) => q.n).join(', '))}${I.mais ? ' e mais ' + I.mais : ''}. Quando cair, põem na sua mochila e vão embora. O contrato não muda a chance de cair, e se o tempo acabar antes, acaba sem o item.${I.p <= 0.03 ? ` É peça rara (<b>${umEm(I.p)}</b>): o mais provável é um contrato só não bastar.` : ''}`;
         return `Vão com você por até <b>${m} min</b> de jogo e tiram até <b>${p}%</b> da vida do chefe. No caminho, só defendem você. ${so}${price.premio ? ' Se ele não cair, <b>' + fn(price.premio) + ' 🪙</b> voltam.' : ''}`;
     }
     function foot() {

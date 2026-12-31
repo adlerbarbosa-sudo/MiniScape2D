@@ -187,6 +187,7 @@
     <script src="balance.js"></script>
     <script src="econ.js"></script>
     <script src="itemlevel.js"></script>
+    <script src="quedas.js"></script>
     <script src="legivel.js"></script>
     <script src="labels.js"></script>
     <script src="catalog.js"></script>
@@ -657,6 +658,7 @@
             if (window.RoyalFavor) RoyalFavor.merge();
             if (window.Invasao) Invasao.merge();
             try { Balance.applyNpcDB(npcDB); } catch (e) { console.error(e); }   // monstros salvos antes do balanceamento v2 (vida/dano por nível)
+            Quedas.apply(npcDB);   // equipamento raro de cair (quedas.js): mundo salvo antes, ou criatura que acabou de vir do catálogo
         }
         mergeCatalog();
 
