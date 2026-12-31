@@ -51,16 +51,19 @@ const HAIR = ['#2a1a12', '#5a3a1e', '#a8432a', '#d8b05a', '#1c1c24', '#8a8a92'],
 
 /* ============================ REGRAS QUE O ADMIN PODE MUDAR ============================ [padrão, mínimo, máximo, texto] */
 const RULES = {
-    preco: [1, 0.1, 10, 'Preço dos contratos (vezes a tabela)'], minutos: [20, 5, 60, 'Minutos de um contrato de caça'], porDia: [8, 1, 100, 'Contratos por conta em 24 h'], juntos: [40, 0, 200, 'Mercenários trabalhando ao mesmo tempo, no jogo todo'],
+    preco: [1, 0.1, 10, 'Preço dos contratos (vezes a tabela)'], minutos: [20, 5, 60, 'Minutos de um contrato de chefe ou de caça ao item'], minLivre: [10, 2, 60, 'Minutos da ajuda livre'], livre: [2, 0.5, 10, 'Preço da ajuda livre (vezes a tabela)'], caca: [1, 0.2, 10, 'Preço da caça ao item (vezes a conta da raridade)'], porDia: [8, 1, 100, 'Contratos por conta em 24 h'], juntos: [40, 0, 200, 'Mercenários trabalhando ao mesmo tempo, no jogo todo'],
     parte: [0.5, 0, 0.8, 'Maior parte da vida do monstro que mercenários podem tirar'], chefe: [0.7, 0.1, 1, 'Dessa parte, quanto vale em chefes'], forca: [1, 0.1, 5, 'Dano dos mercenários (vezes a tabela)'], agir: [8, 2, 60, 'Segundos que eles seguem batendo sem você bater']
 };
 const SHARE = [0, 0.25, 0.4, 0.45, 0.5];          // parte da vida que 1, 2, 3 ou 4 mercenários podem tirar, no máximo. O resto, e o golpe final, é do jogador
-const PREMIO = 0.3;                               // do preço, 30% é prêmio: só fica com eles se o alvo cair
-const KILLS = { chefe: 1, comum: [1, 5, 10, 20] }; // quantos monstros por contrato
-const DUPLA = 2, ESCOLTA = 4;                      // monstro comum: até 2. Chefe ou carga na estrada: escolta de até 4
+const PREMIO = 0.3;                               // chefe: do preço, 30% é prêmio, e só fica com eles se o chefe cair
+const DUPLA = 2, ESCOLTA = 4;                      // caça ao item e ajuda livre: até 2. Chefe ou carga na estrada: até 4
+const ESTENDE = { min: 10, vezes: 3 };             // estender: mais 10 min pelo preço por minuto do próprio contrato, até 3 vezes
+/* caça ao item: quanto mais raro, mais caro. 1 em 10 custa 2 vezes a tabela, 1 em 100 custa 3, 1 em 1.000 custa 4. Quem cai quase sempre não precisa de contrato */
+const RARO = { max: 0.5, piso: 1.5, teto: 6 }, raridade = (p) => Math.min(RARO.teto, Math.max(RARO.piso, 1 + Math.log10(1 / Math.max(1e-6, p))));
+const NUNCA = /^(Pet|Sela) |^Coins$/;              // montaria e pet nunca entram na caça ao item
 const QUEDA = 30000, FERIDO = 20 * 60000;          // no chão: 30 s. Caiu duas vezes: vai embora e fica 20 min se tratando
 const LARGA = 2 * 3600000;                         // jogador fora do jogo por 2 h: o contrato acaba e o que não foi usado volta pelo correio
 const FOLGA = 1500;                                // moedas guardadas a partir das quais um mercenário da casa tira folga depois do serviço
 /* mapas e monstros em que mercenário não entra: o que é de todo mundo (Colosso, invasão, portão da vila), instâncias, dentro de casa e o castelo */
 const FORA = /^(casa|guilda|fenda|castelo|loja_|base_|aventureiros|taverna)/;
-module.exports = { CLASSES, RANKS, GEAR, NAMED, RECRUTAS, HAIR, SKIN, FALA, RULES, SHARE, PREMIO, KILLS, DUPLA, ESCOLTA, QUEDA, FERIDO, LARGA, FOLGA, FORA };
+module.exports = { CLASSES, RANKS, GEAR, NAMED, RECRUTAS, HAIR, SKIN, FALA, RULES, SHARE, PREMIO, DUPLA, ESCOLTA, ESTENDE, RARO, raridade, NUNCA, QUEDA, FERIDO, LARGA, FOLGA, FORA };
