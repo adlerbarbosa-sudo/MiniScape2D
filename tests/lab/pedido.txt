@@ -1,8 +1,1 @@
-tests/lab/cena9.js saida
-tests/lab/cena9.js chegada
 tests/lab/cena9.js voltas
-tests/lab/cena9.js pracas
-tests/lab/cena8.js mede
-tests/lab/cena9.js saida #main
-tests/lab/cena9.js chegada #main
-tests/lab/cena9.js caravaneiro #main
