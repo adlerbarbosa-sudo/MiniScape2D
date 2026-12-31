@@ -865,6 +865,13 @@ Todo NPC tem ofício, jeito e um dia. O que aconteceu com ele vira pensamentos c
 
 `estrada.js` junta os dois para o `server.js` e para os outros sistemas: `estrada.on('caravana' | 'carga' | 'contrato' | 'fim' | 'defesa', fn)`, `estrada.viagens()`, `estrada.falta(cidade)`, `estrada.parte(mapa, monstro)`, `estrada.forca(conta)`. Guardado em `db.merc` e `db.carv`, fora do mundo salvo. Dev > Mercenários e caravanas mostra tudo, muda as regras e desliga (devolvendo o que foi pago). Testes: `npm run test:merc`, `npm run test:carv` (sem navegador), `npm run test:estrada` e `npm run test:contratos`.
 
+**Carroça e cavalo na tela (`public/carroca.js`, `public/tiro.js`).** Mercador, caravaneiro da cidade e carga de jogador usam a mesma carroça.
+- `PX.Tiro` é o cavalo de carga: três vistas, 16 quadros, quatro pelagens. O passo anda com a distância percorrida (`CICLO`), não com o relógio, por isso a pata não escorrega. É outro desenho, separado da montaria (`cav_*` em `pixelpet.js`).
+- `Carroca`: o cavalo vai na frente e a carroça segue o rastro dele. `linha` estica o caminho para lá da divisa.
+- **Divisa:** ninguém para na linha do mapa. O mercador anda `FORA` px para lá dela (`carvdata.js` e `Carroca.FORA` têm de ser iguais; o tempo da perna no servidor já conta esse trecho), e morador anda `SAI` px (`vivo.js`). A carroça do caravaneiro termina o próprio caminho depois que o dono passou, e só então some.
+- **Banca:** `Carv._.vaga` procura um lugar fora da rua e do meio da praça, longe de casa, árvore e outra caravana. É conta do navegador, igual para todos.
+- Teste: `npm run test:caravanas` (dois jogadores no navegador).
+
 ## Lutas de NPC (`public/duelo.js`)
 
 Um jeito só de lutar para mercenários, escolta, bandidos, guardas e moradores. É posição e gesto no navegador: dano, vida e hora do golpe continuam com o servidor.
