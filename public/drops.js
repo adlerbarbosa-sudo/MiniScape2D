@@ -38,7 +38,7 @@
                     }
                     if (o.type === 'fire') { if (!lit(o) || o.active === false || o.sh || o.sid) continue; if (out.drops.length < 6) { o.sid = sid(); mine[o.sid] = o; out.drops.push({ s: o.sid, k: 'fire', x: Math.round(o.x), y: Math.round(o.y), ttl: Math.max(5, Math.min(300, Math.round((o.life || 3000) / 60))) }); } continue; }
                     if (o.type !== 'ground_item' || o.wi || o.sh || o.sid || o.active === false || typeof o.item !== 'string') continue;
-                    if (late(o)) { hold = true; continue; }
+                    if (late(o)) { hold = true; continue; } if (o.mq) continue;   // achado pelos meus mercenários: guardado, não vai para os outros (merc.js)
                     if (out.drops.length >= 6) break; o.sid = DropSync.mark(o); mine[o.sid] = o;
                     out.drops.push({ s: o.sid, item: o.item, iid: o.iid, qty: Math.max(1, Math.floor(o.qty || 1)), x: Math.round(o.x), y: Math.round(o.y), ttl: Math.max(5, Math.min(300, Math.round((o.life || 3000) / 60))) });
                 }
@@ -61,12 +61,12 @@
                 for (let i = m.entities.length - 1; i >= 0; i--) { const o = m.entities[i]; if (o && o.sh && o.sid) { if (want[o.sid] && o.active !== false) have[o.sid] = 1; else m.entities.splice(i, 1); } }
                 for (const k of Object.keys(want)) { if (have[k]) continue; const d = want[k]; if (d.k !== 'fire' && (typeof d.item !== 'string' || !(typeof itemDB !== 'undefined' && itemDB[d.item]))) continue;
                     if (d.k === 'fire') { m.entities.push({ id: (typeof newEntId === 'function' ? newEntId() : 'sd_' + k), type: 'fire', name: 'Fire', x: +d.x, y: +d.y, w: 30, h: 30, active: true, sh: 1, sid: k, np: 1, life: Math.max(300, (d.ttl | 0) * 60 + 60) }); continue; }
-                    m.entities.push({ id: (typeof newEntId === 'function' ? newEntId() : 'sd_' + k), type: 'ground_item', item: d.item, il: d.il, rd: d.rd, qty: Math.max(1, d.qty | 0), x: +d.x, y: +d.y, w: 20, h: 20, active: true, np: 1, sh: 1, sid: k, life: Math.max(300, (d.ttl | 0) * 60 + 60) }); }
+                    m.entities.push({ id: (typeof newEntId === 'function' ? newEntId() : 'sd_' + k), type: 'ground_item', item: d.item, il: d.il, rd: d.rd, qty: Math.max(1, d.qty | 0), x: +d.x, y: +d.y, w: 20, h: 20, active: true, np: 1, sh: 1, sid: k, life: Math.max(300, (d.ttl | 0) * 60 + 60) }); if (d.mq && window.Merc && Merc.quarry) Merc.quarry(m.entities[m.entities.length - 1]); }
             } catch (e) { }
         },
         /* o servidor reiniciou com a página aberta: publica de novo, com a mesma marca, o que ainda está no chão (o que alguém já pegou o servidor recusa) */
         restarted() { redo.length = 0; for (const k of Object.keys(mine)) { if (!mine[k]) continue; mine[k]._ack = 0; redo.push(k); } },
-        waiting() { try { const m = gameMaps[currentMap]; return !/^casa/.test(currentMap) && !!m && (m.entities || []).some((o) => o && o.type === 'ground_item' && !o.wi && !o.sh && !o.sid && !late(o) && o.active !== false && typeof o.item === 'string'); } catch (e) { return false; } },
+        waiting() { try { const m = gameMaps[currentMap]; return !/^casa/.test(currentMap) && !!m && (m.entities || []).some((o) => o && o.type === 'ground_item' && !o.wi && !o.sh && !o.sid && !o.mq && !late(o) && o.active !== false && typeof o.item === 'string'); } catch (e) { return false; } },
         /* o mundo foi trocado com o jogo aberto (o Admin salvou, cidade nova): o que eu larguei e ainda está no chão passa para o mapa novo, em vez de sumir */
         carry(old, now) {
             try { for (const k of Object.keys(old || {})) { const a = old[k] && old[k].entities, b = now && now[k]; if (!Array.isArray(a) || !b) continue; if (!b.entities) b.entities = [];

@@ -1085,6 +1085,7 @@ function takeDrop(user, s, own, name, iid) {
     const a = activePlayers[user]; if (!a || typeof s !== 'string' || !/^[a-z0-9]{6,14}$/.test(s)) return { ok: false }; if (resume.wasTaken(s)) return { ok: false, gone: 1 };
     const map = dropMap(s, a.map), d = map && groundDrops[map][s];
     if (!d || (d.by !== user && (map !== a.map || d.exp < Date.now())) || d.k === 'fire') { if (d || !own) return { ok: false, gone: 1 }; resume.noteTaken(s); return itemlv.back(user, name, iid, s); }
+    if (d.rs && d.rs !== user) return { ok: false, gone: 1 };   // achado por mercenários: é de quem contratou
     if (map === a.map && Math.hypot(d.x - a.x, d.y - a.y) > 420) return { ok: false, far: 1 };   // longe demais do item
     delete groundDrops[map][s]; resume.noteTaken(s); return itemlv.taken(user, d, s);
 }
@@ -1109,11 +1110,12 @@ function pubDrops(user, map, list) {
 function gearDrop(user, map, id, spc, luck) {
     const def = db.npcDB && hasOwn(db.npcDB, spc) ? db.npcDB[spc] : null, l = itemlv.onKill(user, def, mobLv(spc), 1 + Math.max(0, Math.min(100, num(luck, 0))) / 100); if (!l.length || INST_RE.test(map)) return;
     const p = (mobPos[map] && mobPos[map][id]) || mobEntity(map, id) || activePlayers[user], m = dropsOf(map); if (!p || Object.keys(m).length > 400) return;
-    for (const d of l) m[crypto.randomBytes(5).toString('hex')] = { item: d.item, il: d.il, rd: d.rd, qty: 1, x: coord(p.x + Math.random() * 24 - 12, 0), y: coord(p.y + 6, 0), by: '', exp: Date.now() + 120000 };
+    const rs = estrada ? estrada.achou(user, map, l.map((d) => d.item)) : -1;   // o item que os mercenários procuravam: guardado para quem contratou (rs), por 5 min
+    l.forEach((d, i) => { m[crypto.randomBytes(5).toString('hex')] = { item: d.item, il: d.il, rd: d.rd, qty: 1, x: coord(p.x + Math.random() * 24 - 12, 0), y: coord(p.y + 6, 0), by: '', exp: Date.now() + (i === rs ? 300000 : 120000), rs: i === rs ? user : undefined }; });
 }
 function dropsView(user, map) {
     const m = groundDrops[map]; if (!m) return []; const now = Date.now(), out = [];
-    for (const k of Object.keys(m)) { const d = m[k]; if (d.exp < now) { delete m[k]; continue; } if (d.by !== user) out.push({ s: k, k: d.k, item: d.item, il: d.il, rd: d.rd, qty: d.qty, x: d.x, y: d.y, ttl: Math.round((d.exp - now) / 1000) }); }
+    for (const k of Object.keys(m)) { const d = m[k]; if (d.exp < now) { delete m[k]; continue; } if (d.by !== user && !(d.rs && d.rs !== user)) out.push({ s: k, k: d.k, item: d.item, il: d.il, rd: d.rd, qty: d.qty, x: d.x, y: d.y, mq: d.rs ? 1 : undefined, ttl: Math.round((d.exp - now) / 1000) }); }
     return out.slice(0, 120);
 }
 const depleted = Object.create(null);   // mapa -> id -> { exp, by }  (árvores/rochas esgotadas: todos veem o toco)
